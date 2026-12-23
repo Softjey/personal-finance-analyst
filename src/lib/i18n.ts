@@ -1,3 +1,4 @@
+import { aiStrings } from "./i18n/ai";
 import { chatStrings } from "./i18n/chat";
 import { coreStrings } from "./i18n/core";
 import { importStrings } from "./i18n/import";
@@ -22,7 +23,7 @@ export const LANG_LOCALE: Record<Lang, string> = {
 
 export const DEFAULT_LANG: Lang = "uk";
 
-const modules: Strings[] = [coreStrings, importStrings, chatStrings, mcpStrings, settingsStrings];
+const modules: Strings[] = [coreStrings, importStrings, chatStrings, mcpStrings, settingsStrings, aiStrings];
 
 export const translations: Strings = {
   uk: Object.assign({}, ...modules.map((module) => module.uk)),
