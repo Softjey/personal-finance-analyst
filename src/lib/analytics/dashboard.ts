@@ -160,7 +160,13 @@ export const netRefunds = (input: BankTransaction[]): BankTransaction[] => {
   const rows: BankTransaction[] = [];
   input.forEach((row) => {
     const original = row.refundOf ? present.get(row.refundOf) : undefined;
-    if (!original || original.amount >= 0 || row.amount <= 0) {
+    // A row the user marked as an own transfer (or whose purchase they did) is no longer a refund of it.
+    if (
+      !original ||
+      original.amount >= 0 ||
+      row.amount <= 0 ||
+      original.isInternalTransfer !== row.isInternalTransfer
+    ) {
       rows.push(row);
       return;
     }

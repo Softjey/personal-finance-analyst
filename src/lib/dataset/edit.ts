@@ -1,0 +1,312 @@
+/**
+ * Manual changes to one user's data. Inputs are already validated (see `schemas.ts`); every change
+ * returns a {@link Snapshot} of what it replaced, which the API turns into an undo token.
+ *
+ * Balances stay derived, so no change here has to recompute them. Refund links are kept as they are:
+ * the dashboard ignores a link whose purchase is missing, which also lets an undo restore it.
+ */
+import { format } from "date-fns";
+import { openUserDb, transaction, type Database } from "@/lib/db";
+import { categorize, matchRule, prepareRules } from "@/lib/categorize";
+import { round2 } from "@/lib/currencies";
+import { removeDemo } from "@/lib/demo/load";
+import type { TransactionCategory } from "@/types/bank";
+import { createAccount, deleteCategoryRule, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule } from "./store";
+import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
+import type { Row, Snapshot } from "./undo";
+
+/** Ceilings for what can be added by hand, far above real use; they only stop a script filling the disk. */
+export const LIMITS = { accounts: 100, transactions: 100_000, planned: 1000, rules: 500 };
+
+export type EditErrorCode = "not_found" | "demo_data" | "limit";
+
+export class EditError extends Error {
+  constructor(readonly code: EditErrorCode) {
+    super(code);
+  }
+}
+
+const count = (db: Database, table: "accounts" | "transactions" | "planned_transactions" | "category_rules"): number =>
+  Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
+
+const rowById = (db: Database, table: string, id: string): Row => {
+  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as Row | undefined;
+  if (!row) throw new EditError("not_found");
+  return { ...row };
+};
+
+/** The rows that exist, in the order asked for. Throws when none do. */
+const rowsByIds = (db: Database, ids: readonly string[]): Row[] => {
+  const statement = db.prepare("SELECT * FROM transactions WHERE id = ?");
+  const rows = [...new Set(ids)].flatMap((id) => {
+    const row = statement.get(id) as Row | undefined;
+    return row ? [{ ...row }] : [];
+  });
+  if (rows.length === 0) throw new EditError("not_found");
+  return rows;
+};
+
+const update = (db: Database, table: string, id: string, values: Row): void => {
+  const columns = Object.keys(values);
+  if (columns.length === 0) return;
+  db.prepare(`UPDATE ${table} SET ${columns.map((column) => `${column} = ?`).join(", ")} WHERE id = ?`).run(
+    ...columns.map((column) => values[column]),
+    id
+  );
+};
+
+/** The category and transfer flag the dashboard shows for a stored row: manual edit, rule, import. */
+export const effectiveState = (userId: string) => {
+  const rules = prepareRules(listCategoryRules(userId));
+  return (row: Row): { category: TransactionCategory; internal: boolean } => {
+    const override =
+      (row.manual_category as TransactionCategory | null) ??
+      matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
+    return {
+      category: override ?? (row.category as TransactionCategory),
+      internal: override ? override === "Internal Transfer" : row.is_internal === 1,
+    };
+  };
+};
+
+/**
+ * Real entries never go next to demo data: that would mix made-up money into the user's totals and
+ * lose the entry when the demo is removed. Refuses, or removes the demo first when asked to.
+ */
+export const requireNoDemo = (userId: string, clearDemo = false): void => {
+  if (!openUserDb(userId).prepare("SELECT 1 FROM accounts WHERE is_demo = 1").get()) return;
+  if (!clearDemo) throw new EditError("demo_data");
+  removeDemo(userId);
+};
+
+const nextSeq = (db: Database, accountId: string, date: string): number =>
+  Number(
+    (db.prepare("SELECT COALESCE(MAX(seq), -1) + 1 AS seq FROM transactions WHERE account_id = ? AND date = ?").get(
+      accountId,
+      date
+    ) as { seq: number }).seq
+  );
+
+/* ---------- Transactions ---------- */
+
+export const addTransaction = (userId: string, input: NewTransactionInput): string => {
+  requireNoDemo(userId, input.clearDemo);
+  const db = openUserDb(userId);
+  rowById(db, "accounts", input.accountId);
+  if (count(db, "transactions") >= LIMITS.transactions) throw new EditError("limit");
+  const [id] = insertTransactions(userId, [
+    {
+      accountId: input.accountId,
+      date: input.date,
+      seq: nextSeq(db, input.accountId, input.date),
+      description: input.description,
+      amount: input.amount,
+      category: input.category ?? categorize({ description: input.description, amount: input.amount }),
+      source: "manual",
+    },
+  ]);
+  // A category the person picked must win over their rules.
+  if (input.category) update(db, "transactions", id, { manual_category: input.category });
+  return id;
+};
+
+/** Marks or unmarks rows as money moved between own accounts. */
+export const setInternal = (userId: string, ids: readonly string[], internal: boolean): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowsByIds(db, ids);
+  const state = effectiveState(userId);
+  transaction(db, () => {
+    for (const row of before) {
+      const id = row.id as string;
+      if (internal) {
+        update(db, "transactions", id, { manual_category: "Internal Transfer" });
+        continue;
+      }
+      const guess = categorize({
+        description: row.description as string,
+        merchant: row.merchant as string,
+        amount: row.amount as number,
+      });
+      const next: Row = {
+        is_internal: 0,
+        category: row.category === "Internal Transfer" ? guess : row.category,
+        manual_category: row.manual_category === "Internal Transfer" ? null : row.manual_category,
+      };
+      // A rule may still call it a transfer; only a manual category outranks it.
+      if (state({ ...row, ...next }).internal) next.manual_category = next.category;
+      update(db, "transactions", id, next);
+    }
+  });
+  return { transactions: before };
+};
+
+/**
+ * Sets the category of rows. With `rememberMerchant` it also saves a rule per merchant, which covers
+ * past and future rows; the chosen rows then follow the rule instead of a manual edit.
+ */
+export const setCategory = (
+  userId: string,
+  ids: readonly string[],
+  category: TransactionCategory,
+  rememberMerchant = false
+): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowsByIds(db, ids);
+  if (!rememberMerchant) {
+    transaction(db, () => {
+      for (const row of before) update(db, "transactions", row.id as string, { manual_category: category });
+    });
+    return { transactions: before };
+  }
+  const saved = saveRules(userId, [...new Set(before.map((row) => row.merchant as string))], category);
+  transaction(db, () => {
+    for (const row of before) update(db, "transactions", row.id as string, { manual_category: null });
+  });
+  // An older rule that also matches must not win: rules are newest first, so the new one does.
+  return { transactions: before, ...saved };
+};
+
+/** Saves "text -> category" rules and reports what they replaced. */
+export const saveRules = (
+  userId: string,
+  patterns: readonly string[],
+  category: TransactionCategory
+): { rules: Row[]; createdRules: string[] } => {
+  const db = openUserDb(userId);
+  const byPattern = db.prepare("SELECT * FROM category_rules WHERE pattern = ?");
+  const trimmed = [...new Set(patterns.map((pattern) => pattern.trim()).filter(Boolean))];
+  const fresh = trimmed.filter((pattern) => !byPattern.get(pattern)).length;
+  if (count(db, "category_rules") + fresh > LIMITS.rules) throw new EditError("limit");
+  const rules: Row[] = [];
+  const createdRules: string[] = [];
+  for (const pattern of trimmed) {
+    const previous = byPattern.get(pattern) as Row | undefined;
+    if (previous) rules.push({ ...previous });
+    saveCategoryRule(userId, pattern, category);
+    createdRules.push((byPattern.get(pattern) as { id: string }).id);
+  }
+  return { rules, createdRules };
+};
+
+export const updateTransaction = (userId: string, id: string, patch: TransactionPatch): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "transactions", id);
+  if (patch.accountId) rowById(db, "accounts", patch.accountId);
+  const next: Row = {};
+  if (patch.accountId) next.account_id = patch.accountId;
+  if (patch.date && patch.date !== before.date) {
+    next.date = patch.date;
+    next.value_date = null;
+    next.seq = nextSeq(db, (patch.accountId ?? before.account_id) as string, patch.date);
+  }
+  if (patch.amount !== undefined) next.amount = round2(patch.amount);
+  if (next.amount !== undefined || next.date !== undefined || next.account_id !== undefined) next.balance_after = null;
+  if (patch.merchant) next.merchant = patch.merchant;
+  if (patch.description) next.description = patch.description;
+  if (patch.category) next.manual_category = patch.category;
+  update(db, "transactions", id, next);
+  if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
+  return { transactions: [before] };
+};
+
+export const deleteTransactions = (userId: string, ids: readonly string[]): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowsByIds(db, ids);
+  transaction(db, () => {
+    const statement = db.prepare("DELETE FROM transactions WHERE id = ?");
+    for (const row of before) statement.run(row.id);
+  });
+  return { transactions: before };
+};
+
+/* ---------- Accounts ---------- */
+
+export const addAccount = (userId: string, input: NewAccountInput): string => {
+  requireNoDemo(userId, input.clearDemo);
+  if (count(openUserDb(userId), "accounts") >= LIMITS.accounts) throw new EditError("limit");
+  // No date: the figure is the opening balance, so everything entered afterwards moves it.
+  return createAccount(userId, {
+    name: input.name,
+    currency: input.currency,
+    type: input.type,
+    kind: input.kind,
+    balance: input.balance,
+  });
+};
+
+export const updateAccount = (userId: string, id: string, patch: AccountPatch): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "accounts", id);
+  const next: Row = {};
+  if (patch.name) next.name = patch.name;
+  if (patch.type) next.type = patch.type;
+  if (patch.kind) next.kind = patch.kind;
+  if (patch.balance !== undefined) {
+    // "I have X on day D": store the opening balance that makes it so. Unlike a dated anchor, an
+    // entry added later for that same day then still moves the balance, as cash spending should.
+    const asOf = patch.balanceDate ?? format(new Date(), "yyyy-MM-dd");
+    const flow = db
+      .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ? AND date <= ?")
+      .get(id, asOf) as { total: number };
+    next.balance = round2(patch.balance - Number(flow.total));
+    next.balance_date = null;
+  }
+  update(db, "accounts", id, next);
+  return { accounts: [before] };
+};
+
+/** Removes the account with its transactions and planned payments. */
+export const deleteAccount = (userId: string, id: string): Snapshot => {
+  const db = openUserDb(userId);
+  const account = rowById(db, "accounts", id);
+  const owned = (table: string) =>
+    (db.prepare(`SELECT * FROM ${table} WHERE account_id = ? ORDER BY rowid`).all(id) as Row[]).map((row) => ({ ...row }));
+  const snapshot = { accounts: [account], transactions: owned("transactions"), planned: owned("planned_transactions") };
+  db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+  return snapshot;
+};
+
+/* ---------- Planned ---------- */
+
+/** Returns the new ids. */
+export const addPlanned = (userId: string, items: readonly PlannedInput[], clearDemo = false): string[] => {
+  requireNoDemo(userId, clearDemo);
+  const db = openUserDb(userId);
+  for (const item of items) rowById(db, "accounts", item.accountId);
+  if (count(db, "planned_transactions") + items.length > LIMITS.planned) throw new EditError("limit");
+  const rows = items.map((item) => ({ ...item, id: crypto.randomUUID() }));
+  insertPlanned(userId, rows);
+  return rows.map((row) => row.id);
+};
+
+export const updatePlanned = (userId: string, id: string, patch: Partial<PlannedInput>): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "planned_transactions", id);
+  if (patch.accountId) rowById(db, "accounts", patch.accountId);
+  const next: Row = {};
+  if (patch.accountId) next.account_id = patch.accountId;
+  if (patch.date) next.date = patch.date;
+  if (patch.amount !== undefined) next.amount = round2(patch.amount);
+  if (patch.description) {
+    next.description = patch.description;
+    next.counterparty = null;
+  }
+  if (patch.category) next.category = patch.category;
+  update(db, "planned_transactions", id, next);
+  return { planned: [before] };
+};
+
+export const deletePlanned = (userId: string, id: string): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "planned_transactions", id);
+  db.prepare("DELETE FROM planned_transactions WHERE id = ?").run(id);
+  return { planned: [before] };
+};
+
+/* ---------- Rules ---------- */
+
+export const deleteRule = (userId: string, id: string): Snapshot => {
+  const before = rowById(openUserDb(userId), "category_rules", id);
+  deleteCategoryRule(userId, id);
+  return { rules: [before] };
+};

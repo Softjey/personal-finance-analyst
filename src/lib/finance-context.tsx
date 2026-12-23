@@ -125,8 +125,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const kindOptions = useMemo(() => [...new Set(accounts.map((account) => account.kind))], [accounts]);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
-  const [selectedCurrency, setSelectedCurrency] = useState<string>("all");
-  const [selectedKind, setSelectedKind] = useState<"all" | AccountKind>("all");
+  const [pickedCurrency, setSelectedCurrency] = useState<string>("all");
+  const [pickedKind, setSelectedKind] = useState<"all" | AccountKind>("all");
+  // Editing or deleting accounts can remove the last one of a picked currency or type.
+  const selectedCurrency = currencyOptions.includes(pickedCurrency) ? pickedCurrency : "all";
+  const selectedKind = pickedKind !== "all" && kindOptions.includes(pickedKind) ? pickedKind : "all";
   const [excludeInternalTransfers, setExcludeInternalTransfers] = useState<boolean>(true);
   const [includePlanned, setIncludePlanned] = useState<boolean>(false);
   const [period, setPeriod] = useState<PeriodId>("all");
@@ -763,6 +766,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   return {
     isDemo,
+    /** Every stored and planned row, unfiltered and in its account currency: what editing works on. */
+    allTransactions: rawTransactions,
     categoryOptions, expenseTree,
     accountStats,
     categoryMovers,

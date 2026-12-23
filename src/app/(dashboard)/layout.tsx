@@ -11,8 +11,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <LanguageProvider>
-      {/* Remounts when demo or real data appears, so filters and currency start from that data. */}
-      <FinanceProvider key={`${dataset.accounts.length}-${dataset.displayCurrency}`} {...dataset}>
+      {/* Remounts when demo or real data appears, so filters and currency start from that data. Single edits keep them. */}
+      <FinanceProvider key={`${dataset.isDemo}-${dataset.accounts.length > 0}-${dataset.displayCurrency}`} {...dataset}>
         <AppShell>{children}</AppShell>
       </FinanceProvider>
     </LanguageProvider>
