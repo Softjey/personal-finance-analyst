@@ -14,6 +14,8 @@ export const METHODS: Record<string, Method> = {
 };
 const DEFAULT_METHOD = "average_last_6";
 const MIN_TRAINING = 3;
+/** Fewer past windows than this say too little about the error to offer a range. */
+const MIN_TESTS_FOR_RANGE = 3;
 
 /** For every past month with enough history before it: predict the next `horizon` months and compare. */
 export const backtest = (history: number[], method: Method, horizon: number) => {
@@ -33,22 +35,46 @@ export const backtest = (history: number[], method: Method, horizon: number) => 
   };
 };
 
-const forecastSeries = (history: number[], horizon: number) => {
+/** Methods tested on this history, best first. */
+const rankMethods = (history: number[], horizon: number) => {
   // The method with the smallest past error, on the asked horizon if the history allows it.
   const testable = backtest(history, METHODS[DEFAULT_METHOD], horizon) ? horizon : 1;
   const tested = Object.entries(METHODS)
     .map(([name, method]) => ({ name, result: backtest(history, method, testable) }))
     .filter((item) => item.result)
     .sort((a, b) => a.result!.averageError - b.result!.averageError);
+  return tested;
+};
+
+/** The last `horizon` months predicted only from what was known before them. */
+const lastWindow = (history: number[], horizon: number) => {
+  if (history.length < horizon + MIN_TRAINING) return null;
+  const earlier = history.slice(0, -horizon);
+  const method = rankMethods(earlier, horizon)[0]?.name ?? DEFAULT_METHOD;
+  const predicted = METHODS[method](earlier) * horizon;
+  const actual = sum(history.slice(-horizon));
+  return {
+    method,
+    predicted: round2(predicted),
+    actual: round2(actual),
+    ...(actual > 0 ? { error: round2((predicted - actual) / actual) } : {}),
+  };
+};
+
+const forecastSeries = (history: number[], horizon: number) => {
+  const tested = rankMethods(history, horizon);
   const name = tested[0]?.name ?? DEFAULT_METHOD;
   const perMonth = METHODS[name](history);
   const requested = backtest(history, METHODS[name], horizon);
-  const error = (requested ?? tested[0]?.result)?.averageError;
+  const error = requested && requested.tests >= MIN_TESTS_FOR_RANGE ? requested.averageError : undefined;
+  const last = lastWindow(history, horizon);
   return {
     method: name,
     perMonth: round2(perMonth),
     total: round2(perMonth * horizon),
     ...(error === undefined ? {} : { likelyRange: [round2(perMonth * horizon * Math.max(1 - error, 0)), round2(perMonth * horizon * (1 + error))] }),
+    ...(error === undefined ? { noRange: `Fewer than ${MIN_TESTS_FOR_RANGE} past ${horizon}-month windows to measure the error on.` } : {}),
+    ...(last ? { lastMonthsCheck: last } : {}),
     backtest: requested ?? {
       insufficient: `Testing a ${horizon}-month forecast needs at least ${horizon + MIN_TRAINING} complete months; there are ${history.length}.`,
       nextMonthOnly: tested[0]?.result ?? null,

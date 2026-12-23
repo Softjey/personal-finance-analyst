@@ -154,13 +154,16 @@ export const compare = (
   const current = direction === "expense" ? view.expense : view.income;
   const previous = direction === "expense" ? earlier.expense : earlier.income;
 
+  // A year earlier can be a day shorter or longer (29 February).
+  const expectedDays = daysBetween(shift.from, shift.to);
+
   return {
     current: { period: view.coverage, days, total: round2(current) },
     previous: { period: shift, daysWithData: coveredDays, total: round2(previous), rows: earlier.analyzed.length },
     change: round2(current - previous),
     changeShare: previous ? round2((current - previous) / previous) : null,
-    ...(coveredDays < days
-      ? { insufficient: `The earlier period has data for only ${coveredDays} of ${days} days; the change is not reliable.` }
+    ...(coveredDays < expectedDays
+      ? { insufficient: `The earlier period has data for only ${coveredDays} of ${expectedDays} days; the change is not reliable.` }
       : {}),
     byGroup: changes("group", 8),
     byMerchant: changes("merchant", 8),

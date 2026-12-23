@@ -27,34 +27,56 @@ export const findRecurring = (view: View) => {
   }
 
   const end = view.coverage?.to ?? "";
-  const found = [];
-  for (const [key, rows] of groups) {
-    const sorted = [...rows].sort((a, b) => a.bookingDateISO.localeCompare(b.bookingDateISO));
+  const describe = (key: string, rows: BankTransaction[]) => {
+    const sorted = [...rows].sort((x, y) => x.bookingDateISO.localeCompare(y.bookingDateISO));
     const gaps = sorted.slice(1).map((row, index) => daysBetween(sorted[index].bookingDateISO, row.bookingDateISO) - 1);
-    if (!gaps.length) continue;
+    if (!gaps.length) return null;
     const typicalGap = median(gaps);
     const cadence = CADENCES.find((item) => typicalGap >= item.min && typicalGap <= item.max);
-    if (!cadence || sorted.length < cadence.occurrences) continue;
+    if (!cadence || sorted.length < cadence.occurrences) return null;
     const regular = gaps.filter((gap) => gap >= cadence.min && gap <= cadence.max).length / gaps.length;
     const amounts = sorted.map((row) => Math.abs(row.amount));
     const typical = median(amounts);
     const steady = amounts.filter((amount) => Math.abs(amount - typical) <= typical * 0.35).length / amounts.length;
-    if (regular < 0.7 || steady < 0.7) continue;
+    if (regular < 0.7 || steady < 0.7) return null;
     const last = sorted.at(-1)!;
-    found.push({
+    // The latest payments, so a changed price or rent shows as it is now.
+    const current = median(amounts.slice(-3));
+    return {
       key,
       merchant: clip(merchantOf(last)),
       category: last.category,
       cadence: cadence.id,
-      amount: round2(typical),
-      perMonth: round2(typical * cadence.perMonth),
+      amount: round2(current),
+      perMonth: round2(current * cadence.perMonth),
       count: sorted.length,
       first: sorted[0].bookingDateISO,
       last: last.bookingDateISO,
       next: isoDay(addDays(parseISO(last.bookingDateISO), cadence.days)),
       // Stopped when the next one was due well before the data ends.
       active: !end || daysBetween(last.bookingDateISO, end) - 1 <= cadence.days * 1.5,
-    });
+    };
+  };
+
+  const found = [];
+  for (const [key, rows] of groups) {
+    const whole = describe(key, rows);
+    if (whole) {
+      found.push(whole);
+      continue;
+    }
+    // One merchant may bill several subscriptions (app stores): look at each amount on its own.
+    const byAmount = new Map<string, BankTransaction[]>();
+    for (const row of rows) {
+      const amount = row.amount.toFixed(2);
+      const list = byAmount.get(amount);
+      if (list) list.push(row);
+      else byAmount.set(amount, [row]);
+    }
+    for (const same of byAmount.values()) {
+      const item = describe(key, same);
+      if (item) found.push(item);
+    }
   }
   return found.sort((a, b) => b.perMonth - a.perMonth);
 };

@@ -49,16 +49,11 @@ const monthsOf = (balance: number, burn: number): number | null => (burn > 0 ? r
 
 export const runwayReport = (view: View, scenario: Scenario = {}) => {
   const expenses = ofDirection(view.analyzed, "expense");
-  const perMonth = (target: string): number => {
+  const matching = (target: string) => {
     const wanted = target.toLowerCase();
-    return (
-      sum(
-        expenses
-          .filter((row) => [row.category, groupOf(row.category), merchantOf(row)].some((name) => name.toLowerCase() === wanted))
-          .map((row) => Math.abs(row.amount))
-      ) / view.averageMonths
-    );
+    return expenses.filter((row) => [row.category, groupOf(row.category), merchantOf(row)].some((name) => name.toLowerCase() === wanted));
   };
+  const perMonth = (target: string): number => sum(matching(target).map((row) => Math.abs(row.amount))) / view.averageMonths;
   // Like the dashboard: the balance divided by average monthly spending, income not counted.
   const burn = view.avgMonthlyExpense;
   const base = {
@@ -70,14 +65,21 @@ export const runwayReport = (view: View, scenario: Scenario = {}) => {
       burn > view.avgMonthlyIncome ? monthsOf(view.balance, burn - view.avgMonthlyIncome) : "income covers spending",
   };
 
+  // What earlier cuts left of each payment, so overlapping targets never save the same money twice.
+  const left = new Map(expenses.map((row) => [row, Math.abs(row.amount)]));
   const cuts = (scenario.cuts ?? []).map((cut) => {
+    const rows = matching(cut.target);
     const current = perMonth(cut.target);
-    const saved = Math.min(cut.amount ?? (current * (cut.percent ?? 100)) / 100, current);
+    const available = sum(rows.map((row) => left.get(row)!)) / view.averageMonths;
+    const saved = Math.min(cut.amount ?? (available * (cut.percent ?? 100)) / 100, available);
+    const keep = available ? 1 - saved / available : 1;
+    for (const row of rows) left.set(row, left.get(row)! * keep);
     return {
       target: clip(cut.target),
       currentPerMonth: round2(current),
       savedPerMonth: round2(saved),
       ...(current === 0 ? { note: "No spending under this name in the period." } : {}),
+      ...(current - available >= 0.01 ? { note: "Overlaps an earlier cut; only what was left is counted." } : {}),
     };
   });
   const changed = Boolean(cuts.length || scenario.extraMonthlyExpense || scenario.extraMonthlyIncome);
