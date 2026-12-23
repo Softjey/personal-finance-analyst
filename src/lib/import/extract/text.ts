@@ -3,16 +3,36 @@ import { htmlRows } from "./html.ts";
 import { readWorkbook } from "./spreadsheet.ts";
 import { ExtractError, LIMITS, type ExtractedFile } from "./types.ts";
 
-/** Legacy code pages: Cyrillic words are runs of high bytes, Polish diacritics sit between ASCII letters. */
+/** Bytes that are letters in the Windows code pages besides the 0xC0-0xFF range. */
+const LOW_LETTERS = new Set([
+  0x8a, 0x8c, 0x8d, 0x8e, 0x8f, 0x9a, 0x9c, 0x9d, 0x9e, 0x9f,
+  0xa3, 0xa5, 0xa8, 0xaa, 0xaf, 0xb2, 0xb3, 0xb4, 0xb8, 0xb9, 0xba, 0xbc, 0xbe, 0xbf,
+]);
+
+/** Cyrillic words are made of high bytes only; Polish and Western words mix them with ASCII letters. */
 function legacyEncoding(bytes: Uint8Array): "windows-1250" | "windows-1251" {
-  let high = 0;
-  let adjacent = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    if (bytes[i] < 0xc0) continue;
-    high++;
-    if (bytes[i - 1] >= 0xc0 || bytes[i + 1] >= 0xc0) adjacent++;
+  let cyrillic = 0;
+  let latin = 0;
+  let high = false;
+  let ascii = false;
+  for (let i = 0; i <= bytes.length; i++) {
+    const byte = bytes[i] ?? 0;
+    if (byte >= 0xc0 || LOW_LETTERS.has(byte)) high = true;
+    else if ((byte | 0x20) >= 0x61 && (byte | 0x20) <= 0x7a) ascii = true;
+    else {
+      if (high && ascii) latin++;
+      else if (high) cyrillic++;
+      high = ascii = false;
+    }
   }
-  return adjacent > high / 2 ? "windows-1251" : "windows-1250";
+  return cyrillic > latin ? "windows-1251" : "windows-1250";
+}
+
+/** UTF-8 with the odd broken character, e.g. a description cut at a byte limit. */
+function mostlyUtf8(text: string): boolean {
+  const broken = text.match(/\uFFFD/g)?.length ?? 0;
+  const intact = text.match(/[^\x00-\x7f\uFFFD]/g)?.length ?? 0;
+  return intact > broken * 10;
 }
 
 function isLatin2(bytes: Uint8Array): boolean {
@@ -38,6 +58,8 @@ export function decodeText(bytes: Uint8Array): string {
   try {
     return decode("utf-8", true);
   } catch {
+    const lenient = decode("utf-8");
+    if (mostlyUtf8(lenient)) return lenient;
     // ISO-8859-2 puts ą and ś where the Windows code page has ± and ¶.
     if (isLatin2(bytes)) return decode("iso-8859-2");
     return decode(legacyEncoding(bytes));

@@ -199,7 +199,9 @@ export function sampleForAi(file: ExtractedFile): AiSample {
       return masker.mask(cell, dated || mode !== "body" ? mode : "strict");
     });
   });
-  const header = titles.map((cell) => masker.mask(cell, "body"));
+  // Two cells may be a "Client; Surname" line taken for the header, so only known words stay.
+  const headerMode = filled(titles).length < 3 ? "strict" : "body";
+  const header = titles.map((cell) => masker.mask(cell, headerMode));
   const columns = picked.reduce((max, row) => Math.max(max, filled(row).length, row.length), titles.length);
 
   return {

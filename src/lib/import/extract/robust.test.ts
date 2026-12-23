@@ -133,3 +133,27 @@ describe("worker limits", () => {
     expect(data.length).toBe(7);
   });
 });
+
+describe("encoding guess", () => {
+  const encode = (text: string, encoding: string) => {
+    const table = new Map(
+      Array.from({ length: 256 }, (_, byte) => [new TextDecoder(encoding).decode(new Uint8Array([byte])), byte]),
+    );
+    return new Uint8Array([...text].map((char) => table.get(char)!));
+  };
+  const cell = async (data: Uint8Array) => (await extractFile("a.csv", data)).rows[1][1];
+
+  it.each([
+    ["windows-1251", "Кіно і я"],
+    ["windows-1251", "Їжа"],
+    ["windows-1250", "Opłata za żółć"],
+    ["windows-1250", "ZWRÓĆ ŁÓŻKO"],
+  ])("reads %s: %s", async (encoding, text) => {
+    expect(await cell(encode(`Date;Desc\n2026-01-01;${text}`, encoding))).toBe(text);
+  });
+
+  it("stays UTF-8 when a bank cuts one character in half", async () => {
+    const cut = [...bytes("Дата;Опис\n2026-01-01;Переказ коштів на картку і")].slice(0, -1);
+    expect(await cell(new Uint8Array(cut))).toContain("Переказ коштів на картку");
+  });
+});

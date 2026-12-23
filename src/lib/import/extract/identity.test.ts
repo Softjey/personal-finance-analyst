@@ -28,6 +28,11 @@ describe("masking", () => {
     expect(JSON.stringify(sample)).not.toContain("zielinska");
   });
 
+  it("hides a surname in a two-cell line mistaken for the column header", () => {
+    const rows = [["Клієнт", "Мельник"], ["01.02.2026", "АТБ", "-1,00"]];
+    expect(JSON.stringify(sampleForAi({ name: "a", format: "csv", text: "", rows }))).not.toContain("Мельник");
+  });
+
   it("keeps the yyyymmdd date format visible", () => {
     const file: ExtractedFile = { name: "a", format: "csv", text: "", rows: [["20260102", "Sklep", "-1,00"]] };
     expect(sampleForAi(file).sampleRows[0][0]).toBe("20260102");
