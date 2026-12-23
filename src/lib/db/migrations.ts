@@ -48,7 +48,9 @@ export const APP_MIGRATIONS: readonly string[] = [
     client_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     redirect_uris TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    -- Set on the first token exchange; registrations that never got there are removed.
+    connected_at INTEGER
   );
   -- grant_id ties a code to the tokens issued from it, so that a replay can revoke them all.
   CREATE TABLE oauth_codes (
@@ -84,6 +86,9 @@ export const APP_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX oauth_tokens_user ON oauth_tokens(user_id);
   CREATE INDEX oauth_tokens_grant ON oauth_tokens(grant_id);
+  CREATE INDEX oauth_tokens_client ON oauth_tokens(client_id);
+  CREATE INDEX oauth_codes_client ON oauth_codes(client_id);
+  CREATE INDEX oauth_codes_user ON oauth_codes(user_id);
   CREATE TABLE rates_cache (
     day TEXT PRIMARY KEY,
     rates TEXT NOT NULL,

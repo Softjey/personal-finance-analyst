@@ -9,7 +9,8 @@ import { createMcpServer } from "./server";
 /** Room for statement text passed to an import tool. */
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const PER_IP_PER_MINUTE = 3000;
-const PER_TOKEN_PER_MINUTE = 120;
+/** Counted per account: a refresh gives a new token, and a user can hold several. */
+const PER_USER_PER_MINUTE = 120;
 
 const unauthorized = (base: string, hadToken: boolean): Response =>
   json({ error: hadToken ? "invalid_token" : "unauthorized" }, 401, {
@@ -28,9 +29,9 @@ export const handleMcp = async (request: Request): Promise<Response> => {
     const grant = token ? verifyBearer(token, resourceUrl(base)) : null;
     if (!grant) return unauthorized(base, Boolean(token));
 
-    const perToken = rateLimit(`mcp-token:${grant.tokenKey}`, PER_TOKEN_PER_MINUTE, 60 * 1000, { userId: grant.userId });
-    if (!perToken.ok) {
-      return json({ error: "rate_limited" }, 429, { "Retry-After": String(Math.ceil(perToken.retryAfterMs / 1000)) });
+    const perUser = rateLimit(`mcp-user:${grant.userId}`, PER_USER_PER_MINUTE, 60 * 1000, { userId: grant.userId });
+    if (!perUser.ok) {
+      return json({ error: "rate_limited" }, 429, { "Retry-After": String(Math.ceil(perUser.retryAfterMs / 1000)) });
     }
     // Stateless: no server-to-client stream to open and no session to end.
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });

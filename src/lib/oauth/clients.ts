@@ -6,6 +6,8 @@ import { OAuthError } from "./types";
 
 /** A registered client that nobody connected is removed after this long. */
 export const UNUSED_CLIENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Anyone can register, so the oldest unconnected ones also go past this number (about 30 MB). */
+export const MAX_UNUSED_CLIENTS = 10_000;
 
 export interface OAuthClient {
   clientId: string;
@@ -17,6 +19,11 @@ export interface OAuthClient {
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export const isLoopback = (uri: URL): boolean => uri.protocol === "http:" && LOOPBACK_HOSTS.has(uri.hostname);
+
+/** Where the hosted assistants receive their codes. Anyone else's site gets a warning on consent. */
+const ASSISTANT_HOSTS = new Set(["claude.ai", "claude.com", "chatgpt.com", "chat.openai.com"]);
+
+export const isKnownAssistant = (uri: URL): boolean => uri.protocol === "https:" && ASSISTANT_HOSTS.has(uri.host);
 
 const parseRedirect = (value: string): URL | null => {
   // Printable ASCII only: the value goes into a Location header exactly as registered.
@@ -49,24 +56,29 @@ export const matchesRedirect = (registered: readonly string[], requested: string
 
 /** Control, formatting and direction-override characters could disguise the name on screen. */
 export const cleanName = (value: string): string =>
-  value.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  value.replace(/[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 
 const Registration = z.object({
   client_name: z.string().max(1000).optional(),
   redirect_uris: z.array(z.string()).min(1).max(10),
 });
 
-/** Removes expired codes and tokens, and clients that hold no connection. */
+/**
+ * Removes expired codes and tokens, and clients nobody ever connected. A client that was connected
+ * stays: apps keep their id and could not come back after a revocation without it.
+ */
 export const cleanupOAuth = (now = Date.now()): void => {
   const db = openAppDb();
   // Used codes are kept for a day, so that a late replay still revokes what they issued.
   db.prepare("DELETE FROM oauth_codes WHERE expires_at <= ?").run(now - 24 * 60 * 60 * 1000);
   db.prepare("DELETE FROM oauth_tokens WHERE expires_at IS NOT NULL AND expires_at <= ?").run(now);
+  const unused =
+    "connected_at IS NULL AND NOT EXISTS (SELECT 1 FROM oauth_codes c WHERE c.client_id = oauth_clients.client_id)";
+  db.prepare(`DELETE FROM oauth_clients WHERE created_at <= ? AND ${unused}`).run(now - UNUSED_CLIENT_TTL_MS);
   db.prepare(
-    "DELETE FROM oauth_clients WHERE created_at <= ? " +
-      "AND NOT EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.client_id = oauth_clients.client_id) " +
-      "AND NOT EXISTS (SELECT 1 FROM oauth_codes c WHERE c.client_id = oauth_clients.client_id)"
-  ).run(now - UNUSED_CLIENT_TTL_MS);
+    `DELETE FROM oauth_clients WHERE client_id IN ` +
+      `(SELECT client_id FROM oauth_clients WHERE ${unused} ORDER BY created_at DESC LIMIT -1 OFFSET ?)`
+  ).run(MAX_UNUSED_CLIENTS);
 };
 
 export const registerClient = (body: unknown, now = Date.now()) => {

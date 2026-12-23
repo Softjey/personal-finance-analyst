@@ -1,3 +1,4 @@
+import { getClient } from "@/lib/oauth/clients";
 import { json, limited, oauthErrorResponse, preflight, readForm } from "@/lib/oauth/http";
 import { exchangeCode, refreshTokens } from "@/lib/oauth/tokens";
 import { OAuthError } from "@/lib/oauth/types";
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
       throw new OAuthError("invalid_target", "Unknown resource.");
     }
     const grantType = required("grant_type");
+    // `invalid_client` tells the app to register again instead of retrying with a forgotten id.
+    const clientId = form.get("client_id");
+    if (clientId && !getClient(clientId)) throw new OAuthError("invalid_client", "Unknown client. Register again.");
     if (grantType === "authorization_code") {
       return json(
         exchangeCode({

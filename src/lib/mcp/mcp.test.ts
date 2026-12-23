@@ -17,6 +17,7 @@ import { openAppDb } from "@/lib/db";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { cleanName, cleanupOAuth, matchesRedirect, UNUSED_CLIENT_TTL_MS } from "@/lib/oauth/clients";
 import { ACCESS_TTL_MS, CODE_TTL_MS, listConnections, REFRESH_TTL_MS, verifyBearer } from "@/lib/oauth/tokens";
+import { preflight } from "@/lib/oauth/http";
 import { useTempDataDir } from "@/test-utils";
 import { handleMcp } from "./handler";
 
@@ -308,6 +309,11 @@ describe("MCP over OAuth", () => {
     expect((await rpc(provider.saved!.access_token)).status).toBe(401);
   });
 
+  it("tells an app with a forgotten client id to register again", async () => {
+    const refused = await exchange({ grant_type: "refresh_token", client_id: "gone", refresh_token: "aba_rt_x" });
+    expect(refused.body.error).toBe("invalid_client");
+  });
+
   it("does not accept a token meant for another address", async () => {
     signedIn();
     const { provider } = await connect();
@@ -380,6 +386,29 @@ describe("consent", () => {
     expect(cookieJar.size).toBe(1);
     for (let attempt = 0; attempt < 120; attempt += 1) await submit("nope", "/connect");
     expect((await submit(key, "/connect")).headers.get("location")).toBe("/connect?error=limit");
+  });
+});
+
+describe("browser clients", () => {
+  it("may send the headers of newer protocol versions, and are refused those versions in a way they fall back from", async () => {
+    const allowed = preflight().headers.get("access-control-allow-headers")!.toLowerCase();
+    for (const name of ["authorization", "content-type", "mcp-protocol-version", "mcp-method", "mcp-name"]) {
+      expect(allowed).toContain(name);
+    }
+    signedIn();
+    const { client, provider } = await connect();
+    await client.close();
+    const modern = await serve(MCP, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${provider.saved!.access_token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2026-07-28",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover", params: {} }),
+    });
+    expect(modern.status).toBe(400);
   });
 });
 
@@ -487,13 +516,23 @@ describe("personal tokens", () => {
     }
   });
 
-  it("are limited per token", async () => {
+  it("are limited per account, however many tokens it holds", async () => {
     signedIn();
     const { token } = await (await createToken(request("POST", { label: "a", write: true, lang: "uk" }))).json();
     let response = new Response();
     for (let attempt = 0; attempt < 121; attempt += 1) response = await rpc(token);
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBeTruthy();
+    const second = await (await createToken(request("POST", { label: "b", write: true, lang: "uk" }))).json();
+    expect((await rpc(second.token)).status).toBe(429);
+  });
+
+  it("does not read a huge body into memory", async () => {
+    signedIn();
+    const huge = request("POST", { label: "x".repeat(100_000), write: false, lang: "en" });
+    expect((await createToken(huge)).status).toBe(400);
+    expect(huge.bodyUsed).toBe(true);
+    expect((await deleteConnection(request("DELETE", { id: "x".repeat(100_000) }))).status).toBe(400);
   });
 
   it("answers GET with 405 and refuses oversized or broken bodies", async () => {

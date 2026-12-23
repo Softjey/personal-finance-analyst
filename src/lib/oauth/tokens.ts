@@ -8,6 +8,11 @@ export const CODE_TTL_MS = 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
 export const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 export const MAX_PERSONAL_TOKENS = 20;
+/** Per user; past these the oldest go, so that no one visitor can fill the disk. */
+export const MAX_CONNECTIONS = 20;
+export const MAX_CODES_PER_USER = 20;
+/** Rotated refresh tokens kept per connection, to notice one being replayed. */
+export const MAX_USED_REFRESH_TOKENS = 50;
 
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 export const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
@@ -42,6 +47,12 @@ export const createCode = (
       grant.resource,
       now + CODE_TTL_MS
     );
+  openAppDb()
+    .prepare(
+      "DELETE FROM oauth_codes WHERE code_hash IN " +
+        "(SELECT code_hash FROM oauth_codes WHERE user_id = ? ORDER BY expires_at DESC, rowid DESC LIMIT -1 OFFSET ?)"
+    )
+    .run(grant.userId, MAX_CODES_PER_USER);
   return code;
 };
 
@@ -96,11 +107,13 @@ const issue = (
   db: Database,
   grant: { grant_id: string; client_id: string; user_id: string; lang: string; resource: string },
   scopes: { access: string; refresh: string },
-  now: number
+  now: number,
+  /** When the user approved the connection; rotation keeps it. */
+  createdAt = now
 ): TokenResponse => {
   const access = `aba_at_${createSecret()}`;
   const refresh = `aba_rt_${createSecret()}`;
-  const common = { ...grant, label: null, created_at: now };
+  const common = { ...grant, label: null, created_at: createdAt };
   insertToken(db, { ...common, token_hash: hashSecret(access), kind: "access", scopes: scopes.access, expires_at: now + ACCESS_TTL_MS });
   insertToken(db, { ...common, token_hash: hashSecret(refresh), kind: "refresh", scopes: scopes.refresh, expires_at: now + REFRESH_TTL_MS });
   return {
@@ -154,7 +167,14 @@ export const exchangeCode = (
       return null;
     }
     const { grant_id, client_id, user_id, lang, resource, scopes } = row;
-    return issue(db, { grant_id, client_id, user_id, lang, resource }, { access: scopes, refresh: scopes }, now);
+    const tokens = issue(db, { grant_id, client_id, user_id, lang, resource }, { access: scopes, refresh: scopes }, now);
+    db.prepare("UPDATE oauth_clients SET connected_at = COALESCE(connected_at, ?) WHERE client_id = ?").run(now, client_id);
+    // The connections refreshed longest ago make room.
+    db.prepare(
+      "DELETE FROM oauth_tokens WHERE grant_id IN (SELECT grant_id FROM oauth_tokens " +
+        "WHERE user_id = ? AND kind = 'refresh' GROUP BY grant_id ORDER BY MAX(expires_at) DESC LIMIT -1 OFFSET ?)"
+    ).run(user_id, MAX_CONNECTIONS);
+    return tokens;
   });
   if (!result) throw invalidGrant();
   return result;
@@ -181,6 +201,9 @@ export const refreshTokens = (
     if (!asked.length || asked.some((scope) => !granted.includes(scope))) {
       return new OAuthError("invalid_scope", "More access than the user approved.");
     }
+    const { used } = db.prepare("SELECT MAX(last_used_at) AS used FROM oauth_tokens WHERE grant_id = ?").get(row.grant_id) as {
+      used: number | null;
+    };
     db.prepare("UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ?").run(now, row.token_hash);
     db.prepare("DELETE FROM oauth_tokens WHERE grant_id = ? AND kind = 'access'").run(row.grant_id);
     const grant = {
@@ -190,7 +213,14 @@ export const refreshTokens = (
       lang: row.lang,
       resource: row.resource ?? "",
     };
-    return issue(db, grant, { access: asked.join(" "), refresh: row.scopes }, now);
+    const tokens = issue(db, grant, { access: asked.join(" "), refresh: row.scopes }, now, row.created_at);
+    // The access token that was used is gone, so its date moves to the new refresh token.
+    db.prepare("UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?").run(used, hashSecret(tokens.refresh_token));
+    db.prepare(
+      "DELETE FROM oauth_tokens WHERE token_hash IN (SELECT token_hash FROM oauth_tokens " +
+        "WHERE grant_id = ? AND used_at IS NOT NULL ORDER BY used_at DESC, rowid DESC LIMIT -1 OFFSET ?)"
+    ).run(row.grant_id, MAX_USED_REFRESH_TOKENS);
+    return tokens;
   });
   if (result instanceof OAuthError) throw result;
   return result;
@@ -210,7 +240,7 @@ export const verifyBearer = (
   token: string,
   resource: string,
   now = Date.now()
-): (Grant & { tokenKey: string }) | null => {
+): Grant | null => {
   const db = openAppDb();
   const row = db.prepare("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind IN ('access', 'personal')").get(
     hashSecret(token)
@@ -221,7 +251,7 @@ export const verifyBearer = (
   if ((row.last_used_at ?? 0) < now - 60_000) {
     db.prepare("UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?").run(now, row.token_hash);
   }
-  return { userId: row.user_id, scopes: parseScopes(row.scopes), lang: toLang(row.lang), tokenKey: row.token_hash };
+  return { userId: row.user_id, scopes: parseScopes(row.scopes), lang: toLang(row.lang) };
 };
 
 /** A token for tools without OAuth sign-in. Returned once. */
