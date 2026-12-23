@@ -24,7 +24,7 @@ type ShareBase = "expense" | "income";
 const signed = (value: number, currency: string) => `${value >= 0 ? "+" : "−"}${formatMoney(Math.abs(value), currency)}`;
 
 export function Overview() {
-  const { t } = useI18n();
+  const { t, categoryName } = useI18n();
   const f = useFinance();
   const currency = f.effectiveCurrency;
   const [base, setBase] = useState<ShareBase>("expense");
@@ -196,7 +196,7 @@ export function Overview() {
           <div className="eyebrow">{t("stat.topCategory")}</div>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
             <div className="kpi-value">{f.topCategory ? monthly(f.topCategory.value) : "—"}</div>
-            <span className="sub">{f.topCategory ? `${f.topCategory.category} · ${formatPercent(f.topCategory.share)}` : ""}</span>
+            <span className="sub">{f.topCategory ? `${categoryName(f.topCategory.category)} · ${formatPercent(f.topCategory.share)}` : ""}</span>
           </div>
           <div className="bar">
             <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: getCategoryColor(f.topCategory?.category ?? "") }} />
@@ -237,7 +237,7 @@ export function Overview() {
                 <div key={item.category} className="mover-row">
                   <span className="mover-name">
                     <Dot color={color} />
-                    {item.category}
+                    {categoryName(item.category)}
                   </span>
                   <Sparkline values={item.spark} color={color} />
                   <span className="num" style={{ fontSize: 14, fontWeight: 600, textAlign: "right" }}>
@@ -268,14 +268,14 @@ export function Overview() {
                       className={f.activeCategory && f.activeCategory !== activeGroup ? "crumb link" : "crumb"}
                       onClick={() => f.setActiveCategory(activeGroup)}
                     >
-                      {activeGroup}
+                      {categoryName(activeGroup)}
                     </button>
                   </>
                 )}
                 {f.activeCategory && f.activeCategory !== activeGroup && (
                   <>
                     <span className="sub">›</span>
-                    <span className="crumb">{f.activeCategory}</span>
+                    <span className="crumb">{categoryName(f.activeCategory)}</span>
                   </>
                 )}
               </div>
@@ -298,7 +298,7 @@ export function Overview() {
               {hoveredSlice ? (
                 <>
                   <div className="eyebrow" style={{ fontSize: 10, maxWidth: 130 }}>
-                    {hoveredSlice.name}
+                    {categoryName(hoveredSlice.name)}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
                     {monthly(hoveredSlice.value)}
@@ -311,7 +311,7 @@ export function Overview() {
               ) : drilled && drillNode ? (
                 <>
                   <div className="eyebrow" style={{ fontSize: 10, maxWidth: 130 }}>
-                    {drillNode.group}
+                    {categoryName(drillNode.group)}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
                     {monthly(drillNode.total)}
@@ -359,7 +359,7 @@ export function Overview() {
                     <button
                       type="button"
                       className={`chev ${hasKids ? "" : "none"}`}
-                      aria-label={node.group}
+                      aria-label={categoryName(node.group)}
                       aria-expanded={isOpen}
                       onClick={() => toggleExpanded(node.group)}
                     >
@@ -374,7 +374,7 @@ export function Overview() {
                       <div className="row-top">
                         <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                           <Dot color={color} />
-                          {node.group}
+                          {categoryName(node.group)}
                         </span>
                         <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                           {monthly(node.total)}{" "}
@@ -401,7 +401,7 @@ export function Overview() {
                             <div className="row-top" style={{ fontSize: 12.5 }}>
                               <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                                 <Dot color={kidColor} />
-                                {kid.category}
+                                {categoryName(kid.category)}
                               </span>
                               <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                                 {monthly(kid.value)}{" "}
