@@ -1,10 +1,18 @@
-import { getUserId, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
+import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { loadDemo, removeDemo } from "@/lib/demo/load";
 
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
-  loadDemo(await requireUserId());
+  const limited = limitByIp(request, "demo", 30, 10 * 60 * 1000);
+  if (limited) return limited;
+  try {
+    loadDemo(await requireUserId());
+  } catch (error) {
+    if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
+    throw error;
+  }
   return Response.json({ ok: true });
 }
 

@@ -13,4 +13,4 @@ export { clientIp, hashIp } from "./ip";
 export { DEFAULT_MAX_OUTPUT_TOKENS, estimateTokens } from "./metering";
 export { getMeteredModel, getModel, meterModel, sharedProviderOptions } from "./model";
 export type { TokenUsage } from "./pricing";
-export { rateLimit, type RateLimitResult } from "./rate-limit";
+export { limitByIp, rateLimit, tooManyRequests, type RateLimitResult } from "./rate-limit";
