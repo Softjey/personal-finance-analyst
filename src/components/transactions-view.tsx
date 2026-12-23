@@ -1,17 +1,38 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { Notices, send, useChange } from "@/components/manual/client";
+import { CategoryOptions, DemoNotice } from "@/components/manual/fields";
+import { PlannedSection } from "@/components/manual/planned";
+import { RulesSection } from "@/components/manual/rules";
+import { TransactionForm } from "@/components/manual/transaction-form";
+import { getCategoryColor } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { translations } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { CategoryChip } from "@/components/ui";
+import { withAlpha } from "@/components/ui";
 
 type TypeFilter = "all" | "expense" | "income" | "internal";
 
 const PAGE = 100;
 
+// What an entry typed without a name is called; "always" for it would catch every such entry.
+const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [strings["edit.expense"], strings["edit.income"]]));
+
+// The dashboard remounts when the first account appears; the add form must stay open through that.
+let addOpen = false;
+
 export function TransactionsView() {
-  const { t } = useI18n();
+  const { t, categoryName } = useI18n();
+  const { change, busy } = useChange();
+  const [adding, setOpen] = useState(addOpen);
+  const setAdding = (next: boolean) => {
+    addOpen = next;
+    setOpen(next);
+  };
+  const [editing, setEditing] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
   const currency = f.effectiveCurrency;
   const [type, setType] = useState<TypeFilter>("all");
@@ -52,8 +73,74 @@ export function TransactionsView() {
 
   const shown = rows.slice(0, limit);
 
+  // Editing works on the stored row: the list may show it converted to another currency.
+  const stored = useMemo(() => new Map(f.allTransactions.map((row) => [row.id, row])), [f.allTransactions]);
+  const selectable = shown.filter((row) => !row.isPlanned).map((row) => row.id);
+  // Rows filtered away or deleted drop out of the selection.
+  const selected = selectable.filter((id) => picked.has(id));
+  const toggle = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const changeCategory = (row: { id: string; merchant: string; category: string }, category: string) =>
+    change(
+      () => send("PATCH", "/api/transactions", { ids: [row.id], category }),
+      () => t("edit.category", { category: categoryName(category) }),
+      // Nor for one named after its old category.
+      UNNAMED.has(row.merchant) || row.merchant === categoryName(row.category) ? [] : [
+        {
+          label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
+          run: () =>
+            void change(
+              () => send("PATCH", "/api/transactions", { ids: [row.id], category, rememberMerchant: true }),
+              () => t("edit.ruleSaved", { merchant: row.merchant, category: categoryName(category) })
+            ),
+        },
+      ]
+    );
+
+  const bulk = (body: { category: string } | { internal: boolean }) =>
+    change(
+      () => send("PATCH", "/api/transactions", { ids: selected, ...body }),
+      (result) => t("edit.changed", { count: result.count ?? 0 })
+    );
+
+  const remove = (ids: string[]) =>
+    change(
+      () => send("DELETE", "/api/transactions", { ids }),
+      (result) => t("edit.deleted", { count: result.count ?? 0 })
+    );
+
+  const addSection = !adding ? (
+    <div>
+      <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+        + {t("edit.addTransaction")}
+      </button>
+    </div>
+  ) : f.isDemo ? (
+    <DemoNotice onClose={() => setAdding(false)} />
+  ) : (
+    <section className="card">
+      <TransactionForm onClose={() => setAdding(false)} />
+    </section>
+  );
+
+  // Without any account there is nothing to list yet, only a way to start by hand.
+  if (f.allAccounts.length === 0) {
+    return (
+      <>
+        {addSection}
+        <Notices />
+      </>
+    );
+  }
+
   return (
     <>
+      {addSection}
       <section style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         <label className="search">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#667085" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -116,47 +203,133 @@ export function TransactionsView() {
       </section>
 
       <section className="card" style={{ padding: "12px 16px 16px" }}>
+        {selected.length > 0 && (
+          <div className="bulk-bar">
+            <strong>{t("edit.selected", { count: selected.length })}</strong>
+            <select className="plain-select" value="" disabled={busy} aria-label={t("edit.bulkCategory")} onChange={(event) => void bulk({ category: event.target.value })}>
+              <option value="" disabled>
+                {t("edit.bulkCategory")}
+              </option>
+              <CategoryOptions />
+            </select>
+            <button type="button" className="btn" disabled={busy} onClick={() => void bulk({ internal: true })}>
+              {t("edit.markInternal")}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void bulk({ internal: false })}>
+              {t("edit.unmarkInternal")}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void remove(selected)}>
+              {t("edit.delete")}
+            </button>
+            <button type="button" className="btn" onClick={() => setPicked(new Set())}>
+              {t("edit.clear")}
+            </button>
+          </div>
+        )}
         <div className="table-wrap">
-          <table>
+          <table className="tx-table">
             <thead>
               <tr>
+                <th className="pick-col">
+                  <input
+                    type="checkbox"
+                    aria-label={t("edit.selectAll")}
+                    checked={selectable.length > 0 && selected.length === selectable.length}
+                    onChange={(event) => setPicked(new Set(event.target.checked ? selectable : []))}
+                  />
+                </th>
                 <th>{t("th.date")}</th>
                 <th>{t("th.merchant")}</th>
                 <th>{t("th.category")}</th>
                 <th>{t("th.account")}</th>
                 <th className="num-col">{t("th.amount")}</th>
                 <th className="num-col">{t("th.balanceAfter")}</th>
+                <th />
               </tr>
             </thead>
             <tbody>
-              {shown.map((transaction) => (
-                <tr
-                  key={`${transaction.id}-row`}
-                  className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}
-                >
-                  <td style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{transaction.bookingDateISO}</td>
-                  <td style={{ maxWidth: 360 }}>
-                    <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {transaction.isPlanned && <span className="chip" style={{ marginRight: 6 }}>{t("badge.planned")}</span>}
-                      {transaction.merchant}
-                    </div>
-                    <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {transaction.description}
-                    </div>
-                  </td>
-                  <td>
-                    <CategoryChip category={transaction.category} suffix={transaction.isInternalTransfer ? ` ${t("tx.internal")}` : ""} />
-                  </td>
-                  <td style={{ color: "var(--ink-2)", whiteSpace: "nowrap" }}>{transaction.accountAlias}</td>
-                  <td className={`num-col num ${transaction.amount >= 0 ? "positive" : ""}`} style={{ fontWeight: 600, fontSize: 14 }}>
-                    {transaction.amount >= 0 ? "+" : "−"}
-                    {formatMoney(Math.abs(transaction.amount), transaction.currency)}
-                  </td>
-                  <td className="num-col num" style={{ color: "var(--muted)" }}>
-                    {formatMoney(transaction.balanceAfter, transaction.currency)}
-                  </td>
-                </tr>
-              ))}
+              {shown.map((transaction) => {
+                const source = stored.get(transaction.id) ?? transaction;
+                const color = getCategoryColor(source.category);
+                const locked = transaction.isPlanned;
+                return (
+                  <Fragment key={transaction.id}>
+                    <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
+                      <td className="pick-col">
+                        {!locked && (
+                          <input type="checkbox" aria-label={t("edit.select", { name: transaction.merchant })} checked={picked.has(transaction.id)} onChange={() => toggle(transaction.id)} />
+                        )}
+                      </td>
+                      <td className="date-col">{transaction.bookingDateISO}</td>
+                      <td className="name-col">
+                        <div className="tx-name">
+                          {transaction.isPlanned && <span className="chip">{t("badge.planned")}</span>} {transaction.merchant}
+                        </div>
+                        <div className="sub tx-name-sub">{transaction.description}</div>
+                      </td>
+                      <td className="cat-col">
+                        <select
+                          className="cat-select"
+                          style={{ background: withAlpha(color, 0.12), color }}
+                          aria-label={t("edit.categoryOf", { name: transaction.merchant })}
+                          value={source.category}
+                          disabled={locked}
+                          onChange={(event) => void changeCategory(source, event.target.value)}
+                        >
+                          <CategoryOptions />
+                        </select>
+                        {transaction.isInternalTransfer && source.category !== "Internal Transfer" && <span className="sub"> {t("tx.internal")}</span>}
+                      </td>
+                      <td className="account-col">{transaction.accountAlias}</td>
+                      <td className={`num-col num amount-col ${transaction.amount >= 0 ? "positive" : ""}`}>
+                        {transaction.amount >= 0 ? "+" : "−"}
+                        {formatMoney(Math.abs(transaction.amount), transaction.currency)}
+                      </td>
+                      <td className="num-col num after-col">{formatMoney(transaction.balanceAfter, transaction.currency)}</td>
+                      <td className="act-col">
+                        {!locked && (
+                          <span className="row-actions">
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              id={`edit-${transaction.id}`}
+                              aria-label={t("edit.editRow", { name: transaction.merchant })}
+                              aria-expanded={editing === transaction.id}
+                              title={t("edit.edit")}
+                              onClick={() => setEditing(editing === transaction.id ? null : transaction.id)}
+                            >
+                              ✎
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              disabled={busy}
+                              aria-label={t("edit.deleteRow", { name: transaction.merchant })}
+                              title={t("edit.delete")}
+                              onClick={() => void remove([transaction.id])}
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                    {editing === transaction.id && (
+                      <tr className="edit-row">
+                        <td colSpan={8}>
+                          <TransactionForm
+                            row={source}
+                            onClose={() => {
+                              setEditing(null);
+                              requestAnimationFrame(() => document.getElementById(`edit-${transaction.id}`)?.focus());
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -169,6 +342,10 @@ export function TransactionsView() {
           )}
         </div>
       </section>
+
+      <PlannedSection />
+      <RulesSection />
+      <Notices />
     </>
   );
 }

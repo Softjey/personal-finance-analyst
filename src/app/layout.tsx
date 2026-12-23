@@ -4,6 +4,7 @@ import "./styles/import.css";
 import "./styles/chat.css";
 import "./styles/mcp.css";
 import "./styles/settings.css";
+import "./styles/transactions.css";
 
 export const metadata: Metadata = {
   title: "Account Balance Analyzer",

@@ -225,6 +225,7 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
       <main className="main">
         {remindKey && current.key !== "settings" && <KeyReminder />}
         {onData && !hasData ? (
+          <>
           <section className="empty-state">
             <h1>{t("empty.title")}</h1>
             <p>{t("empty.body")}</p>
@@ -236,6 +237,9 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
             </div>
             <RestoreDisclosure />
           </section>
+            {/* Accounts and transactions can also be typed in by hand, so their forms stay reachable. */}
+            {(current.key === "accounts" || current.key === "transactions") && children}
+          </>
         ) : (
           <>
         {f.isDemo && (

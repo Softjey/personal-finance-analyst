@@ -45,37 +45,52 @@ export const APP_MIGRATIONS: readonly string[] = [
     expires_at INTEGER NOT NULL
   );
   CREATE INDEX rate_limits_expiry ON rate_limits(expires_at);
+  -- Public clients from dynamic registration: PKCE instead of a secret.
   CREATE TABLE oauth_clients (
     client_id TEXT PRIMARY KEY,
-    client_secret_hash TEXT,
     name TEXT NOT NULL,
     redirect_uris TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    -- Set on the first token exchange; registrations that never got there are removed.
+    connected_at INTEGER
   );
+  -- grant_id ties a code to the tokens issued from it, so that a replay can revoke them all.
   CREATE TABLE oauth_codes (
     code_hash TEXT PRIMARY KEY,
+    grant_id TEXT NOT NULL,
     client_id TEXT NOT NULL REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     scopes TEXT NOT NULL,
+    lang TEXT NOT NULL,
     code_challenge TEXT NOT NULL,
     redirect_uri TEXT NOT NULL,
-    resource TEXT,
-    expires_at INTEGER NOT NULL
+    resource TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER
   );
-  -- kind: "access" | "refresh" | "personal"; personal tokens have no client.
+  -- kind: "access" | "refresh" | "personal"; personal tokens have no client, resource or expiry.
+  -- One grant_id is one connection the user sees and can revoke. A rotated refresh token keeps its
+  -- row (used_at set) until it expires, to detect reuse.
   CREATE TABLE oauth_tokens (
     token_hash TEXT PRIMARY KEY,
+    grant_id TEXT NOT NULL,
     kind TEXT NOT NULL,
     client_id TEXT REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     scopes TEXT NOT NULL,
+    lang TEXT NOT NULL,
     label TEXT,
     resource TEXT,
     created_at INTEGER NOT NULL,
     expires_at INTEGER,
-    last_used_at INTEGER
+    last_used_at INTEGER,
+    used_at INTEGER
   );
   CREATE INDEX oauth_tokens_user ON oauth_tokens(user_id);
+  CREATE INDEX oauth_tokens_grant ON oauth_tokens(grant_id);
+  CREATE INDEX oauth_tokens_client ON oauth_tokens(client_id);
+  CREATE INDEX oauth_codes_client ON oauth_codes(client_id);
+  CREATE INDEX oauth_codes_user ON oauth_codes(user_id);
   CREATE TABLE rates_cache (
     day TEXT PRIMARY KEY,
     rates TEXT NOT NULL,
