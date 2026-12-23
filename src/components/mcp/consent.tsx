@@ -14,6 +14,8 @@ export type ConsentProps =
       clientName: string;
       redirectHost: string;
       loopback: boolean;
+      /** A website that is not one of the assistants we know: the likeliest phishing. */
+      unknownSite: boolean;
       scopes: Scope[];
       params: [string, string][];
       data: "signed_out" | "empty" | "demo" | "ready";
@@ -47,6 +49,8 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
   const { t, lang } = useI18n();
   const returnTo = `/oauth/authorize?${new URLSearchParams(props.params)}`;
   const canWrite = props.scopes.includes("write");
+  // An unknown website only reads unless the user says otherwise.
+  const preselected = canWrite && !props.unknownSite ? "write" : "read";
   const keyForm = <AccessKeyForm returnTo={returnTo} error={props.keyError} />;
 
   return (
@@ -61,12 +65,18 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
         <dt>{t("mcp.consent.host")}</dt>
         <dd className="mcp-host">{props.redirectHost}</dd>
       </dl>
+      {props.unknownSite && (
+        <p className="mcp-warning mcp-danger" role="alert">
+          {t("mcp.consent.unknown")}
+        </p>
+      )}
       <p className="sub">{t(props.loopback ? "mcp.consent.loopback" : "mcp.consent.unverified")}</p>
 
       {props.data === "signed_out" ? (
         <>
           <h2>{t("mcp.signedout.title")}</h2>
           <p>{t("mcp.signedout.body")}</p>
+          <p>{t("mcp.consent.restart")}</p>
           <p>
             <Link href="/chat" className="btn primary">
               {t("mcp.upload")}
@@ -97,7 +107,7 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
             <legend>{t("mcp.access.title")}</legend>
             {(canWrite ? (["read", "write"] as const) : (["read"] as const)).map((scope) => (
               <label key={scope}>
-                <input type="radio" name="access" value={scope} defaultChecked={scope === (canWrite ? "write" : "read")} />
+                <input type="radio" name="access" value={scope} defaultChecked={scope === preselected} />
                 <span>
                   <strong>{t(`mcp.access.${scope}`)}</strong>
                   <span className="sub">{t(`mcp.access.${scope}.hint`)}</span>

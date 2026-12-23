@@ -57,6 +57,10 @@
   border-radius: 10px;
   background: var(--accent-soft);
 }
+.mcp-warning.mcp-danger {
+  background: var(--bad-soft);
+  border: 1px solid var(--bad);
+}
 .mcp-details summary {
   cursor: pointer;
   color: var(--accent);

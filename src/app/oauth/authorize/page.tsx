@@ -5,7 +5,7 @@ import { getUserId } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
 import { LanguageProvider } from "@/lib/i18n-context";
 import { parseAuthorization } from "@/lib/oauth/authorize";
-import { isLoopback } from "@/lib/oauth/clients";
+import { isKnownAssistant, isLoopback } from "@/lib/oauth/clients";
 import { baseUrl } from "@/lib/oauth/urls";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +27,7 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
     clientName: request.client.name,
     redirectHost: redirect.host,
     loopback: isLoopback(redirect),
+    unknownSite: !isLoopback(redirect) && !isKnownAssistant(redirect),
     scopes: request.scopes,
     params: request.params,
     data: !dataset ? "signed_out" : !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",

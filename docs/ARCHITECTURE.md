@@ -86,7 +86,7 @@ Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to t
 
 OAuth 2.1 (`src/lib/oauth/`) for ChatGPT, Claude, Claude Code and Codex: protected-resource and authorization-server metadata, dynamic client registration (public clients only; no client ID metadata documents, so the server never fetches a URL a visitor names), authorization code with S256 PKCE, `iss` in the response, exact redirect URIs (any port on loopback), resource indicator checked as the audience, one-minute single-use codes, one-hour access tokens, refresh rotation with reuse detection, revocation. Invalid authorization requests are explained on the consent page, never redirected. Personal tokens cover everything else.
 
-The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. `APP_URL` fixes the issuer and resource address; set it on a public instance.
+The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect host that is neither an assistant we know nor this computer, and preselects read only for it. Set `APP_URL` on a hosted server, so the issuer never follows request headers. `APP_URL` fixes the issuer and resource address; set it on a public instance.
 
 ## Privacy
 

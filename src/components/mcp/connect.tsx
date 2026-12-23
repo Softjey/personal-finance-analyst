@@ -130,11 +130,11 @@ function Steps({ tab, url, token }: { tab: Tab; url: string; token: string }) {
     return (
       <>
         <p>{t("mcp.cli.run")}</p>
-        <CopyBlock text={`claude mcp add --transport http balance ${url}`} />
+        <CopyBlock text={`claude mcp add --scope user --transport http balance ${url}`} />
         <CopyBlock text="claude mcp login balance" />
         <p className="sub">{t("mcp.cli.browser")}</p>
         <p>{t("mcp.cli.token")}</p>
-        <CopyBlock text={`claude mcp add --transport http balance ${url} --header "Authorization: Bearer ${token}"`} />
+        <CopyBlock text={`claude mcp add --scope user --transport http balance ${url} --header "Authorization: Bearer ${token}"`} />
       </>
     );
   }
