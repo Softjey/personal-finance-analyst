@@ -1,7 +1,7 @@
 // Runs one piece of untrusted code in QuickJS. One worker per run: nothing is
 // disposed, the parent terminates the whole thread after the answer.
 import { parentPort, workerData } from "node:worker_threads";
-import { getQuickJS, shouldInterruptAfterDeadline } from "quickjs-emscripten";
+import { newQuickJSWASMModuleFromVariant, newVariant, RELEASE_SYNC, shouldInterruptAfterDeadline } from "quickjs-emscripten";
 
 const { code, entry, input, timeoutMs, memoryBytes, maxOutputChars } = workerData;
 
@@ -28,16 +28,29 @@ class GuestError extends Error {
   }
 }
 
+// Guest-controlled: may be huge, or an object that cannot be turned into a string.
+function text(value) {
+  try {
+    return String(value).slice(0, 2000);
+  } catch {
+    return "[unprintable]";
+  }
+}
+
 function describe(detail) {
   if (detail && typeof detail === "object" && "message" in detail) {
-    const line = /code\.js:(\d+)/.exec(String(detail.stack ?? ""))?.[1];
-    return { name: String(detail.name), message: String(detail.message), line: line ? Number(line) : undefined };
+    const line = /code\.js:(\d+)/.exec(typeof detail.stack === "string" ? detail.stack : "")?.[1];
+    return { name: text(detail.name), message: text(detail.message), line: line ? Number(line) : undefined };
   }
   // QuickJS cannot always build an error object when memory is exhausted.
   return { name: "Error", message: detail == null ? "out of memory" : `thrown: ${String(JSON.stringify(detail)).slice(0, 500)}` };
 }
 
-const QuickJS = await getQuickJS();
+// The real memory limit is the size of the WASM heap: under Emscripten, QuickJS does not know
+// how big its allocations are, so setMemoryLimit only rejects single oversized ones.
+// The engine itself starts with 256 pages of 64 KiB.
+const wasmMemory = new WebAssembly.Memory({ initial: 256, maximum: 256 + Math.ceil(memoryBytes / 65536) });
+const QuickJS = await newQuickJSWASMModuleFromVariant(newVariant(RELEASE_SYNC, { wasmMemory }));
 parentPort.postMessage({ ready: true });
 
 let context;
@@ -108,7 +121,7 @@ let answer;
 try {
   answer = { ok: true, json: run() };
 } catch (error) {
-  const failure = error instanceof GuestError ? describe(error.detail) : { name: error.name, message: error.message };
+  const failure = error instanceof GuestError ? describe(error.detail) : { name: text(error.name), message: text(error.message) };
   answer = { ok: false, ...failure, timedOut: Date.now() >= deadline };
 }
 parentPort.postMessage({ ...answer, logs: readLogs() });

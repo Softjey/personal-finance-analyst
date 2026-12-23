@@ -64,6 +64,31 @@ describe("runSandboxed", () => {
     expect((await run(nested, { memoryBytes })).ok).toBe(false);
   });
 
+  it("bounds the total memory, not only single allocations", async () => {
+    const result = await run(
+      `function main() {
+        const kept = [];
+        try { while (kept.length < 100) kept.push(new ArrayBuffer(1e7)); } catch {}
+        const count = kept.length;
+        kept.length = 0;
+        return count;
+      }`,
+      { memoryBytes: 32 * 1024 * 1024 },
+    );
+    expect(result.ok && result.value).toBeLessThanOrEqual(4);
+  });
+
+  it("bounds error texts and falls back to defaults for unusable limits", async () => {
+    const huge = await errorOf("function main() { const e = new Error('m'.repeat(1e6)); e.name = 'n'.repeat(1e6); throw e; }");
+    expect(huge.error.length).toBeLessThan(5000);
+    expect((await errorOf("function main() { throw { name: 'X', message: { toString: 1, valueOf: 1 } }; }")).error).toContain("unprintable");
+    for (const bad of [Number.NaN, -1, 0]) {
+      expect((await run("function main() { return 1; }", { memoryBytes: bad })).ok).toBe(true);
+    }
+    expect((await run("function main() { return 1; }", { timeoutMs: Number.NaN })).ok).toBe(true);
+    expect((await errorOf(undefined as unknown as string)).error).toContain("must be a string");
+  });
+
   it("kills catastrophic regex backtracking", async () => {
     const result = await errorOf("function main() { return /^(a+)+$/.test('a'.repeat(40) + 'b'); }", { timeoutMs: 300 });
     expect(result.error).toContain("timed out");

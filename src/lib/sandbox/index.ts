@@ -25,6 +25,7 @@ export const sandboxLimits = {
   maxOutputChars: 20_000_000,
   maxTimeoutMs: 30_000,
   maxMemoryBytes: 256 * 1024 * 1024,
+  minMemoryBytes: 8 * 1024 * 1024,
 };
 
 type WorkerAnswer = { logs: string[] } & (
@@ -65,6 +66,9 @@ function release(): void {
   if (next) next(); // the slot passes to the next caller
   else queue.active--;
 }
+
+const clamp = (value: number, fallback: number, min: number, max: number) =>
+  Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
 
 // JSON.parse creates an own "__proto__" key; a later merge of the result would follow it.
 function parseOutput(json: string): unknown {
@@ -145,6 +149,7 @@ export async function runSandboxed({
   memoryBytes = 128 * 1024 * 1024,
 }: SandboxRequest): Promise<SandboxResult> {
   // `entry` is put into guest source, so it must be a plain identifier.
+  if (typeof code !== "string") return failure("The code must be a string");
   if (!/^[A-Za-z_$][\w$]*$/.test(entry)) return failure(`Invalid entry function name: ${entry}`);
   if (code.length > sandboxLimits.maxCodeChars) return failure("The code is too long");
 
@@ -158,8 +163,8 @@ export async function runSandboxed({
       code,
       entry,
       input: json,
-      timeoutMs: Math.min(timeoutMs, sandboxLimits.maxTimeoutMs),
-      memoryBytes: Math.min(memoryBytes, sandboxLimits.maxMemoryBytes),
+      timeoutMs: clamp(timeoutMs, 5_000, 1, sandboxLimits.maxTimeoutMs),
+      memoryBytes: clamp(memoryBytes, 128 * 1024 * 1024, sandboxLimits.minMemoryBytes, sandboxLimits.maxMemoryBytes),
       maxOutputChars: sandboxLimits.maxOutputChars,
     });
   } catch (error) {
