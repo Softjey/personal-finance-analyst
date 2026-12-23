@@ -113,6 +113,17 @@
   color: var(--muted);
 }
 
+/* The table can be wider than its card; the form stays within what is visible. */
+.table-wrap:has(.tx-table) {
+  container-type: inline-size;
+}
+
+.tx-table .edit-row .edit-form {
+  position: sticky;
+  left: 0;
+  width: calc(100cqi - 24px);
+}
+
 .tx-table tr.edit-row td,
 .tx-table tr.edit-row:hover td {
   background: #f9fafb;

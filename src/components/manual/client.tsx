@@ -2,7 +2,7 @@
 
 /** Calling the edit routes, and the one-line notice with Undo that follows a change. */
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n-context";
 
 export interface Result {
@@ -69,8 +69,15 @@ export function useChange() {
       const result = await run();
       setBusy(false);
       if (!result.ok) {
-        const key = result.error === "demo_data" ? "edit.demoBody" : "edit.failed";
-        showNotice({ text: t(key), bad: true });
+        const keys: Record<string, string> = {
+          demo_data: "edit.demoBody",
+          not_found: "edit.gone",
+          rate_limited: "edit.rateLimited",
+          limit: "edit.limit",
+        };
+        showNotice({ text: t(keys[result.error ?? ""] ?? "edit.failed"), bad: true });
+        // Already removed in another tab: show what is there now.
+        if (result.error === "not_found") router.refresh();
         return false;
       }
       if (done) {
@@ -92,15 +99,38 @@ export function useChange() {
 export function Notices() {
   const { t } = useI18n();
   const current = useSyncExternalStore(subscribe, () => notice, () => null);
+  // Held while the pointer or the keyboard is on it, so Undo does not vanish from under them.
+  const [heldNotice, setHeld] = useState<Notice | null>(null);
+  const held = heldNotice !== null && heldNotice === current;
+  const area = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!current) return;
+    if (!current || held) return;
     const timer = setTimeout(() => showNotice(null), current.actions?.length ? 15_000 : 5000);
     return () => clearTimeout(timer);
+  }, [current, held]);
+
+  // When the change removed what had the focus (a deleted row), go on from the notice: tabbing to it
+  // from the top of a long page would take longer than it stays.
+  useEffect(() => {
+    if (!current) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) area.current?.querySelector("button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [current]);
 
   return (
-    <div className="notice-area" role="status" aria-live="polite">
+    <div
+      ref={area}
+      className="notice-area"
+      role="status"
+      aria-live="polite"
+      onPointerEnter={() => setHeld(current)}
+      onPointerLeave={() => setHeld(null)}
+      onFocus={() => setHeld(current)}
+      onBlur={() => setHeld(null)}
+    >
       {current && (
         <div className={`notice ${current.bad ? "bad" : ""}`}>
           <span>{current.text}</span>

@@ -38,11 +38,8 @@ export function Field({ label, wide, children }: { label: string; wide?: boolean
   );
 }
 
-/** "1 234,50" or "1234.5" as a number; null when it is not one. */
-export const parseMoney = (value: string): number | null => {
-  const text = value.replace(/\s/g, "").replace(",", ".").replace("−", "-");
-  return /^-?(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(text) ? Number(text) : null;
-};
+/** The oldest date the API accepts. */
+export const MIN_DATE = "1990-01-01";
 
 export const today = (): string => {
   const now = new Date();

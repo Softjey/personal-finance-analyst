@@ -42,7 +42,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 
-- Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,planned,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings).
+- Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,planned,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings); loading or removing demo data drops it.
 
 ## Demo (`src/lib/demo/`)
 

@@ -9,6 +9,7 @@ import { TransactionForm } from "@/components/manual/transaction-form";
 import { getCategoryColor } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { translations } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { withAlpha } from "@/components/ui";
 
@@ -16,10 +17,20 @@ type TypeFilter = "all" | "expense" | "income" | "internal";
 
 const PAGE = 100;
 
+// What an entry typed without a name is called; "always" for it would catch every such entry.
+const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [strings["edit.expense"], strings["edit.income"]]));
+
+// The dashboard remounts when the first account appears; the add form must stay open through that.
+let addOpen = false;
+
 export function TransactionsView() {
   const { t, categoryName } = useI18n();
   const { change, busy } = useChange();
-  const [adding, setAdding] = useState(false);
+  const [adding, setOpen] = useState(addOpen);
+  const setAdding = (next: boolean) => {
+    addOpen = next;
+    setOpen(next);
+  };
   const [editing, setEditing] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
@@ -74,11 +85,12 @@ export function TransactionsView() {
       return next;
     });
 
-  const changeCategory = (row: { id: string; merchant: string }, category: string) =>
+  const changeCategory = (row: { id: string; merchant: string; category: string }, category: string) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: [row.id], category }),
       () => t("edit.category", { category: categoryName(category) }),
-      [
+      // Nor for one named after its old category.
+      UNNAMED.has(row.merchant) || row.merchant === categoryName(row.category) ? [] : [
         {
           label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
           run: () =>
@@ -261,7 +273,7 @@ export function TransactionsView() {
                           style={{ background: withAlpha(color, 0.12), color }}
                           aria-label={t("edit.categoryOf", { name: transaction.merchant })}
                           value={source.category}
-                          disabled={locked || busy}
+                          disabled={locked}
                           onChange={(event) => void changeCategory(source, event.target.value)}
                         >
                           <CategoryOptions />
@@ -280,6 +292,7 @@ export function TransactionsView() {
                             <button
                               type="button"
                               className="icon-btn"
+                              id={`edit-${transaction.id}`}
                               aria-label={t("edit.editRow", { name: transaction.merchant })}
                               aria-expanded={editing === transaction.id}
                               title={t("edit.edit")}
@@ -304,7 +317,13 @@ export function TransactionsView() {
                     {editing === transaction.id && (
                       <tr className="edit-row">
                         <td colSpan={8}>
-                          <TransactionForm row={source} onClose={() => setEditing(null)} />
+                          <TransactionForm
+                            row={source}
+                            onClose={() => {
+                              setEditing(null);
+                              requestAnimationFrame(() => document.getElementById(`edit-${transaction.id}`)?.focus());
+                            }}
+                          />
                         </td>
                       </tr>
                     )}

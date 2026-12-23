@@ -2,11 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { send, showNotice, useChange } from "@/components/manual/client";
-import { CategoryOptions, Field, parseMoney, today } from "@/components/manual/fields";
+import { CategoryOptions, Field, MIN_DATE, today } from "@/components/manual/fields";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { parseMoney } from "@/lib/money";
 import type { BankTransaction } from "@/types/bank";
 
 const NEW_CASH = "new-cash";
@@ -46,7 +47,7 @@ export function TransactionForm({
     event.preventDefault();
     const value = parseMoney(amount);
     if (value === null || value <= 0) return setError(t("edit.badAmount"));
-    if (!date || (!planned && date > today())) return setError(t("edit.badDate"));
+    if (!date || date < MIN_DATE || (planned ? date > "2100-12-31" : date > today())) return setError(t("edit.badDate"));
     setError(null);
     const signed = income ? value : -value;
     const fallback = description.trim() || (category ? categoryName(category) : t(income ? "edit.income" : "edit.expense"));
@@ -132,7 +133,7 @@ export function TransactionForm({
           </select>
         </Field>
         <Field label={t("th.date")}>
-          <input type="date" required value={date} max={planned ? undefined : today()} onChange={(event) => setDate(event.target.value)} />
+          <input type="date" required value={date} min={MIN_DATE} max={planned ? "2100-12-31" : today()} onChange={(event) => setDate(event.target.value)} />
         </Field>
         {row && !planned && (
           <Field label={t("edit.merchant")} wide>

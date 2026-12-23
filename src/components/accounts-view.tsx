@@ -186,7 +186,8 @@ export function AccountsView() {
                           <button type="button" className="btn danger" disabled={busy} onClick={() => void remove(account)}>
                             {t("edit.deleteAccountConfirm")}
                           </button>
-                          <button type="button" className="btn" onClick={() => setActive(null)}>
+                          {/* Focus lands on the harmless choice, next to the other one. */}
+                          <button type="button" className="btn" autoFocus onClick={() => setActive(null)}>
                             {t("edit.cancel")}
                           </button>
                         </div>

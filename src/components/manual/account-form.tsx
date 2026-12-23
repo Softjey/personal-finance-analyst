@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { send, useChange } from "@/components/manual/client";
-import { Field, parseMoney, today } from "@/components/manual/fields";
+import { Field, MIN_DATE, today } from "@/components/manual/fields";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
+import { parseMoney } from "@/lib/money";
 import type { AccountSummary, AccountType } from "@/types/bank";
 
 const TYPES: AccountType[] = ["bank", "cash", "investment", "debt", "deposit"];
@@ -19,7 +20,8 @@ export function AccountForm({ account, onClose }: { account?: AccountSummary; on
   const [type, setType] = useState<AccountType>(account?.type ?? "cash");
   const [kind, setKind] = useState<string>(account?.kind ?? "Personal");
   const [currency, setCurrency] = useState<string>(account?.currency ?? f.baseCurrency);
-  const [owing, setOwing] = useState((account?.currentBalance ?? 0) < 0);
+  const wasOwing = (account?.currentBalance ?? 0) < 0;
+  const [owing, setOwing] = useState(wasOwing);
   const initial = account ? String(account.type === "debt" ? Math.abs(account.currentBalance) : account.currentBalance) : "";
   const [balance, setBalance] = useState(initial);
   const [balanceDate, setBalanceDate] = useState(today());
@@ -31,7 +33,9 @@ export function AccountForm({ account, onClose }: { account?: AccountSummary; on
     if (balance.trim() && parsed === null) return setError(t("edit.badBalance"));
     setError(null);
     const value = parsed === null ? null : type === "debt" ? (owing ? -1 : 1) * Math.abs(parsed) : parsed;
-    const changed = value !== null && (!account || value !== account.currentBalance || balanceDate !== today());
+    // Only a touched balance is sent: changing just the type of a debt must not flip its sign.
+    const changed =
+      value !== null && (!account || balance !== initial || (type === "debt" && owing !== wasOwing) || balanceDate !== today());
     const body = {
       name: name.trim(),
       type,
@@ -93,7 +97,7 @@ export function AccountForm({ account, onClose }: { account?: AccountSummary; on
         </Field>
         {account && (
           <Field label={t("edit.balanceOn")}>
-            <input type="date" required max={today()} value={balanceDate} onChange={(event) => setBalanceDate(event.target.value)} />
+            <input type="date" required min={MIN_DATE} max={today()} value={balanceDate} onChange={(event) => setBalanceDate(event.target.value)} />
           </Field>
         )}
       </div>

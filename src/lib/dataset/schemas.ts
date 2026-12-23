@@ -28,7 +28,7 @@ export const pastDate = date.refine(
 );
 
 /** Signed, in the account currency; negative is money out. */
-export const amount = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).refine((value) => Math.abs(value) >= 0.005, "Zero amount");
+export const amount = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).refine((value) => Math.abs(value) >= 0.01, "Zero amount");
 
 const text = z.string().trim().max(300);
 
@@ -67,7 +67,7 @@ const accountFields = {
 export const newAccount = z.object({
   ...accountFields,
   // Without a rate a currency would be counted 1:1 with the euro, silently.
-  currency: z.string().trim().toUpperCase().refine(isSupportedCurrency, "Unsupported currency"),
+  currency: z.string().trim().toUpperCase().refine((code): boolean => isSupportedCurrency(code), "Unsupported currency"),
   kind: accountFields.kind.optional(),
   balance: accountFields.balance.optional(),
   clearDemo: z.boolean().optional(),
