@@ -1,0 +1,18 @@
+import { format } from "date-fns";
+import { openUserDb } from "@/lib/db";
+import { createAccount, insertPlanned, insertTransactions } from "@/lib/dataset/store";
+import { generateDemo } from "./generate";
+
+/** Removes demo accounts with everything in them; the user's own data stays. */
+export const removeDemo = (userId: string): void => {
+  openUserDb(userId).prepare("DELETE FROM accounts WHERE is_demo = 1").run();
+};
+
+/** Idempotent: replaces any earlier demo data. */
+export const loadDemo = (userId: string, endDate = format(new Date(), "yyyy-MM-dd")): void => {
+  const demo = generateDemo(endDate);
+  removeDemo(userId);
+  for (const account of demo.accounts) createAccount(userId, account);
+  insertTransactions(userId, demo.transactions);
+  insertPlanned(userId, demo.planned);
+};
