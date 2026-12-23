@@ -3,6 +3,7 @@
  * a request triggers it, at most once per interval, a bounded number of accounts at a time.
  * "Used" means opened in a browser or read by a connected assistant.
  */
+import { forgetOldUsage } from "@/lib/ai/allowance";
 import { openAppDb } from "@/lib/db";
 import { eraseAccount } from "./account";
 
@@ -38,6 +39,8 @@ export const maybeRemoveInactiveAccounts = (now = Date.now()): void => {
   if (now < nextRun) return;
   nextRun = now + INTERVAL_MS;
   try {
+    // Model calls also do this, but without any the IP hashes would outlive their week.
+    forgetOldUsage(openAppDb(), now);
     removeInactiveAccounts(now);
   } catch (error) {
     console.error("inactive account cleanup failed:", error instanceof Error ? error.name : typeof error);

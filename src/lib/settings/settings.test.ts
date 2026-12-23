@@ -14,7 +14,7 @@ import { useTempDataDir } from "@/test-utils";
 import { eraseAccount, hasAccessKey, hasContent, replaceAccessKey } from "./account";
 import { download, exportCsv, exportJson } from "./export";
 import { importData, parseExport } from "./import";
-import { inactiveAccountDays, removeInactiveAccounts } from "./retention";
+import { inactiveAccountDays, maybeRemoveInactiveAccounts, removeInactiveAccounts } from "./retention";
 
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => void (temp = useTempDataDir()));
@@ -262,6 +262,16 @@ describe("retention", () => {
     cleanupOAuth(now);
     vi.stubEnv("INACTIVE_ACCOUNT_DAYS", "30");
     expect(removeInactiveAccounts(now)).toBe(0);
+  });
+
+  it("drops week-old IP hashes on a visit, even when nothing calls the model", () => {
+    const now = Date.now() + 2 * DAY;
+    const insert = openAppDb().prepare("INSERT INTO ai_usage (ip_hash, created_at) VALUES (?, ?)");
+    insert.run("old", now - 8 * DAY);
+    insert.run("new", now - DAY);
+    maybeRemoveInactiveAccounts(now);
+    const hashes = openAppDb().prepare("SELECT ip_hash FROM ai_usage ORDER BY id").all() as { ip_hash: string | null }[];
+    expect(hashes.map((row) => row.ip_hash)).toEqual([null, "new"]);
   });
 
   it("removes only accounts unused in the browser and by assistants", () => {

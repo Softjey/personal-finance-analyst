@@ -143,7 +143,8 @@ export const getAllowance = (userId: string | null, options: { ip?: string | nul
   return check(openAppDb(), aiConfig(), { userId, ipHash }, { tokens: 0, costUsd: 0 }, options.now ?? Date.now()).allowance;
 };
 
-const forget = (db: Database, now: number): void => {
+/** Drops IP hashes after a week and old usage rows, as the privacy page promises. */
+export const forgetOldUsage = (db: Database, now: number): void => {
   db.prepare("UPDATE ai_usage SET ip_hash = NULL WHERE created_at <= ? AND ip_hash IS NOT NULL").run(now - WEEK_MS);
   db.prepare("DELETE FROM ai_usage WHERE created_at < ?").run(now - USAGE_RETENTION_MS);
 };
@@ -165,7 +166,7 @@ export const reserve = (request: {
   const tokens = need.weighted;
   const db = openAppDb();
   return transaction(db, () => {
-    forget(db, now);
+    forgetOldUsage(db, now);
     const { blocked } = check(db, config, { userId, ipHash }, { tokens, costUsd: need.costUsd }, now);
     if (blocked) throw new AllowanceError(blocked.reason, blocked.resetsAt);
     const { lastInsertRowid } = db
