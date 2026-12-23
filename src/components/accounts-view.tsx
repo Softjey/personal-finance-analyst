@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { AccountForm } from "@/components/manual/account-form";
+import { Notices, send, useChange } from "@/components/manual/client";
+import { DemoNotice } from "@/components/manual/fields";
 import { useFinance, type FinanceModel } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
@@ -14,6 +17,10 @@ export function AccountsView() {
   const { t } = useI18n();
   const router = useRouter();
   const f = useFinance();
+  const { change, busy } = useChange();
+  const [adding, setAdding] = useState(false);
+  // The card being edited, or waiting for the delete to be confirmed.
+  const [active, setActive] = useState<{ id: string; action: "edit" | "delete" } | null>(null);
 
   const groups = useMemo(() => {
     const result: Record<Group, FinanceModel["accountStats"]> = { bank: [], cash: [], debt: [], deposit: [], investment: [] };
@@ -45,8 +52,32 @@ export function AccountsView() {
     { key: "investment", title: t("acc.group.invest") },
   ];
 
+  const remove = async (account: AccountSummary) => {
+    const done = await change(
+      () => send("DELETE", `/api/accounts/${account.id}`),
+      () => t("edit.accountDeleted", { name: account.accountAlias })
+    );
+    if (done) setActive(null);
+  };
+
   return (
     <>
+      {!adding ? (
+        <div>
+          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+            + {t("edit.addAccount")}
+          </button>
+        </div>
+      ) : f.isDemo ? (
+        <DemoNotice onClose={() => setAdding(false)} />
+      ) : (
+        <section className="card">
+          <AccountForm onClose={() => setAdding(false)} />
+        </section>
+      )}
+      {f.allAccounts.length === 0 ? (
+        <p className="sub">{t("edit.noAccounts")}</p>
+      ) : (
       <section className="card" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div>
           <div className="eyebrow">{t("acc.total", { currency: f.baseCurrency })}</div>
@@ -58,6 +89,7 @@ export function AccountsView() {
           {t("acc.sub")} · {t("acc.totalNote")}
         </span>
       </section>
+      )}
 
       {sections.map(({ key, title }) =>
         groups[key].length === 0 ? null : (
@@ -138,6 +170,29 @@ export function AccountsView() {
                       <p className="sub">{t("acc.noHistory")}</p>
                     )}
 
+                    {active?.id === account.id && active.action === "edit" && (
+                      <AccountForm account={account} onClose={() => setActive(null)} />
+                    )}
+                    {active?.id === account.id && active.action === "delete" && (
+                      <div className="edit-form danger" role="alert">
+                        <strong>{t("edit.deleteAccountTitle", { name: account.accountAlias })}</strong>
+                        <p className="sub">
+                          {t("edit.deleteAccountBody", {
+                            transactions: account.transactionCount,
+                            planned: f.allTransactions.filter((row) => row.isPlanned && row.accountId === account.id).length,
+                          })}
+                        </p>
+                        <div className="chips">
+                          <button type="button" className="btn danger" disabled={busy} onClick={() => void remove(account)}>
+                            {t("edit.deleteAccountConfirm")}
+                          </button>
+                          <button type="button" className="btn" onClick={() => setActive(null)}>
+                            {t("edit.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="chips" style={{ marginTop: "auto" }}>
                       <button type="button" className="btn" onClick={() => open(account, "/")}>
                         {t("acc.openOverview")}
@@ -147,6 +202,12 @@ export function AccountsView() {
                           {t("acc.openTransactions")}
                         </button>
                       )}
+                      <button type="button" className="btn" aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "edit" })}>
+                        {t("edit.edit")}
+                      </button>
+                      <button type="button" className="btn" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "delete" })}>
+                        {t("edit.delete")}
+                      </button>
                     </div>
                   </article>
                 );
@@ -155,6 +216,7 @@ export function AccountsView() {
           </section>
         )
       )}
+      <Notices />
     </>
   );
 }
