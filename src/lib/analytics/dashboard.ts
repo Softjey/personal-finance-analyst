@@ -1,0 +1,283 @@
+/**
+ * The dashboard's row pipeline as pure functions: account toggles, scope filters, period, refund
+ * netting, exclusions and tax withholding. The dashboard (`finance-context.tsx`) and the agent tools
+ * both call these, so their figures cannot drift apart.
+ */
+import { endOfMonth, endOfQuarter, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths, subQuarters, subYears } from "date-fns";
+import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
+import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
+
+export const PERIOD_OPTIONS = [
+  { id: "all" },
+  { id: "this-month" },
+  { id: "last-month" },
+  { id: "this-quarter" },
+  { id: "last-quarter" },
+  { id: "this-year" },
+  { id: "last-year" },
+  { id: "3m" },
+  { id: "6m" },
+  { id: "12m" },
+  { id: "custom" },
+] as const;
+
+export type PeriodId = (typeof PERIOD_OPTIONS)[number]["id"];
+
+export interface DateRange {
+  start: string | null;
+  end: string | null;
+}
+
+export const isoDay = (date: Date): string => format(date, "yyyy-MM-dd");
+
+/**
+ * Calendar periods are anchored to the latest transaction date (anchorISO),
+ * so "this month/year" always refers to the most recent data, not the wall clock.
+ */
+export const computeRange = (period: PeriodId, anchorISO: string, customFrom: string, customTo: string): DateRange => {
+  if (period === "custom") return { start: customFrom || null, end: customTo || null };
+  if (period === "all" || !anchorISO) return { start: null, end: null };
+
+  const anchor = parseISO(anchorISO);
+  switch (period) {
+    case "this-month":
+      return { start: isoDay(startOfMonth(anchor)), end: isoDay(endOfMonth(anchor)) };
+    case "last-month": {
+      const previous = subMonths(anchor, 1);
+      return { start: isoDay(startOfMonth(previous)), end: isoDay(endOfMonth(previous)) };
+    }
+    case "this-quarter":
+      return { start: isoDay(startOfQuarter(anchor)), end: isoDay(endOfQuarter(anchor)) };
+    case "last-quarter": {
+      const previous = subQuarters(anchor, 1);
+      return { start: isoDay(startOfQuarter(previous)), end: isoDay(endOfQuarter(previous)) };
+    }
+    case "this-year":
+      return { start: isoDay(startOfYear(anchor)), end: isoDay(endOfYear(anchor)) };
+    case "last-year": {
+      const previous = subYears(anchor, 1);
+      return { start: isoDay(startOfYear(previous)), end: isoDay(endOfYear(previous)) };
+    }
+    case "3m":
+      return { start: isoDay(subMonths(anchor, 3)), end: null };
+    case "6m":
+      return { start: isoDay(subMonths(anchor, 6)), end: null };
+    case "12m":
+      return { start: isoDay(subMonths(anchor, 12)), end: null };
+    default:
+      return { start: null, end: null };
+  }
+};
+
+export const inRange = (rows: BankTransaction[], range: DateRange): BankTransaction[] => {
+  if (!range.start && !range.end) return rows;
+  return rows.filter((row) => (!range.start || row.bookingDateISO >= range.start) && (!range.end || row.bookingDateISO <= range.end));
+};
+
+export interface CapitalToggles {
+  investments: boolean;
+  debts: boolean;
+  deposits: boolean;
+}
+
+export const DEFAULT_TOGGLES: CapitalToggles = { investments: false, debts: true, deposits: false };
+
+export const visibleAccounts = (accounts: AccountSummary[], toggles: CapitalToggles): AccountSummary[] =>
+  accounts.filter(
+    (account) =>
+      (toggles.investments || !account.isInvestment) &&
+      (toggles.debts || !account.isDebt) &&
+      (toggles.deposits || !account.isDeposit)
+  );
+
+/** With investments counted as capital, money sent to them is an internal transfer, not spending. */
+export const modelRowsOf = (rows: BankTransaction[], accounts: AccountSummary[], investments: boolean): BankTransaction[] => {
+  if (!investments || !accounts.some((account) => account.isInvestment)) return rows;
+  return rows.map((row) =>
+    row.category === "Investments" && row.amount < 0
+      ? { ...row, category: "Internal Transfer" as const, isInternalTransfer: true }
+      : row
+  );
+};
+
+/**
+ * Rows of hidden accounts must not leak into balances. A hidden deposit still shows the part the
+ * landlord kept: that is real spending.
+ */
+export const visibleRows = (modelRows: BankTransaction[], shown: AccountSummary[], all: AccountSummary[]): BankTransaction[] => {
+  const ids = new Set(shown.map((account) => account.id));
+  const depositIds = new Set(all.filter((account) => account.isDeposit).map((account) => account.id));
+  return modelRows.filter((row) => ids.has(row.accountId) || (depositIds.has(row.accountId) && !row.isInternalTransfer));
+};
+
+export interface ScopeFilter {
+  account: AccountSummary | null;
+  kind: "all" | AccountKind;
+  currency: string;
+}
+
+export const scopedAccounts = (accounts: AccountSummary[], scope: ScopeFilter): AccountSummary[] => {
+  if (scope.account) return [scope.account];
+  return accounts.filter((account) => {
+    if (scope.kind !== "all" && account.kind !== scope.kind) return false;
+    if (scope.currency !== "all" && account.currency !== scope.currency) return false;
+    return true;
+  });
+};
+
+/** In the "all currencies" view we restate every row in the base currency so totals are comparable. */
+const toBaseRow = (row: BankTransaction, base: string, baseRateToPivot: number): BankTransaction =>
+  row.currency === base
+    ? row
+    : { ...row, amount: row.amountPivot / baseRateToPivot, balanceAfter: row.balanceAfterPivot / baseRateToPivot, currency: base };
+
+/** A single selected account or currency stays in its own currency; otherwise rows are restated in the base one. */
+export const scopedRows = (
+  rows: BankTransaction[],
+  scope: ScopeFilter,
+  baseCurrency: string,
+  ratesToPivot: Record<string, number>
+): BankTransaction[] => {
+  if (scope.account) return rows.filter((row) => row.accountId === scope.account!.id);
+  const filtered = rows.filter((row) => {
+    if (scope.kind !== "all" && row.accountKind !== scope.kind) return false;
+    if (scope.currency !== "all" && row.currency !== scope.currency) return false;
+    return true;
+  });
+  if (scope.currency !== "all") return filtered;
+  const baseRateToPivot = ratesToPivot[baseCurrency] ?? 1;
+  return filtered.map((row) => toBaseRow(row, baseCurrency, baseRateToPivot));
+};
+
+/**
+ * A refund reverses a purchase, so for analysis it is netted into that purchase (same month, same
+ * category) instead of showing up as extra income and extra spending. A refund whose purchase is
+ * outside the given rows stays as is.
+ */
+export const netRefunds = (input: BankTransaction[]): BankTransaction[] => {
+  const present = new Map(input.map((row) => [row.id, row]));
+  const reduction = new Map<string, number>();
+  const rows: BankTransaction[] = [];
+  input.forEach((row) => {
+    const original = row.refundOf ? present.get(row.refundOf) : undefined;
+    if (!original || original.amount >= 0 || row.amount <= 0) {
+      rows.push(row);
+      return;
+    }
+    const room = Math.abs(original.amount) - (reduction.get(original.id) ?? 0);
+    const netted = Math.min(row.amount, room);
+    reduction.set(original.id, (reduction.get(original.id) ?? 0) + netted);
+    // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
+    if (row.amount - netted > 0.005) rows.push({ ...row, amount: row.amount - netted });
+  });
+  return rows.flatMap((row) => {
+    const cut = reduction.get(row.id);
+    if (!cut) return [row];
+    const amount = row.amount + cut;
+    return Math.abs(amount) > 0.005 ? [{ ...row, amount }] : [];
+  });
+};
+
+export const applyExclusions = (
+  rows: BankTransaction[],
+  excludeInternalTransfers: boolean,
+  excludedCategories: ReadonlySet<string>
+): BankTransaction[] =>
+  rows.filter((row) => {
+    if (excludeInternalTransfers && row.isInternalTransfer) return false;
+    return !excludedCategories.has(row.category) && !excludedCategories.has(groupOf(row.category));
+  });
+
+/**
+ * "Withhold taxes" is a company-only concept: company taxes paid from Business accounts are netted
+ * against that month's Business income. Tax not covered by company income stays an expense.
+ */
+export const withholdTaxes = (rows: BankTransaction[]): { rows: BankTransaction[]; taxTotal: number } => {
+  const isBusinessIncome = (row: BankTransaction) => row.amount > 0 && row.accountKind === "Business" && !row.isInternalTransfer;
+  const isBusinessTax = (row: BankTransaction) =>
+    row.amount < 0 && row.accountKind === "Business" && TAX_CATEGORIES.has(row.category);
+
+  const budget = new Map<string, number>();
+  rows.forEach((row) => {
+    if (isBusinessIncome(row)) budget.set(row.monthKey, (budget.get(row.monthKey) ?? 0) + row.amount);
+  });
+
+  const withheldByMonth = new Map<string, number>();
+  const afterTax: BankTransaction[] = [];
+  rows.forEach((row) => {
+    if (!isBusinessTax(row)) {
+      afterTax.push(row);
+      return;
+    }
+    const available = budget.get(row.monthKey) ?? 0;
+    const withheld = Math.min(Math.abs(row.amount), available);
+    budget.set(row.monthKey, available - withheld);
+    withheldByMonth.set(row.monthKey, (withheldByMonth.get(row.monthKey) ?? 0) + withheld);
+    const remaining = Math.abs(row.amount) - withheld;
+    if (remaining > 0.005) afterTax.push({ ...row, amount: -remaining });
+  });
+
+  const toReduce = new Map(withheldByMonth);
+  const result = afterTax.flatMap((row) => {
+    const left = toReduce.get(row.monthKey) ?? 0;
+    if (left <= 0 || !isBusinessIncome(row)) return [row];
+    const cut = Math.min(left, row.amount);
+    toReduce.set(row.monthKey, left - cut);
+    return row.amount - cut > 0.005 ? [{ ...row, amount: row.amount - cut }] : [];
+  });
+
+  return { rows: result, taxTotal: [...withheldByMonth.values()].reduce((sum, value) => sum + value, 0) };
+};
+
+export interface Coverage {
+  from: string;
+  to: string;
+}
+
+/**
+ * The days the statements really cover within the range: from when personal statements start
+ * (business-only view: business statements) to the latest export. Null without bank accounts or
+ * when the range lies outside the data.
+ */
+export const coverageOf = (accounts: AccountSummary[], range: DateRange): Coverage | null => {
+  const real = accounts.filter((account) => account.type === "bank");
+  const personal = real.filter((account) => account.kind === "Personal");
+  const starts = (personal.length ? personal : real).map((account) => account.periodStart).filter(Boolean) as string[];
+  const ends = real.map((account) => account.exportDate).filter(Boolean) as string[];
+  if (!starts.length || !ends.length) return null;
+  const dataStart = starts.reduce((a, b) => (a < b ? a : b));
+  const dataEnd = ends.reduce((a, b) => (a > b ? a : b));
+  const from = range.start && range.start > dataStart ? range.start : dataStart;
+  const to = range.end && range.end < dataEnd ? range.end : dataEnd;
+  return from <= to ? { from, to } : null;
+};
+
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+
+/**
+ * How many months the statements cover, as a fraction (e.g. 2.5). Counting "months with any rows" is
+ * wrong at the edges: the first and the current month are often only partly covered.
+ */
+export const averageMonthsOf = (accounts: AccountSummary[], range: DateRange, monthsWithRows: number): number => {
+  const covered = coverageOf(accounts, range);
+  if (!covered) return Math.max(monthsWithRows, 1);
+  return Math.max(daysBetween(covered.from, covered.to) / (365.25 / 12), 1);
+};
+
+export const monthlyTotals = (rows: BankTransaction[]): { month: string; income: number; expense: number; net: number }[] => {
+  const grouped = new Map<string, { income: number; expense: number }>();
+  rows.forEach((row) => {
+    const current = grouped.get(row.monthKey) ?? { income: 0, expense: 0 };
+    if (row.amount > 0) current.income += row.amount;
+    else current.expense += Math.abs(row.amount);
+    grouped.set(row.monthKey, current);
+  });
+  return [...grouped.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, value]) => ({
+      month,
+      income: Number(value.income.toFixed(2)),
+      expense: Number(value.expense.toFixed(2)),
+      net: Number((value.income - value.expense).toFixed(2)),
+    }));
+};
