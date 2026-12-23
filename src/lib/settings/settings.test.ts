@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { cleanupOAuth, registerClient } from "@/lib/oauth/clients";
+import { createCode, createPersonalToken, exchangeCode, refreshTokens, verifyBearer } from "@/lib/oauth/tokens";
 import { createSession, createUser, resolveSession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/ai/rate-limit";
 import { openAppDb, openUserDb } from "@/lib/db";
@@ -177,10 +180,54 @@ describe("access key", () => {
   });
 });
 
+describe("assistants and the access key", () => {
+  it("disconnects them when the key is replaced, not when it is first created", () => {
+    const userId = createUser();
+    const other = createUser();
+    const session = createSession(userId);
+    const token = () => createPersonalToken({ userId, scopes: ["read", "write"], lang: "en", label: "x" }).token;
+    const theirs = createPersonalToken({ userId: other, scopes: ["read"], lang: "en", label: "y" }).token;
+    const first = token();
+    replaceAccessKey(userId, session);
+    expect(verifyBearer(first, "r")).not.toBeNull();
+    const second = token();
+    replaceAccessKey(userId, session);
+    expect(verifyBearer(first, "r")).toBeNull();
+    expect(verifyBearer(second, "r")).toBeNull();
+    expect(verifyBearer(theirs, "r")).not.toBeNull();
+  });
+});
+
 describe("retention", () => {
   it("is off unless a positive whole number is set", () => {
     for (const raw of [undefined, "", "0", "-5", "1.5", "30d"]) expect(inactiveAccountDays(raw)).toBe(0);
     expect(inactiveAccountDays(" 90 ")).toBe(90);
+  });
+
+  it("keeps an account used only through an assistant, also after its tokens were purged", () => {
+    const now = Date.now();
+    const userId = createUser(now - 200 * DAY);
+    const clientId = registerClient({ redirect_uris: ["http://localhost/callback"] }, now - 80 * DAY).client_id;
+    const verifier = "a".repeat(43);
+    const code = createCode(
+      {
+        userId,
+        scopes: ["read"],
+        lang: "en",
+        clientId,
+        codeChallenge: createHash("sha256").update(verifier).digest("base64url"),
+        redirectUri: "http://localhost/callback",
+        resource: "r",
+      },
+      now - 80 * DAY
+    );
+    const first = exchangeCode({ code, clientId, redirectUri: "http://localhost/callback", codeVerifier: verifier }, now - 80 * DAY);
+    const tokens = refreshTokens({ refreshToken: first.refresh_token, clientId }, now - 2 * DAY);
+    expect(verifyBearer(tokens.access_token, "r", now - 2 * DAY)).not.toBeNull();
+    // The hour-long access token, which held the date of that call, is gone by now.
+    cleanupOAuth(now);
+    vi.stubEnv("INACTIVE_ACCOUNT_DAYS", "30");
+    expect(removeInactiveAccounts(now)).toBe(0);
   });
 
   it("removes only accounts unused in the browser and by assistants", () => {

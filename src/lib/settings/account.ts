@@ -19,16 +19,18 @@ export const hasContent = (userId: string): boolean =>
     .get() !== undefined;
 
 /**
- * A new access key. Replacing an old one also signs out every other device: whoever had the old key
- * may still be signed in with it, and replacing a leaked key has to lock them out.
+ * A new access key. Replacing an old one also signs out every other device and disconnects every
+ * assistant: whoever had the old key may still be signed in with it, or may have connected something
+ * with it, and replacing a leaked key has to lock them out.
  */
 export const replaceAccessKey = (userId: string, currentToken: string): string => {
   const replacing = hasAccessKey(userId);
   const key = regenerateAccessKey(userId);
   if (replacing) {
-    openAppDb()
-      .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
-      .run(userId, hashSecret(currentToken));
+    const db = openAppDb();
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").run(userId, hashSecret(currentToken));
+    db.prepare("DELETE FROM oauth_tokens WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM oauth_codes WHERE user_id = ?").run(userId);
   }
   return key;
 };

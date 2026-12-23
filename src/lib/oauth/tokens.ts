@@ -91,6 +91,12 @@ const insertToken = (db: Database, row: Omit<TokenRow, "last_used_at" | "used_at
   );
 };
 
+/** An assistant using the account counts as activity, so the inactive-account cleanup keeps it. It is
+ * kept on the user, because token rows are purged when they expire. */
+const recordUse = (db: Database, userId: string, now: number): void => {
+  db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ? AND COALESCE(last_seen_at, 0) < ?").run(now, userId, now - 60_000);
+};
+
 const revokeGrant = (db: Database, grantId: string): void => {
   db.prepare("DELETE FROM oauth_tokens WHERE grant_id = ?").run(grantId);
 };
@@ -205,6 +211,7 @@ export const refreshTokens = (
       used: number | null;
     };
     db.prepare("UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ?").run(now, row.token_hash);
+    recordUse(db, row.user_id, now);
     db.prepare("DELETE FROM oauth_tokens WHERE grant_id = ? AND kind = 'access'").run(row.grant_id);
     const grant = {
       grant_id: row.grant_id,
@@ -248,6 +255,7 @@ export const verifyBearer = (
   if (!row) return null;
   if (row.expires_at !== null && row.expires_at <= now) return null;
   if (row.kind === "access" && row.resource !== resource) return null;
+  recordUse(db, row.user_id, now);
   if ((row.last_used_at ?? 0) < now - 60_000) {
     db.prepare("UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?").run(now, row.token_hash);
   }
