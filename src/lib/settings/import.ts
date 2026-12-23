@@ -4,6 +4,7 @@ import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { openUserDb, transaction } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
+import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { hasContent } from "./account";
 import { EXPORT_FORMAT, EXPORT_VERSION } from "./export";
@@ -23,7 +24,26 @@ const day = z.iso.date();
 const money = z.number().min(-1e15).max(1e15);
 const time = z.number().int().min(0).max(1e14);
 const category = z.enum(Object.keys(CATEGORY_COLORS) as [TransactionCategory, ...TransactionCategory[]]);
-const list = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max);
+/**
+ * An array checked one item at a time, stopping at the first bad one. `z.array(item)` would collect an
+ * issue for every field of every item, so a few megabytes of junk took gigabytes of memory.
+ */
+const list = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(z.unknown())
+    .max(max)
+    .transform((values, context) => {
+      const parsed: z.output<T>[] = [];
+      for (const value of values) {
+        const result = item.safeParse(value);
+        if (!result.success) {
+          context.addIssue({ code: "custom" });
+          return z.NEVER;
+        }
+        parsed.push(result.data);
+      }
+      return parsed;
+    });
 
 const Export = z.strictObject({
   format: z.literal(EXPORT_FORMAT),
@@ -79,7 +99,8 @@ const Export = z.strictObject({
     }),
     10_000
   ),
-  categoryRules: list(z.strictObject({ id, pattern: z.string().trim().min(1).max(500), category, createdAt: time }), 10_000),
+  // A rule remembers a whole merchant name, which in imported rows can be a long description.
+  categoryRules: list(z.strictObject({ id, pattern: text.trim().min(1), category, createdAt: time }), 10_000),
   recipes: list(
     z.strictObject({
       id,
@@ -125,9 +146,19 @@ const consistent = (data: AccountExport): boolean => {
   );
 };
 
+/** Far above any real copy. Millions of tiny objects would take gigabytes just to read. */
+const MAX_OBJECTS = 2_000_000;
+
+const tooManyObjects = (json: string): boolean => {
+  const open = /[{[]/g;
+  for (let count = 0; open.test(json); count += 1) if (count >= MAX_OBJECTS) return true;
+  return false;
+};
+
 /** Error details are dropped on purpose: they would quote the file's financial data. */
 export const parseExport = (json: string): AccountExport => {
   let value: unknown;
+  if (tooManyObjects(json)) throw new ImportError("invalid_file");
   try {
     value = JSON.parse(json.replace(/^\uFEFF/, ""));
   } catch {
@@ -148,7 +179,8 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
 
   transaction(db, () => {
     if (hasContent(userId)) throw new ImportError("not_empty");
-    db.prepare("DELETE FROM accounts WHERE is_demo = 1").run();
+    // Also forgets the undo snapshot, which could bring demo rows back next to the imported ones.
+    removeDemo(userId);
 
     const account = insert("accounts", "id,name,number,currency,kind,type,balance,balance_date,created_at");
     for (const a of data.accounts) {

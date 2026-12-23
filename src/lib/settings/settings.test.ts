@@ -8,7 +8,7 @@ import { createSession, createUser, resolveSession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/ai/rate-limit";
 import { openAppDb, openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
-import { createAccount, insertPlanned, insertTransactions, saveCategoryRule, setSetting } from "@/lib/dataset/store";
+import { createAccount, getSetting, insertPlanned, insertTransactions, saveCategoryRule, setSetting } from "@/lib/dataset/store";
 import { loadDemo } from "@/lib/demo/load";
 import { useTempDataDir } from "@/test-utils";
 import { eraseAccount, hasAccessKey, hasContent, replaceAccessKey } from "./account";
@@ -144,6 +144,40 @@ const files = (dir: string): string[] =>
     const file = path.join(dir, name);
     return statSync(file).isDirectory() ? files(file) : [file];
   });
+
+describe("import of hostile or unusual files", () => {
+  it("stops at the first bad item instead of collecting an error for every one", () => {
+    const good = JSON.parse(json(createUser()));
+    const rows = Array(200_000).fill('{"a":1,"b":2,"c":3}').join(",");
+    const file = JSON.stringify(good).replace('"transactions":[]', `"transactions":[${rows}]`);
+    const before = process.memoryUsage().heapUsed;
+    expect(() => parseExport(file)).toThrow("invalid_file");
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(400e6);
+  });
+
+  it("refuses millions of tiny objects before reading them", () => {
+    const parse = vi.spyOn(JSON, "parse");
+    expect(() => parseExport(`[${"{},".repeat(2_000_000)}{}]`)).toThrow("invalid_file");
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRestore();
+  });
+
+  it("takes back a rule made from a long bank description", () => {
+    const from = seed();
+    saveCategoryRule(from, "Оплата товарів ".repeat(60), "Dining");
+    const to = createUser();
+    importData(to, parseExport(json(from)));
+    expect(hasContent(to)).toBe(true);
+  });
+
+  it("drops an undo that could bring demo rows back", () => {
+    const to = createUser();
+    loadDemo(to, "2026-03-01");
+    setSetting(to, "undo", { token: "t" });
+    importData(to, parseExport(json(seed())));
+    expect(getSetting(to, "undo")).toBeNull();
+  });
+});
 
 describe("delete everything", () => {
   it("leaves no file, row or trace of the user id on disk", () => {
