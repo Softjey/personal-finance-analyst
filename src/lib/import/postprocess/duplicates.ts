@@ -9,6 +9,8 @@ export interface DedupRow {
   description: string;
   balanceAfter?: number;
   externalId?: string;
+  /** Tells apart rows whose description is generic ("Transfer"). */
+  counterparty?: string;
 }
 
 export interface IncomingRow extends DedupRow {
@@ -36,6 +38,7 @@ interface Entry {
   day: number;
   text: string;
   balance: number | undefined;
+  party: string;
   group: string;
 }
 
@@ -44,6 +47,7 @@ const toEntry = (row: DedupRow): Entry => ({
   day: dayNumber(row.date) ?? 0,
   text: normalizeText(row.description),
   balance: row.balanceAfter === undefined ? undefined : toMinor(row.balanceAfter),
+  party: normalizeText(row.counterparty),
   group: `${row.accountId}|${row.currency}|${toMinor(row.amount)}`,
 });
 
@@ -51,6 +55,7 @@ const compareEntries = (a: Entry, b: Entry): number =>
   a.day - b.day ||
   compareText(a.group, b.group) ||
   compareText(a.text, b.text) ||
+  compareText(a.party, b.party) ||
   (a.balance ?? 0) - (b.balance ?? 0) ||
   compareText(a.row.externalId ?? "", b.row.externalId ?? "") ||
   compareText(a.row.id, b.row.id);
@@ -77,6 +82,8 @@ class Pool {
   private readonly buckets = new Map<string, Entry[]>();
   private cursors = new Map<string, number>();
   private claimed = new Set<Entry>();
+  /** Buckets with the current file's claimed rows removed, made once they get in the way. */
+  private open = new Map<string, Entry[]>();
 
   add(entry: Entry): void {
     const own = [keys.text(entry, entry.day), keys.day(entry, entry.day)];
@@ -92,29 +99,49 @@ class Pool {
   startFile(): void {
     this.cursors = new Map();
     this.claimed = new Set();
+    this.open = new Map();
   }
 
   take(key: string, accepts: (candidate: Entry) => boolean): Entry | undefined {
-    const bucket = this.buckets.get(key);
+    const bucket = this.open.get(key) ?? this.buckets.get(key);
     if (!bucket) return undefined;
     let start = this.cursors.get(key) ?? 0;
     while (start < bucket.length && this.claimed.has(bucket[start])) start += 1;
     this.cursors.set(key, start);
-    for (let i = start, seen = 0; i < bucket.length && seen < SCAN_LIMIT; i += 1) {
+    let stale = 0;
+    let hit: Entry | undefined;
+    for (let i = start, seen = 0; !hit && i < bucket.length && seen < SCAN_LIMIT; i += 1) {
       const candidate = bucket[i];
-      if (this.claimed.has(candidate)) continue;
-      seen += 1;
-      if (accepts(candidate)) {
-        this.claimed.add(candidate);
-        return candidate;
+      if (this.claimed.has(candidate)) {
+        stale += 1;
+        continue;
       }
+      seen += 1;
+      if (accepts(candidate)) hit = candidate;
     }
-    return undefined;
+    if (hit) this.claimed.add(hit);
+    // Claimed rows behind an unclaimed one would otherwise be walked again on every call.
+    if (stale > SCAN_LIMIT) {
+      this.open.set(key, bucket.filter((candidate) => !this.claimed.has(candidate)));
+      this.cursors.delete(key);
+    }
+    return hit;
   }
 }
 
 const idsConflict = (a: Entry, b: Entry): boolean =>
   Boolean(a.row.externalId && b.row.externalId) && a.row.externalId !== b.row.externalId;
+
+const partiesConflict = (a: Entry, b: Entry): boolean => a.party !== "" && b.party !== "" && a.party !== b.party;
+
+const balancesConflict = (a: Entry, b: Entry): boolean =>
+  a.balance !== undefined && b.balance !== undefined && a.balance !== b.balance;
+
+const nearby = (a: Entry, b: Entry): boolean => Math.abs(a.day - b.day) <= EXTERNAL_ID_DAYS;
+
+/** An equal id is proof only with a second sign: some banks just number the rows of each statement. */
+const sameRecord = (a: Entry, b: Entry): boolean =>
+  nearby(a, b) && !balancesConflict(a, b) && (a.day === b.day || a.balance !== undefined && a.balance === b.balance || similarText(a.text, b.text));
 
 interface Pass {
   kind: "duplicate" | "possible";
@@ -129,14 +156,14 @@ const PASSES: Pass[] = [
     kind: "duplicate",
     run: (pool, entry) =>
       entry.row.externalId
-        ? found(pool.take(keys.external(entry), (other) => Math.abs(other.day - entry.day) <= EXTERNAL_ID_DAYS), "external_id")
+        ? found(pool.take(keys.external(entry), (other) => sameRecord(entry, other)), "external_id")
         : undefined,
   },
   {
     kind: "duplicate",
     run: (pool, entry) =>
       entry.balance !== undefined
-        ? found(pool.take(keys.balance(entry, entry.day), (other) => other.text === entry.text && !idsConflict(entry, other)), "exact")
+        ? found(pool.take(keys.balance(entry, entry.day), (other) => other.text === entry.text && !idsConflict(entry, other) && !partiesConflict(entry, other)), "exact")
         : undefined,
   },
   {
@@ -145,7 +172,8 @@ const PASSES: Pass[] = [
       found(
         pool.take(
           keys.text(entry, entry.day),
-          (other) => !idsConflict(entry, other) && (entry.balance === undefined || other.balance === undefined),
+          (other) =>
+            !idsConflict(entry, other) && !partiesConflict(entry, other) && (entry.balance === undefined || other.balance === undefined),
         ),
         "exact",
       ),
@@ -163,6 +191,10 @@ const PASSES: Pass[] = [
   {
     kind: "possible",
     run: (pool, entry) => {
+      if (entry.row.externalId) {
+        const sameId = pool.take(keys.external(entry), (other) => nearby(entry, other));
+        if (sameId) return { of: sameId, reason: sameId.day === entry.day ? "balance_differs" : "date_shift" };
+      }
       for (let shift = 1; shift <= DATE_SHIFT_DAYS; shift += 1) {
         for (const day of [entry.day - shift, entry.day + shift]) {
           const other = pool.take(keys.day(entry, day), (candidate) => similarText(entry.text, candidate.text));

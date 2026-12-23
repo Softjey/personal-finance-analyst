@@ -76,4 +76,26 @@ describe("findDuplicates", () => {
     const known = [stored("s1"), stored("s2", { description: "Coffee Corner Ltd" })];
     expect(findDuplicates([...incoming].reverse(), [...known].reverse())).toEqual(findDuplicates(incoming, known));
   });
+
+  it("asks instead of dropping when a bank reuses a row number on another purchase", () => {
+    const result = findDuplicates([row("1", { externalId: "1", date: "2026-03-04", description: "Bakery" })], [stored("s", { externalId: "1" })]);
+    expect(result.duplicates).toEqual([]);
+    expect(result.possible).toEqual([{ id: "1", of: "s", reason: "date_shift" }]);
+  });
+
+  it("matches generic transfers by counterparty", () => {
+    const transfer = { description: "Transfer" };
+    const known = [stored("s", { ...transfer, counterparty: "Bob" })];
+    const result = findDuplicates([row("1", { ...transfer, counterparty: "Anna" }), row("2", { ...transfer, counterparty: "Bob" })], known);
+    expect(result.duplicates).toEqual([{ id: "2", of: "s", reason: "exact" }]);
+    expect(result.unique).toEqual(["1"]);
+  });
+
+  it("stays fast when one unclaimable row blocks thousands of equal ones", () => {
+    const rows = Array.from({ length: 50_000 }, (_, i) => stored(`s${i}`));
+    const incoming = Array.from({ length: 50_000 }, (_, i) => row(`n${i}`, { externalId: "b" }));
+    const start = performance.now();
+    expect(findDuplicates(incoming, [stored("000", { externalId: "a", balanceAfter: -1 }), ...rows]).duplicates).toHaveLength(50_000);
+    expect(performance.now() - start).toBeLessThan(2500);
+  }, 30_000);
 });
