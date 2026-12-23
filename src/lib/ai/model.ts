@@ -3,6 +3,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } from "ai";
+import { mockModel } from "@/lib/chat/mock";
 import { aiConfig, type AiConfig } from "./config";
 import { DEFAULT_MAX_OUTPUT_TOKENS, metering } from "./metering";
 
@@ -45,6 +46,7 @@ const defaults = (config: AiConfig): LanguageModelMiddleware => ({
 
 const providerModel = (config: AiConfig, modelId: string): Model => {
   const { provider, apiKey, baseUrl } = config;
+  if (provider === "mock") return mockModel();
   if (provider === "anthropic") return createAnthropic({ apiKey, baseURL: baseUrl })(modelId);
   if (provider === "openai") return createOpenAI({ apiKey, baseURL: baseUrl })(modelId);
   return createOpenAICompatible({ name: "openai-compatible", apiKey, baseURL: baseUrl!, includeUsage: true })(modelId);
