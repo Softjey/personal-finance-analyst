@@ -56,7 +56,7 @@ describe("account deletion", () => {
     regenerateAccessKey(userId);
     const app = openAppDb();
     app.prepare("INSERT INTO ai_usage (user_id, created_at) VALUES (?, 1)").run(userId);
-    app.prepare("INSERT INTO rate_limits (key, user_id, count, window_start) VALUES ('k', ?, 1, 1)").run(userId);
+    app.prepare("INSERT INTO rate_limits (key, user_id, count, expires_at) VALUES ('k', ?, 1, 1)").run(userId);
 
     deleteUser(userId);
 
