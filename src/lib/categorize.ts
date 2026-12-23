@@ -68,7 +68,7 @@ const RULES: [TransactionCategory, RegExp][] = (
       "APTEKA", "PHARMACY", "DOCTOR", "DENTAL", "LUXMED", "MEDICOVER", "SUPER-PHARM", "MASAZ", "АПТЕКА", "КЛІНІКА",
       "СТОМАТОЛОГ",
     ]],
-    ["Vending", ["VENDING", "AUTOMAT", "ZAKUP W AUTOMACIE", "DELIKOMAT", "АВТОМАТ"]],
+    ["Vending", ["VENDING", "AUTOMAT$", "AUTOMATY$", "ZAKUP W AUTOMACIE", "DELIKOMAT", "АВТОМАТ$", "АВТОМАТИ$"]],
     ["Groceries", [
       "LIDL", "BIEDRONKA", "STOKROTKA", "AUCHAN", "CARREFOUR", "ZABKA", "ZAPPKA", "LEWIATAN", "ALDI", "SPAR$",
       "EUROSPAR", "LECLERC", "INTERMARCHE", "NETTO", "KAUFLAND", "TESCO", "BILLA", "REWE", "EDEKA", "WALMART",
@@ -106,6 +106,7 @@ const RULES: [TransactionCategory, RegExp][] = (
       "UNIVERSITY", "UNIWERSYTET", "BOOTCAMP", "COURSERA", "UDEMY", "DUOLINGO", "LEETCODE", "PROMETHEUS", "УНІВЕРСИТЕТ",
       "КУРСИ$",
     ]],
+    ["Business Services", ["GOOGLE ADS", "FACEBK", "FB.ME", "META ADS"]],
     ["AI Tools", ["OPENAI", "CHATGPT", "ANTHROPIC", "CLAUDE", "MIDJOURNEY", "PERPLEXITY", "ELEVENLABS", "REPLICATE", "HEYGEN", "CURSOR$"]],
     ["Cloud & Dev", [
       "GITHUB", "VERCEL", "CLOUDFLARE", "DIGITALOCEAN", "HEROKU", "RAILWAY", "HETZNER", "AWS$", "AMAZON WEB SERVICES",
@@ -131,7 +132,6 @@ const RULES: [TransactionCategory, RegExp][] = (
       "MEDIA EXPERT", "MEDIAEXPERT", "RTV EURO", "X-KOM", "XKOM", "MORELE", "KOMPUTRONIK", "NEONET", "MEDIAMARKT",
       "ROZETKA", "РОЗЕТКА", "COMFY", "ФОКСТРОТ", "BEST BUY", "ALLO$",
     ]],
-    ["Business Services", ["GOOGLE ADS", "FACEBK", "FB.ME", "META ADS"]],
     ["Shopping", ["ALLEGRO", "AMAZON", "EMPIK", "ALIEXPRESS", "ALIPAY", "TEMU", "EBAY", "OLX", "INPOST", "НОВА ПОШТА", "PROM.UA"]],
     ["Online Payments", ["PAYPAL", "PAYU", "PAYPRO", "TPAY", "PAYNOW", "PRZELEWY24", "BLUE MEDIA", "LIQPAY", "WAYFORPAY", "PORTMONE"]],
   ] as [TransactionCategory, string[]][]
@@ -152,9 +152,13 @@ export const categorize = ({ description, merchant, amount, isInternalTransfer }
   return RULES.find(([, pattern]) => pattern.test(text))?.[0] ?? "Other Expense";
 };
 
+/** User rules with their text normalized once, ready for {@link matchRule} over many rows. */
+export const prepareRules = <C extends string>(rules: readonly { pattern: string; category: C }[]) =>
+  rules.map(({ pattern, category }) => ({ needle: normalizeText(pattern), category }));
+
 /** First user rule whose text is contained in the row (rules are given newest first). */
-export const matchRule = <C extends string>(rules: readonly { pattern: string; category: C }[], text: string): C | null => {
+export const matchRule = <C extends string>(rules: readonly { needle: string; category: C }[], text: string): C | null => {
   if (rules.length === 0) return null;
   const haystack = normalizeText(text);
-  return rules.find((rule) => haystack.includes(normalizeText(rule.pattern)))?.category ?? null;
+  return rules.find((rule) => haystack.includes(rule.needle))?.category ?? null;
 };

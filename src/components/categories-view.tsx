@@ -33,7 +33,7 @@ interface GroupSeries {
 }
 
 export function CategoriesView() {
-  const { t } = useI18n();
+  const { t, categoryName } = useI18n();
   const f = useFinance();
   const router = useRouter();
   const currency = f.effectiveCurrency;
@@ -90,7 +90,7 @@ export function CategoriesView() {
     return rows;
   }, [groups, enabledGroups, open, kidOff]);
 
-  const series = visible.map((row) => ({ category: row.label, color: row.color, values: row.values, dashed: row.dashed }));
+  const series = visible.map((row) => ({ category: categoryName(row.label), color: row.color, values: row.values, dashed: row.dashed }));
   const hasData = buckets.length > 0 && groups.length > 0;
 
   const readout = visible
@@ -164,7 +164,7 @@ export function CategoriesView() {
               {readout.map((item) => (
                 <span key={item.name}>
                   <Dot color={item.color} />
-                  {item.name} <b className="num">{formatMoney(item.value, currency)}</b>
+                  {categoryName(item.name)} <b className="num">{formatMoney(item.value, currency)}</b>
                   {index > 0 && (
                     <span className={item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
                       {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
@@ -204,7 +204,7 @@ export function CategoriesView() {
                     <button
                       type="button"
                       className={`chev ${group.kids.length ? "" : "none"}`}
-                      aria-label={group.group}
+                      aria-label={categoryName(group.group)}
                       aria-expanded={isOpen}
                       onClick={() => setOpen(flip(open, group.group))}
                     >
@@ -215,10 +215,10 @@ export function CategoriesView() {
                       checked={on}
                       onChange={() => setChosen(flip(enabledGroups, group.group))}
                       style={{ accentColor: color }}
-                      aria-label={group.group}
+                      aria-label={categoryName(group.group)}
                     />
                     <span className="trow-name" style={{ opacity: on ? 1 : 0.55 }}>
-                      {group.group}
+                      {categoryName(group.group)}
                     </span>
                     <span className="num" style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>
                       {formatMoney(group.total, currency)}
@@ -240,7 +240,7 @@ export function CategoriesView() {
                               style={{ accentColor: getCategoryColor(kid.category) }}
                             />
                             <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
-                              {kid.category}
+                              {categoryName(kid.category)}
                             </span>
                             <span className="num" style={{ fontSize: 12, color: "var(--muted)" }}>
                               {formatMoney(kid.total, currency)}
@@ -270,7 +270,7 @@ export function CategoriesView() {
                 <select value={drillGroup} onChange={(event) => setDrillChoice(event.target.value)}>
                   {groups.map((item) => (
                     <option key={item.group} value={item.group}>
-                      {item.group}
+                      {categoryName(item.group)}
                     </option>
                   ))}
                 </select>
@@ -298,7 +298,7 @@ export function CategoriesView() {
                     <div className="row-top">
                       <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <Dot color={getCategoryColor(item.name)} />
-                        {item.name}
+                        {categoryName(item.name)}
                       </span>
                       <span className="num" style={{ fontWeight: 600 }}>
                         {formatMoney(item.value, currency)}{" "}
@@ -325,7 +325,7 @@ export function CategoriesView() {
                       {transaction.merchant}
                     </span>
                     <span className="sub">
-                      {transaction.bookingDateISO} · {transaction.category} · {transaction.accountAlias}
+                      {transaction.bookingDateISO} · {categoryName(transaction.category)} · {transaction.accountAlias}
                     </span>
                   </span>
                   <span className="num negative" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
@@ -383,7 +383,7 @@ export function CategoriesView() {
                 return [
                   <span key={`${row.key}-name`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 500 }}>
                     <Dot color={row.color} />
-                    {row.label}
+                    {categoryName(row.label)}
                   </span>,
                   ...row.values.map((value, position) => {
                     const strength = value / peak;
@@ -418,7 +418,7 @@ export function CategoriesView() {
             <div key={item.category} className="list-row">
               <span className="name">
                 <Dot color={getCategoryColor(item.category)} />
-                {item.category}
+                {categoryName(item.category)}
               </span>
               <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
                 {item.change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
@@ -475,7 +475,7 @@ export function CategoriesView() {
               <div key={driver.category} className="driver">
                 <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
                   <Dot color={getCategoryColor(driver.category)} />
-                  {driver.category}
+                  {categoryName(driver.category)}
                 </span>
                 <span className={`num ${driver.change > 0 ? "negative" : "positive"}`} style={{ fontSize: 22, fontWeight: 600 }}>
                   {driver.change > 0 ? "+" : "−"}

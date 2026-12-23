@@ -7,6 +7,7 @@ import {
   LANG_LOCALE,
   LANGS,
   translate,
+  translations,
   type Lang,
   type TranslateParams,
 } from "@/lib/i18n";
@@ -46,6 +47,8 @@ interface I18nContextValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: string, params?: TranslateParams) => string;
+  /** Display name of a category or category group id; anything else comes back unchanged. */
+  categoryName: (id: string) => string;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -69,6 +72,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       lang,
       setLang,
       t: (key, params) => translate(lang, key, params),
+      categoryName: (id) => translations[lang][`category.${id}`] ?? id,
     }),
     [lang, setLang]
   );

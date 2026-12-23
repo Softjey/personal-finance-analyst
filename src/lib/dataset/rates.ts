@@ -1,6 +1,6 @@
 /**
- * Exchange rates as "EUR per 1 unit". ECB through frankfurter.dev, UAH from the National Bank of
- * Ukraine, cached per day in app.db. The requests carry no user data.
+ * Exchange rates as "EUR per 1 unit". ECB through frankfurter.dev; UAH and the currencies the ECB
+ * does not quote (GEL, KZT, AED, ...) from the National Bank of Ukraine; cached per day in app.db. The requests carry no user data.
  */
 import { openAppDb } from "@/lib/db";
 
@@ -26,7 +26,7 @@ const getJson = async (fetcher: Fetcher, url: string): Promise<unknown> => {
 export const fetchRates = async (fetcher: Fetcher = fetch): Promise<Rates> => {
   const [ecb, nbu] = await Promise.allSettled([
     getJson(fetcher, "https://api.frankfurter.dev/v1/latest?base=EUR"),
-    getJson(fetcher, "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=EUR&json"),
+    getJson(fetcher, "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json"),
   ]);
   const rates: Rates = {};
   if (ecb.status === "fulfilled") {
@@ -36,8 +36,13 @@ export const fetchRates = async (fetcher: Fetcher = fetch): Promise<Rates> => {
     }
   }
   if (nbu.status === "fulfilled") {
-    const uahPerEuro = (nbu.value as { rate?: number }[])[0]?.rate;
-    if (uahPerEuro && uahPerEuro > 0) rates.UAH = 1 / uahPerEuro;
+    // The feed quotes "UAH per unit" for every currency it knows.
+    const list = nbu.value as { cc?: string; rate?: number }[];
+    const uahPerEuro = list.find((item) => item.cc === "EUR")?.rate;
+    if (uahPerEuro && uahPerEuro > 0) {
+      for (const { cc, rate } of list) if (cc && rate && rate > 0) rates[cc] ??= rate / uahPerEuro;
+      rates.UAH = 1 / uahPerEuro;
+    }
   }
   if (Object.keys(rates).length === 0) throw new Error("No exchange rates received");
   return rates;
