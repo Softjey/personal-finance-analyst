@@ -2,6 +2,7 @@
 
 import { getCategoryColor } from "@/lib/categories";
 import { formatSignedPercent } from "@/lib/format";
+import { useI18n } from "@/lib/i18n-context";
 
 /** `#rrggbb` + alpha → rgba string (used for tinted chips and heat cells). */
 export const withAlpha = (hex: string, alpha: number): string => {
@@ -19,7 +20,7 @@ export function TrendBadge({ delta, invert = false }: { delta: number | null | u
   }
   if (delta === 0) return <span className="trend">0%</span>;
   const good = invert ? delta < 0 : delta > 0;
-  // A tiny previous month makes the percentage meaningless (e.g. +1 614%), so cap what we print.
+  // A tiny previous month makes the percentage meaningless (e.g. +2 000%), so cap what we print.
   const capped = Math.abs(delta) > 9.99;
   return (
     <span className={`trend ${good ? "good" : "bad"}`}>
@@ -29,10 +30,11 @@ export function TrendBadge({ delta, invert = false }: { delta: number | null | u
 }
 
 export function CategoryChip({ category, suffix }: { category: string; suffix?: string }) {
+  const { categoryName } = useI18n();
   const color = getCategoryColor(category);
   return (
     <span className="cat-chip" style={{ background: withAlpha(color, 0.12), color }}>
-      {category}
+      {categoryName(category)}
       {suffix ?? ""}
     </span>
   );

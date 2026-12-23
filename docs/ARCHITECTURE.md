@@ -38,7 +38,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Without a saved display currency, the currency with the most rows is shown.
 
 - Pivot currency is EUR: `amountPivot`, `balanceAfterPivot`, `ratesToPivot` replace the former `*Pln` fields. The user picks any supported display currency, saved per user.
-- Rates: public ECB feed through frankfurter.dev plus NBU for UAH, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
+- Rates: public ECB feed through frankfurter.dev plus NBU for UAH and the currencies the ECB does not quote, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 
@@ -48,7 +48,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 
 ## Sandbox (`src/lib/sandbox/`)
 
-`runSandboxed({ code, input, timeoutMs, memoryBytes }): Promise<{ ok, value | error, logs }>`. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes.
+`runSandboxed({ code, entry, input, timeoutMs, memoryBytes, owner }): Promise<{ ok, value | error, logs }>`: `code` is a script that defines the function `entry`; `owner` is the user id, so one user holds one run slot and a few queue places at most. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes.
 
 ## Import (`src/lib/import/`)
 

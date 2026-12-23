@@ -14,7 +14,7 @@ interface CategoryPickerProps {
 
 /** Autocomplete multi-select: type to filter, Enter/click to add, chips to remove. */
 export function CategoryPicker({ groups, selected, onToggle, onClear }: CategoryPickerProps) {
-  const { t } = useI18n();
+  const { t, categoryName } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -23,7 +23,8 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
   // Flat, ordered option list: a group row followed by its (indented) categories.
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const hit = (name: string) => !needle || name.toLowerCase().includes(needle);
+    const hit = (name: string) =>
+      !needle || name.toLowerCase().includes(needle) || categoryName(name).toLowerCase().includes(needle);
     const result: { name: string; isChild: boolean }[] = [];
     groups.forEach(({ group, kids }) => {
       const groupSelected = selected.has(group);
@@ -33,7 +34,7 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
       kidRows.forEach((kid) => result.push({ name: kid, isChild: true }));
     });
     return result;
-  }, [groups, selected, query]);
+  }, [groups, selected, query, categoryName]);
 
   const active = Math.min(highlight, Math.max(matches.length - 1, 0));
 
@@ -50,10 +51,10 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
         {[...selected].map((category) => (
           <span key={category} className="picker-chip">
             <span className="dot" style={{ background: getCategoryColor(category) }} />
-            {category}
+            {categoryName(category)}
             <button
               type="button"
-              aria-label={`${category} ✕`}
+              aria-label={`${categoryName(category)} ✕`}
               onClick={(event) => {
                 event.stopPropagation();
                 onToggle(category);
@@ -126,7 +127,7 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
               onClick={() => pick(option.name)}
             >
               <span className="dot" style={{ background: getCategoryColor(option.name) }} />
-              {option.name}
+              {categoryName(option.name)}
             </li>
           ))}
         </ul>

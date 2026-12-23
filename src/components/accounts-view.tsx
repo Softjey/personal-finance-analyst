@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useFinance, type FinanceModel } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import type { AccountType } from "@/types/bank";
+import type { AccountSummary, AccountType } from "@/types/bank";
 import { Sparkline } from "@/components/ui";
 
 type Group = AccountType;
@@ -28,9 +28,12 @@ export function AccountsView() {
     .filter((item) => item.account.type !== "investment" && item.account.type !== "deposit")
     .reduce((sum, item) => sum + item.balanceBase, 0);
 
-  const open = (accountId: string, target: string, isInvestment: boolean) => {
-    if (isInvestment) f.setIncludeInvestments(true);
-    f.setSelectedAccountId(accountId);
+  // A hidden account cannot be selected, so switch its group on first.
+  const open = (account: AccountSummary, target: string) => {
+    if (account.isInvestment) f.setIncludeInvestments(true);
+    if (account.isDebt) f.setIncludeDebts(true);
+    if (account.isDeposit) f.setIncludeDeposits(true);
+    f.setSelectedAccountId(account.id);
     router.push(target);
   };
 
@@ -67,7 +70,7 @@ export function AccountsView() {
                 const isSavings = /savings/i.test(account.accountAlias);
                 const tag =
                   key === "cash"
-                    ? "Cash"
+                    ? t("tag.cash")
                     : key === "debt"
                       ? account.currentBalance > 0.005
                         ? t("acc.debt.owedToMe")
@@ -75,10 +78,10 @@ export function AccountsView() {
                           ? t("acc.debt.iOwe")
                           : t("acc.debt.settled")
                       : key === "investment"
-                        ? "Investment"
+                        ? t("tag.investment")
                         : isSavings
-                          ? "Savings"
-                          : account.kind;
+                          ? t("tag.savings")
+                          : t(`kind.${account.kind}`);
                 const positive = item.net >= 0;
                 return (
                   <article key={account.id} className="card acc-card">
@@ -136,11 +139,11 @@ export function AccountsView() {
                     )}
 
                     <div className="chips" style={{ marginTop: "auto" }}>
-                      <button type="button" className="btn" onClick={() => open(account.id, "/", Boolean(account.isInvestment))}>
+                      <button type="button" className="btn" onClick={() => open(account, "/")}>
                         {t("acc.openOverview")}
                       </button>
                       {hasHistory && (
-                        <button type="button" className="btn" onClick={() => open(account.id, "/transactions", Boolean(account.isInvestment))}>
+                        <button type="button" className="btn" onClick={() => open(account, "/transactions")}>
                           {t("acc.openTransactions")}
                         </button>
                       )}

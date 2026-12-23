@@ -76,7 +76,7 @@ const NAV = [...DATA_NAV, ...APP_NAV];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, setLang, categoryName } = useI18n();
   const f = useFinance();
 
   const current = NAV.find((item) => item.href === pathname) ?? NAV[0];
@@ -320,7 +320,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <option value="all">{t("filter.kind.all")}</option>
                 {f.kindOptions.map((kind) => (
                   <option key={kind} value={kind}>
-                    {kind}
+                    {t(`kind.${kind}`)}
                   </option>
                 ))}
               </select>
@@ -386,7 +386,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {f.activeCategory && (
               <button type="button" className="chip accent" onClick={() => f.setActiveCategory(null)}>
                 <span className="dot" style={{ background: getCategoryColor(f.activeCategory) }} />
-                {t("chip.activeCategory", { category: f.activeCategory })}
+                {t("chip.activeCategory", { category: categoryName(f.activeCategory) })}
               </button>
             )}
           </div>

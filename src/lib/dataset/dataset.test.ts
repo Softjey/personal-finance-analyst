@@ -40,10 +40,10 @@ describe("currency conversion", () => {
       let calls = 0;
       const fetcher = async (url: string) => {
         calls += 1;
-        return Response.json(url.includes("frankfurter") ? { rates: { USD: 4 } } : [{ rate: 50 }]);
+        return Response.json(url.includes("frankfurter") ? { rates: { USD: 4 } } : [{ cc: "EUR", rate: 50 }, { cc: "GEL", rate: 16 }, { cc: "USD", rate: 45 }]);
       };
       const now = Date.parse("2026-03-01T10:00:00Z");
-      expect(await getRates({ fetcher, now })).toMatchObject({ USD: 0.25, UAH: 0.02, GBP: FALLBACK_RATES.GBP });
+      expect(await getRates({ fetcher, now })).toMatchObject({ USD: 0.25, UAH: 0.02, GEL: 0.32, GBP: FALLBACK_RATES.GBP });
       await getRates({ fetcher, now: now + 1000 });
       expect(calls).toBe(2);
     } finally {
@@ -116,6 +116,29 @@ describe("getDataset", () => {
     const accountId = createAccount(userId, { name: "Main", currency: "EUR" });
     const good = { accountId, date: "2026-01-10", description: "a", amount: -1, category: "Shopping" as const };
     expect(() => insertTransactions(userId, [good, { ...good, date: "10.01.2026" }])).toThrow();
+    expect((await getDataset(userId, { rates })).transactions).toEqual([]);
+  });
+});
+
+describe("hostile or incomplete input", () => {
+  it("treats a balance date without a balance as no anchor", async () => {
+    const userId = createUser();
+    const accountId = createAccount(userId, { name: "Main", currency: "EUR", balanceDate: "2026-02-01" });
+    insertTransactions(userId, [{ accountId, date: "2026-01-05", description: "x", amount: -50, category: "Shopping" }]);
+    const { accounts } = await getDataset(userId, { rates });
+    expect(accounts[0]).toMatchObject({ startBalance: 0, currentBalance: -50 });
+  });
+
+  it("rejects values that would break the dashboard", async () => {
+    const userId = createUser();
+    for (const currency of ["", "US$", "EURO"]) {
+      expect(() => createAccount(userId, { name: "x", currency })).toThrow("Invalid currency");
+    }
+    expect(() => createAccount(userId, { name: "x", currency: "EUR", balanceDate: "2026-13-01" })).toThrow();
+    const accountId = createAccount(userId, { name: "x", currency: "EUR" });
+    const row = { accountId, description: "x", amount: -1, category: "Shopping" as const };
+    expect(() => insertTransactions(userId, [{ ...row, date: "2026-02-30" }])).toThrow("Invalid date");
+    expect(() => insertTransactions(userId, [{ ...row, date: "2026-02-01", valueDate: "01.02.2026" }])).toThrow();
     expect((await getDataset(userId, { rates })).transactions).toEqual([]);
   });
 });

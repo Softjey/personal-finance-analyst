@@ -25,3 +25,16 @@ describe("categorize", () => {
     expect(categorize({ description: "x", amount: -1, isInternalTransfer: true })).toBe("Internal Transfer");
   });
 });
+
+describe("tokens that used to misfire", () => {
+  it.each([
+    ["Automatyczny przelew", "Other Expense"],
+    ["Автоматичний платіж", "Other Expense"],
+    ["ZAKUP W AUTOMACIE 12", "Vending"],
+    ["Кавовий автомат", "Vending"],
+    ["GOOGLE ADS 123", "Business Services"],
+    ["Google Play", "Subscriptions & Apps"],
+  ])("categorizes %j as %s", (description, category) => {
+    expect(categorize({ description, amount: -1 })).toBe(category);
+  });
+});

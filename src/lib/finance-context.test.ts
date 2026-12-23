@@ -1,0 +1,65 @@
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createUser } from "@/lib/auth/session";
+import { getDataset } from "@/lib/dataset";
+import { createAccount, insertTransactions } from "@/lib/dataset/store";
+import { FinanceProvider, useFinance, type FinanceModel } from "@/lib/finance-context";
+import { LanguageProvider } from "@/lib/i18n-context";
+import { useTempDataDir } from "@/test-utils";
+import type { BankDataset } from "@/types/bank";
+
+let temp: ReturnType<typeof useTempDataDir>;
+beforeEach(() => void (temp = useTempDataDir()));
+afterEach(() => temp.cleanup());
+
+/** The model as the dashboard first shows it (default toggles). */
+const modelOf = (dataset: BankDataset): FinanceModel => {
+  let model: FinanceModel | undefined;
+  const Probe = () => {
+    model = useFinance();
+    return null;
+  };
+  // Children go in as the third argument; the cast only tells TypeScript they will arrive.
+  const finance = createElement(FinanceProvider, dataset as BankDataset & { children: ReactNode }, createElement(Probe));
+  renderToStaticMarkup(createElement(LanguageProvider, null, finance));
+  return model!;
+};
+
+const seed = async (withdrawn: number) => {
+  const userId = createUser();
+  const main = createAccount(userId, { name: "Main", currency: "EUR", balance: 1000 });
+  const deposit = createAccount(userId, { name: "Deposit", currency: "EUR", type: "deposit" });
+  const move = { date: "2026-01-05", description: "Deposit", category: "Internal Transfer" as const };
+  insertTransactions(userId, [
+    { ...move, accountId: main, amount: -500 },
+    { ...move, accountId: deposit, amount: 500 },
+    { accountId: deposit, date: "2026-02-05", description: "Kept by landlord", amount: -withdrawn, category: "Housing" },
+  ]);
+  return { model: modelOf(await getDataset(userId)), deposit };
+};
+
+describe("hidden deposit", () => {
+  it("counts the kept part as spending without taking it out of capital twice", async () => {
+    const { model } = await seed(100);
+    expect(model.totals.expense).toBe(100);
+    expect(model.totals.currentBalance).toBe(500);
+    expect(model.periodBalance).toMatchObject({ opening: 1000, closing: 500, change: -500 });
+    expect(model.balanceHistory.at(-1)?.balance).toBe(500);
+  });
+
+  it("still shows its own history on the Accounts tab", async () => {
+    const { model, deposit } = await seed(100);
+    const stats = model.accountStats.find((item) => item.account.id === deposit);
+    expect(stats).toMatchObject({ totalCount: 2, internalIn: 500, expense: 100, series: [500, 400] });
+  });
+});
+
+describe("runway", () => {
+  it("is never negative", async () => {
+    const userId = createUser();
+    const accountId = createAccount(userId, { name: "Main", currency: "EUR" });
+    insertTransactions(userId, [{ accountId, date: "2026-01-05", description: "x", amount: -5, category: "Shopping" }]);
+    expect(modelOf(await getDataset(userId)).runwayMonths).toBe(0);
+  });
+});

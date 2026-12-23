@@ -1245,6 +1245,11 @@ tr.internal-row td {
   white-space: nowrap;
 }
 
+/* Its own row on a phone: from the right column the panel would open past the screen edge. */
+.filter-grid details.menu {
+  grid-column: 1 / -1;
+}
+
 .filter-grid details.menu > summary {
   height: 100%;
   display: flex;
