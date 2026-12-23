@@ -16,8 +16,18 @@ export const LIMITS = {
   textChars: 20_000_000,
   pdfPages: 200,
   pdfItems: 500_000,
-  pdfMs: 30_000,
 } as const;
+
+/** Per extraction, enforced from outside the worker thread. Mutable for tests. */
+export const workerLimits = {
+  timeoutMs: 30_000,
+  heapMb: 512,
+  /** Growth of the whole process: buffers and inflated streams live outside the JS heap. */
+  memoryGrowthBytes: 768 * 1024 * 1024,
+  concurrency: 2,
+  maxQueue: 20,
+  queueTimeoutMs: 30_000,
+};
 
 export type ExtractErrorCode =
   | "unsupported_type"
@@ -29,11 +39,14 @@ export type ExtractErrorCode =
   | "too_many_pages"
   | "zip_bomb"
   | "corrupt"
-  | "timeout";
+  | "timeout"
+  | "busy";
 
 export class ExtractError extends Error {
-  constructor(readonly code: ExtractErrorCode) {
+  readonly code: ExtractErrorCode;
+  constructor(code: ExtractErrorCode) {
     super(code);
+    this.code = code;
     this.name = "ExtractError";
   }
 }

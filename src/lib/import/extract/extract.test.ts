@@ -189,7 +189,8 @@ describe("errors", () => {
     expect(await code(bytes("\n\n  \n"))).toBe("empty");
     expect(await code(new Uint8Array(LIMITS.fileBytes + 1))).toBe("too_big");
     expect(await code(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]))).toBe("unsupported_type");
-    expect(await code(bytes("<html><table></table></html>"))).toBe("unsupported_type");
+    expect(await code(bytes("<html><body>Saved page</body></html>"))).toBe("unsupported_type");
+    expect(await code(bytes("<html><table></table></html>"))).toBe("empty");
     expect(await code(zip("word/document.xml", Buffer.from("x")))).toBe("unsupported_type");
     expect(await code(bytes(`a,b\n${"1,2\n".repeat(LIMITS.rows)}`))).toBe("too_many_rows");
     expect(await code(deflatedZip(LIMITS.unzippedBytes + 1))).toBe("zip_bomb");

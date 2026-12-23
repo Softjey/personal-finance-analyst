@@ -53,6 +53,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 ## Import (`src/lib/import/`)
 
 1. Upload: CSV/TSV/TXT (encoding detection incl. cp1250/cp1251), XLS/XLSX, PDF with a text layer. Size and count limits. Each file becomes `{ name, format, rows: string[][], text }`, kept in the user's db only until its import is confirmed or discarded (or 7 days).
+   Parsing runs in a worker thread with wall-clock and memory limits and a small concurrency cap. HTML and Excel XML tables saved as `.xls` are read too.
 2. Fingerprint: hash of the format plus the normalized header/structure (never of values).
 3. Known fingerprint: the saved recipe parses the file with NO AI call.
 4. New fingerprint: the AI sees only the header, layout and a few sample rows with account/card/person identifiers masked, and writes `parse(file) -> { accounts, transactions }` in JavaScript. It runs in the sandbox over the full file. Validation (dates, amounts, running balance when present, row counts) goes back to the AI to fix, bounded attempts.

@@ -1,6 +1,6 @@
 import { inflateSync } from "node:zlib";
 import { getDocumentProxy } from "unpdf";
-import { ExtractError, LIMITS, type ExtractedFile } from "./types";
+import { ExtractError, LIMITS, type ExtractedFile } from "./types.ts";
 
 interface Cell {
   text: string;
@@ -63,28 +63,43 @@ function findColumns(lines: Cell[][]): Interval[] {
   const spans = lines
     .filter((line) => line.length >= Math.max(3, widest * 0.6))
     .flatMap((line) => line.map(({ x0, x1 }): Interval => [x0, x1]))
-    .sort((a, b) => a[0] - b[0]);
+    // Narrow first: one long description must not glue neighbouring columns together.
+    .sort((a, b) => a[1] - a[0] - (b[1] - b[0]));
   const columns: Interval[] = [];
   for (const [x0, x1] of spans) {
-    const last = columns.at(-1);
-    if (last && x0 <= last[1]) last[1] = Math.max(last[1], x1);
-    else columns.push([x0, x1]);
+    const hits = columns.filter(([left, right]) => x0 <= right && x1 >= left);
+    if (hits.length === 0) columns.push([x0, x1]);
+    else if (hits.length === 1) {
+      hits[0][0] = Math.min(hits[0][0], x0);
+      hits[0][1] = Math.max(hits[0][1], x1);
+    }
   }
-  return columns;
+  return columns.sort((a, b) => a[0] - b[0]);
+}
+
+/** The column the cell starts in, else the one it overlaps most; -1 if it touches none. */
+function columnOf({ x0, x1 }: Cell, columns: Interval[]): number {
+  const overlap = ([left, right]: Interval) => Math.min(x1, right) - Math.max(x0, left);
+  let best = columns.findIndex(([left, right]) => x0 >= left - 1 && x0 < right);
+  if (best >= 0) return best;
+  columns.forEach((column, i) => {
+    if (overlap(column) > 0 && (best < 0 || overlap(column) > overlap(columns[best]))) best = i;
+  });
+  return best;
 }
 
 /** Puts each cell under its column so empty cells stay empty; lines outside the table stay compact. */
 function toRow(line: Cell[], columns: Interval[]): string[] {
   const row: string[] = [];
   for (const cell of line) {
-    const hits = columns.flatMap(([x0, x1], i) => (cell.x0 < x1 && cell.x1 > x0 ? [i] : []));
-    if (hits.length !== 1 || row[hits[0]] !== undefined) return line.map((c) => c.text);
-    row[hits[0]] = cell.text;
+    const column = columnOf(cell, columns);
+    if (column < 0 || row[column] !== undefined) return line.map((c) => c.text);
+    row[column] = cell.text;
   }
   return Array.from(row, (value) => value ?? "");
 }
 
-async function readLines(bytes: Uint8Array, deadline: number): Promise<Cell[][]> {
+async function readLines(bytes: Uint8Array): Promise<Cell[][]> {
   // pdf.js takes ownership of the buffer, hence the copy.
   const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
   try {
@@ -92,7 +107,6 @@ async function readLines(bytes: Uint8Array, deadline: number): Promise<Cell[][]>
     const lines: Cell[][] = [];
     let count = 0;
     for (let number = 1; number <= pdf.numPages; number++) {
-      if (Date.now() > deadline) throw new ExtractError("timeout");
       const page = await pdf.getPage(number);
       const viewport = page.getViewport({ scale: 1 });
       const items: Item[] = [];
@@ -114,18 +128,12 @@ async function readLines(bytes: Uint8Array, deadline: number): Promise<Cell[][]>
 
 export async function extractPdf(bytes: Uint8Array): Promise<Omit<ExtractedFile, "name">> {
   checkStreams(bytes);
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new ExtractError("timeout")), LIMITS.pdfMs);
-  });
   let lines: Cell[][];
   try {
-    lines = await Promise.race([readLines(bytes, Date.now() + LIMITS.pdfMs), timeout]);
+    lines = await readLines(bytes);
   } catch (error) {
     if (error instanceof ExtractError) throw error;
     throw new ExtractError((error as Error).name === "PasswordException" ? "encrypted" : "corrupt");
-  } finally {
-    clearTimeout(timer);
   }
   if (lines.flat().reduce((sum, cell) => sum + cell.text.length, 0) < 20) throw new ExtractError("scanned_pdf");
   const columns = findColumns(lines);

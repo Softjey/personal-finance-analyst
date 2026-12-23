@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import * as codepages from "xlsx/dist/cpexcel.full.mjs";
-import { ExtractError, LIMITS, type ExtractedFile } from "./types";
-import { readZip, writeStoredZip } from "./zip";
+import { ExtractError, LIMITS, type ExtractedFile } from "./types.ts";
+import { readZip, writeStoredZip } from "./zip.ts";
 
 XLSX.set_cptable(codepages);
 
@@ -11,6 +11,7 @@ const pad = (value: number, length = 2) => String(value).padStart(length, "0");
 function cellText(cell: XLSX.CellObject, date1904: boolean): string {
   if (cell.v === undefined || cell.t === "e" || cell.t === "z") return "";
   if (cell.t === "b") return cell.v ? "TRUE" : "FALSE";
+  if (cell.v instanceof Date) return cell.v.toISOString().replace("T00:00:00.000Z", "").replace(/\.\d+Z$/, "").replace("T", " ");
   if (cell.t !== "n") return String(cell.v);
   const value = cell.v as number;
   if (cell.z !== undefined && XLSX.SSF.is_date(String(cell.z))) {
@@ -27,13 +28,12 @@ function cellText(cell: XLSX.CellObject, date1904: boolean): string {
   return plain.includes("e") ? rounded.toFixed(Math.abs(rounded) < 1 ? 10 : 0) : plain;
 }
 
-function readWorkbook(data: Uint8Array, format: "xls" | "xlsx"): Omit<ExtractedFile, "name"> {
+export function readWorkbook(data: Uint8Array, format: "xls" | "xlsx"): Omit<ExtractedFile, "name"> {
   let book: XLSX.WorkBook;
   try {
     book = XLSX.read(data, {
       type: "array",
       dense: true,
-      sheetRows: LIMITS.rows + 2,
       cellNF: true,
       cellFormula: false,
       cellHTML: false,

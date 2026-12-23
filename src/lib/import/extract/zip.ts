@@ -1,5 +1,5 @@
 import { crc32, inflateRawSync } from "node:zlib";
-import { ExtractError, LIMITS } from "./types";
+import { ExtractError, LIMITS } from "./types.ts";
 
 interface Entry {
   name: Buffer;
