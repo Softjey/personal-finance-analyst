@@ -10,7 +10,7 @@ The contract every part of the app follows. Change it here first, then in code.
 
 ## Stack
 
-Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), recharts. Added: `node:sqlite` (no native deps), `zod`, `vitest`, Vercel AI SDK (chat, provider-neutral), `quickjs-emscripten` (sandbox), `@modelcontextprotocol/sdk`. One process, one persistent disk, one Docker image.
+Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), recharts. Added: `node:sqlite` (no native deps, Node 24+), `zod`, `vitest`, Vercel AI SDK (chat, provider-neutral), `quickjs-emscripten` (sandbox), `@modelcontextprotocol/sdk`. One process, one persistent disk, one Docker image.
 
 ## Storage and isolation (`src/lib/db/`)
 
@@ -19,22 +19,32 @@ Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), rechart
 - `app.db`: users (id, created_at, access_key_hash), sessions (token hash), AI usage, rate-limit counters, OAuth clients/codes/tokens (hashes only). Never financial data.
 - `users/<userId>.db`: ALL financial data and chats of one user. One file per user is the isolation boundary: `openUserDb(userId)` is the only way in, it validates the id format, and no query ever spans users. Deleting the account deletes the file (and `-wal`/`-shm`) and every `app.db` row of that user.
 
-Schema versions through `PRAGMA user_version` with ordered migrations.
+Schema versions through `PRAGMA user_version` with ordered migrations (`migrations.ts`; append, never edit). `openUserDb` also refuses ids with no `users` row, so a deleted account cannot reappear. Handles are cached: never close one, and do not hold one across an `await`.
+
+`ai_usage` rows survive account deletion with `user_id` set to NULL, so deleting an account cannot reset the global budget or the per-IP cap.
 
 ## Identity (`src/lib/auth/`)
 
 - Anonymous by default. A user is created on the first WRITE (upload, chat message, demo load, manual transaction), never on a page view, so bots create nothing. HttpOnly, SameSite=Lax, Secure (in production) cookie with a random 256-bit token, 1 year, stored hashed.
 - Access key: a random secret (>=128 bits) shown on demand in Settings; it restores the account on another device or after cookies are cleared. Stored hashed, can be regenerated. No email, no password.
-- `getUserId()` (nullable, for pages) and `requireUserId()` (for route handlers). State-changing routes check the `Origin` header.
+- `getUserId()` (nullable, never creates) and `requireUserId()` (route handlers that write; creates the anonymous user). `startSession(userId)` / `endSession()` sign this browser in or out; `findUserByAccessKey`, `regenerateAccessKey` and `deleteUser` live in `session.ts`, free of request context.
+- State-changing routes return `requireSameOrigin(request)` when it is not null.
 
 ## Dataset (`src/lib/dataset/`)
 
-`getDataset(userId): BankDataset` returns the same shape the dashboard already consumes. Raw money is stored in the account currency; conversion happens on read.
+`getDataset(userId | null): Promise<BankDataset>` returns `{ accounts, transactions, ratesToPivot, displayCurrency, isDemo }` (`src/types/bank.ts`). Raw money is stored in the account currency; conversion happens on read. All writes go through `store.ts` (accounts, transactions, planned rows, category rules, settings).
+
+- Balances are derived. An account stores one known balance and its date (from a statement; without a date it is the opening balance); the opening balance and every row's running balance follow from the transactions.
+- Without a saved display currency, the currency with the most rows is shown.
 
 - Pivot currency is EUR: `amountPivot`, `balanceAfterPivot`, `ratesToPivot` replace the former `*Pln` fields. The user picks any supported display currency, saved per user.
-- Rates: public ECB feed through frankfurter.dev plus NBU for UAH, cached daily in `app.db`, with bundled fallback rates. No user data goes out in these requests.
-- Accounts can be flagged as cash, investment, debt or deposit; the matching dashboard toggles stay.
-- Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows.
+- Rates: public ECB feed through frankfurter.dev plus NBU for UAH, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
+- Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
+- Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
+
+## Demo (`src/lib/demo/`)
+
+A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else.
 
 ## Sandbox (`src/lib/sandbox/`)
 
@@ -59,7 +69,7 @@ interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: Readonly
 interface AgentTool<I> { name: string; description: string; scope: "read" | "write"; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
-`userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
+Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check and input validation). `userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
 
 ## AI limits (`src/lib/ai/`)
 
@@ -78,6 +88,6 @@ A plain-language privacy page states what is stored, what goes to the AI provide
 
 ## Conventions
 
-- UI text only through `src/lib/i18n.ts`, Ukrainian and English. Code, comments, docs and commits in English; Conventional Commits.
+- UI text only through `src/lib/i18n.ts`, Ukrainian and English; each feature has its own `src/lib/i18n/<feature>.ts` and `src/app/styles/<feature>.css`. Code, comments, docs and commits in English; Conventional Commits.
 - Tests next to code as `*.test.ts` (vitest). All fixtures are synthetic.
 - No personal data of the author or any real person anywhere: code, tests, docs, history.
