@@ -1,0 +1,361 @@
+/* Manual editing: forms, row actions, bulk bar and the undo notice. */
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+
+.edit-form .edit-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.edit-grid .field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.edit-grid .field.wide {
+  flex: 2 1 220px;
+}
+
+.edit-grid .field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.edit-grid input {
+  width: 100%;
+  min-width: 0;
+}
+
+.edit-form.danger {
+  border: 1px solid #fecdca;
+  background: var(--bad-soft);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.btn {
+  cursor: pointer;
+}
+
+.btn.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+
+.icon-btn {
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: #eaecf0;
+  color: var(--ink);
+}
+
+.row-actions {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.tx-table .pick-col {
+  width: 28px;
+}
+
+.tx-table input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.tx-table .date-col {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tx-table .name-col {
+  max-width: 260px;
+}
+
+.tx-name {
+  font-weight: 600;
+}
+
+.tx-name,
+.tx-name-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-table .account-col {
+  color: var(--ink-2);
+}
+
+.tx-table .amount-col {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.tx-table .after-col {
+  color: var(--muted);
+}
+
+/* The table can be wider than its card; the form stays within what is visible. */
+.table-wrap:has(.tx-table) {
+  container-type: inline-size;
+}
+
+.tx-table .edit-row .edit-form {
+  position: sticky;
+  left: 0;
+  width: calc(100cqi - 24px);
+}
+
+.tx-table tr.edit-row td,
+.tx-table tr.edit-row:hover td {
+  background: #f9fafb;
+}
+
+.cat-select {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 170px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.cat-select:disabled {
+  appearance: none;
+  opacity: 1;
+  cursor: default;
+}
+
+.plain-select {
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0 8px;
+  min-height: 36px;
+  font-size: 13px;
+  max-width: 100%;
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.edit-section > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  min-height: 24px;
+}
+
+.edit-section[open] > summary {
+  margin-bottom: 10px;
+}
+
+.edit-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+
+.edit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.edit-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-area {
+  position: fixed;
+  z-index: 50;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 640px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--dark);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+
+.notice.bad {
+  background: var(--bad);
+}
+
+.notice .btn {
+  color: var(--ink);
+  min-height: 34px;
+  padding: 4px 12px;
+  max-width: 100%;
+}
+
+.notice .icon-btn {
+  color: #fff;
+}
+
+.notice .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 900px) {
+  /* Above the bottom navigation. */
+  .notice-area {
+    bottom: 80px;
+  }
+}
+
+/* Each transaction becomes a small card instead of a sideways-scrolling row. */
+@media (max-width: 700px) {
+  .tx-table,
+  .tx-table tbody,
+  .tx-table thead,
+  .tx-table tr {
+    display: block;
+  }
+
+  .tx-table thead th {
+    display: none;
+  }
+
+  .tx-table thead th.pick-col {
+    display: block;
+    padding: 4px 0;
+  }
+
+  .tx-table tbody tr {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pick name amount"
+      "pick date after"
+      "pick cat actions"
+      "pick account account";
+    column-gap: 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .tx-table tbody td {
+    border: 0;
+    padding: 2px 0;
+    min-width: 0;
+  }
+
+  .tx-table tr:hover td {
+    background: transparent;
+  }
+
+  .tx-table tbody .pick-col {
+    grid-area: pick;
+  }
+  .tx-table .name-col {
+    grid-area: name;
+    max-width: none;
+  }
+  .tx-table .amount-col {
+    grid-area: amount;
+  }
+  .tx-table .date-col {
+    grid-area: date;
+    font-size: 12px;
+  }
+  .tx-table .after-col {
+    grid-area: after;
+    font-size: 12px;
+  }
+  .tx-table .cat-col {
+    grid-area: cat;
+    align-self: center;
+  }
+  .tx-table .act-col {
+    grid-area: actions;
+    text-align: right;
+  }
+  .tx-table .account-col {
+    grid-area: account;
+    font-size: 12px;
+  }
+
+  .bulk-bar {
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .bulk-bar .btn {
+    min-height: 34px;
+    padding: 4px 10px;
+  }
+
+  .tx-table tbody tr.edit-row {
+    display: block;
+  }
+
+  .tx-table tbody tr.edit-row td {
+    display: block;
+    padding: 10px;
+  }
+
+  .edit-grid input,
+  .edit-grid select {
+    /* Below 16px iOS zooms the page on focus. */
+    font-size: 16px !important;
+  }
+}
+
+/* With forms under the welcome text, it must not push them off the screen. */
+.empty-state:not(:last-child) {
+  margin: 4vh auto 16px;
+}

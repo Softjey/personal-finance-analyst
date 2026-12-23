@@ -7,8 +7,9 @@ import { coreStrings } from "./i18n/core";
 import { importStrings } from "./i18n/import";
 import { mcpStrings } from "./i18n/mcp";
 import { settingsStrings } from "./i18n/settings";
+import { transactionsStrings } from "./i18n/transactions";
 
-const modules = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, aiStrings];
+const modules = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, aiStrings];
 
 describe("translations", () => {
   it("has the same keys in both languages, each defined once", () => {

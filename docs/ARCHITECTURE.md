@@ -42,6 +42,8 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 
+- Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,planned,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings); loading or removing demo data drops it.
+
 ## Demo (`src/lib/demo/`)
 
 A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else.
@@ -79,7 +81,17 @@ interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: Readonly
 interface AgentTool<I> { name: string; description: string; scope: "read" | "write"; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
-Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check and input validation). `userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
+Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check and input validation). `userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. The analytics tools and the dashboard share the row pipeline in `src/lib/analytics/dashboard.ts`, so their figures match. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
+
+## Chat (`/chat`, `/api/chat`)
+
+The Vercel AI SDK UI message protocol, so server and interface can change separately.
+
+- Files go to `POST /api/import/uploads` first. The user message then carries `metadata: { uploads: [{ id, name }] }` and may have no text.
+- `POST /api/chat` takes `{ chatId, message, lang }` (only the new message; history is loaded from the user's db) and answers with a UI message stream. `GET /api/chats` lists chats, `GET /api/chats/[id]` returns `{ id, title, messages }`, `DELETE /api/chats/[id]` removes one.
+- Tool parts are named after the registry tools. A finished `build_import_draft` or `update_import_draft` carries `draftId`; the interface shows `<ImportReview draftId>` for it, and also for `/chat?draft=<id>`. The user confirms there, never through the agent.
+- Errors before the stream are `{ error: code }`: `ai_off`, `allowance_used` (with `resetsAt`), `budget_used`, `rate_limited`, `too_long`, `busy`. Data, history and import review stay usable without AI.
+- Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
 
 ## AI limits (`src/lib/ai/`)
 
@@ -91,7 +103,11 @@ Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` of
 
 ## MCP (`/api/mcp`)
 
-Streamable HTTP. OAuth 2.1 with PKCE, dynamic client registration and protected-resource metadata for ChatGPT and Claude; personal tokens for Claude Code, Codex and others. The user approves scopes (read, or read and write) on a consent page and can revoke each connection. Tokens are stored hashed and bound to one user.
+Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to the token's scopes. What the assistant is told (instructions, prompts) is set in `src/lib/mcp/guidance.ts`.
+
+OAuth 2.1 (`src/lib/oauth/`) for ChatGPT, Claude, Claude Code and Codex: protected-resource and authorization-server metadata, dynamic client registration (public clients only; no client ID metadata documents, so the server never fetches a URL a visitor names), authorization code with S256 PKCE, `iss` in the response, exact redirect URIs (any port on loopback), resource indicator checked as the audience, one-minute single-use codes, one-hour access tokens, refresh rotation with reuse detection, revocation. Invalid authorization requests are explained on the consent page, never redirected. Personal tokens cover everything else.
+
+The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect host that is neither an assistant we know nor this computer, and preselects read only for it. Set `APP_URL` on a hosted server, so the issuer never follows request headers. `APP_URL` fixes the issuer and resource address; set it on a public instance.
 
 ## Privacy
 

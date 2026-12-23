@@ -221,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="main">
         {onData && !hasData ? (
+          <>
           <section className="empty-state">
             <h1>{t("empty.title")}</h1>
             <p>{t("empty.body")}</p>
@@ -231,6 +232,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <DemoButton method="POST" className="btn" label={t("empty.demo")} />
             </div>
           </section>
+            {/* Accounts and transactions can also be typed in by hand, so their forms stay reachable. */}
+            {(current.key === "accounts" || current.key === "transactions") && children}
+          </>
         ) : (
           <>
         {f.isDemo && (

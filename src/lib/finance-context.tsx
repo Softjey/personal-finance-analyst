@@ -1,26 +1,29 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import {
-  endOfMonth,
-  endOfQuarter,
-  endOfYear,
-  format,
-  getDay,
-  getQuarter,
-  getYear,
-  parseISO,
-  startOfMonth,
-  startOfQuarter,
-  startOfYear,
-  subMonths,
-  subQuarters,
-  subYears,
-} from "date-fns";
+import { format, getDay, getQuarter, getYear, parseISO } from "date-fns";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
+import {
+  applyExclusions,
+  averageMonthsOf,
+  computeRange,
+  inRange,
+  modelRowsOf,
+  monthlyTotals,
+  netRefunds,
+  scopedAccounts,
+  scopedRows,
+  visibleAccounts,
+  visibleRows,
+  withholdTaxes,
+  type PeriodId,
+  type ScopeFilter,
+} from "@/lib/analytics/dashboard";
 import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
 import { rateBetween } from "@/lib/currencies";
+
+export { PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
 
 export interface FinanceInput {
   accounts: AccountSummary[];
@@ -29,83 +32,6 @@ export interface FinanceInput {
   displayCurrency: string;
   isDemo: boolean;
 }
-
-/** In the "all currencies" view we restate every row in the base currency so totals are comparable. */
-const toBaseRow = (transaction: BankTransaction, base: string, baseRateToPivot: number): BankTransaction =>
-  transaction.currency === base
-    ? transaction
-    : {
-        ...transaction,
-        amount: transaction.amountPivot / baseRateToPivot,
-        balanceAfter: transaction.balanceAfterPivot / baseRateToPivot,
-        currency: base,
-      };
-
-export const PERIOD_OPTIONS = [
-  { id: "all" },
-  { id: "this-month" },
-  { id: "last-month" },
-  { id: "this-quarter" },
-  { id: "last-quarter" },
-  { id: "this-year" },
-  { id: "last-year" },
-  { id: "3m" },
-  { id: "6m" },
-  { id: "12m" },
-  { id: "custom" },
-] as const;
-
-export type PeriodId = (typeof PERIOD_OPTIONS)[number]["id"];
-
-interface DateRange {
-  start: string | null;
-  end: string | null;
-}
-
-const isoDay = (date: Date): string => format(date, "yyyy-MM-dd");
-
-/**
- * Calendar periods are anchored to the latest transaction date (anchorISO),
- * so "this month/year" always refers to the most recent data, not the wall clock.
- */
-const computeRange = (period: PeriodId, anchorISO: string, customFrom: string, customTo: string): DateRange => {
-  if (period === "all" || !anchorISO) return { start: null, end: null };
-
-  if (period === "custom") {
-    return { start: customFrom || null, end: customTo || null };
-  }
-
-  const anchor = parseISO(anchorISO);
-
-  switch (period) {
-    case "this-month":
-      return { start: isoDay(startOfMonth(anchor)), end: isoDay(endOfMonth(anchor)) };
-    case "last-month": {
-      const previous = subMonths(anchor, 1);
-      return { start: isoDay(startOfMonth(previous)), end: isoDay(endOfMonth(previous)) };
-    }
-    case "this-quarter":
-      return { start: isoDay(startOfQuarter(anchor)), end: isoDay(endOfQuarter(anchor)) };
-    case "last-quarter": {
-      const previous = subQuarters(anchor, 1);
-      return { start: isoDay(startOfQuarter(previous)), end: isoDay(endOfQuarter(previous)) };
-    }
-    case "this-year":
-      return { start: isoDay(startOfYear(anchor)), end: isoDay(endOfYear(anchor)) };
-    case "last-year": {
-      const previous = subYears(anchor, 1);
-      return { start: isoDay(startOfYear(previous)), end: isoDay(endOfYear(previous)) };
-    }
-    case "3m":
-      return { start: isoDay(subMonths(anchor, 3)), end: null };
-    case "6m":
-      return { start: isoDay(subMonths(anchor, 6)), end: null };
-    case "12m":
-      return { start: isoDay(subMonths(anchor, 12)), end: null };
-    default:
-      return { start: null, end: null };
-  }
-};
 
 /** Stable sortable quarter key (`2026-Q2`) plus a human label (`Q2 2026`). */
 const quarterOf = (iso: string): { key: string; label: string } => {
@@ -145,13 +71,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const [includeDeposits, setIncludeDeposits] = useState<boolean>(false);
   const hasDepositAccounts = useMemo(() => allAccounts.some((account) => account.isDeposit), [allAccounts]);
   const accounts = useMemo(
-    () =>
-      allAccounts.filter(
-        (account) =>
-          (includeInvestments || !account.isInvestment) &&
-          (includeDebts || !account.isDebt) &&
-          (includeDeposits || !account.isDeposit)
-      ),
+    () => visibleAccounts(allAccounts, { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits }),
     [allAccounts, includeInvestments, includeDebts, includeDeposits]
   );
   // Each toggle changes the whole model:
@@ -162,23 +82,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // - deposits ON = a deposit is an account (capital). OFF = it is out of capital, but paying it is still
   //   not spending (the money is blocked, not consumed); only the part a landlord keeps is spending.
   // Every account's rows, including hidden ones: the Accounts tab shows each account whatever the toggles say.
-  const modelRows = useMemo(() => {
-    if (!includeInvestments || !hasInvestmentAccounts) return rawTransactions;
-    return rawTransactions.map((row) =>
-      row.category === "Investments" && row.amount < 0
-        ? { ...row, category: "Internal Transfer" as const, isInternalTransfer: true }
-        : row
-    );
-  }, [rawTransactions, includeInvestments, hasInvestmentAccounts]);
-  const transactions = useMemo(() => {
-    const shown = new Set(accounts.map((account) => account.id));
-    const depositIds = new Set(allAccounts.filter((account) => account.isDeposit).map((account) => account.id));
-    // Out-of-scope accounts: their own rows must not leak into balances either.
-    // A hidden deposit still shows the part the landlord kept: that is real spending.
-    return modelRows.filter(
-      (row) => shown.has(row.accountId) || (depositIds.has(row.accountId) && !row.isInternalTransfer)
-    );
-  }, [modelRows, accounts, allAccounts]);
+  const modelRows = useMemo(
+    () => modelRowsOf(rawTransactions, allAccounts, includeInvestments),
+    [rawTransactions, allAccounts, includeInvestments]
+  );
+  const transactions = useMemo(() => visibleRows(modelRows, accounts, allAccounts), [modelRows, accounts, allAccounts]);
   // Saved per user; the local value makes the switch instant.
   const [baseCurrency, setLocalBaseCurrency] = useState<string>(displayCurrency);
   const setBaseCurrency = useCallback((next: string) => {
@@ -217,8 +125,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const kindOptions = useMemo(() => [...new Set(accounts.map((account) => account.kind))], [accounts]);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
-  const [selectedCurrency, setSelectedCurrency] = useState<string>("all");
-  const [selectedKind, setSelectedKind] = useState<"all" | AccountKind>("all");
+  const [pickedCurrency, setSelectedCurrency] = useState<string>("all");
+  const [pickedKind, setSelectedKind] = useState<"all" | AccountKind>("all");
+  // Editing or deleting accounts can remove the last one of a picked currency or type.
+  const selectedCurrency = currencyOptions.includes(pickedCurrency) ? pickedCurrency : "all";
+  const selectedKind = pickedKind !== "all" && kindOptions.includes(pickedKind) ? pickedKind : "all";
   const [excludeInternalTransfers, setExcludeInternalTransfers] = useState<boolean>(true);
   const [includePlanned, setIncludePlanned] = useState<boolean>(false);
   const [period, setPeriod] = useState<PeriodId>("all");
@@ -243,15 +154,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     [accounts, selectedAccountId]
   );
 
-  const filteredAccounts = useMemo(() => {
-    if (selectedAccount) return [selectedAccount];
-
-    return accounts.filter((account) => {
-      if (selectedKind !== "all" && account.kind !== selectedKind) return false;
-      if (selectedCurrency !== "all" && account.currency !== selectedCurrency) return false;
-      return true;
-    });
-  }, [accounts, selectedAccount, selectedKind, selectedCurrency]);
+  const scope = useMemo<ScopeFilter>(
+    () => ({ account: selectedAccount, kind: selectedKind, currency: selectedCurrency }),
+    [selectedAccount, selectedKind, selectedCurrency]
+  );
+  const filteredAccounts = useMemo(() => scopedAccounts(accounts, scope), [accounts, scope]);
 
   const plannedCount = useMemo(() => transactions.filter((transaction) => transaction.isPlanned).length, [transactions]);
 
@@ -263,21 +170,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // Amounts are restated in the base currency only in the "all currencies" view; a single selected account stays in its own currency.
   const restateBase = selectedCurrency === "all" && !selectedAccount;
 
-  const scopedTransactions = useMemo(() => {
-    if (selectedAccount) {
-      return baseTransactions.filter((transaction) => transaction.accountId === selectedAccount.id);
-    }
-
-    const rows = baseTransactions.filter((transaction) => {
-      if (selectedKind !== "all" && transaction.accountKind !== selectedKind) return false;
-      if (selectedCurrency !== "all" && transaction.currency !== selectedCurrency) return false;
-      return true;
-    });
-    // "all currencies" → restate every row in the base currency so charts/totals can sum them.
-    if (!restateBase) return rows;
-    const baseRateToPivot = ratesToPivot[baseCurrency] ?? 1;
-    return rows.map((row) => toBaseRow(row, baseCurrency, baseRateToPivot));
-  }, [selectedAccount, selectedKind, selectedCurrency, baseTransactions, restateBase, ratesToPivot, baseCurrency]);
+  const scopedTransactions = useMemo(
+    () => scopedRows(baseTransactions, scope, baseCurrency, ratesToPivot),
+    [baseTransactions, scope, baseCurrency, ratesToPivot]
+  );
 
   const maxDateISO = useMemo(
     () => scopedTransactions.reduce((max, transaction) => (transaction.bookingDateISO > max ? transaction.bookingDateISO : max), ""),
@@ -305,14 +201,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     return scopedTransactions.filter((transaction) => ids.has(transaction.accountId));
   }, [scopedTransactions, filteredAccounts]);
 
-  const filteredTransactions = useMemo(() => {
-    if (!range.start && !range.end) return scopedTransactions;
-    return scopedTransactions.filter((transaction) => {
-      if (range.start && transaction.bookingDateISO < range.start) return false;
-      if (range.end && transaction.bookingDateISO > range.end) return false;
-      return true;
-    });
-  }, [scopedTransactions, range]);
+  const filteredTransactions = useMemo(() => inRange(scopedTransactions, range), [scopedTransactions, range]);
 
   const handlePeriodChange = (value: PeriodId) => {
     if (value === "custom") {
@@ -361,87 +250,20 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
   const hasBusinessAccounts = useMemo(() => allAccounts.some((account) => account.kind === "Business"), [allAccounts]);
 
-  // A refund reverses a purchase, so for analysis it is netted into that purchase (same month, same category)
-  // instead of showing up as extra income + extra spending. The bank rows themselves (balances, the
-  // Transactions list) stay untouched. A refund whose purchase is outside the selected period stays as is.
-  const nettedTransactions = useMemo(() => {
-    const present = new Map(filteredTransactions.map((transaction) => [transaction.id, transaction]));
-    const reduction = new Map<string, number>();
-    const rows: BankTransaction[] = [];
-    filteredTransactions.forEach((transaction) => {
-      const original = transaction.refundOf ? present.get(transaction.refundOf) : undefined;
-      if (!original || original.amount >= 0 || transaction.amount <= 0) {
-        rows.push(transaction);
-        return;
-      }
-      const room = Math.abs(original.amount) - (reduction.get(original.id) ?? 0);
-      const netted = Math.min(transaction.amount, room);
-      reduction.set(original.id, (reduction.get(original.id) ?? 0) + netted);
-      // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
-      if (transaction.amount - netted > 0.005) rows.push({ ...transaction, amount: transaction.amount - netted });
-    });
-    return rows.flatMap((transaction) => {
-      const cut = reduction.get(transaction.id);
-      if (!cut) return [transaction];
-      const amount = transaction.amount + cut;
-      return Math.abs(amount) > 0.005 ? [{ ...transaction, amount }] : [];
-    });
-  }, [filteredTransactions]);
+  // For analysis refunds are netted into their purchase; the bank rows themselves (balances, the
+  // Transactions list) stay untouched.
+  const nettedTransactions = useMemo(() => netRefunds(filteredTransactions), [filteredTransactions]);
 
   const unwithheldTransactions = useMemo(
-    () =>
-      nettedTransactions.filter((transaction) => {
-        if (excludeInternalTransfers && transaction.isInternalTransfer) return false;
-        if (excludedCategories.has(transaction.category) || excludedCategories.has(groupOf(transaction.category))) return false;
-        return true;
-      }),
+    () => applyExclusions(nettedTransactions, excludeInternalTransfers, excludedCategories),
     [excludeInternalTransfers, excludedCategories, nettedTransactions]
   );
 
-  // "Withhold taxes" is a company-only concept: company taxes (ZUS etc. paid from Business accounts)
-  // are netted against that month's Business income, never against personal income (e.g. a salary
-  // that already arrives net of tax). Any company tax not covered by company income stays an
-  // ordinary expense, and personal-account taxes are never withheld. Net result is unchanged.
   const withholding = deductTaxes && hasBusinessAccounts;
   const { analyzedTransactions, taxTotal } = useMemo(() => {
     if (!withholding) return { analyzedTransactions: unwithheldTransactions, taxTotal: 0 };
-
-    const isBusinessIncome = (t: BankTransaction) =>
-      t.amount > 0 && t.accountKind === "Business" && !t.isInternalTransfer;
-    const isBusinessTax = (t: BankTransaction) =>
-      t.amount < 0 && t.accountKind === "Business" && TAX_CATEGORIES.has(t.category);
-
-    const budget = new Map<string, number>();
-    unwithheldTransactions.forEach((t) => {
-      if (isBusinessIncome(t)) budget.set(t.monthKey, (budget.get(t.monthKey) ?? 0) + t.amount);
-    });
-
-    const withheldByMonth = new Map<string, number>();
-    const afterTax: BankTransaction[] = [];
-    unwithheldTransactions.forEach((t) => {
-      if (!isBusinessTax(t)) {
-        afterTax.push(t);
-        return;
-      }
-      const available = budget.get(t.monthKey) ?? 0;
-      const withheld = Math.min(Math.abs(t.amount), available);
-      budget.set(t.monthKey, available - withheld);
-      withheldByMonth.set(t.monthKey, (withheldByMonth.get(t.monthKey) ?? 0) + withheld);
-      const remaining = Math.abs(t.amount) - withheld;
-      if (remaining > 0.005) afterTax.push({ ...t, amount: -remaining });
-    });
-
-    const toReduce = new Map(withheldByMonth);
-    const result = afterTax.flatMap((t) => {
-      const left = toReduce.get(t.monthKey) ?? 0;
-      if (left <= 0 || !isBusinessIncome(t)) return [t];
-      const cut = Math.min(left, t.amount);
-      toReduce.set(t.monthKey, left - cut);
-      return t.amount - cut > 0.005 ? [{ ...t, amount: t.amount - cut }] : [];
-    });
-
-    const total = [...withheldByMonth.values()].reduce((sum, value) => sum + value, 0);
-    return { analyzedTransactions: result, taxTotal: total };
+    const result = withholdTaxes(unwithheldTransactions);
+    return { analyzedTransactions: result.rows, taxTotal: result.taxTotal };
   }, [withholding, unwithheldTransactions]);
 
   const toggleExcludedCategory = (category: string) =>
@@ -488,28 +310,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     };
   }, [filteredAccounts, incomeTransactions, spendingTransactions, restateBase, rateToBase]);
 
-  const monthlyData = useMemo(() => {
-    const grouped = new Map<string, { income: number; expense: number }>();
-
-    analyzedTransactions.forEach((transaction) => {
-      const current = grouped.get(transaction.monthKey) ?? { income: 0, expense: 0 };
-      if (transaction.amount > 0) {
-        current.income += transaction.amount;
-      } else {
-        current.expense += Math.abs(transaction.amount);
-      }
-      grouped.set(transaction.monthKey, current);
-    });
-
-    return [...grouped.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, value]) => ({
-        month,
-        income: Number(value.income.toFixed(2)),
-        expense: Number(value.expense.toFixed(2)),
-        net: Number((value.income - value.expense).toFixed(2)),
-      }));
-  }, [analyzedTransactions]);
+  const monthlyData = useMemo(() => monthlyTotals(analyzedTransactions), [analyzedTransactions]);
 
   const monthDeltas = useMemo(() => {
     const last = monthlyData.at(-1) ?? null;
@@ -524,24 +325,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     };
   }, [monthlyData]);
 
-  // How many months the statements really cover in the selected period, as a fraction (e.g. 2.5).
-  // Counting "months with any rows" is wrong at the edges: the first month may hold only a business
-  // account (personal statements start later) and the current month is only a few days old.
-  // Coverage starts when personal statements start (business-only view: business statements) and
-  // ends at the latest export.
-  const averageMonths = useMemo(() => {
-    const real = filteredAccounts.filter((account) => account.type === "bank");
-    const personal = real.filter((account) => account.kind === "Personal");
-    const starts = (personal.length ? personal : real).map((account) => account.periodStart).filter(Boolean) as string[];
-    const ends = real.map((account) => account.exportDate).filter(Boolean) as string[];
-    if (!starts.length || !ends.length) return Math.max(monthlyData.length, 1);
-    const dataStart = starts.reduce((a, b) => (a < b ? a : b));
-    const dataEnd = ends.reduce((a, b) => (a > b ? a : b));
-    const from = range.start && range.start > dataStart ? range.start : dataStart;
-    const to = range.end && range.end < dataEnd ? range.end : dataEnd;
-    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
-    return days > 0 ? Math.max(days / (365.25 / 12), 1) : Math.max(monthlyData.length, 1);
-  }, [filteredAccounts, range, monthlyData.length]);
+  const averageMonths = useMemo(
+    () => averageMonthsOf(filteredAccounts, range, monthlyData.length),
+    [filteredAccounts, range, monthlyData.length]
+  );
 
   const avgMonthlySpend = useMemo(
     () => monthlyData.reduce((sum, item) => sum + item.expense, 0) / averageMonths,
@@ -979,6 +766,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   return {
     isDemo,
+    /** Every stored and planned row, unfiltered and in its account currency: what editing works on. */
+    allTransactions: rawTransactions,
     categoryOptions, expenseTree,
     accountStats,
     categoryMovers,

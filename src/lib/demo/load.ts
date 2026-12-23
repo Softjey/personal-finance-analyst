@@ -1,11 +1,14 @@
 import { format } from "date-fns";
 import { openUserDb } from "@/lib/db";
 import { createAccount, insertPlanned, insertTransactions } from "@/lib/dataset/store";
+import { forgetUndo } from "@/lib/dataset/undo";
 import { generateDemo } from "./generate";
 
 /** Removes demo accounts with everything in them; the user's own data stays. */
 export const removeDemo = (userId: string): void => {
   openUserDb(userId).prepare("DELETE FROM accounts WHERE is_demo = 1").run();
+  // An earlier undo could otherwise bring removed demo rows back, next to real ones.
+  forgetUndo(userId);
 };
 
 /** Idempotent: replaces any earlier demo data. */
