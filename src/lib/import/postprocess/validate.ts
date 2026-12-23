@@ -58,6 +58,7 @@ const SKIPPED_WARNING_SHARE = 0.2;
 const SKIPPED_ALLOWANCE = 5;
 const ZERO_ERROR_SHARE = 0.2;
 const SWAP_NEIGHBOR_GAP_DAYS = 20;
+const UNORDERED_SHARE = 0.1;
 
 interface Row {
   index: number;
@@ -105,7 +106,10 @@ const checkDaySwap = (rows: Row[], report: Report, accountRef: string): void => 
     const swapped = swappedDay(entry.row.date);
     return swapped !== null && swapped >= low && swapped <= high;
   });
-  if (outliers.length > 0) {
+  // Only a file that is otherwise in date order says anything by a row standing out of it.
+  const odd = new Set(outliers);
+  const rest = dated.filter((entry) => !odd.has(entry)).map((entry) => entry.day);
+  if (outliers.length > 0 && orderBreaks(rest) <= Math.max(1, rest.length * UNORDERED_SHARE)) {
     report("error", "day_month_swapped", "Some dates are out of file order and fit once day and month are swapped. Parse one fixed date format.", outliers, accountRef);
     return;
   }

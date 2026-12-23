@@ -127,4 +127,9 @@ describe("validateParsed", () => {
     expect(run(statement(rows, { openingBalance: 10, closingBalance: 0 }), 40).errors).toEqual([]);
     expect(codes(run(statement(rows), 3))).toEqual(["too_many_rows"]);
   });
+
+  it("does not call a file in no date order swapped", () => {
+    const rows = Array.from({ length: 200 }, (_, i) => tx(new Date(Date.UTC(2025, 0, 1 + ((i * 137) % 360))).toISOString().slice(0, 10), -1));
+    expect(codes(run(statement(rows)))).not.toContain("day_month_swapped");
+  });
 });
