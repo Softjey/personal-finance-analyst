@@ -2,7 +2,7 @@
  * Model middleware that reserves before and settles after every provider call, so each step of an
  * agent loop counts, including aborted and failed ones.
  */
-import type { LanguageModelMiddleware } from "ai";
+import { APICallError, type LanguageModelMiddleware } from "ai";
 import { reserve, settle, type Reservation } from "./allowance";
 import type { TokenUsage } from "./pricing";
 
@@ -15,8 +15,16 @@ type CallOptions = Parameters<WrapStream>[0]["params"];
 type StreamPart = Awaited<ReturnType<WrapStream>>["stream"] extends ReadableStream<infer Part> ? Part : never;
 type ProviderUsage = Extract<StreamPart, { type: "finish" }>["usage"];
 
-/** About three characters per token: high for English, fair for Ukrainian. */
-export const estimateTokens = (value: string): number => Math.ceil(value.length / 3);
+/** About three UTF-8 bytes per token: three characters of English, one and a half of Ukrainian. */
+export const estimateTokens = (value: string): number => Math.ceil(Buffer.byteLength(value) / 3);
+
+/** Provider errors carry the whole request (the user's statements) and would be logged with it. */
+const redact = <T>(error: T): T => {
+  if (APICallError.isInstance(error)) {
+    Object.assign(error, { requestBodyValues: {}, responseBody: undefined, data: undefined });
+  }
+  return error;
+};
 
 const estimate = (params: CallOptions): { inputTokens: number; outputTokens: number; cacheWriteTokens: number } => {
   const inputTokens = estimateTokens(JSON.stringify([params.prompt, params.tools, params.responseFormat]));
@@ -46,46 +54,51 @@ const assumed = (params: CallOptions, outputChars: number): TokenUsage => ({
 /** Settles exactly once; an abort settles even if nobody reads the result any more. */
 const settler = (reservation: Reservation, params: CallOptions, outputChars: () => number) => {
   let done = false;
-  const onAbort = () => finish(assumed(params, outputChars()));
-  const finish = (usage: TokenUsage | null) => {
+  const interrupted = () => finish(assumed(params, outputChars()), { estimated: true });
+  const onAbort = () => interrupted();
+  const finish = (usage: TokenUsage | null, options?: { estimated: boolean }) => {
     if (done) return;
     done = true;
     params.abortSignal?.removeEventListener("abort", onAbort);
-    settle(reservation, usage);
+    settle(reservation, usage, options);
   };
   params.abortSignal?.addEventListener("abort", onAbort);
-  return finish;
+  /** Ends the call with the usage the provider reported, or with our guess when it reported none. */
+  const end = (usage: TokenUsage | null) => (usage ? finish(usage) : interrupted());
+  return { finish, end };
 };
 
 export const metering = (who: { userId: string; ip: string | null }): LanguageModelMiddleware => ({
   specificationVersion: "v4",
   wrapGenerate: async ({ doGenerate, params }) => {
     params.abortSignal?.throwIfAborted();
-    const finish = settler(reserve({ ...who, estimate: estimate(params) }), params, () => 0);
+    let outputChars = 0;
+    const { finish, end } = settler(reserve({ ...who, estimate: estimate(params) }), params, () => outputChars);
     try {
       const result = await doGenerate();
-      finish(reported(result.usage) ?? assumed(params, JSON.stringify(result.content).length));
+      outputChars = JSON.stringify(result.content).length;
+      end(reported(result.usage));
       return result;
     } catch (error) {
       // An error response is not billed.
       finish(null);
-      throw error;
+      throw redact(error);
     }
   },
   wrapStream: async ({ doStream, params }) => {
     params.abortSignal?.throwIfAborted();
     let outputChars = 0;
-    const finish = settler(reserve({ ...who, estimate: estimate(params) }), params, () => outputChars);
+    const { finish, end: close } = settler(reserve({ ...who, estimate: estimate(params) }), params, () => outputChars);
     let result: Awaited<ReturnType<typeof doStream>>;
     try {
       result = await doStream();
     } catch (error) {
       finish(null);
-      throw error;
+      throw redact(error);
     }
     const reader = result.stream.getReader();
     let usage: TokenUsage | null = null;
-    const end = () => finish(usage ?? assumed(params, outputChars));
+    const end = () => close(usage);
     const stream = new ReadableStream<StreamPart>({
       async pull(controller) {
         try {
@@ -98,13 +111,15 @@ export const metering = (who: { userId: string; ip: string | null }): LanguageMo
           if (value.type === "finish") {
             usage = reported(value.usage);
             if (usage) finish(usage);
+          } else if (value.type === "error") {
+            redact(value.error);
           } else if ("delta" in value && typeof value.delta === "string") {
             outputChars += value.delta.length;
           }
           controller.enqueue(value);
         } catch (error) {
           end();
-          controller.error(error);
+          controller.error(redact(error));
         }
       },
       async cancel(reason) {
