@@ -1,6 +1,7 @@
 /** Shared shape of the routes that change data: origin check, validated JSON, errors without detail. */
 import type { z } from "zod";
-import { getUserId, requireSameOrigin } from "@/lib/auth";
+import { tooManyRequests } from "@/lib/ai/rate-limit";
+import { getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
 import { EditError } from "./edit";
 
 const STATUS = { not_found: 404, demo_data: 409, limit: 409 };
@@ -17,6 +18,7 @@ export const mutate = async <S extends z.ZodType>(
   try {
     return Response.json({ ok: true, ...(await run(body?.data as z.output<S>)) });
   } catch (error) {
+    if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     if (error instanceof EditError) return Response.json({ error: error.code }, { status: STATUS[error.code] });
     // Never log or echo the error: it can carry financial data.
     return Response.json({ error: "failed" }, { status: 500 });

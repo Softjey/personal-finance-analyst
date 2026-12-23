@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "@/lib/auth/session";
-import { loadDemo } from "@/lib/demo/load";
+import { loadDemo, removeDemo } from "@/lib/demo/load";
 import { FinanceProvider, useFinance, type FinanceModel } from "@/lib/finance-context";
 import { LanguageProvider } from "@/lib/i18n-context";
 import { useTempDataDir } from "@/test-utils";
@@ -225,5 +225,16 @@ describe("input", () => {
     for (const date of ["2026-02-30", "10.01.2026", "2099-01-01"]) {
       expect(newTransaction.safeParse({ ...base, date }).success).toBe(false);
     }
+  });
+});
+
+describe("undo and demo data", () => {
+  it("cannot bring removed demo rows back", async () => {
+    loadDemo(userId, "2026-03-31");
+    const [demo] = (await data()).accounts;
+    const token = rememberUndo(userId, deleteAccount(userId, demo.id));
+    removeDemo(userId);
+    expect(undo(userId, token)).toBe(false);
+    expect((await data()).accounts).toEqual([]);
   });
 });

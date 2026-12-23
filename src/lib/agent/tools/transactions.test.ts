@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createUser } from "@/lib/auth/session";
 import { getDataset } from "@/lib/dataset";
 import { createAccount, insertTransactions, listCategoryRules } from "@/lib/dataset/store";
 import { loadDemo } from "@/lib/demo/load";
 import { useTempDataDir } from "@/test-utils";
-import { runTool, toolsFor } from "../registry";
+import { agentTools, runTool, toolsFor } from "../registry";
 import type { ToolContext } from "../types";
 
 let temp: ReturnType<typeof useTempDataDir>;
@@ -34,6 +35,24 @@ describe("write tools", () => {
     expect(toolsFor(read).map((tool) => tool.name)).not.toContain("set_categories");
     await expect(runTool(read, "set_categories", { ids: [id], category: "Dining" })).rejects.toThrow("forbidden");
     expect(toolsFor(context(userId)).filter((tool) => /delete|remove/i.test(tool.name))).toEqual([]);
+  });
+
+  it("have schemas that model APIs and MCP accept: an object at the top", () => {
+    for (const tool of agentTools) {
+      const schema = z.toJSONSchema(tool.input, { io: "input" }) as Record<string, unknown>;
+      expect([tool.name, schema.type]).toEqual([tool.name, "object"]);
+      expect(schema).not.toHaveProperty("anyOf");
+    }
+  });
+
+  it("take either ids or a merchant, and say how many rows a rule covers", async () => {
+    const { userId, id } = seed();
+    await expect(runTool(context(userId), "set_categories", { category: "Dining" })).rejects.toThrow();
+    await expect(runTool(context(userId), "set_categories", { ids: [id], merchant: "corner", category: "Dining" })).rejects.toThrow();
+    expect(await runTool(context(userId), "set_categories", { merchant: "corner", category: "Dining" })).toMatchObject({
+      matchingTransactions: 1,
+    });
+    expect(await runTool(context(userId), "set_categories", { ids: [id, id], category: "Travel" })).toMatchObject({ changed: 1 });
   });
 
   it("set categories and report the previous ones", async () => {

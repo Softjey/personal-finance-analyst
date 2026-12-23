@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
+import { matchRule, prepareRules } from "@/lib/categorize";
 import { addPlanned, effectiveState, saveRules, setCategory, setInternal } from "@/lib/dataset/edit";
 import { category, ids, plannedFields } from "@/lib/dataset/schemas";
 import type { Row, Snapshot } from "@/lib/dataset/undo";
@@ -25,7 +26,8 @@ const describe = (userId: string, rows: Row[]) => {
 };
 
 /** Reads the state before the change runs, then reports both sides. */
-const report = (userId: string, requested: string[], change: () => Snapshot) => {
+const report = (userId: string, ids: string[], change: () => Snapshot) => {
+  const requested = [...new Set(ids)];
   const find = openUserDb(userId).prepare("SELECT * FROM transactions WHERE id = ?");
   const load = () => requested.flatMap((id): Row[] => {
     const row = find.get(id) as Row | undefined;
@@ -43,23 +45,36 @@ const report = (userId: string, requested: string[], change: () => Snapshot) => 
   };
 };
 
-const setCategoriesInput = z.union([
-  z.strictObject({ ids: rowIds, category }),
-  z.strictObject({ merchant: z.string().trim().min(2).max(100), category }),
-]);
+// One object, not a union: model APIs and MCP require `type: "object"` at the top of a tool's schema.
+const setCategoriesInput = z
+  .strictObject({ ids: rowIds.optional(), merchant: z.string().trim().min(2).max(100).optional(), category })
+  .refine((input) => (input.ids === undefined) !== (input.merchant === undefined), "Give either ids or merchant");
+
+/** How many stored rows a "contains" rule with this text covers. */
+const countMatches = (userId: string, merchant: string): number => {
+  const rule = prepareRules([{ pattern: merchant, category: "" }]);
+  const rows = openUserDb(userId)
+    .prepare("SELECT merchant, description, counterparty FROM transactions")
+    .all() as Row[];
+  return rows.filter((row) => matchRule(rule, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`) !== null).length;
+};
 
 const setCategories: AgentTool<z.infer<typeof setCategoriesInput>> = {
   name: "set_categories",
   description:
-    "Change categories. Either give `ids` of transactions to change just those rows, or give `merchant` (text that " +
-    "a transaction contains) to save a rule covering all past and future matches. Manual edits win over rules.",
+    "Change categories. Give exactly one of: `ids` of transactions to change just those rows, or `merchant` (text that " +
+    "a transaction contains) to save a rule covering all past and future matches. Manual edits win over rules. A rule " +
+    "can be removed by the user on the Transactions page.",
   scope: "write",
   input: setCategoriesInput,
   async execute({ userId }, input) {
-    if ("ids" in input) return report(userId, input.ids, () => setCategory(userId, input.ids, input.category));
-    const saved = saveRules(userId, [input.merchant], input.category);
+    const { ids: chosen, category: next } = input;
+    if (chosen) return report(userId, chosen, () => setCategory(userId, chosen, next));
+    const merchant = input.merchant!;
+    const saved = saveRules(userId, [merchant], next);
     return {
-      rule: { pattern: input.merchant, category: input.category },
+      rule: { pattern: merchant, category: next },
+      matchingTransactions: countMatches(userId, merchant),
       replacedRules: saved.rules.map(({ pattern, category: was }) => ({ pattern, category: was })),
     };
   },

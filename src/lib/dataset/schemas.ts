@@ -1,6 +1,7 @@
 /** Input shapes of manual edits, shared by the API routes and the agent tools. */
 import { z } from "zod";
 import { CATEGORY_COLORS } from "@/lib/categories";
+import { isSupportedCurrency } from "@/lib/currencies";
 import type { TransactionCategory } from "@/types/bank";
 
 const MAX_AMOUNT = 1e12;
@@ -65,7 +66,8 @@ const accountFields = {
 
 export const newAccount = z.object({
   ...accountFields,
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+  // Without a rate a currency would be counted 1:1 with the euro, silently.
+  currency: z.string().trim().toUpperCase().refine(isSupportedCurrency, "Unsupported currency"),
   kind: accountFields.kind.optional(),
   balance: accountFields.balance.optional(),
   clearDemo: z.boolean().optional(),

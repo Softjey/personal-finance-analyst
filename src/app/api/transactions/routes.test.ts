@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NEW_USERS_PER_HOUR } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
 import { loadDemo } from "@/lib/demo/load";
 import { useTempDataDir } from "@/test-utils";
@@ -7,7 +8,9 @@ import { DELETE as deleteRoute, POST as addRoute } from "./route";
 import { POST as undoRoute } from "./undo/route";
 
 const jar = new Map<string, string>();
+const sent = new Headers();
 vi.mock("next/headers", () => ({
+  headers: async () => sent,
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined),
     set: (name: string, value: string) => void jar.set(name, value),
@@ -58,6 +61,27 @@ describe("edit routes", () => {
     jar.clear();
     owner.forEach((value, key) => jar.set(key, value));
     expect((await call(undoRoute, { token: undo })).status).toBe(200);
+  });
+
+  it("limits new users per address with a clean 429", async () => {
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-real-ip");
+    sent.set("x-real-ip", "203.0.113.7");
+    try {
+      for (let i = 0; i < NEW_USERS_PER_HOUR; i++) {
+        jar.clear();
+        expect((await call(createAccountRoute, account)).status).toBe(200);
+      }
+      jar.clear();
+      expect(await call(createAccountRoute, account)).toMatchObject({ status: 429, error: "rate_limited" });
+      expect(jar.size).toBe(0);
+    } finally {
+      sent.delete("x-real-ip");
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuses a currency the app cannot convert", async () => {
+    expect((await call(createAccountRoute, { ...account, currency: "XYZ" })).status).toBe(400);
   });
 
   it("asks before replacing demo data", async () => {

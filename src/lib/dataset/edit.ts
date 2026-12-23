@@ -13,7 +13,7 @@ import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { createAccount, deleteCategoryRule, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule } from "./store";
 import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
-import { forgetUndo, type Row, type Snapshot } from "./undo";
+import type { Row, Snapshot } from "./undo";
 
 /** Ceilings for what can be added by hand, far above real use; they only stop a script filling the disk. */
 export const LIMITS = { accounts: 100, transactions: 100_000, planned: 1000, rules: 500 };
@@ -77,7 +77,6 @@ export const requireNoDemo = (userId: string, clearDemo = false): void => {
   if (!openUserDb(userId).prepare("SELECT 1 FROM accounts WHERE is_demo = 1").get()) return;
   if (!clearDemo) throw new EditError("demo_data");
   removeDemo(userId);
-  forgetUndo(userId);
 };
 
 const nextSeq = (db: Database, accountId: string, date: string): number =>
