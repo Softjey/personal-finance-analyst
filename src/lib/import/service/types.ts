@@ -49,6 +49,8 @@ export interface DraftSource {
   fingerprint?: string;
   code?: string;
   statement: ParsedStatement;
+  /** Validation warnings about this file, for the review screen. */
+  warnings?: { code: string; count: number }[];
 }
 
 export type AccountTarget = "new" | { accountId: string } | { draftAccountId: string };
@@ -136,9 +138,20 @@ export interface DraftSummary {
     uncategorized: number;
     transferQuestions: number;
   };
-  totals: { account: string; currency: string; month: string; in: number; out: number; count: number }[];
+  /** `in` and `out` include own transfers; `transfersIn` and `transfersOut` are that part of them. */
+  totals: {
+    account: string;
+    currency: string;
+    month: string;
+    in: number;
+    out: number;
+    transfersIn: number;
+    transfersOut: number;
+    count: number;
+  }[];
   /** Account ids and row ids that block confirming. */
   questions: { accounts: string[]; duplicates: number; transfers: number };
   warnings: string[];
+  fileWarnings: { file: string; code: string; count: number }[];
   canConfirm: boolean;
 }

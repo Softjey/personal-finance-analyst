@@ -399,3 +399,36 @@ describe("a large import", () => {
     console.log("20k undo ms", Math.round(performance.now() - started));
   }, 60_000);
 });
+
+describe("what the review screen reads", () => {
+  it("separates own transfers in the totals and names the account of a referenced row", async () => {
+    const ids = [
+      await prepare(user, "alpha-jan.csv", alphaCsv(JAN_ALPHA, 1000), ALPHA_PARSER),
+      await prepare(user, "beta-jan.csv", betaCsv(JAN_BETA, 100), BETA_PARSER),
+    ];
+    const summary = await buildDraft(user, { uploadIds: ids });
+    expect(summary.totals.map((total) => [total.transfersIn, total.transfersOut]).sort((a, b) => a[0] - b[0])).toEqual([[0, 500], [500, 0]]);
+
+    const page = await getDraft(user, summary.id, { filter: "internal" });
+    expect(page.rows.map((row) => page.refs[row.pairId!].account).sort()).toEqual(summary.accounts.map((a) => a.name).sort());
+  });
+
+  it("keeps only open questions under attention", async () => {
+    await importJanuary();
+    const shifted = JAN_ALPHA.map((row) => (row.title === "Qwerty Workshop" ? { ...row, date: "2026-01-26" } : row));
+    const id = await prepare(user, "alpha-again.csv", alphaCsv(shifted, 1000), ALPHA_PARSER);
+    const summary = await buildDraft(user, { uploadIds: [id] });
+
+    const open = await getDraft(user, summary.id, { filter: "attention" });
+    expect(open.rows.map((row) => row.duplicate)).toEqual(["possible"]);
+    await updateDraft(user, summary.id, [{ type: "row", id: open.rows[0].id, include: false }]);
+    expect((await getDraft(user, summary.id, { filter: "attention" })).total).toBe(0);
+  });
+
+  it("passes on the parser's warnings about a file", async () => {
+    const rows: BetaRow[] = [...JAN_BETA, ...JAN_BETA, { date: "2026-01-09", description: "Refill", amount: 0 }];
+    const id = await prepare(user, "beta-zero.csv", betaCsv(rows, 100), BETA_PARSER);
+    const summary = await buildDraft(user, { uploadIds: [id] });
+    expect(summary.fileWarnings).toEqual([{ file: "beta-zero.csv", code: "zero_amount", count: 1 }]);
+  });
+});
