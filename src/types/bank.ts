@@ -1,0 +1,131 @@
+export type TransactionCategory =
+  | "Income"
+  | "Internal Transfer"
+  | "Partner"
+  | "Family"
+  | "Friends"
+  | "Housing"
+  | "Groceries"
+  | "Dining"
+  | "Vending"
+  | "Transport"
+  | "Investments"
+  | "Subscriptions & Apps"
+  | "Education"
+  | "Bank Fees"
+  | "Taxes & Gov"
+  | "Shopping"
+  | "Travel"
+  | "Entertainment"
+  | "Utilities"
+  | "Healthcare"
+  | "Donations"
+  | "Insurance"
+  | "Personal Care"
+  | "Business Services"
+  | "Online Payments"
+  | "Clothing & Shoes"
+  | "Electronics"
+  | "Home & Household"
+  | "Coffee & Bakery"
+  | "Fast Food"
+  | "Food Delivery"
+  | "Sports & Fitness"
+  | "Phone & Internet"
+  | "Cloud & Dev"
+  | "AI Tools"
+  | "Social Security"
+  | "Income Tax & VAT"
+  | "Accounting"
+  | "Cash & ATM"
+  | "Other Expense"
+  | "Other Income";
+
+/** Coarser buckets above {@link TransactionCategory}; some categories (e.g. Housing) are their own group. */
+export type CategoryGroup =
+  | "Housing"
+  | "Bills & Utilities"
+  | "Food & Drink"
+  | "Shopping"
+  | "Transport & Travel"
+  | "Software & Online"
+  | "Taxes & Admin"
+  | "Education"
+  | "Health & Wellness"
+  | "Leisure"
+  | "Transfers to People"
+  | "Investments"
+  | "Banking"
+  | "Other";
+
+export type AccountKind = "Business" | "Personal" | "Unknown";
+
+/** Where the money sits. Everything except "bank" has its own capital toggle or group. */
+export type AccountType = "bank" | "cash" | "investment" | "debt" | "deposit";
+
+export interface AccountSummary {
+  id: string;
+  /** Masked account number for display (e.g. "**** 1234"), or "" when there is none. */
+  accountNumber: string;
+  accountAlias: string;
+  currency: string;
+  kind: AccountKind;
+  type: AccountType;
+  startBalance: number;
+  currentBalance: number;
+  /** Date (yyyy-MM-dd) the data of this account reaches: last statement or last transaction. */
+  exportDate: string | null;
+  periodStart: string | null;
+  transactionCount: number;
+  /** Investment portfolio: only counted in capital when the dashboard toggle is on. */
+  isInvestment?: boolean;
+  /** What one person owes me (negative: I owe them): counted when the "include debts" toggle is on. */
+  isDebt?: boolean;
+  /**
+   * A security deposit a landlord holds. Blocked money that may never come back in full, so it is
+   * only counted in capital when the "include deposits" toggle is on.
+   */
+  isDeposit?: boolean;
+  isDemo?: boolean;
+}
+
+export interface BankTransaction {
+  id: string;
+  accountId: string;
+  accountAlias: string;
+  accountKind: AccountKind;
+  accountNumber: string;
+  currency: string;
+  bookingDate: string;
+  valueDate: string;
+  bookingDateISO: string;
+  monthKey: string;
+  description: string;
+  merchant: string;
+  counterparty: string | null;
+  counterpartyAccount: string | null;
+  amount: number;
+  balanceAfter: number;
+  /** `amount` in the pivot currency (EUR). */
+  amountPivot: number;
+  /** `balanceAfter` in the pivot currency, for combining balances across currencies. */
+  balanceAfterPivot: number;
+  category: TransactionCategory;
+  isInternalTransfer: boolean;
+  /** True for forecasted/expected transactions that are not yet in a statement. */
+  isPlanned: boolean;
+  order: number;
+  /** Set on a refund row to the id of the purchase it reverses. */
+  refundOf?: string;
+}
+
+export interface BankDataset {
+  accounts: AccountSummary[];
+  transactions: BankTransaction[];
+  /** EUR per one unit of each supported currency. */
+  ratesToPivot: Record<string, number>;
+  /** The currency the user wants totals in. */
+  displayCurrency: string;
+  /** True while any demo account exists. */
+  isDemo: boolean;
+}

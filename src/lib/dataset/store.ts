@@ -1,0 +1,184 @@
+/** Writes and simple reads of one user's data. Import, agent tools and settings build on these. */
+import { randomUUID } from "node:crypto";
+import { openUserDb, transaction } from "@/lib/db";
+import { round2 } from "@/lib/currencies";
+import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
+
+export interface NewAccount {
+  id?: string;
+  name: string;
+  currency: string;
+  kind?: AccountKind;
+  type?: AccountType;
+  /** Full or partial account number; only the last 4 digits are stored. */
+  number?: string;
+  /** Known balance at the end of `balanceDate`. Without a date it is the opening balance. */
+  balance?: number | null;
+  balanceDate?: string | null;
+  isDemo?: boolean;
+  importId?: string | null;
+}
+
+export interface NewTransaction {
+  id?: string;
+  accountId: string;
+  /** yyyy-MM-dd */
+  date: string;
+  valueDate?: string | null;
+  /** Order within one day, ascending. */
+  seq?: number;
+  description: string;
+  merchant?: string;
+  counterparty?: string | null;
+  counterpartyAccount?: string | null;
+  /** In the account currency; negative is money out. */
+  amount: number;
+  balanceAfter?: number | null;
+  category: TransactionCategory;
+  isInternal?: boolean;
+  refundOf?: string | null;
+  source?: "import" | "manual" | "agent" | "demo";
+  importId?: string | null;
+}
+
+export interface NewPlannedTransaction {
+  id?: string;
+  accountId: string;
+  date: string;
+  description: string;
+  amount: number;
+  category?: TransactionCategory | null;
+  counterparty?: string | null;
+}
+
+export interface CategoryRule {
+  id: string;
+  /** Case-insensitive "contains" text. */
+  pattern: string;
+  category: TransactionCategory;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const assertRow = (date: string, amount: number): void => {
+  if (!ISO_DATE.test(date) || Number.isNaN(Date.parse(date))) throw new Error(`Invalid date: ${date}`);
+  if (!Number.isFinite(amount)) throw new Error("Invalid amount");
+};
+
+export const createAccount = (userId: string, account: NewAccount): string => {
+  const id = account.id ?? randomUUID();
+  const digits = (account.number ?? "").replace(/\D/g, "");
+  openUserDb(userId)
+    .prepare(
+      `INSERT INTO accounts (id, name, number, currency, kind, type, balance, balance_date, is_demo, import_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      id,
+      account.name,
+      digits ? `**** ${digits.slice(-4)}` : "",
+      account.currency.toUpperCase(),
+      account.kind ?? "Personal",
+      account.type ?? "bank",
+      account.balance ?? null,
+      account.balanceDate ?? null,
+      account.isDemo ? 1 : 0,
+      account.importId ?? null,
+      Date.now()
+    );
+  return id;
+};
+
+/** Inserts all rows or none. Returns their ids in input order. */
+export const insertTransactions = (userId: string, rows: readonly NewTransaction[]): string[] => {
+  const db = openUserDb(userId);
+  const statement = db.prepare(
+    `INSERT INTO transactions (id, account_id, date, value_date, seq, description, merchant, counterparty,
+       counterparty_account, amount, balance_after, category, is_internal, refund_of, source, import_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  return transaction(db, () =>
+    rows.map((row, index) => {
+      assertRow(row.date, row.amount);
+      const id = row.id ?? randomUUID();
+      statement.run(
+        id,
+        row.accountId,
+        row.date,
+        row.valueDate ?? null,
+        row.seq ?? index,
+        row.description,
+        row.merchant?.trim() || row.counterparty?.trim() || row.description,
+        row.counterparty ?? null,
+        row.counterpartyAccount ?? null,
+        round2(row.amount),
+        row.balanceAfter ?? null,
+        row.category,
+        row.isInternal || row.category === "Internal Transfer" ? 1 : 0,
+        row.refundOf ?? null,
+        row.source ?? "manual",
+        row.importId ?? null,
+        Date.now()
+      );
+      return id;
+    })
+  );
+};
+
+export const insertPlanned = (userId: string, rows: readonly NewPlannedTransaction[]): void => {
+  const db = openUserDb(userId);
+  const statement = db.prepare(
+    `INSERT INTO planned_transactions (id, account_id, date, description, counterparty, amount, category, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  transaction(db, () => {
+    for (const row of rows) {
+      assertRow(row.date, row.amount);
+      statement.run(
+        row.id ?? randomUUID(),
+        row.accountId,
+        row.date,
+        row.description,
+        row.counterparty ?? null,
+        round2(row.amount),
+        row.category ?? null,
+        Date.now()
+      );
+    }
+  });
+};
+
+/** A manual edit; it wins over user rules and the imported category. `null` removes it. */
+export const setTransactionCategory = (userId: string, id: string, category: TransactionCategory | null): boolean =>
+  openUserDb(userId).prepare("UPDATE transactions SET manual_category = ? WHERE id = ?").run(category, id).changes > 0;
+
+export const listCategoryRules = (userId: string): CategoryRule[] =>
+  (openUserDb(userId)
+    .prepare("SELECT id, pattern, category FROM category_rules ORDER BY created_at DESC, rowid DESC")
+    .all() as unknown as CategoryRule[]).map((rule) => ({ ...rule }));
+
+/** Applies to past and future rows, because categories are resolved when the dataset is read. */
+export const saveCategoryRule = (userId: string, pattern: string, category: TransactionCategory): void => {
+  const trimmed = pattern.trim();
+  if (!trimmed) throw new Error("Empty rule pattern");
+  openUserDb(userId)
+    .prepare("INSERT OR REPLACE INTO category_rules (id, pattern, category, created_at) VALUES (?, ?, ?, ?)")
+    .run(randomUUID(), trimmed, category, Date.now());
+};
+
+export const deleteCategoryRule = (userId: string, id: string): void => {
+  openUserDb(userId).prepare("DELETE FROM category_rules WHERE id = ?").run(id);
+};
+
+export const getSetting = <T>(userId: string, key: string): T | null => {
+  const row = openUserDb(userId).prepare("SELECT value FROM settings WHERE key = ?").get(key) as
+    | { value: string }
+    | undefined;
+  return row ? (JSON.parse(row.value) as T) : null;
+};
+
+export const setSetting = (userId: string, key: string, value: unknown): void => {
+  openUserDb(userId)
+    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
+    .run(key, JSON.stringify(value));
+};
