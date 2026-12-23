@@ -41,8 +41,9 @@ export class AllowanceError extends Error {
 
 export interface Reservation {
   id: number;
-  /** The reserved amount in cost-weighted tokens. */
+  /** The reserved amount in cost-weighted tokens, and its price. */
   tokens: number;
+  costUsd: number;
 }
 
 /** A user's week starts at the weekday and time their account was created. */
@@ -170,12 +171,16 @@ export const reserve = (request: {
     const { lastInsertRowid } = db
       .prepare("INSERT INTO ai_usage (user_id, ip_hash, created_at, charged_tokens, cost_usd) VALUES (?, ?, ?, ?, ?)")
       .run(userId, ipHash, now, tokens, need.costUsd);
-    return { id: Number(lastInsertRowid), tokens };
+    return { id: Number(lastInsertRowid), tokens, costUsd: need.costUsd };
   });
 };
 
-/** Replaces the reservation with what was really used; null = nothing was spent. Later calls do nothing. */
-export const settle = (reservation: Reservation, usage: TokenUsage | null): void => {
+/**
+ * Replaces the reservation with what was really used; null = nothing was spent. Later calls do nothing.
+ * `estimated`: the provider never said, so the user pays `usage` but the budgets keep the reserved
+ * worst case (an interrupted call may have been thinking for thousands of tokens we never saw).
+ */
+export const settle = (reservation: Reservation, usage: TokenUsage | null, { estimated = false } = {}): void => {
   const actual = priceUsage(aiConfig().price, usage ?? { inputTokens: 0, outputTokens: 0 });
   openAppDb()
     .prepare(
@@ -184,7 +189,7 @@ export const settle = (reservation: Reservation, usage: TokenUsage | null): void
     )
     .run(
       actual.weighted,
-      actual.costUsd,
+      estimated ? Math.max(actual.costUsd, reservation.costUsd) : actual.costUsd,
       usage?.inputTokens ?? 0,
       usage?.outputTokens ?? 0,
       usage?.cacheReadTokens ?? 0,

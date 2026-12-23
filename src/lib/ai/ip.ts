@@ -28,7 +28,7 @@ const network = (address: string): string => {
   return `${groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(":")}::/64`;
 };
 
-export const clientIp = (request: Request): string | null => {
+export const clientIp = (request: Pick<Request, "headers">): string | null => {
   const header = trustedIpHeader();
   if (!header) return null;
   // In a list, only the last entry was written by our own proxy; earlier ones come from the client.

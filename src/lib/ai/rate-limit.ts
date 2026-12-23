@@ -1,5 +1,6 @@
 /** Fixed-window counters in app.db, for uploads, access-key attempts, OAuth and the like. */
 import { openAppDb, transaction } from "@/lib/db";
+import { clientIp, hashIp } from "./ip";
 
 export interface RateLimitResult {
   ok: boolean;
@@ -34,4 +35,21 @@ export const rateLimit = (
     ).run(key, userId, expiresAt);
     return { ok: true, remaining: limit - count - 1, retryAfterMs: 0 };
   });
+};
+
+export const tooManyRequests = (retryAfterMs: number): Response =>
+  Response.json(
+    { error: "rate_limited" },
+    { status: 429, headers: { "retry-after": String(Math.ceil(retryAfterMs / 1000)) } }
+  );
+
+/**
+ * `rateLimit` per client address for a route: a 429 to send back, or null to go on. Without a trusted
+ * address header (self-hosting) nothing is limited.
+ */
+export const limitByIp = (request: Request, purpose: string, limit: number, windowMs: number): Response | null => {
+  const ip = clientIp(request);
+  if (!ip) return null;
+  const result = rateLimit(`${purpose}:${hashIp(ip)}`, limit, windowMs);
+  return result.ok ? null : tooManyRequests(result.retryAfterMs);
 };

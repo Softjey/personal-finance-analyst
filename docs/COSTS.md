@@ -31,9 +31,9 @@ thinking counted as output; prompt caching on; no prompt over 100K tokens.
 - **10 questions.** About 3 model calls per question. The conversation grows from 5K to 35K tokens, so
   almost all input is read from the cache.
 
-| Scenario | New input | Cache write | Cache read | Output | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 | Allowance used |
+| Scenario | New input | Cache write | Cache read | Output | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 | Allowance used on Haiku |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| First import, 3 statements | 16K | 52K | 36K | 32K | $0.026 | $0.52 | $1.03 | ~260K |
+| First import, 3 statements | 16K | 52K | 36K | 32K | $0.025 | $0.49 | $0.97 | ~245K |
 | Known-format import | 2K | 6K | 10K | 2.5K | $0.002 | $0.045 | $0.09 | ~23K |
 | 10 questions | 0 | 60K | 540K | 25K | $0.025 | $0.45 | $0.91 | ~250K |
 
@@ -63,11 +63,13 @@ AI_DAILY_BUDGET_USD=10
 AI_MONTHLY_BUDGET_USD=50
 ```
 
-- **Weekly allowance 1.5M:** a full first import plus 10 questions is about 510K, so there is room for
+- **Weekly allowance 1.5M:** a full first import plus 10 questions is about 500K, so there is room for
   roughly three times that. On Haiku 5.5 a user who uses all of it costs about $0.15 a week.
 - **Per IP 4.5M:** three full users behind one address.
 - **Budgets:** a typical first visit costs about $0.05 on Haiku 5.5, so $10 is about 200 new users in a
-  day and $50 about 1000 in a month. Lower them if that is more than you want to pay. Also set a spend
+  day and $50 about 1000 in a month. The monthly figure is the most the app lets the AI cost you; lower
+  both if that is more than you want to pay. Someone with about 20 addresses can use up a day's budget,
+  which stops the AI for everyone until midnight UTC but costs no more. Also set a spend
   limit in the provider's console: it is the only limit that does not depend on this code.
 - **Model:** Haiku 5.5 is chosen for price. Whether it writes parsers reliably enough is not measured. If
   imports often fail, try `claude-sonnet-5-6`; at these settings the monthly budget then covers only
@@ -78,9 +80,9 @@ AI_MONTHLY_BUDGET_USD=50
 - Each model call first reserves its worst case (the estimated prompt plus `maxOutputTokens`, 8192 by
   default) and is then settled with the provider's real usage. A call that does not fit is refused, so a
   user may see "limit reached" with a small remainder left.
-- A call that is stopped or breaks midway is charged for the prompt and the output received (at least
-  1000 output tokens, for thinking we never see). The provider may bill more; the budgets are therefore
-  close but not exact.
+- A call that is stopped or breaks midway charges the user for the prompt and the output received (at
+  least 1000 output tokens). The model may have been thinking unseen, so the budgets keep the whole
+  reserved amount. The prompt size is still an estimate: budgets are close, not exact to the cent.
 - A user's week starts at the weekday and time the account was created. The per-IP week is rolling.
   Budget days and months are UTC.
 

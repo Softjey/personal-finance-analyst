@@ -25,7 +25,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Identity (`src/lib/auth/`)
 
-- Anonymous by default. A user is created on the first WRITE (upload, chat message, demo load, manual transaction), never on a page view, so bots create nothing. HttpOnly, SameSite=Lax, Secure (in production) cookie with a random 256-bit token, 1 year, stored hashed.
+- Anonymous by default. A user is created on the first WRITE (upload, chat message, demo load, manual transaction), never on a page view, so bots create nothing; one address can create at most 30 users an hour. HttpOnly, SameSite=Lax, Secure (in production) cookie with a random 256-bit token, 1 year, stored hashed.
 - Access key: a random secret (>=128 bits) shown on demand in Settings; it restores the account on another device or after cookies are cleared. Stored hashed, can be regenerated. No email, no password.
 - `getUserId()` (nullable, never creates) and `requireUserId()` (route handlers that write; creates the anonymous user). `startSession(userId)` / `endSession()` sign this browser in or out; `findUserByAccessKey`, `regenerateAccessKey` and `deleteUser` live in `session.ts`, free of request context.
 - State-changing routes return `requireSameOrigin(request)` when it is not null.
@@ -53,6 +53,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 ## Import (`src/lib/import/`)
 
 1. Upload: CSV/TSV/TXT (encoding detection incl. cp1250/cp1251), XLS/XLSX, PDF with a text layer. Size and count limits. Each file becomes `{ name, format, rows: string[][], text }`, kept in the user's db only until its import is confirmed or discarded (or 7 days).
+   Parsing runs in a worker thread with wall-clock and memory limits and a small concurrency cap. HTML and Excel XML tables saved as `.xls` are read too.
 2. Fingerprint: hash of the format plus the normalized header/structure (never of values).
 3. Known fingerprint: the saved recipe parses the file with NO AI call.
 4. New fingerprint: the AI sees only the header, layout and a few sample rows with account/card/person identifiers masked, and writes `parse(file) -> { accounts, transactions }` in JavaScript. It runs in the sandbox over the full file. Validation (dates, amounts, running balance when present, row counts) goes back to the AI to fix, bounded attempts.
@@ -73,7 +74,7 @@ Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` of
 
 ## AI limits (`src/lib/ai/`)
 
-- `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts.
+- `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts. OpenAI is told not to store requests, and provider errors are stripped of the request before anyone can log them.
 - Weekly allowance per user (`AI_WEEKLY_TOKENS`, 0 = unlimited, the self-host default), counted in cost-weighted tokens (cost divided by the input price), a per-IP cap so that new anonymous accounts do not reset it, and a global USD cap per UTC day and month (`AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, 0 = none). A budget with a model of unknown price stops the server at start. IPs come only from a header the proxy overwrites, are stored as a keyed hash and are dropped after a week.
 - Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend.
 - `rateLimit(key, limit, windowMs)` is the general limiter for uploads, access-key attempts and OAuth.
