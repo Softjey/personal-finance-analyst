@@ -132,6 +132,9 @@ const bounded = (statement: ParsedStatement): ParsedStatement => {
   };
 };
 
+const warningsOf = (statement: ParsedStatement, fileRowCount: number) =>
+  validateParsed(statement, { fileRowCount }).warnings.map(({ code, count }) => ({ code, count }));
+
 /** Replaces a source by id; edits of its rows are kept only when the rows cannot have moved. */
 const putSource = (data: DraftData, source: DraftSource): void => {
   const index = data.sources.findIndex((item) => item.id === source.id);
@@ -201,14 +204,16 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
       continue;
     }
     const id = `u_${shortHash(uploadId)}`;
+    const statement = bounded(JSON.parse(upload.statement) as ParsedStatement);
     sources.push({
+      warnings: warningsOf(statement, upload.file.rows.length),
       id,
       fileId: id,
       name: upload.file.name,
       uploadId,
       fingerprint: upload.fingerprint,
       code: upload.code,
-      statement: bounded(JSON.parse(upload.statement) as ParsedStatement),
+      statement,
     });
   }
   if (unparsed.length > 0) throw new ImportError("needs_parser", { uploadIds: unparsed });
@@ -273,6 +278,8 @@ export const appendTransactions = async (userId: string, input: z.input<typeof a
     fileId: `g_${shortHash(parsed.statement)}`,
     name: parsed.statement,
     statement: bounded(checked.data),
+    // Counted per batch, so warnings that need the whole statement are left out.
+    warnings: checked.warnings.filter((issue) => !PARTIAL_CODES.has(issue.code)).map(({ code, count }) => ({ code, count })),
   });
   saveDraft(userId, id, data);
   return { ok: true, draftId: id, errors: [], summary: await getDraftSummary(userId, id) };
@@ -287,9 +294,14 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     if (row.include !== true) continue;
     const month = row.date.slice(0, 7);
     const key = `${row.account}|${month}`;
-    const total = totals.get(key) ?? { account: row.account, currency: row.currency, month, in: 0, out: 0, count: 0 };
-    if (row.amount > 0) total.in = Math.round((total.in + row.amount) * 100) / 100;
-    else total.out = Math.round((total.out - row.amount) * 100) / 100;
+    const total =
+      totals.get(key) ?? { account: row.account, currency: row.currency, month, in: 0, out: 0, transfersIn: 0, transfersOut: 0, count: 0 };
+    const side = row.amount > 0 ? "in" : "out";
+    total[side] = Math.round((total[side] + Math.abs(row.amount)) * 100) / 100;
+    if (row.internal) {
+      const part = row.amount > 0 ? "transfersIn" : "transfersOut";
+      total[part] = Math.round((total[part] + Math.abs(row.amount)) * 100) / 100;
+    }
     total.count += 1;
     totals.set(key, total);
   }
@@ -329,6 +341,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     totals: [...totals.values()].sort((a, b) => a.account.localeCompare(b.account) || a.month.localeCompare(b.month)),
     questions,
     warnings: computed.warnings,
+    fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,
   };
 };
@@ -357,7 +370,7 @@ export interface PageOptions {
 
 const FILTERS: Record<(typeof PAGE_FILTERS)[number], (row: ComputedRow) => boolean> = {
   all: () => true,
-  attention: (row) => row.include === null || row.duplicate === "possible" || Boolean(row.transferCandidates),
+  attention: (row) => row.include === null || Boolean(row.transferCandidates),
   duplicates: (row) => Boolean(row.duplicate),
   internal: (row) => row.internal,
   refunds: (row) => Boolean(row.refundOf),
@@ -371,6 +384,8 @@ export interface DraftRef {
   currency: string;
   description: string;
   stored: boolean;
+  /** Name of the account it is in. */
+  account: string;
 }
 
 export interface DraftPage {
@@ -422,7 +437,9 @@ export const getDraft = async (userId: string, draftId: string, options: PageOpt
   for (const [list, stored] of [[computed.rows, false], [computed.stored.rows, true]] as const) {
     for (const row of list) {
       if (wanted.has(row.id)) {
-        refs[row.id] = { date: row.date, amount: row.amount, currency: row.currency, description: row.description, stored };
+        const id = "accountId" in row ? row.accountId : row.account;
+        const account = (stored ? computed.stored.accounts : computed.accounts).find((item) => item.id === id)?.name ?? "";
+        refs[row.id] = { date: row.date, amount: row.amount, currency: row.currency, description: row.description, stored, account };
       }
     }
   }

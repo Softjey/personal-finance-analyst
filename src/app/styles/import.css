@@ -1,1 +1,313 @@
 /* Styles of the import feature. Tokens (colours, radii) live in ../globals.css. */
+
+.imp-review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-review h2 {
+  margin-bottom: 8px;
+}
+
+.imp-review h3 {
+  font-size: 14px;
+  margin-top: 16px;
+}
+
+.imp-review .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  text-align: left;
+  white-space: normal;
+}
+
+.imp-review .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.imp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.imp-headline {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.imp-list,
+.imp-rows,
+.imp-warnings {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.imp-account,
+.imp-question,
+.imp-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.imp-account-head,
+.imp-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.imp-subhead {
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.imp-grow {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.imp-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin-top: 6px;
+}
+
+.imp-flow > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.imp-flow .num {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.imp-files {
+  margin-top: 4px;
+}
+
+.imp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+
+.imp-review .btn.imp-confirm {
+  min-height: 48px;
+  padding: 8px 24px;
+  font-size: 15px;
+}
+
+.imp-progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.imp-blocked {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.imp-attention {
+  border-color: #fedf89;
+}
+
+.imp-attention h2 {
+  scroll-margin-top: 16px;
+}
+
+.imp-warnings li {
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: #fffaeb;
+  font-size: 13px;
+}
+
+.imp-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.imp-question-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.imp-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.imp-filters,
+.imp-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.imp-filters .field,
+.imp-edit .field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.imp-filters .field.wide,
+.imp-edit .field.wide {
+  flex: 2 1 220px;
+}
+
+.imp-filters input,
+.imp-edit .field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.imp-edit {
+  margin-top: 10px;
+}
+
+.imp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.imp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  /* Off-screen rows of a long page are not laid out. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+
+.imp-row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.imp-row-amount {
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.imp-row.skipped .imp-row-name,
+.imp-row.skipped .imp-row-amount {
+  opacity: 0.6;
+}
+
+.imp-row.skipped .imp-row-amount {
+  text-decoration: line-through;
+}
+
+.imp-row-tools,
+.imp-row-panel,
+.imp-apply {
+  grid-column: 1 / -1;
+}
+
+.imp-row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.imp-row-tools .cat-select {
+  min-height: 36px;
+  max-width: 100%;
+}
+
+.imp-row-more {
+  margin-left: auto;
+}
+
+.imp-review .imp-apply {
+  justify-self: start;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.imp-row-panel {
+  padding: 10px;
+  border-radius: 10px;
+  background: #f9fafb;
+}
+
+.imp-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.imp-ending {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imp-ending a.btn {
+  text-decoration: none;
+}
+
+.imp-history .imp-full {
+  flex-basis: 100%;
+}
+
+.imp-history .btn {
+  min-height: 36px;
+}
+
+@media (max-width: 700px) {
+  .imp-answers {
+    flex: 1 1 100%;
+  }
+
+  .imp-answers .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .imp-filters input,
+  .imp-filters select,
+  .imp-edit input,
+  .imp-edit select,
+  .imp-review .cat-select {
+    /* Below 16px iOS zooms the page on focus. */
+    font-size: 16px !important;
+  }
+}

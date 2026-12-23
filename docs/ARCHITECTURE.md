@@ -71,6 +71,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 - Accounts keep the last 4 digits and a per-user salted HMAC of the full number. A hash match comes first; matching last digits without it is a question. Numberless accounts are recognised by the file layout (`source_key`).
 - Confirming removes demo data, saves recipes and learned rules, deletes the raw files, and keeps only a summary of the draft as the import record. Undo removes its rows, the accounts it created if empty, and the transfer and refund links to them; a balance it stated falls back to the latest one another import stated. Rows that a later file repeated and skipped are removed with the import that added them. Confirm and undo drop the pending undo of a manual edit.
 - Routes (`/api/import/`): `uploads` (GET, POST multipart `files`), `uploads/[id]` (DELETE), `drafts` (GET, POST `{uploadIds}`), `drafts/[id]` (GET `?offset&limit&filter&account&search`, PATCH `{edits}`, DELETE), `drafts/[id]/confirm`, `imports`, `imports/[id]/undo` (POST). Errors are `{ error: code }`.
+- Review UI (`src/components/import/`): `<ImportReview draftId onDone?>` (`onDone` runs when the user closes the final saved, discarded or missing message) and `<ImportHistory />` on `/accounts`. The `attention` filter returns only unanswered questions; `summary.totals` carry `transfersIn`/`transfersOut` and `summary.fileWarnings` the validation warnings per file.
 
 ## Agent tools (`src/lib/agent/`)
 
