@@ -1,0 +1,4 @@
+"Numer rachunku/karty","Data transakcji","Data rozliczenia","Rodzaj transakcji","Na konto/Z konta","Odbiorca/Zleceniodawca","Opis","Obciążenia","Uznania","Saldo","Waluta"
+"PL11116022020000000012345678","2026-01-02","2026-01-02","TRANSAKCJA KARTĄ PŁATNICZĄ","","","ZABKA Z1234 KRAKOW","-23.99","","976.01","PLN"
+"PL11116022020000000012345678","2026-01-03","2026-01-03","PRZELEW PRZYCHODZĄCY","22114000000000300201355387","Adam Wzorowy","Zwrot za kolację","","80.00","1056.01","PLN"
+"PL11116022020000000012345678","2026-01-09","2026-01-09","PRZELEW WYCHODZĄCY","33105000000000123456789012","Spółdzielnia Testowa","Czynsz dla Adam Wzorowy 01/2026","-700.00","","356.01","PLN"
