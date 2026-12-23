@@ -13,6 +13,7 @@ import {
   listUncategorizedMerchants,
   listUploads,
   runParser,
+  shortNumbers,
   updateDraft,
   uploadSample,
   type DraftSummary,
@@ -29,14 +30,15 @@ const review = (draftId?: string) => ({
 
 /** The counts and questions of a draft, without the lists an agent does not need. */
 const compact = (summary: DraftSummary) => ({
-  files: summary.files,
-  accounts: summary.accounts.map(({ id, name, number, currency, status, question, candidates, rows }) => ({
+  files: summary.files.map(shortNumbers),
+  accounts: summary.accounts.map(({ id, name, number, currency, status, question, candidates, rows, closingBalance }) => ({
     id,
     name,
     number: number || undefined,
     currency,
     status,
     rows,
+    closingBalance,
     ...(question ? { question, candidates } : {}),
   })),
   counts: summary.counts,
@@ -76,15 +78,26 @@ export const importTools: AgentTool<unknown>[] = [
   tool(
     "list_import_files",
     "read",
-    "Uploaded statement files waiting to be imported, with a masked sample of each file that still needs a parser, and open drafts.",
-    z.object({}),
-    async ({ userId }) => {
-      let samples = 0;
-      const files = listUploads(userId).map((file) => ({
-        ...file,
-        ...(!file.parsed && !file.knownRecipe && samples++ < SAMPLES_PER_CALL ? { sample: uploadSample(userId, file.id) } : {}),
-      }));
-      return { files, drafts: listDrafts(userId).map(({ id: draftId, files: names }) => ({ draftId, files: names })), ...review() };
+    "Uploaded statement files waiting to be imported, open drafts, and a sample of each layout that needs a parser. " +
+      "Sample values are masked (letters and digits replaced): use them for the layout only. " +
+      "Pass uploadId for the sample of one file, also when its saved parser reads it wrong.",
+    z.object({ uploadId: id.optional() }),
+    async ({ userId }, input) => {
+      if (input.uploadId) return { uploadId: input.uploadId, sample: uploadSample(userId, input.uploadId) };
+      const layouts = new Map<string, string>();
+      const files = listUploads(userId).map((file) => {
+        const info = { ...file, name: shortNumbers(file.name) };
+        if (file.parsed || file.knownRecipe) return info;
+        const sample = uploadSample(userId, file.id);
+        const layout = JSON.stringify([file.format, sample.header, sample.layout.columns]);
+        const first = layouts.get(layout);
+        if (first) return { ...info, sameLayoutAs: first };
+        if (layouts.size >= SAMPLES_PER_CALL) return info;
+        layouts.set(layout, file.id);
+        return { ...info, sample };
+      });
+      const drafts = listDrafts(userId).map(({ id: draftId, files: names }) => ({ draftId, files: names.map(shortNumbers) }));
+      return { files, drafts, ...review() };
     }
   ),
   tool(
@@ -93,14 +106,16 @@ export const importTools: AgentTool<unknown>[] = [
     "Run JavaScript that defines `parse(file)` over one uploaded file. `file` is {name, format, rows: string[][], text}. " +
       "Return {accounts: [{ref, number?, name?, currency, openingBalance?, closingBalance?}], transactions: [{accountRef, date: 'YYYY-MM-DD', " +
       "amount (signed, account currency, expenses negative), currency, description, counterparty?, counterpartyAccount?, balanceAfter?, " +
-      "externalId?, bankCategory? (the bank's own type such as refund or transfer)}]}. Omit what the file does not have. Fix the reported errors and run again.",
+      "externalId?, bankCategory? (the bank's own type such as refund or transfer)}]}. Omit what the file does not have. " +
+      "Plain JavaScript, no imports; never copy masked sample values into the code. Fix the reported errors and run again. " +
+      "One parser per layout is enough: build_import_draft reads the other files of that layout with it.",
     z.object({ uploadId: id, code: z.string().min(1).max(100_000) }),
     async ({ userId }, input) => ({ ...(await runParser(userId, input.uploadId, input.code)), ...review() })
   ),
   tool(
     "build_import_draft",
     "write",
-    "Make a draft from parsed files (files of a known layout are parsed automatically). Pass all files of one import together, so transfers between the user's accounts are found. draftId adds to an existing draft.",
+    "Make a draft from parsed files (other files of a known or already parsed layout are read automatically). Pass all files of one import together, so transfers between the user's accounts are found. draftId adds to an existing draft.",
     z.object({ uploadIds: z.array(id).min(1).max(30), draftId: id.optional() }),
     async ({ userId }, input) => {
       const summary = await buildDraft(userId, input);

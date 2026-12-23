@@ -4,7 +4,7 @@ import { getRates } from "@/lib/dataset/rates";
 import { sampleForAi, textMasker, type AiSample } from "@/lib/import/extract";
 import { validateParsed, type ParsedStatement, type ValidationIssue } from "@/lib/import/postprocess";
 import { runSandboxed } from "@/lib/sandbox";
-import { loadUpload, saveParsed, type StoredUpload } from "./uploads";
+import { loadUpload, saveParsed, siblingCode, type StoredUpload } from "./uploads";
 
 export interface ParseIssue {
   code: string;
@@ -35,15 +35,23 @@ export const uploadSample = (userId: string, uploadId: string): AiSample => samp
 
 type Mask = ReturnType<typeof textMasker>;
 
+const DATE_LIKE = /^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}$/;
+const CURRENCY_LIKE = /^[A-Za-z]{3}$/;
+
+/** Only a value that looks like what its field should hold is shown as it is: a parser may mix up columns. */
+const shown = (mask: Mask, key: string, value: unknown): string => {
+  const text = String(value);
+  if (key === "amount" || key === "balanceAfter") return typeof value === "number" && Math.abs(value) < 1e10 ? text : mask(text, "name");
+  if (key === "date") return DATE_LIKE.test(text) ? text : mask(text, "name").slice(0, 40);
+  if (key === "currency") return CURRENCY_LIKE.test(text) ? text : mask(text, "name").slice(0, 40);
+  return mask(text, /counterparty|name/i.test(key) ? "name" : "body");
+};
+
 const describe = (mask: Mask, row: unknown): string => {
   if (row === null || typeof row !== "object") return mask(String(row));
   return Object.entries(row as Record<string, unknown>)
     .slice(0, 12)
-    .map(([key, value]) => {
-      const text = String(value);
-      if (key === "amount" || key === "balanceAfter" || key === "date" || key === "currency") return `${key}=${text.slice(0, 20)}`;
-      return `${key}=${mask(text, /counterparty|name/i.test(key) ? "name" : "body")}`;
-    })
+    .map(([key, value]) => `${key}=${shown(mask, key, value)}`)
     .join(" | ");
 };
 
@@ -97,7 +105,7 @@ const run = async (userId: string, upload: StoredUpload, code: string): Promise<
       ref: mask(account.ref),
       ...(account.number ? { number: `**** ${account.number.replace(/\s/g, "").slice(-4)}` } : {}),
       ...(account.name ? { name: mask(account.name, "name") } : {}),
-      currency: account.currency.slice(0, 8),
+      currency: shown(mask, "currency", account.currency),
       rows: data!.transactions.filter((row) => row.accountRef === account.ref).length,
     })),
     sample: (data?.transactions ?? []).slice(0, SAMPLE_ROWS).map((row) => describe(mask, row)),
@@ -116,17 +124,21 @@ export const runParser = async (userId: string, uploadId: string, code: string):
 
 export type RecipeOutcome = { status: "parsed"; report: ParseReport } | { status: "needs_ai" } | { status: "busy" };
 
-/** Reads a known layout with its saved recipe, with no AI. A recipe that no longer works is "needs AI". */
+/**
+ * Reads a file with no AI: with the saved recipe of its layout, or with the parser just written for
+ * another file of that layout. A parser that no longer works is "needs AI".
+ */
 export const parseWithRecipe = async (userId: string, uploadId: string): Promise<RecipeOutcome> => {
   const upload = loadUpload(userId, uploadId);
   const recipe = openUserDb(userId).prepare("SELECT id, code FROM recipes WHERE fingerprint = ?").get(upload.fingerprint) as
     | { id: string; code: string }
     | undefined;
-  if (!recipe) return { status: "needs_ai" };
-  const { report, statement } = await run(userId, upload, recipe.code);
+  const code = siblingCode(userId, upload.fingerprint) ?? recipe?.code;
+  if (!code) return { status: "needs_ai" };
+  const { report, statement } = await run(userId, upload, code);
   if (report.busy) return { status: "busy" };
   if (!statement) return { status: "needs_ai" };
-  saveParsed(userId, uploadId, recipe.code, statement);
-  openUserDb(userId).prepare("UPDATE recipes SET last_used_at = ? WHERE id = ?").run(Date.now(), recipe.id);
+  saveParsed(userId, uploadId, code, statement);
+  if (recipe) openUserDb(userId).prepare("UPDATE recipes SET last_used_at = ? WHERE id = ?").run(Date.now(), recipe.id);
   return { status: "parsed", report };
 };

@@ -147,11 +147,24 @@ export const loadUpload = (userId: string, uploadId: string): StoredUpload => {
   };
 };
 
+/** A parser can return far more than the file holds, so its result counts against the quota too. */
 export const saveParsed = (userId: string, uploadId: string, code: string, statement: unknown): void => {
-  openUserDb(userId)
-    .prepare("UPDATE uploads SET code = ?, statement = ? WHERE id = ?")
-    .run(code, JSON.stringify(statement), uploadId);
+  const db = openUserDb(userId);
+  const json = JSON.stringify(statement);
+  const others = db
+    .prepare("SELECT COALESCE(SUM(length(rows) + length(text) + COALESCE(length(statement), 0)), 0) AS n FROM uploads WHERE id != ?")
+    .get(uploadId) as { n: number };
+  if (others.n + json.length > SERVICE_LIMITS.storedChars) throw new ImportError("too_large");
+  db.prepare("UPDATE uploads SET code = ?, statement = ? WHERE id = ?").run(code, json, uploadId);
 };
+
+/** The parser that worked for another waiting file of the same layout. */
+export const siblingCode = (userId: string, fingerprint: string): string | undefined =>
+  (
+    openUserDb(userId)
+      .prepare("SELECT code FROM uploads WHERE fingerprint = ? AND code IS NOT NULL ORDER BY rowid DESC LIMIT 1")
+      .get(fingerprint) as { code: string } | undefined
+  )?.code;
 
 export const deleteUpload = (userId: string, uploadId: string): boolean =>
   openUserDb(userId).prepare("DELETE FROM uploads WHERE id = ?").run(uploadId).changes > 0;
