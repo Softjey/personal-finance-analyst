@@ -192,9 +192,15 @@ describe("retention", () => {
     const token = createSession(visited, old);
     resolveSession(token, now);
     const connected = createUser(old);
+    // Only the columns retention reads matter; any other required one gets a filler.
+    const assistant = { token_hash: "h", kind: "personal", user_id: connected, scopes: "read", created_at: old, last_used_at: now - DAY };
+    const required = (openAppDb().prepare("PRAGMA table_info(oauth_tokens)").all() as { name: string; notnull: number }[])
+      .filter((column) => column.notnull && !(column.name in assistant))
+      .map((column) => column.name);
+    const row: Record<string, string | number> = { ...assistant, ...Object.fromEntries(required.map((name) => [name, "x"])) };
     openAppDb()
-      .prepare("INSERT INTO oauth_tokens (token_hash, kind, user_id, scopes, created_at, last_used_at) VALUES ('h', 'personal', ?, 'read', ?, ?)")
-      .run(connected, old, now - DAY);
+      .prepare(`INSERT INTO oauth_tokens (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`)
+      .run(...Object.values(row));
     const fresh = createUser(now);
     const left = () => (openAppDb().prepare("SELECT id FROM users").all() as { id: string }[]).map((row) => row.id);
 
