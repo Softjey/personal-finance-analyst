@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { aiStrings } from "./i18n/ai";
 import { CATEGORY_COLORS, GROUP_COLORS } from "./categories";
 import { categoryStrings } from "./i18n/categories";
 import { chatStrings } from "./i18n/chat";
@@ -7,7 +8,7 @@ import { importStrings } from "./i18n/import";
 import { mcpStrings } from "./i18n/mcp";
 import { settingsStrings } from "./i18n/settings";
 
-const modules = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings];
+const modules = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, aiStrings];
 
 describe("translations", () => {
   it("has the same keys in both languages, each defined once", () => {
