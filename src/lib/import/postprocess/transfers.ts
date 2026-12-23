@@ -46,18 +46,28 @@ const CANDIDATE_LIMIT = 20;
 /** Rows looked at per account and day, which keeps a flood of equal amounts linear. */
 const SCAN_LIMIT = 100;
 
-/** Word stems (diacritics folded) banks use for moving money between accounts or converting it. */
-const TRANSFER_WORDS = [
-  "transfer", "przelew", "own account", "between accounts", "exchange", "conversion", "efx", "wymian", "przewalutowanie",
-  "uberweisung", "umbuchung", "virement", "traspaso", "bonifico", "переказ", "перевод", "поповнення", "обмін", "обмен", "між своїми",
+/** Word stems (diacritics folded) that only fit money moving between one person's accounts or currencies. */
+const OWN_WORDS = [
+  "own account", "between accounts", "exchange(?!d? rate)", "conversion", "efx", "wymian", "przewalutowanie", "przelew wlasny",
+  "umbuchung", "обмін", "обмен", "між своїми", "между своими",
+].map((word) => (word.includes("(") ? word : normalizeText(word)));
+/** Words banks also use for paying other people and for receiving a salary. */
+const PAYMENT_WORDS = [
+  "transfer", "przelew", "uberweisung", "virement", "traspaso", "bonifico", "переказ", "перевод", "поповнення",
 ].map(normalizeText);
-const TRANSFER_PATTERN = new RegExp(`(^| )(${TRANSFER_WORDS.join("|")})`);
+const OWN_PATTERN = new RegExp(`(^| )(${OWN_WORDS.join("|")})`);
+const PAYMENT_PATTERN = new RegExp(`(^| )(${PAYMENT_WORDS.join("|")})`);
 
 interface Entry {
   row: TransferRow;
   day: number;
   minor: number;
-  wording: boolean;
+  /** Wording only an own-account move uses. */
+  ownWording: boolean;
+  /** Wording any bank transfer uses. */
+  paymentWording: boolean;
+  /** Words of the counterparty name. */
+  party: string[];
   /** Own account named as counterparty. */
   target: string | undefined;
   /** `target` was recognised by its last four digits only. */
@@ -78,6 +88,16 @@ interface Candidate {
 /** Better candidates sort first. */
 const rank = (a: Candidate, b: Candidate): number =>
   b.evidence - a.evidence || Math.abs(a.lag) - Math.abs(b.lag) || Math.round(a.deviation * 1000) - Math.round(b.deviation * 1000);
+
+/** Two different names mean money from one person and to another, not one move between own accounts. */
+const conflictingParties = (a: string[], b: string[]): boolean =>
+  a.length > 0 && b.length > 0 && !a.every((word) => b.includes(word)) && !b.every((word) => a.includes(word));
+
+const evidenceOf = (out: Entry, into: Entry): number => {
+  if (out.target || into.target) return 2;
+  if (out.ownWording || into.ownWording) return 1;
+  return out.paymentWording && into.paymentWording && !conflictingParties(out.party, into.party) ? 1 : 0;
+};
 
 const lowerBound = (list: Entry[], value: number): number => {
   let low = 0;
@@ -118,11 +138,14 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
         ? (byLastDigits.get(keys[0].replace(/\D/g, "").slice(-4)) ?? []).filter((id) => id !== row.accountId)
         : [];
     const own = target ?? (alike.length === 1 ? alike[0] : undefined);
+    const text = normalizeText(`${row.description} ${row.bankCategory ?? ""}`);
     return {
       row,
       day: dayNumber(row.date) ?? 0,
       minor: toMinor(Math.abs(row.amount)),
-      wording: TRANSFER_PATTERN.test(normalizeText(`${row.description} ${row.bankCategory ?? ""}`)),
+      ownWording: OWN_PATTERN.test(text),
+      paymentWording: PAYMENT_PATTERN.test(text),
+      party: normalizeText(row.counterparty).split(" ").filter(Boolean),
       target: own === row.accountId ? undefined : own,
       partial: target === undefined && own !== undefined,
       external: target === undefined && alike.length === 0 && keys.length > 0,
@@ -175,7 +198,7 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
           for (let i = start; i < list.length && i < start + SCAN_LIMIT && list[i].minor <= expected * (1 + tolerance); i += 1) {
             const into = list[i];
             if (into.target && into.target !== out.row.accountId) continue;
-            const evidence = out.target || into.target ? 2 : out.wording || into.wording ? 1 : 0;
+            const evidence = evidenceOf(out, into);
             // Conversions within a tolerance coincide too often to be suggested without any evidence.
             if ((evidence === 0 && tolerance > 0) || evidence < best) continue;
             if (evidence > best) {
@@ -211,35 +234,51 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
 
   const used = new Set<Entry>();
   const byOut = new Map<Entry, Candidate[]>();
-  const byIn = new Map<Entry, Candidate[]>();
+  // Equally ranked candidates of one row, grouped by the other side. Rows of one account on one day are
+  // interchangeable; anything else that ties is a real ambiguity.
+  const ties = new Map<string, Map<string, Entry[]>>();
+  const ids = new Map(entries.map((entry, index) => [entry, index]));
+  const tieKey = (candidate: Candidate, side: "out" | "into"): string =>
+    `${side}|${ids.get(candidate[side === "out" ? "into" : "out"])}|${candidate.evidence}|${Math.abs(candidate.lag)}|${Math.round(candidate.deviation * 1000)}`;
+  const group = (entry: Entry): string => `${entry.day}|${entry.row.accountId}`;
   for (const candidate of candidates) {
-    for (const [map, key] of [[byOut, candidate.out], [byIn, candidate.into]] as const) {
-      const list = map.get(key);
-      if (list) list.push(candidate);
-      else map.set(key, [candidate]);
+    const list = byOut.get(candidate.out);
+    if (list) list.push(candidate);
+    else byOut.set(candidate.out, [candidate]);
+    for (const side of ["out", "into"] as const) {
+      const key = tieKey(candidate, side);
+      const groups = ties.get(key) ?? new Map<string, Entry[]>();
+      ties.set(key, groups);
+      const members = groups.get(group(candidate[side]));
+      if (members) members.push(candidate[side]);
+      else groups.set(group(candidate[side]), [candidate[side]]);
     }
   }
 
-  // Rows of one account on one day are interchangeable; anything else that ties is a real ambiguity.
-  const distinct = (a: Entry, b: Entry): boolean => a.row.accountId !== b.row.accountId || a.day !== b.day;
-  const rivals = (list: Candidate[], candidate: Candidate, side: "out" | "into"): Candidate[] =>
-    list.filter((other) => other !== candidate && !used.has(other[side]) && rank(other, candidate) === 0 && distinct(other[side], candidate[side]));
+  /** Whether an unused row elsewhere could take this candidate's `side` just as well. */
+  const hasRival = (candidate: Candidate, side: "out" | "into"): boolean => {
+    for (const [key, members] of ties.get(tieKey(candidate, side)) ?? []) {
+      if (key === group(candidate[side])) continue;
+      // Used rows never come back, so dropping them keeps repeated checks cheap.
+      while (members.length > 0 && used.has(members[members.length - 1])) members.pop();
+      if (members.length > 0) return true;
+    }
+    return false;
+  };
 
   for (const candidate of candidates) {
     const { out, into, evidence } = candidate;
     if (used.has(out) || used.has(into) || unsure.has(out)) continue;
-    const otherIns = rivals(byOut.get(out) ?? [], candidate, "into");
-    const otherOuts = rivals(byIn.get(into) ?? [], candidate, "out");
     const open = (byOut.get(out) ?? []).filter((other) => !used.has(other.into));
     if (evidence === 0) {
       // Amount and date alone are worth a question only when nothing else could be meant.
-      if (open.length === 1 && otherOuts.length === 0) {
+      if (open.length === 1 && !hasRival(candidate, "out")) {
         unsure.add(out);
         result.ambiguous.push({ id: out.row.id, candidates: [into.row.id], reason: "no_evidence" });
       }
       continue;
     }
-    if (otherIns.length > 0 || otherOuts.length > 0 || contested.has(into)) {
+    if (contested.has(into) || hasRival(candidate, "into") || hasRival(candidate, "out")) {
       unsure.add(out);
       result.ambiguous.push({
         id: out.row.id,

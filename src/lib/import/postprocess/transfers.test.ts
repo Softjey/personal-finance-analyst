@@ -82,4 +82,32 @@ describe("linkTransfers", () => {
     const other = row("out", "a", -100, { counterpartyAccount: "GB33BUKB20201555555555" });
     expect(linkTransfers([other, row("in", "b", 100)], own).pairs).toEqual([]);
   });
+
+  it("does not take rent and a salary, or payments to two people, for one transfer", () => {
+    const rows = [
+      row("rent", "a", -5000, { description: "Przelew wychodzący czynsz", counterparty: "Jan Landlord" }),
+      row("salary", "b", 5000, { description: "Wynagrodzenie", counterparty: "Acme" }),
+    ];
+    const both = [rows[0], { ...rows[1], description: "Przelew przychodzący" }];
+    for (const list of [rows, both]) {
+      expect(linkTransfers(list, OWN)).toMatchObject({ pairs: [], ambiguous: [{ id: "rent", reason: "no_evidence" }] });
+    }
+  });
+
+  it("pairs transfers naming the same person in any word order", () => {
+    const rows = [row("out", "a", -100, { counterparty: "Alex Doe" }), row("in", "b", 100, { counterparty: "DOE ALEX" })];
+    expect(linkTransfers(rows, OWN).pairs).toHaveLength(1);
+  });
+
+  it("does not read an exchange rate note as a currency exchange", () => {
+    const rows = [row("out", "a", -100, { description: "Shop, exchange rate 4.20" }), row("in", "b", 100, { description: "From a friend" })];
+    expect(linkTransfers(rows, OWN).pairs).toEqual([]);
+  });
+
+  it("stays fast when thousands of rows compete for two", () => {
+    const rows = Array.from({ length: 25_000 }, (_, i) => row(`o${i}`, "a", -10));
+    const start = performance.now();
+    linkTransfers([...rows, row("in-b", "b", 10), row("in-c", "c", 10)], OWN);
+    expect(performance.now() - start).toBeLessThan(2500);
+  }, 30_000);
 });
