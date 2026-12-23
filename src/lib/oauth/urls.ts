@@ -1,0 +1,58 @@
+/** The public address of this server: the OAuth issuer and the protected resource. */
+export const MCP_PATH = "/api/mcp";
+
+/**
+ * `APP_URL` when set (required behind a proxy that rewrites the host), otherwise the address the
+ * request came to.
+ */
+export const baseUrl = (headers: Headers, fallbackUrl = "http://localhost:3000"): string => {
+  if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
+  const fallback = new URL(fallbackUrl);
+  const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? fallback.host;
+  const proto = headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? fallback.protocol.slice(0, -1);
+  try {
+    return new URL(`${proto === "https" ? "https" : "http"}://${host}`).origin;
+  } catch {
+    return fallback.origin;
+  }
+};
+
+export const requestBaseUrl = (request: Request): string => baseUrl(request.headers, request.url);
+
+export const resourceUrl = (base: string): string => `${base}${MCP_PATH}`;
+
+export const resourceMetadataUrl = (base: string): string => `${base}/.well-known/oauth-protected-resource${MCP_PATH}`;
+
+/** Whether a client's `resource` indicator names this MCP server (RFC 8707). */
+export const isOwnResource = (value: string, base: string): boolean => {
+  try {
+    const url = new URL(value);
+    if (url.search || url.hash) return false;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}` === resourceUrl(base);
+  } catch {
+    return false;
+  }
+};
+
+export const authorizationServerMetadata = (base: string) => ({
+  issuer: base,
+  authorization_endpoint: `${base}/oauth/authorize`,
+  token_endpoint: `${base}/api/oauth/token`,
+  registration_endpoint: `${base}/api/oauth/register`,
+  revocation_endpoint: `${base}/api/oauth/revoke`,
+  response_types_supported: ["code"],
+  grant_types_supported: ["authorization_code", "refresh_token"],
+  code_challenge_methods_supported: ["S256"],
+  token_endpoint_auth_methods_supported: ["none"],
+  revocation_endpoint_auth_methods_supported: ["none"],
+  scopes_supported: ["read", "write"],
+  authorization_response_iss_parameter_supported: true,
+});
+
+export const protectedResourceMetadata = (base: string) => ({
+  resource: resourceUrl(base),
+  authorization_servers: [base],
+  scopes_supported: ["read", "write"],
+  bearer_methods_supported: ["header"],
+  resource_name: "Account Balance Analyzer",
+});
