@@ -24,9 +24,12 @@ export const APP_MIGRATIONS: readonly string[] = [
     user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     ip_hash TEXT,
     created_at INTEGER NOT NULL,
-    reserved_tokens INTEGER NOT NULL DEFAULT 0,
+    -- Cost-weighted tokens charged to the user: the reservation until settled, then real usage.
+    charged_tokens INTEGER NOT NULL DEFAULT 0,
     input_tokens INTEGER NOT NULL DEFAULT 0,
     output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens INTEGER NOT NULL DEFAULT 0,
     cost_usd REAL NOT NULL DEFAULT 0,
     settled INTEGER NOT NULL DEFAULT 0
   );
@@ -37,8 +40,9 @@ export const APP_MIGRATIONS: readonly string[] = [
     key TEXT PRIMARY KEY,
     user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
     count INTEGER NOT NULL,
-    window_start INTEGER NOT NULL
+    expires_at INTEGER NOT NULL
   );
+  CREATE INDEX rate_limits_expiry ON rate_limits(expires_at);
   CREATE TABLE oauth_clients (
     client_id TEXT PRIMARY KEY,
     client_secret_hash TEXT,
