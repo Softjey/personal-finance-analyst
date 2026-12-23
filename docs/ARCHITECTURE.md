@@ -48,7 +48,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 
 ## Sandbox (`src/lib/sandbox/`)
 
-`runSandboxed({ code, input, timeoutMs, memoryBytes }): Promise<{ ok, value | error, logs }>`. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes.
+`runSandboxed({ code, entry, input, timeoutMs, memoryBytes, owner }): Promise<{ ok, value | error, logs }>`: `code` is a script that defines the function `entry`; `owner` is the user id, so one user holds one run slot and a few queue places at most. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes.
 
 ## Import (`src/lib/import/`)
 

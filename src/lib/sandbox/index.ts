@@ -10,6 +10,8 @@ export interface SandboxRequest {
   /** Wall-clock limit of the run, excluding queueing and engine startup. */
   timeoutMs?: number;
   memoryBytes?: number;
+  /** Who is asking (the user id). One owner runs one piece of code at a time and cannot fill the queue. */
+  owner?: string;
 }
 
 export type SandboxResult =
@@ -20,6 +22,9 @@ export const sandboxLimits = {
   concurrency: 2,
   maxQueue: 20,
   queueTimeoutMs: 15_000,
+  ownerConcurrency: 1,
+  /** Running and waiting runs of one owner together. */
+  maxPerOwner: 4,
   maxCodeChars: 100_000,
   maxInputChars: 20_000_000,
   maxOutputChars: 20_000_000,
@@ -33,38 +38,69 @@ type WorkerAnswer = { logs: string[] } & (
   | { ok: false; name: string; message: string; line?: number; timedOut: boolean }
 );
 
+type Waiter = { owner?: string; start: () => void };
+type Queue = { active: number; waiting: Waiter[]; running: Map<string, number>; held: Map<string, number> };
+
 // On globalThis so that separate server bundles of one process share the limit.
 const globalState = globalThis as typeof globalThis & {
-  __sandboxQueue?: { active: number; waiting: (() => void)[] };
+  __sandboxQueue?: Queue;
 };
-const queue = (globalState.__sandboxQueue ??= { active: 0, waiting: [] });
+const queue: Queue = (globalState.__sandboxQueue ??= { active: 0, waiting: [], running: new Map(), held: new Map() });
 
 const failure = (error: string, logs: string[] = [], line?: number): SandboxResult => ({ ok: false, error, line, logs });
 
-/** Resolves to false when the queue is full or the wait is too long. */
-function acquire(): Promise<boolean> {
-  if (queue.active < sandboxLimits.concurrency) {
-    queue.active++;
+function count(map: Map<string, number>, owner: string | undefined, step: 1 | -1): void {
+  if (owner === undefined) return;
+  const next = (map.get(owner) ?? 0) + step;
+  if (next > 0) map.set(owner, next);
+  else map.delete(owner);
+}
+
+const mayRun = (owner?: string) => owner === undefined || (queue.running.get(owner) ?? 0) < sandboxLimits.ownerConcurrency;
+
+function occupy(owner?: string): void {
+  queue.active++;
+  count(queue.running, owner, 1);
+}
+
+/** Resolves to false when the queue or the owner's share of it is full, or the wait is too long. */
+function acquire(owner?: string): Promise<boolean> {
+  if (owner !== undefined && (queue.held.get(owner) ?? 0) >= sandboxLimits.maxPerOwner) return Promise.resolve(false);
+  const free = queue.active < sandboxLimits.concurrency && mayRun(owner);
+  if (!free && queue.waiting.length >= sandboxLimits.maxQueue) return Promise.resolve(false);
+  count(queue.held, owner, 1);
+  if (free) {
+    occupy(owner);
     return Promise.resolve(true);
   }
-  if (queue.waiting.length >= sandboxLimits.maxQueue) return Promise.resolve(false);
   return new Promise((resolve) => {
-    const start = () => {
-      clearTimeout(timer);
-      resolve(true);
+    const waiter: Waiter = {
+      owner,
+      start: () => {
+        clearTimeout(timer);
+        occupy(owner);
+        resolve(true);
+      },
     };
     const timer = setTimeout(() => {
-      queue.waiting.splice(queue.waiting.indexOf(start), 1);
+      queue.waiting.splice(queue.waiting.indexOf(waiter), 1);
+      count(queue.held, owner, -1);
       resolve(false);
     }, sandboxLimits.queueTimeoutMs);
-    queue.waiting.push(start);
+    queue.waiting.push(waiter);
   });
 }
 
-function release(): void {
-  const next = queue.waiting.shift();
-  if (next) next(); // the slot passes to the next caller
-  else queue.active--;
+function release(owner?: string): void {
+  queue.active--;
+  count(queue.running, owner, -1);
+  count(queue.held, owner, -1);
+  // The oldest caller whose owner is not already running goes next.
+  while (queue.active < sandboxLimits.concurrency) {
+    const index = queue.waiting.findIndex((waiter) => mayRun(waiter.owner));
+    if (index < 0) return;
+    queue.waiting.splice(index, 1)[0].start();
+  }
 }
 
 const clamp = (value: number, fallback: number, min: number, max: number) =>
@@ -147,13 +183,14 @@ export async function runSandboxed({
   input,
   timeoutMs = 5_000,
   memoryBytes = 128 * 1024 * 1024,
+  owner,
 }: SandboxRequest): Promise<SandboxResult> {
   // `entry` is put into guest source, so it must be a plain identifier.
   if (typeof code !== "string") return failure("The code must be a string");
   if (!/^[A-Za-z_$][\w$]*$/.test(entry)) return failure(`Invalid entry function name: ${entry}`);
   if (code.length > sandboxLimits.maxCodeChars) return failure("The code is too long");
 
-  if (!(await acquire())) return failure("The server is busy running other code. Try again in a moment.");
+  if (!(await acquire(owner))) return failure("The server is busy running other code. Try again in a moment.");
   try {
     const json = JSON.stringify(input) ?? "null";
     if (json.length > sandboxLimits.maxInputChars) {
@@ -170,6 +207,6 @@ export async function runSandboxed({
   } catch (error) {
     return failure(`The sandbox failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
-    release();
+    release(owner);
   }
 }

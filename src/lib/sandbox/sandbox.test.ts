@@ -148,6 +148,28 @@ describe("runSandboxed", () => {
     expect((await run("function main() { return 1; }")).ok).toBe(true);
   });
 
+  it("does not let one owner starve the others", async () => {
+    Object.assign(sandboxLimits, { maxPerOwner: 3 });
+    const loop = "function main() { for (;;) {} }";
+    const finished: string[] = [];
+    const greedy = [1, 2, 3, 4].map(() =>
+      errorOf(loop, { owner: "a", timeoutMs: 800 }).then((result) => {
+        finished.push("a");
+        return result.error;
+      }),
+    );
+    const other = run("function main() { return 1; }", { owner: "b" }).then((result) => {
+      finished.push("b");
+      return result;
+    });
+    expect((await other).ok).toBe(true);
+    const errors = await Promise.all(greedy);
+    expect(errors.filter((error) => error.includes("busy"))).toHaveLength(1);
+    // "b" got the second slot at once: before any of the three looping runs of "a" ended.
+    expect(finished.slice(0, 2)).toEqual(["a", "b"]);
+    expect((await run("function main() { return 1; }", { owner: "a" })).ok).toBe(true);
+  });
+
   it("handles 50k rows", async () => {
     const rows = Array.from({ length: 50_000 }, (_, i) => [
       `2026-01-${String((i % 28) + 1).padStart(2, "0")}`,
