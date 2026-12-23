@@ -147,7 +147,11 @@ export const importTools: AgentTool<unknown>[] = [
     "Change a draft as the user asks: include or exclude rows, categories (one row, or a merchant with rule: true), internal transfers, " +
       "account name, accountType, kind or merge target, amount, date and description fixes, or all possible duplicates at once.",
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
-    async ({ userId }, input) => ({ ...compact(await updateDraft(userId, input.draftId, input.edits)), ...review(input.draftId) })
+    async ({ userId }, input) => ({
+      draftId: input.draftId,
+      ...compact(await updateDraft(userId, input.draftId, input.edits)),
+      ...review(input.draftId),
+    })
   ),
   tool(
     "get_import_draft",
