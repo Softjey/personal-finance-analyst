@@ -17,8 +17,9 @@ const CACHE = { type: "ephemeral" } as const;
 export const sharedProviderOptions = (config: AiConfig = aiConfig()) => {
   const { provider, effort } = config;
   if (provider === "anthropic") return { anthropic: { cacheControl: CACHE, ...(effort && { effort }) } };
-  if (!effort) return {};
-  return provider === "openai" ? { openai: { reasoningEffort: effort } } : { openaiCompatible: { reasoningEffort: effort } };
+  // OpenAI keeps every request on its side unless told not to; these are bank statements.
+  if (provider === "openai") return { openai: { store: false, ...(effort && { reasoningEffort: effort }) } };
+  return effort ? { openaiCompatible: { reasoningEffort: effort } } : {};
 };
 
 /** Fills in what a caller did not set: output cap, effort and caching. */
