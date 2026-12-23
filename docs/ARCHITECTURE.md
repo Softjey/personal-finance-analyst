@@ -81,7 +81,11 @@ Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` of
 
 ## MCP (`/api/mcp`)
 
-Streamable HTTP. OAuth 2.1 with PKCE, dynamic client registration and protected-resource metadata for ChatGPT and Claude; personal tokens for Claude Code, Codex and others. The user approves scopes (read, or read and write) on a consent page and can revoke each connection. Tokens are stored hashed and bound to one user.
+Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to the token's scopes. What the assistant is told (instructions, prompts) is set in `src/lib/mcp/guidance.ts`.
+
+OAuth 2.1 (`src/lib/oauth/`) for ChatGPT, Claude, Claude Code and Codex: protected-resource and authorization-server metadata, dynamic client registration (public clients only; no client ID metadata documents, so the server never fetches a URL a visitor names), authorization code with S256 PKCE, `iss` in the response, exact redirect URIs (any port on loopback), resource indicator checked as the audience, one-minute single-use codes, one-hour access tokens, refresh rotation with reuse detection, revocation. Invalid authorization requests are explained on the consent page, never redirected. Personal tokens cover everything else.
+
+The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. `APP_URL` fixes the issuer and resource address; set it on a public instance.
 
 ## Privacy
 
