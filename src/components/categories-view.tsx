@@ -1,0 +1,494 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { getCategoryColor, groupOf } from "@/lib/categories";
+import { useFinance } from "@/lib/finance-context";
+import { formatMoney, formatPercent } from "@/lib/format";
+import { useI18n } from "@/lib/i18n-context";
+import { Dot, TrendBadge, withAlpha } from "@/components/ui";
+
+const ChartLoader = () => {
+  const { t } = useI18n();
+  return <div className="chart-placeholder">{t("chart.loading")}</div>;
+};
+const loading = () => <ChartLoader />;
+
+const CategoryLines = dynamic(() => import("@/components/charts").then((m) => m.CategoryLines), { ssr: false, loading });
+
+const DEFAULT_ON = 6;
+
+interface KidSeries {
+  category: string;
+  values: number[];
+  total: number;
+}
+
+interface GroupSeries {
+  group: string;
+  values: number[];
+  total: number;
+  kids: KidSeries[];
+}
+
+export function CategoriesView() {
+  const { t } = useI18n();
+  const f = useFinance();
+  const router = useRouter();
+  const currency = f.effectiveCurrency;
+  const { buckets, categories } = f.categoryTrend;
+
+  // Groups with their categories; a group without real children is a single line.
+  const groups = useMemo<GroupSeries[]>(() => {
+    const byGroup = new Map<string, KidSeries[]>();
+    categories.forEach((item) => {
+      byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), { category: item.category, values: item.values, total: item.total }]);
+    });
+    return [...byGroup.entries()]
+      .map(([group, kids]) => ({
+        group,
+        kids: kids.length === 1 && kids[0].category === group ? [] : kids.sort((a, b) => b.total - a.total),
+        values: buckets.map((_, index) => kids.reduce((sum, kid) => sum + (kid.values[index] ?? 0), 0)),
+        total: kids.reduce((sum, kid) => sum + kid.total, 0),
+      }))
+      .sort((a, b) => b.total - a.total);
+  }, [categories, buckets]);
+
+  // `null` = default selection (the biggest groups) until the user touches a checkbox.
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const [kidOff, setKidOff] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [drillChoice, setDrillChoice] = useState<string | null>(null);
+
+  const enabledGroups = useMemo(() => chosen ?? new Set(groups.slice(0, DEFAULT_ON).map((item) => item.group)), [chosen, groups]);
+  const index = selected !== null && selected < buckets.length ? selected : buckets.length - 1;
+
+  const flip = (set: Set<string>, value: string) => {
+    const next = new Set(set);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    return next;
+  };
+
+  // What is drawn: a solid line per enabled group, or dashed lines for the categories of an expanded group.
+  const visible = useMemo(() => {
+    const rows: { key: string; label: string; values: number[]; color: string; dashed: boolean }[] = [];
+    groups.forEach((group, order) => {
+      if (!enabledGroups.has(group.group)) return;
+      if (open.has(group.group) && group.kids.length > 0) {
+        group.kids.forEach((kid) => {
+          if (!kidOff.has(kid.category)) {
+            rows.push({ key: kid.category, label: kid.category, values: kid.values, color: getCategoryColor(kid.category), dashed: true });
+          }
+        });
+      } else {
+        rows.push({ key: group.group, label: group.group, values: group.values, color: getCategoryColor(group.group, order), dashed: false });
+      }
+    });
+    return rows;
+  }, [groups, enabledGroups, open, kidOff]);
+
+  const series = visible.map((row) => ({ category: row.label, color: row.color, values: row.values, dashed: row.dashed }));
+  const hasData = buckets.length > 0 && groups.length > 0;
+
+  const readout = visible
+    .map((row) => {
+      const value = row.values[index] ?? 0;
+      const previous = index > 0 ? row.values[index - 1] ?? 0 : 0;
+      return { name: row.label, color: row.color, value, delta: value - previous };
+    })
+    .sort((a, b) => b.value - a.value);
+
+  // Drill-down card: the biggest transactions and merchants inside one group (respects period/filters).
+  const drillGroup =
+    [drillChoice, f.activeCategory ? groupOf(f.activeCategory) : null].find((name) => name && groups.some((item) => item.group === name)) ??
+    groups[0]?.group ??
+    null;
+
+  const drill = useMemo(() => {
+    if (!drillGroup) return { subcategories: [], transactions: [], merchants: [], total: 0 };
+    const rows = f.spendingTransactions.filter((transaction) => groupOf(transaction.category) === drillGroup);
+    const byMerchant = new Map<string, { value: number; count: number }>();
+    const bySub = new Map<string, number>();
+    rows.forEach((transaction) => {
+      const key = transaction.merchant.trim() || "—";
+      const current = byMerchant.get(key) ?? { value: 0, count: 0 };
+      current.value += Math.abs(transaction.amount);
+      current.count += 1;
+      byMerchant.set(key, current);
+      bySub.set(transaction.category, (bySub.get(transaction.category) ?? 0) + Math.abs(transaction.amount));
+    });
+    return {
+      subcategories: [...bySub.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+      transactions: [...rows].sort((a, b) => a.amount - b.amount).slice(0, 10),
+      merchants: [...byMerchant.entries()]
+        .map(([merchant, data]) => ({ merchant, ...data }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 10),
+      total: rows.reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0),
+    };
+  }, [f.spendingTransactions, drillGroup]);
+
+  return (
+    <>
+      <section className="grid-12" style={{ alignItems: "stretch" }}>
+        <article className="card span-9" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="card-head" style={{ marginBottom: 0 }}>
+            <div>
+              <h2>{t("cat.chart")}</h2>
+              <div className="sub">{t("cat.chart.hint")}</div>
+            </div>
+          </div>
+
+          {series.length === 0 || !hasData ? (
+            <div className="chart-box tall">
+              <div className="chart-placeholder">{t("cat.empty")}</div>
+            </div>
+          ) : (
+            <div className="chart-box tall">
+              <CategoryLines
+                labels={buckets.map((bucket) => bucket.label)}
+                series={series}
+                currency={currency}
+                selectedIndex={index}
+                onSelectIndex={setSelected}
+              />
+            </div>
+          )}
+
+          {hasData && series.length > 0 && (
+            <div className="readout">
+              <span className="eyebrow">{buckets[index]?.label}</span>
+              {readout.map((item) => (
+                <span key={item.name}>
+                  <Dot color={item.color} />
+                  {item.name} <b className="num">{formatMoney(item.value, currency)}</b>
+                  {index > 0 && (
+                    <span className={item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
+                      {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
+                      {formatMoney(Math.abs(item.delta), currency)}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="card span-3" style={{ padding: "20px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 6px" }}>
+            <h2>{t("cat.legend")}</h2>
+            <span className="sub">{t("cat.of", { on: enabledGroups.size, all: groups.length })}</span>
+          </div>
+          <div className="chips" style={{ padding: "0 6px" }}>
+            <button type="button" className="btn" onClick={() => setChosen(new Set(groups.map((item) => item.group)))}>
+              {t("cat.all")}
+            </button>
+            <button type="button" className="btn" onClick={() => setChosen(new Set(groups.slice(0, 5).map((item) => item.group)))}>
+              {t("cat.top5")}
+            </button>
+            <button type="button" className="btn" onClick={() => setChosen(new Set())}>
+              {t("cat.none")}
+            </button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 560, overflowY: "auto" }}>
+            {groups.map((group, order) => {
+              const on = enabledGroups.has(group.group);
+              const color = getCategoryColor(group.group, order);
+              const isOpen = open.has(group.group) && group.kids.length > 0;
+              return (
+                <div key={group.group}>
+                  <div className="trow">
+                    <button
+                      type="button"
+                      className={`chev ${group.kids.length ? "" : "none"}`}
+                      aria-label={group.group}
+                      aria-expanded={isOpen}
+                      onClick={() => setOpen(flip(open, group.group))}
+                    >
+                      {isOpen ? "▾" : "▸"}
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => setChosen(flip(enabledGroups, group.group))}
+                      style={{ accentColor: color }}
+                      aria-label={group.group}
+                    />
+                    <span className="trow-name" style={{ opacity: on ? 1 : 0.55 }}>
+                      {group.group}
+                    </span>
+                    <span className="num" style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>
+                      {formatMoney(group.total, currency)}
+                    </span>
+                  </div>
+                  {isOpen && (
+                    <div style={{ marginLeft: 34, display: "flex", flexDirection: "column", gap: 1 }}>
+                      {group.kids.map((kid) => {
+                        const kidOn = on && !kidOff.has(kid.category);
+                        return (
+                          <label key={kid.category} className="trow" style={{ cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={kidOn}
+                              onChange={() => {
+                                if (!on) setChosen(flip(enabledGroups, group.group));
+                                setKidOff(flip(kidOff, kid.category));
+                              }}
+                              style={{ accentColor: getCategoryColor(kid.category) }}
+                            />
+                            <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
+                              {kid.category}
+                            </span>
+                            <span className="num" style={{ fontSize: 12, color: "var(--muted)" }}>
+                              {formatMoney(kid.total, currency)}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      </section>
+
+      {drillGroup && (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>{t("cat.drill")}</h2>
+              <div className="sub">{formatMoney(drill.total, currency)}</div>
+            </div>
+            <div className="controls">
+              <label className="field">
+                <span>{t("cat.drill.pick")}</span>
+                <select value={drillGroup} onChange={(event) => setDrillChoice(event.target.value)}>
+                  {groups.map((item) => (
+                    <option key={item.group} value={item.group}>
+                      {item.group}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  f.setActiveCategory(drillGroup);
+                  router.push("/transactions");
+                }}
+              >
+                {t("cat.drill.all")}
+              </button>
+            </div>
+          </div>
+          {drill.subcategories.length > 1 && (
+            <div style={{ marginBottom: 20 }}>
+              <div className="eyebrow" style={{ marginBottom: 10 }}>
+                {t("cat.subs")}
+              </div>
+              <div className="cat-list">
+                {drill.subcategories.map((item) => (
+                  <div key={item.name}>
+                    <div className="row-top">
+                      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Dot color={getCategoryColor(item.name)} />
+                        {item.name}
+                      </span>
+                      <span className="num" style={{ fontWeight: 600 }}>
+                        {formatMoney(item.value, currency)}{" "}
+                        <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(drill.total > 0 ? item.value / drill.total : 0)}</span>
+                      </span>
+                    </div>
+                    <div className="bar">
+                      <i style={{ width: `${drill.total > 0 ? (item.value / drill.total) * 100 : 0}%`, background: getCategoryColor(item.name) }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="grid-12">
+            <div className="span-7">
+              <div className="eyebrow" style={{ marginBottom: 6 }}>
+                {t("cat.drill.largest")}
+              </div>
+              {drill.transactions.map((transaction) => (
+                <div key={`${transaction.id}-drill`} className="list-row">
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span className="name" style={{ fontWeight: 500 }}>
+                      {transaction.merchant}
+                    </span>
+                    <span className="sub">
+                      {transaction.bookingDateISO} · {transaction.category} · {transaction.accountAlias}
+                    </span>
+                  </span>
+                  <span className="num negative" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {formatMoney(transaction.amount, transaction.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="span-5">
+              <div className="eyebrow" style={{ marginBottom: 6 }}>
+                {t("cat.drill.merchants")}
+              </div>
+              {drill.merchants.map((item) => (
+                <div key={item.merchant} className="list-row">
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span className="name" style={{ fontWeight: 500 }}>
+                      {item.merchant}
+                    </span>
+                    <span className="sub">× {item.count}</span>
+                  </span>
+                  <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {formatMoney(item.value, currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="grid-12" style={{ alignItems: "start" }}>
+        <article className="card span-8" style={{ overflow: "hidden" }}>
+          <div className="card-head">
+            <div>
+              <h2>{t("cat.heat")}</h2>
+              <div className="sub">{t("cat.heat.sub")}</div>
+            </div>
+          </div>
+          <div className="heat">
+            <div
+              className="heat-grid"
+              style={{
+                gridTemplateColumns: `160px repeat(${Math.max(buckets.length, 1)}, minmax(0, 1fr))`,
+                minWidth: 160 + buckets.length * 36,
+              }}
+            >
+              <span />
+              {buckets.map((bucket) => (
+                <span key={bucket.key} className="sub" style={{ textAlign: "center", fontSize: 11 }}>
+                  {/^\d{4}-\d{2}$/.test(bucket.label) ? bucket.label.slice(2) : bucket.label}
+                </span>
+              ))}
+              {visible.map((row) => {
+                const peak = Math.max(...row.values, 0.01);
+                return [
+                  <span key={`${row.key}-name`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 500 }}>
+                    <Dot color={row.color} />
+                    {row.label}
+                  </span>,
+                  ...row.values.map((value, position) => {
+                    const strength = value / peak;
+                    return (
+                      <span
+                        key={`${row.key}-${position}`}
+                        className="heat-cell"
+                        title={formatMoney(value, currency)}
+                        style={{
+                          background: withAlpha("#0f766e", 0.06 + strength * 0.82),
+                          color: strength > 0.55 ? "#fff" : "var(--ink)",
+                        }}
+                      >
+                        {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value > 0 ? Math.round(value) : "·"}
+                      </span>
+                    );
+                  }),
+                ];
+              })}
+            </div>
+          </div>
+        </article>
+
+        <article className="card span-4">
+          <div className="card-head">
+            <div>
+              <h2>{t("cat.movers")}</h2>
+              <div className="sub">{t("cat.movers.sub")}</div>
+            </div>
+          </div>
+          {f.categoryMovers.slice(0, 7).map((item) => (
+            <div key={item.category} className="list-row">
+              <span className="name">
+                <Dot color={getCategoryColor(item.category)} />
+                {item.category}
+              </span>
+              <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
+                {item.change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
+              </span>
+            </div>
+          ))}
+        </article>
+      </section>
+
+      {f.quarterlyData.length >= 2 && f.quarterComparison?.previous && (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>{t("panel.quarter")}</h2>
+              <div className="sub">
+                {t("quarter.changed", { from: f.quarterComparison.previous.label, to: f.quarterComparison.current.label })}
+              </div>
+            </div>
+            <div className="chips">
+              {f.quarterlyData.map((quarter) => (
+                <button
+                  key={quarter.key}
+                  type="button"
+                  className={`chip ${f.quarterComparison?.current.key === quarter.key ? "accent" : ""}`}
+                  onClick={() => f.setSelectedQuarterKey(quarter.key)}
+                >
+                  {quarter.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 32, marginBottom: 16 }}>
+            <div>
+              <div className="eyebrow">{f.quarterComparison.previous.label}</div>
+              <div className="kpi-value">{formatMoney(f.quarterComparison.previous.expense, currency)}</div>
+            </div>
+            <div>
+              <div className="eyebrow">{f.quarterComparison.current.label}</div>
+              <div className="kpi-value">{formatMoney(f.quarterComparison.current.expense, currency)}</div>
+            </div>
+            <div style={{ alignSelf: "flex-end" }}>
+              <TrendBadge delta={f.quarterComparison.current.expenseDelta} invert />
+            </div>
+            <div style={{ alignSelf: "flex-end" }}>
+              <span className="sub">
+                {f.quarterComparison.current.savingsRate === null ? "" : `${t("th.savings")}: ${formatPercent(f.quarterComparison.current.savingsRate)}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="quarter-grid">
+            {f.quarterComparison.drivers.slice(0, 6).map((driver) => (
+              <div key={driver.category} className="driver">
+                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
+                  <Dot color={getCategoryColor(driver.category)} />
+                  {driver.category}
+                </span>
+                <span className={`num ${driver.change > 0 ? "negative" : "positive"}`} style={{ fontSize: 22, fontWeight: 600 }}>
+                  {driver.change > 0 ? "+" : "−"}
+                  {formatMoney(Math.abs(driver.change), currency)}
+                </span>
+                <span className="sub">
+                  {formatMoney(driver.previous, currency)} → {formatMoney(driver.current, currency)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,412 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import type { AccountKind } from "@/types/bank";
+import { getCategoryColor } from "@/lib/categories";
+import { CategoryPicker } from "@/components/category-picker";
+import {
+  PERIOD_OPTIONS,
+  useFinance,
+  type PeriodId,
+} from "@/lib/finance-context";
+import { formatMoney, formatNumber } from "@/lib/format";
+import { useI18n } from "@/lib/i18n-context";
+import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
+import { DemoButton } from "@/components/demo-button";
+
+const ICONS: Record<string, ReactNode> = {
+  overview: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="2" width="6" height="6" rx="1.5" />
+      <rect x="10" y="2" width="6" height="4" rx="1.5" />
+      <rect x="2" y="10" width="6" height="6" rx="1.5" />
+      <rect x="10" y="8" width="6" height="8" rx="1.5" />
+    </svg>
+  ),
+  categories: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 13l4-5 3 3 6-7" />
+    </svg>
+  ),
+  accounts: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="4" width="14" height="10" rx="2" />
+      <path d="M2 8h14M5 11.5h3" />
+    </svg>
+  ),
+  transactions: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 5h12M3 9h12M3 13h8" />
+    </svg>
+  ),
+  chat: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 4h12v8H9l-4 3v-3H3z" />
+    </svg>
+  ),
+  connect: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 2v4M12 2v4M4 6h10v3a5 5 0 0 1-10 0zM9 14v2" />
+    </svg>
+  ),
+  settings: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 5h7M14 5h1M3 13h1M8 13h7" /><circle cx="12" cy="5" r="2" /><circle cx="6" cy="13" r="2" />
+    </svg>
+  ),
+};
+
+const DATA_NAV = [
+  { href: "/", key: "overview" },
+  { href: "/categories", key: "categories" },
+  { href: "/transactions", key: "transactions" },
+  { href: "/accounts", key: "accounts" },
+] as const;
+
+const APP_NAV = [
+  { href: "/chat", key: "chat" },
+  { href: "/connect", key: "connect" },
+  { href: "/settings", key: "settings" },
+] as const;
+
+const NAV = [...DATA_NAV, ...APP_NAV];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { t, lang, setLang } = useI18n();
+  const f = useFinance();
+
+  const current = NAV.find((item) => item.href === pathname) ?? NAV[0];
+  const onData = DATA_NAV.some((item) => item.href === current.href);
+  const hasData = f.allAccounts.length > 0;
+  const showDashboard = onData && hasData;
+  const onAccounts = current.key === "accounts";
+
+  const modelToggles = (
+    <>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={f.excludeInternalTransfers}
+              onChange={(event) => f.setExcludeInternalTransfers(event.target.checked)}
+            />
+            {t("filter.excludeTransfers")}
+          </label>
+          {f.hasTaxes && (
+            <label className="toggle-row" title={t("filter.deductTaxes.title")}>
+              <input type="checkbox" checked={f.deductTaxes} onChange={(event) => f.setDeductTaxes(event.target.checked)} />
+              {t("filter.deductTaxes")}
+            </label>
+          )}
+          {f.deductTaxes && (
+            <label className="field" title={t("filter.mandatory.title")} style={{ marginLeft: 6 }}>
+              <span>{t("filter.mandatory")}</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={f.mandatoryMonthly}
+                onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))}
+              />
+            </label>
+          )}
+          {f.hasInvestmentAccounts && (
+            <label className="toggle-row" title={t("filter.includeInvestments.title")}>
+              <input
+                type="checkbox"
+                checked={f.includeInvestments}
+                onChange={(event) => f.setIncludeInvestments(event.target.checked)}
+              />
+              <span>
+                {t("filter.includeInvestments")}
+                <span className="toggle-amount">{formatMoney(f.investmentsTotal, f.baseCurrency)}</span>
+              </span>
+            </label>
+          )}
+          {f.hasDebtAccounts && (
+            <label className="toggle-row" title={t("filter.includeDebts.title")}>
+              <input type="checkbox" checked={f.includeDebts} onChange={(event) => f.setIncludeDebts(event.target.checked)} />
+              <span>
+                {t("filter.includeDebts")}
+                <span className={`toggle-amount ${f.debtsTotal >= 0 ? "positive" : "negative"}`}>
+                  {f.debtsTotal >= 0 ? t("filter.includeDebts.owedToMe") : t("filter.includeDebts.iOwe")}{" "}
+                  {formatMoney(Math.abs(f.debtsTotal), f.baseCurrency)}
+                </span>
+              </span>
+            </label>
+          )}
+          {f.hasDepositAccounts && (
+            <label className="toggle-row" title={t("filter.includeDeposits.title")}>
+              <input type="checkbox" checked={f.includeDeposits} onChange={(event) => f.setIncludeDeposits(event.target.checked)} />
+              <span>
+                {t("filter.includeDeposits")}
+                <span className="toggle-amount">{formatMoney(f.depositsTotal, f.baseCurrency)}</span>
+              </span>
+            </label>
+          )}
+          {f.plannedCount > 0 && (
+            <label className="toggle-row">
+              <input type="checkbox" checked={f.includePlanned} onChange={(event) => f.setIncludePlanned(event.target.checked)} />
+              {t("filter.includePlanned", { count: f.plannedCount })}
+            </label>
+          )}
+    </>
+  );
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 14V9M9 14V4M15 14v-6" />
+            </svg>
+          </span>
+          Balance
+        </div>
+
+        <nav className="nav" aria-label="Sections">
+          {NAV.map((item) => (
+            <Link key={item.href} href={item.href} className={`nav-link ${item.href === current.href ? "active" : ""}`}>
+              {ICONS[item.key]}
+              {t(`nav.${item.key}`)}
+            </Link>
+          ))}
+        </nav>
+
+        {showDashboard && (
+          <section className="side-section desktop-only" aria-label={t("side.model")}>
+            <div className="eyebrow">{t("side.model")}</div>
+            {modelToggles}
+          </section>
+        )}
+
+        <div className="side-foot">
+          <div className="chips mobile-only">
+            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
+              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
+                {t(`nav.${item.key}`)}
+              </Link>
+            ))}
+          </div>
+          {hasData && (
+            <label className="side-foot-row" title={t("side.baseCurrency.aria")}>
+              <span className="sub">{t("side.baseCurrency")}</span>
+              <span className="field">
+                <select value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
+                  {SUPPORTED_CURRENCIES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+          )}
+          <div className="side-foot-row">
+            <span className="sub">{t("side.language")}</span>
+            <div className="seg" role="group" aria-label={t("lang.switch")}>
+              {LANGS.map((option) => (
+                <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+                  {LANG_LABELS[option]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main">
+        {onData && !hasData ? (
+          <section className="empty-state">
+            <h1>{t("empty.title")}</h1>
+            <p>{t("empty.body")}</p>
+            <div className="chips empty-actions">
+              <Link href="/chat" className="btn primary">
+                {t("empty.upload")}
+              </Link>
+              <DemoButton method="POST" className="btn" label={t("empty.demo")} />
+            </div>
+          </section>
+        ) : (
+          <>
+        {f.isDemo && (
+          <div className="chips demo-banner">
+            <span className="sub">{t("demo.banner")}</span>
+            <DemoButton method="DELETE" className="chip accent" label={t("demo.remove")} />
+          </div>
+        )}
+
+        <header className="page-head">
+          <div>
+            <h1>{t(`nav.${current.key}`)}</h1>
+            {showDashboard && (
+              <p>
+                {t("page.summary", {
+                accounts: f.filteredAccounts.length,
+                total: f.accounts.length,
+                inPeriod: formatNumber(f.filteredTransactions.length),
+                analyzed: formatNumber(f.analyzedTransactions.length),
+                period: f.periodLabel,
+              })}
+              </p>
+            )}
+          </div>
+        </header>
+
+        {showDashboard && (<>
+        <section className="filter-bar" aria-label="Filters">
+          <div className="filter-grid">
+            <label className="field">
+              <span>{t("control.period")}</span>
+              <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
+                {PERIOD_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {t(`period.${option.id}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {f.period === "custom" && (
+              <>
+                <label className="field">
+                  <span>{t("control.from")}</span>
+                  <input
+                    type="date"
+                    value={f.customFrom}
+                    min={f.minDateISO || undefined}
+                    max={f.customTo || f.maxDateISO || undefined}
+                    onChange={(event) => f.setCustomFrom(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("control.to")}</span>
+                  <input
+                    type="date"
+                    value={f.customTo}
+                    min={f.customFrom || f.minDateISO || undefined}
+                    max={f.maxDateISO || undefined}
+                    onChange={(event) => f.setCustomTo(event.target.value)}
+                  />
+                </label>
+              </>
+            )}
+
+            {!onAccounts && (
+              <>
+            <label className="field">
+              <span>{t("filter.account")}</span>
+              <select value={f.selectedAccountId} onChange={(event) => f.setSelectedAccountId(event.target.value)}>
+                <option value="all">{t("filter.account.all")}</option>
+                {f.accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.accountAlias} ({account.currency})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span>{t("filter.kind")}</span>
+              <select
+                value={f.selectedAccount ? f.selectedAccount.kind : f.selectedKind}
+                disabled={Boolean(f.selectedAccount)}
+                onChange={(event) => f.setSelectedKind(event.target.value as "all" | AccountKind)}
+              >
+                <option value="all">{t("filter.kind.all")}</option>
+                {f.kindOptions.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kind}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span>{t("filter.currency")}</span>
+              <select
+                value={f.selectedAccount ? f.selectedAccount.currency : f.selectedCurrency}
+                disabled={Boolean(f.selectedAccount)}
+                onChange={(event) => f.setSelectedCurrency(event.target.value)}
+              >
+                {f.currencyOptions.length > 1 && <option value="all">{t("filter.currency.all")}</option>}
+                {f.currencyOptions.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+              </>
+            )}
+
+            <details className="menu mobile-only">
+              <summary>{t("side.model")}</summary>
+              <div className="menu-panel" style={{ left: 0, right: "auto", display: "flex", flexDirection: "column", gap: 14, padding: 14 }}>
+                {modelToggles}
+              </div>
+            </details>
+
+          </div>
+          {!onAccounts && (
+            <div className="filter-extra">
+              {f.availableCategories.length > 0 && (
+                <CategoryPicker
+                  groups={f.categoryOptions}
+                  selected={f.excludedCategories}
+                  onToggle={f.toggleExcludedCategory}
+                  onClear={() => f.setExcludedCategories(new Set())}
+                />
+              )}
+            </div>
+          )}
+        </section>
+
+        {f.selectedAccount && f.selectedAccount.transactionCount === 0 && !onAccounts && (
+          <p className="sub">{t("acc.selectedNoHistory")}</p>
+        )}
+
+        {((f.convertedToBase && !onAccounts) || f.activeCategory) && (
+          <div className="chips">
+            {f.convertedToBase && !onAccounts && (
+              <span className="sub" style={{ flexBasis: "100%" }}>
+                {t("filter.currency.tooltip", {
+                  base: f.baseCurrency,
+                  rates: Object.entries(f.ratesToBase)
+                    .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
+                    .join(", "),
+                })}
+              </span>
+            )}
+            {f.activeCategory && (
+              <button type="button" className="chip accent" onClick={() => f.setActiveCategory(null)}>
+                <span className="dot" style={{ background: getCategoryColor(f.activeCategory) }} />
+                {t("chip.activeCategory", { category: f.activeCategory })}
+              </button>
+            )}
+          </div>
+        )}
+        </>)}
+
+            {children}
+          </>
+        )}
+      </main>
+
+      <nav className="mobile-nav" aria-label="Sections">
+        {/* Five fit on a phone; connect and settings are linked from the top. */}
+        {NAV.filter((item) => item.href !== "/connect" && item.href !== "/settings").map((item) => (
+          <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>
+            {ICONS[item.key]}
+            {t(`nav.${item.key}`)}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
