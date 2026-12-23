@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { clientIp, hashIp } from "@/lib/ai/ip";
 import { rateLimit } from "@/lib/ai/rate-limit";
+import { maybeRemoveInactiveAccounts } from "@/lib/settings/retention";
 import { createSession, createUser, deleteSession, resolveSession, SESSION_TTL_MS } from "./session";
 
 export { createSecret, deleteUser, findUserByAccessKey, hashSecret, regenerateAccessKey } from "./session";
@@ -9,8 +10,12 @@ export { requireSameOrigin } from "./origin";
 export const SESSION_COOKIE = "aba_session";
 
 /** For pages and reads: the current user, or null. Never creates anything. */
-export const getUserId = async (): Promise<string | null> =>
-  resolveSession((await cookies()).get(SESSION_COOKIE)?.value);
+export const getUserId = async (): Promise<string | null> => {
+  // Resolving first records this visit, so the cleanup can never take the current user.
+  const userId = resolveSession((await cookies()).get(SESSION_COOKIE)?.value);
+  maybeRemoveInactiveAccounts();
+  return userId;
+};
 
 /** Signs this browser in as `userId` (e.g. after an access key was accepted). Route handlers only. */
 export const startSession = async (userId: string): Promise<void> => {
