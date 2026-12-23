@@ -1,0 +1,250 @@
+/**
+ * Everything a user can take with them: JSON (the format `import.ts` reads) and transactions as CSV.
+ * Both are produced a page at a time, so large histories stream. Left out: demo data, secrets and
+ * temporary things (undo snapshots, raw uploads, import drafts).
+ */
+import { matchRule, prepareRules } from "@/lib/categorize";
+import { isSupportedCurrency } from "@/lib/currencies";
+import { openUserDb } from "@/lib/db";
+import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
+import { getSetting, listCategoryRules } from "@/lib/dataset/store";
+import { translate, type Lang } from "@/lib/i18n";
+import type { TransactionCategory } from "@/types/bank";
+
+export const EXPORT_FORMAT = "account-balance-analyzer";
+export const EXPORT_VERSION = 1;
+const PAGE = 1000;
+
+type Row = Record<string, string | number | null>;
+type Table = "accounts" | "transactions" | "planned_transactions" | "category_rules" | "recipes" | "chats" | "messages";
+
+const lastRowid = (userId: string, table: Table): number =>
+  Number(
+    (openUserDb(userId).prepare(`SELECT COALESCE(MAX(rowid), 0) AS n FROM ${table}`).get() as { n: number }).n
+  );
+
+/** Rows up to `max` in insertion order. The handle is taken again for every page, never held. */
+function* rows(userId: string, table: Table, max: number, where = "1", ...params: string[]): Generator<Row[]> {
+  let after = 0;
+  for (;;) {
+    const page = openUserDb(userId)
+      .prepare(`SELECT rowid AS rid, * FROM ${table} WHERE rowid > ? AND rowid <= ? AND ${where} ORDER BY rowid LIMIT ?`)
+      .all(after, max, ...params, PAGE) as Row[];
+    if (page.length === 0) return;
+    after = Number(page[page.length - 1].rid);
+    yield page;
+  }
+}
+
+/** The comma-separated items of one JSON array. */
+function* items(pages: Generator<Row[]>, map: (row: Row) => object | null): Generator<string> {
+  let separator = "";
+  for (const page of pages) {
+    const chunk = page
+      .map(map)
+      .filter((item) => item !== null)
+      .map((item) => JSON.stringify(item))
+      .join(",");
+    if (!chunk) continue;
+    yield separator + chunk;
+    separator = ",";
+  }
+}
+
+const realAccounts = (userId: string): Map<string, Row> =>
+  new Map(
+    (openUserDb(userId).prepare("SELECT * FROM accounts WHERE is_demo = 0").all() as Row[]).map((row) => [
+      String(row.id),
+      row,
+    ])
+  );
+
+export function* exportJson(userId: string, now = new Date()): Generator<string> {
+  // Fixed at the start, so that rows added while streaming cannot refer to something not exported.
+  const max = {
+    accounts: lastRowid(userId, "accounts"),
+    transactions: lastRowid(userId, "transactions"),
+    planned: lastRowid(userId, "planned_transactions"),
+    rules: lastRowid(userId, "category_rules"),
+    recipes: lastRowid(userId, "recipes"),
+    chats: lastRowid(userId, "chats"),
+    messages: lastRowid(userId, "messages"),
+  };
+  const accounts = realAccounts(userId);
+  const transactionIds = new Set<string>();
+  for (const page of rows(userId, "transactions", max.transactions)) {
+    for (const row of page) if (accounts.has(String(row.account_id))) transactionIds.add(String(row.id));
+  }
+  const currency = getSetting<string>(userId, DISPLAY_CURRENCY_SETTING);
+  const settings = isSupportedCurrency(currency) ? { displayCurrency: currency } : {};
+
+  const head = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now.toISOString(), settings };
+  yield `${JSON.stringify(head).slice(0, -1)},"accounts":[`;
+  yield* items(rows(userId, "accounts", max.accounts, "is_demo = 0"), (row) => ({
+    id: row.id,
+    name: row.name,
+    number: row.number,
+    currency: row.currency,
+    kind: row.kind,
+    type: row.type,
+    balance: row.balance,
+    balanceDate: row.balance_date,
+    createdAt: row.created_at,
+  }));
+  yield `],"transactions":[`;
+  yield* items(rows(userId, "transactions", max.transactions), (row) =>
+    accounts.has(String(row.account_id))
+      ? {
+          id: row.id,
+          accountId: row.account_id,
+          date: row.date,
+          valueDate: row.value_date,
+          seq: row.seq,
+          description: row.description,
+          merchant: row.merchant,
+          counterparty: row.counterparty,
+          counterpartyAccount: row.counterparty_account,
+          amount: row.amount,
+          balanceAfter: row.balance_after,
+          category: row.category,
+          manualCategory: row.manual_category,
+          isInternal: row.is_internal === 1,
+          refundOf: row.refund_of && transactionIds.has(String(row.refund_of)) ? row.refund_of : null,
+          source: row.source,
+          createdAt: row.created_at,
+        }
+      : null
+  );
+  yield `],"planned":[`;
+  yield* items(rows(userId, "planned_transactions", max.planned), (row) =>
+    accounts.has(String(row.account_id))
+      ? {
+          id: row.id,
+          accountId: row.account_id,
+          date: row.date,
+          description: row.description,
+          counterparty: row.counterparty,
+          amount: row.amount,
+          category: row.category,
+          createdAt: row.created_at,
+        }
+      : null
+  );
+  yield `],"categoryRules":[`;
+  yield* items(rows(userId, "category_rules", max.rules), (row) => ({
+    id: row.id,
+    pattern: row.pattern,
+    category: row.category,
+    createdAt: row.created_at,
+  }));
+  yield `],"recipes":[`;
+  yield* items(rows(userId, "recipes", max.recipes), (row) => ({
+    id: row.id,
+    fingerprint: row.fingerprint,
+    name: row.name,
+    code: row.code,
+    createdAt: row.created_at,
+    lastUsedAt: row.last_used_at,
+  }));
+  yield `],"chats":[`;
+  let separator = "";
+  for (const page of rows(userId, "chats", max.chats)) {
+    for (const chat of page) {
+      const { id, title, created_at: createdAt, updated_at: updatedAt } = chat;
+      yield `${separator}${JSON.stringify({ id, title, createdAt, updatedAt }).slice(0, -1)},"messages":[`;
+      yield* items(rows(userId, "messages", max.messages, "chat_id = ?", String(id)), (row) => ({
+        id: row.id,
+        role: row.role,
+        content: row.content,
+        createdAt: row.created_at,
+      }));
+      yield "]}";
+      separator = ",";
+    }
+  }
+  yield "]}";
+}
+
+const FORMULA_START = /^[\s\u0000]*[=+\-@＝＋－＠]|^[\t\r\n]/;
+
+/**
+ * A text cell that a spreadsheet will not run as a formula. Excel may split the line on the other
+ * separator (it follows the computer's region), so text after one is defused too.
+ */
+const textCell = (value: unknown, separator: ";" | ","): string => {
+  let text = String(value ?? "").replaceAll("\u0000", "");
+  const breaks = separator === ";" ? /([,\t\r\n])(?=[ ]*[=+\-@＝＋－＠])/g : /([;\t\r\n])(?=[ ]*[=+\-@＝＋－＠])/g;
+  text = text.replace(breaks, "$1'");
+  if (FORMULA_START.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+};
+
+const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant", "description", "counterparty", "valueDate", "internal"];
+
+/** UTF-8 with a BOM (Excel then reads Cyrillic); Ukrainian Excel expects ";" and a decimal comma. */
+export function* exportCsv(userId: string, lang: Lang): Generator<string> {
+  const separator = lang === "uk" ? ";" : ",";
+  const cell = (value: unknown) => textCell(value, separator);
+  const accounts = realAccounts(userId);
+  const rules = prepareRules(listCategoryRules(userId));
+  const max = lastRowid(userId, "transactions");
+
+  yield `\uFEFF${COLUMNS.map((column) => cell(translate(lang, `settings.csv.${column}`))).join(separator)}\r\n`;
+  let after: [string, number, number] = ["", 0, 0];
+  for (;;) {
+    const page = openUserDb(userId)
+      .prepare(
+        `SELECT rowid AS rid, * FROM transactions WHERE rowid <= ? AND (date, seq, rowid) > (?, ?, ?)
+         ORDER BY date, seq, rowid LIMIT ?`
+      )
+      .all(max, ...after, PAGE) as Row[];
+    if (page.length === 0) return;
+    const last = page[page.length - 1];
+    after = [String(last.date), Number(last.seq), Number(last.rid)];
+
+    const lines = page.flatMap((row) => {
+      const account = accounts.get(String(row.account_id));
+      if (!account) return [];
+      const override =
+        (row.manual_category as TransactionCategory | null) ??
+        matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
+      const category = override ?? (row.category as TransactionCategory);
+      const internal = override ? override === "Internal Transfer" : row.is_internal === 1;
+      const amount = Number(row.amount).toFixed(2);
+      return [
+        [
+          row.date,
+          cell(account.name),
+          lang === "uk" ? amount.replace(".", ",") : amount,
+          cell(account.currency),
+          cell(translate(lang, `category.${category}`)),
+          cell(row.merchant),
+          cell(row.description),
+          cell(row.counterparty),
+          row.value_date ?? row.date,
+          cell(translate(lang, internal ? "settings.csv.yes" : "settings.csv.no")),
+        ].join(separator),
+      ];
+    });
+    if (lines.length) yield `${lines.join("\r\n")}\r\n`;
+  }
+}
+
+/** Sends a generator as a download without building the whole file in memory. */
+export const download = (chunks: Generator<string>, filename: string, type: string): Response => {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const next = chunks.next();
+      if (next.done) controller.close();
+      else controller.enqueue(encoder.encode(next.value));
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "content-type": `${type}; charset=utf-8`,
+      "content-disposition": `attachment; filename="${filename}"`,
+      "cache-control": "no-store",
+    },
+  });
+};

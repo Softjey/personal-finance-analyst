@@ -4,6 +4,9 @@ import { deleteUserData, openAppDb } from "@/lib/db";
 
 export const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
+/** Visits are recorded at most this often, so reads rarely write. */
+const SEEN_PRECISION_MS = 60 * 60 * 1000;
+
 /** Secrets are random (>=128 bits), so a fast hash is enough to store them. */
 export const hashSecret = (secret: string): string => createHash("sha256").update(secret).digest("hex");
 
@@ -25,14 +28,23 @@ export const createSession = (userId: string, now = Date.now()): string => {
     now,
     now + SESSION_TTL_MS
   );
+  db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").run(now, userId);
   return token;
 };
 
 export const resolveSession = (token: string | undefined, now = Date.now()): string | null => {
   if (!token) return null;
-  const row = openAppDb()
+  const db = openAppDb();
+  const row = db
     .prepare("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?")
     .get(hashSecret(token), now) as { user_id: string } | undefined;
+  if (row) {
+    db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ? AND COALESCE(last_seen_at, 0) <= ?").run(
+      now,
+      row.user_id,
+      now - SEEN_PRECISION_MS
+    );
+  }
   return row?.user_id ?? null;
 };
 

@@ -9,7 +9,9 @@ export const APP_MIGRATIONS: readonly string[] = [
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
     created_at INTEGER NOT NULL,
-    access_key_hash TEXT UNIQUE
+    access_key_hash TEXT UNIQUE,
+    -- Last browser visit, to the hour; for INACTIVE_ACCOUNT_DAYS.
+    last_seen_at INTEGER
   );
   CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,

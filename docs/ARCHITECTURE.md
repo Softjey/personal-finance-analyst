@@ -111,7 +111,15 @@ The user approves scopes (read, or read and write) on `/oauth/authorize` and can
 
 ## Privacy
 
-A plain-language privacy page states what is stored, what goes to the AI provider and when. Export everything as JSON and transactions as CSV; delete everything at once. Never log financial data, prompts, file contents, tokens or keys.
+A plain-language privacy page (`/privacy`) states what is stored, what goes to the AI provider and when; keep it true when that changes. Never log financial data, prompts, file contents, tokens or keys.
+
+Account tools (`/settings`, `src/lib/settings/`, `/api/account/*`):
+
+- Restoring by access key asks before leaving an account that has data; attempts are limited. Replacing a key signs out the other devices.
+- Export: everything as versioned JSON and transactions as CSV, streamed. Without demo data, secrets, hashes, undo snapshots, uploads and drafts. A new table or setting that holds user data must be added to `export.ts` and `import.ts`.
+- Import of that JSON: strictly validated, size-limited, all or nothing, and only into an account without data.
+- Delete everything at once. `INACTIVE_ACCOUNT_DAYS` (default 0 = never) removes unused accounts, triggered by visits, no cron.
+- Security headers (CSP, no framing, nosniff, referrer policy, HSTS in production) are set for every route in `next.config.ts`.
 
 ## Conventions
 
