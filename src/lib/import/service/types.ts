@@ -3,10 +3,18 @@ import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank
 
 export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A file name or label may hold a whole account or card number: only its last 4 digits stay. */
+export const shortNumbers = (text: string): string =>
+  text.replace(/\d(?:[ -]?\d){7,}/g, (run) => `…${run.replace(/\D/g, "").slice(-4)}`);
+
 export const SERVICE_LIMITS = {
   /** Uploads one user can have waiting. */
   uploads: 30,
   uploadChars: 60_000_000,
+  /** Uploads together with what their parsers returned. */
+  storedChars: 120_000_000,
+  /** All open drafts of one user together. */
+  draftChars: 100_000_000,
   filesPerRequest: 10,
   requestBytes: 30 * 1024 * 1024,
   openDrafts: 10,

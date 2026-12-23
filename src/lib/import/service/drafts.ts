@@ -82,6 +82,10 @@ const saveDraft = (userId: string, draftId: string, data: DraftData): void => {
   const uploadIds = JSON.stringify(uploadIdsOf(data));
   const now = Date.now();
   transaction(db, () => {
+    const others = db
+      .prepare("SELECT COALESCE(SUM(length(data)), 0) AS n FROM import_drafts WHERE status = 'draft' AND id != ?")
+      .get(draftId) as { n: number };
+    if (others.n + json.length > SERVICE_LIMITS.draftChars) throw new ImportError("too_large");
     const updated = db
       .prepare("UPDATE import_drafts SET data = ?, upload_ids = ?, updated_at = ? WHERE id = ? AND status = 'draft'")
       .run(json, uploadIds, now, draftId).changes;
@@ -141,6 +145,34 @@ const putSource = (data: DraftData, source: DraftSource): void => {
   data.sources[index] = source;
 };
 
+/** Removes earlier drafts of the same files, keeping what the user had changed in them. */
+const replaceDrafts = (userId: string, uploadIds: readonly string[], sources: readonly DraftSource[]): DraftData => {
+  const db = openUserDb(userId);
+  const data = emptyDraft();
+  data.sources = [...sources];
+  const earlier = db
+    .prepare(
+      `SELECT id, data FROM import_drafts WHERE status = 'draft' AND EXISTS
+         (SELECT 1 FROM json_each(upload_ids) WHERE value IN (SELECT value FROM json_each(?))) ORDER BY updated_at`
+    )
+    .all(JSON.stringify(uploadIds)) as { id: string; data: string }[];
+  for (const record of earlier) {
+    const old = JSON.parse(record.data) as DraftData;
+    // Row edits are kept only for files that were read exactly as before.
+    for (const source of old.sources) {
+      const now = sources.find((item) => item.id === source.id);
+      if (!now || JSON.stringify(now.statement) !== JSON.stringify(source.statement)) continue;
+      for (const [rowId, edit] of Object.entries(old.rows)) if (rowId.startsWith(`${source.id}.`)) data.rows[rowId] = edit;
+    }
+    Object.assign(data.accounts, old.accounts);
+    Object.assign(data.merchants, old.merchants);
+    data.rules = [...data.rules, ...old.rules];
+    data.includePossible = old.includePossible ?? data.includePossible;
+    db.prepare("DELETE FROM import_drafts WHERE id = ?").run(record.id);
+  }
+  return data;
+};
+
 export interface BuildDraftInput {
   uploadIds: readonly string[];
   /** Add the files to this draft instead of starting a new one. */
@@ -182,17 +214,17 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
   if (unparsed.length > 0) throw new ImportError("needs_parser", { uploadIds: unparsed });
 
   const id = draftId ?? randomUUID();
-  const data = draftId ? loadDraft(userId, draftId) : emptyDraft();
-  for (const source of sources) putSource(data, source);
-  if (!draftId) {
-    openUserDb(userId)
-      .prepare(
-        `DELETE FROM import_drafts WHERE status = 'draft' AND EXISTS
-           (SELECT 1 FROM json_each(upload_ids) WHERE value IN (SELECT value FROM json_each(?)))`
-      )
-      .run(JSON.stringify(ids));
-  }
-  saveDraft(userId, id, data);
+  // One transaction: the drafts it replaces must not be lost when saving the new one fails.
+  transaction(openUserDb(userId), () => {
+    if (draftId) {
+      const data = loadDraft(userId, draftId);
+      for (const source of sources) putSource(data, source);
+      saveDraft(userId, draftId, data);
+      return;
+    }
+    const data = replaceDrafts(userId, ids, sources);
+    saveDraft(userId, id, data);
+  });
   return getDraftSummary(userId, id);
 };
 

@@ -68,7 +68,9 @@ export const loadStored = (userId: string): Stored => {
       .prepare(
         `SELECT t.id, t.account_id AS accountId, t.date, t.amount, a.currency, t.description, t.counterparty,
            t.counterparty_account AS counterpartyAccount, t.balance_after AS balanceAfter, t.external_id AS externalId,
-           t.category, t.is_internal AS isInternal, t.transfer_of AS transferOf, t.refund_of AS refundOf
+           t.category, t.is_internal AS isInternal,
+           (SELECT o.id FROM transactions o WHERE o.id = t.transfer_of) AS transferOf,
+           (SELECT o.id FROM transactions o WHERE o.id = t.refund_of) AS refundOf
          FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE a.is_demo = 0 ORDER BY t.date, t.seq, t.rowid`
       )
       .all() as Record<string, unknown>[]

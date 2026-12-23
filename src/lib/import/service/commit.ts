@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { requireSameOrigin } from "@/lib/auth/origin";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { createAccount, insertTransactions, saveCategoryRule } from "@/lib/dataset/store";
+import { forgetUndo } from "@/lib/dataset/undo";
 import { getRates } from "@/lib/dataset/rates";
 import { removeDemo } from "@/lib/demo/load";
 import { chronological, type AccountGroup } from "./accounts";
@@ -27,6 +28,8 @@ export interface ImportRecord {
   skipped: number;
   accountsCreated: number;
   anchors: { accountId: string; before: Anchor; after: Anchor }[];
+  /** The balance this statement states for each account it added rows to, whether or not it was used. */
+  stated?: ({ accountId: string } & Anchor)[];
 }
 
 const same = (a: Anchor, b: Anchor): boolean => a.balance === b.balance && a.date === b.date;
@@ -56,6 +59,11 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
   const ids = new Map<string, string>();
   const names: string[] = [];
   const anchors: ImportRecord["anchors"] = [];
+  const stated: NonNullable<ImportRecord["stated"]> = [];
+  const state = (accountId: string, target: string, groups: AccountGroup[]) => {
+    const anchor = newAnchor(groups, undefined);
+    if (anchor && included.some((row) => row.target === target)) stated.push({ accountId, ...anchor });
+  };
   let created = 0;
   for (const [target, groups] of byTarget) {
     const group = groups[0];
@@ -75,7 +83,12 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
       if (hashes.length === 0 && !account.sourceKey) {
         db.prepare("UPDATE accounts SET source_key = ? WHERE id = ?").run(group.sourceKey, account.id);
       }
-      const anchor = newAnchor(groups, account);
+      state(account.id, target, groups);
+      let anchor = newAnchor(groups, account);
+      // An export made earlier on the day of the known balance adds nothing to that day: it must not move it back.
+      if (anchor && anchor.date === account.balanceDate && !included.some((row) => row.target === target && row.date === anchor!.date)) {
+        anchor = null;
+      }
       const before = { balance: account.balance, date: account.balanceDate };
       if (anchor && !same(anchor, before)) {
         db.prepare("UPDATE accounts SET balance = ?, balance_date = ? WHERE id = ?").run(anchor.balance, anchor.date, account.id);
@@ -103,9 +116,10 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
     );
     ids.set(target, id);
     names.push(group.name);
+    state(id, target, groups);
     created += 1;
   }
-  return { ids, names, anchors, created };
+  return { ids, names, anchors, stated, created };
 };
 
 const writeRows = (userId: string, importId: string, computed: Computed, accountIds: Map<string, string>): number => {
@@ -149,10 +163,13 @@ const writeRows = (userId: string, importId: string, computed: Computed, account
   }
 
   const internal = db.prepare(
-    `UPDATE transactions SET category_before_link = category, category = 'Internal Transfer', is_internal = 1,
-       transfer_of = ?, link_import_id = ? WHERE id = ? AND transfer_of IS NULL`
+    `UPDATE transactions SET category_before_link = COALESCE(category_before_link, category), category = 'Internal Transfer', is_internal = 1,
+       transfer_of = ?, link_import_id = ?
+     WHERE id = ? AND (transfer_of IS NULL OR transfer_of NOT IN (SELECT id FROM transactions))`
   );
-  const refund = db.prepare("UPDATE transactions SET refund_of = ? WHERE id = ? AND refund_of IS NULL");
+  const refund = db.prepare(
+    "UPDATE transactions SET refund_of = ? WHERE id = ? AND (refund_of IS NULL OR refund_of NOT IN (SELECT id FROM transactions))"
+  );
   for (const relink of computed.relinks) {
     if (relink.internal) internal.run(resolve(relink.partner), importId, relink.id);
     if (relink.refundOf && ids.has(relink.refundOf)) refund.run(ids.get(relink.refundOf)!, relink.id);
@@ -192,7 +209,7 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
     }
 
     if (computed.rows.some((row) => row.include === true)) removeDemo(userId);
-    const { ids, names, anchors, created } = writeAccounts(userId, draftId, computed, data);
+    const { ids, names, anchors, stated, created } = writeAccounts(userId, draftId, computed, data);
     const added = writeRows(userId, draftId, computed, ids);
 
     for (const source of data.sources) {
@@ -217,7 +234,10 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
       skipped: computed.rows.length - added,
       accountsCreated: created,
       anchors,
+      stated,
     };
+    // An earlier undo of a manual edit would put back balances and links from before this import.
+    forgetUndo(userId);
     // The parsed files are not kept: only this summary.
     db.prepare("UPDATE import_drafts SET status = 'confirmed', data = ?, upload_ids = '[]', updated_at = ? WHERE id = ?").run(
       JSON.stringify(result),
@@ -238,18 +258,40 @@ export const listImports = (userId: string): ImportRecord[] => records(openUserD
 
 /** Puts the balance back, or hands the earlier one on to a later import that replaced it. */
 const restoreAnchors = (db: Database, record: ImportRecord): void => {
+  const read = (accountId: string) =>
+    db.prepare("SELECT balance, balance_date AS date FROM accounts WHERE id = ?").get(accountId) as Anchor | undefined;
+  const write = (accountId: string, anchor: Anchor) =>
+    db.prepare("UPDATE accounts SET balance = ?, balance_date = ? WHERE id = ?").run(anchor.balance, anchor.date, accountId);
+  const others = records(db).filter((other) => other.id !== record.id && other.status === "confirmed");
+  // The accounts whose balance is the one this statement states.
+  const own = (record.stated ?? []).filter((item) => {
+    const current = read(item.accountId);
+    return current !== undefined && same(current, item);
+  });
+
   for (const anchor of record.anchors) {
-    const changed = db
-      .prepare("UPDATE accounts SET balance = ?, balance_date = ? WHERE id = ? AND balance IS ? AND balance_date IS ?")
-      .run(anchor.before.balance, anchor.before.date, anchor.accountId, anchor.after.balance, anchor.after.date).changes;
-    if (changed > 0) continue;
-    for (const later of records(db)) {
-      if (later.id === record.id || later.status !== "confirmed") continue;
+    const current = read(anchor.accountId);
+    if (current && same(current, anchor.after)) {
+      write(anchor.accountId, anchor.before);
+      continue;
+    }
+    for (const later of others) {
       const link = later.anchors.find((item) => item.accountId === anchor.accountId && same(item.before, anchor.after));
       if (!link) continue;
       link.before = anchor.before;
       db.prepare("UPDATE import_drafts SET data = ? WHERE id = ?").run(JSON.stringify(later), later.id);
     }
+  }
+
+  // A statement that stays may be newer than what was just put back, as when the newest came first.
+  for (const item of own) {
+    const best = others
+      .flatMap((other) => other.stated ?? [])
+      .filter((other) => other.accountId === item.accountId)
+      .sort((a, b) => ((a.date ?? "") < (b.date ?? "") ? 1 : -1))[0];
+    const current = read(item.accountId);
+    if (!best || !current) continue;
+    if (same(current, item) || current.date === null || (best.date ?? "") >= current.date) write(item.accountId, best);
   }
 };
 
@@ -276,6 +318,7 @@ export const undoImport = (userId: string, importId: string): ImportRecord => {
     db.prepare("DELETE FROM transactions WHERE import_id = ?").run(importId);
     restoreAnchors(db, record);
     db.prepare("UPDATE import_drafts SET status = 'undone' WHERE id = ?").run(importId);
+    forgetUndo(userId);
     db.prepare(
       `DELETE FROM accounts WHERE import_id IN (SELECT id FROM import_drafts WHERE status = 'undone')
          AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = accounts.id)

@@ -2,11 +2,13 @@
 import { matchAccounts, type ParsedAccount, type ParsedTransaction } from "@/lib/import/postprocess";
 import { accountKeys, compactAccount, dayNumber, normalizeText, sameAccountNumber } from "@/lib/import/postprocess/normalize";
 import { numberHashes, sameHashes, shortHash, type Stored, type StoredAccount } from "./stored";
-import type { DraftAccount, DraftData, DraftSource } from "./types";
+import { shortNumbers, type DraftAccount, type DraftData, type DraftSource } from "./types";
 
 export interface BalancePoint {
   balance: number;
   date: string;
+  /** Rows of its file on the statement's last day: of two exports ending on one day, the later one has more. */
+  dayRows?: number;
 }
 
 export interface AccountGroup extends DraftAccount {
@@ -45,7 +47,7 @@ const lastBalance = (rows: readonly ParsedTransaction[]): number | undefined => 
 const defaultName = (account: ParsedAccount, source: DraftSource): string => {
   if (account.name?.trim()) return account.name.trim().slice(0, 80);
   const digits = (account.number ?? "").replace(/\D/g, "").slice(-4);
-  const base = digits ? `•••• ${digits}` : source.name.replace(/\.[^.]+$/, "").slice(0, 40);
+  const base = digits ? `•••• ${digits}` : shortNumbers(source.name.replace(/\.[^.]+$/, "")).slice(0, 40);
   return `${base} ${account.currency}`;
 };
 
@@ -55,7 +57,8 @@ export const groupKey = (sourceId: string, ref: string): string => `${sourceId}\
 export const groupAccounts = (userId: string, data: DraftData): { groups: AccountGroup[]; byRef: Map<string, AccountGroup> } => {
   const groups: AccountGroup[] = [];
   const byRef = new Map<string, AccountGroup>();
-  const spans = new Map<AccountGroup, { from: string; to: string }>();
+  // Balances are read per file: batches of one statement are only complete together.
+  const files = new Map<string, FileRows & { group: AccountGroup }>();
 
   for (const source of data.sources) {
     for (const account of source.statement.accounts) {
@@ -91,27 +94,71 @@ export const groupAccounts = (userId: string, data: DraftData): { groups: Accoun
       byRef.set(groupKey(source.id, account.ref), group);
 
       if (rows.length === 0) continue;
+      const key = groupKey(source.fileId, group.id);
+      const file = files.get(key) ?? { group, rows: [], opening: [], closing: [] };
+      files.set(key, file);
       const ordered = chronological(rows);
-      const from = ordered[0].date;
-      const to = ordered.at(-1)!.date;
-      const span = spans.get(group);
-      const closing = account.closingBalance ?? lastBalance(rows);
-      const firstRow = ordered[0];
-      const opening =
-        account.openingBalance ??
-        (firstRow.balanceAfter === undefined ? undefined : Math.round((firstRow.balanceAfter - firstRow.amount) * 100) / 100);
-      if (closing !== undefined && (!group.latest || to >= group.latest.date)) {
-        group.latest = { balance: closing, date: to };
-        group.closingBalance = closing;
-      }
-      if (opening !== undefined && (!span || from < span.from)) {
-        group.first = { balance: opening, date: dayBefore(from) };
-        group.openingBalance = opening;
-      }
-      spans.set(group, { from: span && span.from < from ? span.from : from, to: span && span.to > to ? span.to : to });
+      for (const row of rows) file.rows.push(row);
+      if (account.openingBalance !== undefined) file.opening.push({ balance: account.openingBalance, date: ordered[0].date });
+      if (account.closingBalance !== undefined) file.closing.push({ balance: account.closingBalance, date: ordered.at(-1)!.date });
     }
   }
+
+  for (const file of files.values()) addBalances(file.group, file);
   return { groups, byRef };
+};
+
+interface FileRows {
+  rows: ParsedTransaction[];
+  /** Stated balances with the first (opening) or last (closing) date of the rows they came with. */
+  opening: BalancePoint[];
+  closing: BalancePoint[];
+}
+
+const laterPoint = (a: BalancePoint | undefined, b: BalancePoint | undefined): BalancePoint | undefined => {
+  if (!a || !b) return a ?? b;
+  if (a.date !== b.date) return a.date > b.date ? a : b;
+  return (b.dayRows ?? 0) >= (a.dayRows ?? 0) ? b : a;
+};
+
+const earlierPoint = (a: BalancePoint | undefined, b: BalancePoint | undefined): BalancePoint | undefined => {
+  if (!a || !b) return a ?? b;
+  return b.date < a.date ? b : a;
+};
+
+const setBalances = (group: AccountGroup, latest: BalancePoint | undefined, first: BalancePoint | undefined): void => {
+  group.latest = laterPoint(group.latest, latest);
+  group.first = earlierPoint(group.first, first);
+  group.closingBalance = group.latest?.balance;
+  group.openingBalance = group.first?.balance;
+};
+
+const addBalances = (group: AccountGroup, file: FileRows): void => {
+  const ordered = chronological(file.rows);
+  const from = ordered[0].date;
+  const to = ordered.at(-1)!.date;
+  const closing = file.closing.filter((point) => point.date === to).at(-1)?.balance ?? lastBalance(file.rows);
+  const stated = file.opening.find((point) => point.date === from)?.balance;
+  const firstRow = ordered[0];
+  const opening =
+    stated ?? (firstRow.balanceAfter === undefined ? undefined : Math.round((firstRow.balanceAfter - firstRow.amount) * 100) / 100);
+  setBalances(
+    group,
+    closing === undefined ? undefined : { balance: closing, date: to, dayRows: ordered.filter((row) => row.date === to).length },
+    opening === undefined ? undefined : { balance: opening, date: dayBefore(from) }
+  );
+};
+
+/** What the merged account knows belongs to the one it was merged into. */
+const fold = (from: AccountGroup, into: AccountGroup, data: DraftData, stored: Stored): void => {
+  setBalances(into, from.latest, from.first);
+  into.hashes = [...new Set([...into.hashes, ...from.hashes])];
+  into.fullNumber ??= from.fullNumber;
+  into.number ||= from.number;
+  if (from.accountId && !into.accountId && data.accounts[into.id]?.target === undefined) {
+    const account = stored.accounts.find((item) => item.id === from.accountId);
+    if (account) assign(into, account);
+  }
 };
 
 const option = (account: StoredAccount) => ({ accountId: account.id, name: account.name, number: account.number });
@@ -212,5 +259,10 @@ export const resolveAccounts = (groups: AccountGroup[], data: DraftData, stored:
     if (edit?.name) group.name = edit.name;
     if (edit?.type) group.type = edit.type;
     if (edit?.kind) group.kind = edit.kind;
+  }
+
+  for (const group of groups) {
+    const into = group.mergedInto && groups.find((item) => item.id === group.mergedInto);
+    if (into) fold(group, into, data, stored);
   }
 };
