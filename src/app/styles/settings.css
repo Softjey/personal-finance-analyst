@@ -1,1 +1,168 @@
 /* Styles of the settings feature. Tokens (colours, radii) live in ../globals.css. */
+.settings {
+  max-width: 720px;
+}
+
+.settings .card,
+.privacy .card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.settings .btn,
+.settings-disclosure .btn {
+  min-height: 40px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.settings .btn:disabled,
+.settings-disclosure .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.settings .btn.primary:hover {
+  background: var(--accent);
+  filter: brightness(0.92);
+}
+
+.settings-input {
+  width: 100%;
+  max-width: 420px;
+}
+
+.settings-input input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+}
+
+.settings-input:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: stretch;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bad-soft);
+}
+
+.btn.settings-danger,
+.btn.settings-danger:hover {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+
+.settings-disclosure {
+  margin-top: 20px;
+  text-align: left;
+}
+
+.settings-disclosure summary {
+  cursor: pointer;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.settings-disclosure .settings-form {
+  align-items: center;
+}
+
+.settings-reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+
+.settings-reminder a {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.settings-reminder button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.app-footer a {
+  padding: 6px 0;
+  text-decoration: underline;
+}
+
+.privacy {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  line-height: 1.55;
+}
+
+.privacy h1 {
+  font-family: var(--font-num);
+  font-size: 32px;
+}
+
+.privacy ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.privacy .card a,
+.privacy-top a {
+  text-decoration: underline;
+}
+
+.privacy-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  /* The mobile navigation is fixed over the bottom of the page. */
+  .shell .app-footer {
+    padding-bottom: 8px;
+  }
+}

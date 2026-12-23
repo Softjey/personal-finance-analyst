@@ -16,6 +16,9 @@ import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DemoButton } from "@/components/demo-button";
+import { AppFooter } from "@/components/settings/app-footer";
+import { KeyReminder } from "@/components/settings/key-reminder";
+import { RestoreDisclosure } from "@/components/settings/restore-form";
 
 const ICONS: Record<string, ReactNode> = {
   overview: (
@@ -74,7 +77,7 @@ const APP_NAV = [
 
 const NAV = [...DATA_NAV, ...APP_NAV];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, remindKey = false }: { children: ReactNode; remindKey?: boolean }) {
   const pathname = usePathname();
   const { t, lang, setLang, categoryName } = useI18n();
   const f = useFinance();
@@ -220,6 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="main">
+        {remindKey && current.key !== "settings" && <KeyReminder />}
         {onData && !hasData ? (
           <section className="empty-state">
             <h1>{t("empty.title")}</h1>
@@ -230,6 +234,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
               <DemoButton method="POST" className="btn" label={t("empty.demo")} />
             </div>
+            <RestoreDisclosure />
           </section>
         ) : (
           <>
@@ -396,6 +401,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </>
         )}
+        <AppFooter />
       </main>
 
       <nav className="mobile-nav" aria-label="Sections">
