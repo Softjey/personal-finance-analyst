@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { openUserDb } from "@/lib/db";
 import { isSupportedCurrency, PIVOT_CURRENCY, round2, toPivot } from "@/lib/currencies";
-import { matchRule } from "@/lib/categorize";
+import { matchRule, prepareRules } from "@/lib/categorize";
 import { getRates, type Rates } from "@/lib/dataset/rates";
 import { getSetting, listCategoryRules } from "@/lib/dataset/store";
 import type { AccountKind, AccountSummary, AccountType, BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
@@ -72,7 +72,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     .prepare("SELECT * FROM transactions ORDER BY date, seq, rowid")
     .all() as unknown as TransactionRow[];
   const planned = db.prepare("SELECT * FROM planned_transactions ORDER BY date, rowid").all() as unknown as PlannedRow[];
-  const rules = listCategoryRules(userId);
+  const rules = prepareRules(listCategoryRules(userId));
 
   const byAccount = new Map<string, TransactionRow[]>();
   for (const row of rows) {
@@ -109,8 +109,9 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
 
   for (const source of accountRows) {
     const own = byAccount.get(source.id) ?? [];
-    // Flow up to the anchor date; without a date the stored balance is the opening one.
-    const anchored = source.balance_date
+    // Flow up to the anchor date; without a date the stored balance is the opening one, and a date
+    // without a balance anchors nothing (the history then starts at zero).
+    const anchored = source.balance_date && source.balance !== null
       ? own.filter((row) => row.date <= source.balance_date!).reduce((sum, row) => sum + row.amount, 0)
       : 0;
     const startBalance = round2((source.balance ?? 0) - anchored);

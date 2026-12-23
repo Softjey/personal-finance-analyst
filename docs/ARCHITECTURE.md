@@ -38,7 +38,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Without a saved display currency, the currency with the most rows is shown.
 
 - Pivot currency is EUR: `amountPivot`, `balanceAfterPivot`, `ratesToPivot` replace the former `*Pln` fields. The user picks any supported display currency, saved per user.
-- Rates: public ECB feed through frankfurter.dev plus NBU for UAH, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
+- Rates: public ECB feed through frankfurter.dev plus NBU for UAH and the currencies the ECB does not quote, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 

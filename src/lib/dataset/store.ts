@@ -60,12 +60,23 @@ export interface CategoryRule {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Date.parse rolls "2026-02-30" over to March, but the reader rejects it, so require a round trip.
+const assertDate = (date: string): void => {
+  const time = ISO_DATE.test(date) ? Date.parse(date) : NaN;
+  if (Number.isNaN(time) || !new Date(time).toISOString().startsWith(date)) throw new Error(`Invalid date: ${date}`);
+};
+
 const assertRow = (date: string, amount: number): void => {
-  if (!ISO_DATE.test(date) || Number.isNaN(Date.parse(date))) throw new Error(`Invalid date: ${date}`);
+  assertDate(date);
   if (!Number.isFinite(amount)) throw new Error("Invalid amount");
 };
 
 export const createAccount = (userId: string, account: NewAccount): string => {
+  // A code Intl cannot format would break every page that shows the account.
+  const currency = account.currency.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Invalid currency code");
+  if (account.balanceDate) assertDate(account.balanceDate);
+  if (account.balance != null && !Number.isFinite(account.balance)) throw new Error("Invalid balance");
   const id = account.id ?? randomUUID();
   const digits = (account.number ?? "").replace(/\D/g, "");
   openUserDb(userId)
@@ -77,7 +88,7 @@ export const createAccount = (userId: string, account: NewAccount): string => {
       id,
       account.name,
       digits ? `**** ${digits.slice(-4)}` : "",
-      account.currency.toUpperCase(),
+      currency,
       account.kind ?? "Personal",
       account.type ?? "bank",
       account.balance ?? null,
@@ -100,6 +111,7 @@ export const insertTransactions = (userId: string, rows: readonly NewTransaction
   return transaction(db, () =>
     rows.map((row, index) => {
       assertRow(row.date, row.amount);
+      if (row.valueDate) assertDate(row.valueDate);
       const id = row.id ?? randomUUID();
       statement.run(
         id,
