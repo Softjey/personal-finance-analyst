@@ -1,7 +1,8 @@
 /** Reads the AI environment variables. A bad value throws: a typo must never leave hosted use uncapped. */
 import { knownPrice, type ModelPrice } from "./pricing";
 
-export type AiProvider = "anthropic" | "openai" | "openai-compatible";
+/** "mock" is a scripted model for development without a key; see src/lib/chat/mock.ts. */
+export type AiProvider = "anthropic" | "openai" | "openai-compatible" | "mock";
 
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORT_LEVELS)[number];
@@ -59,13 +60,14 @@ const priceOverride = (env: Env, known: ModelPrice | null): ModelPrice | null =>
 };
 
 export const aiConfig = (env: Env = process.env): AiConfig => {
-  const provider = oneOf(env, "AI_PROVIDER", ["anthropic", "openai", "openai-compatible"] as const) ?? "anthropic";
+  const provider = oneOf(env, "AI_PROVIDER", ["anthropic", "openai", "openai-compatible", "mock"] as const) ?? "anthropic";
+  if (provider === "mock" && env.NODE_ENV === "production") throw new Error("AI_PROVIDER=mock is for development only");
   const apiKey = text(env, "AI_API_KEY");
   const baseUrl = text(env, "AI_BASE_URL");
   const wanted = text(env, "AI_MODEL") ?? (provider === "anthropic" ? DEFAULT_ANTHROPIC_MODEL : undefined);
   // Self-hosted OpenAI-compatible servers often need no key, but they do need an address.
   const connected = provider === "openai-compatible" ? baseUrl !== undefined : apiKey !== undefined;
-  const model = connected ? (wanted ?? null) : null;
+  const model = provider === "mock" ? "mock" : connected ? (wanted ?? null) : null;
 
   const weeklyTokens = amount(env, "AI_WEEKLY_TOKENS") ?? 0;
   const dailyBudgetUsd = amount(env, "AI_DAILY_BUDGET_USD") ?? 0;

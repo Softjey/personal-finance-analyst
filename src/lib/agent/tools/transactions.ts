@@ -5,6 +5,9 @@
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { matchRule, prepareRules } from "@/lib/categorize";
+import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
+import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
+import { getSetting, setSetting } from "@/lib/dataset/store";
 import { addPlanned, effectiveState, saveRules, setCategory, setInternal } from "@/lib/dataset/edit";
 import { category, ids, plannedFields } from "@/lib/dataset/schemas";
 import type { Row, Snapshot } from "@/lib/dataset/undo";
@@ -109,4 +112,23 @@ const addPlannedTransactions: AgentTool<z.infer<typeof plannedInput>> = {
   },
 };
 
-export const transactionsTools: AgentTool<unknown>[] = [setCategories, markInternal, addPlannedTransactions] as AgentTool<unknown>[];
+const currencyInput = z.strictObject({ currency: z.enum(SUPPORTED_CURRENCIES) });
+
+const setDisplayCurrency: AgentTool<z.infer<typeof currencyInput>> = {
+  name: "set_display_currency",
+  description: "Change the currency in which totals and the dashboard are shown. Amounts stay stored in their account currency.",
+  scope: "write",
+  input: currencyInput,
+  async execute({ userId }, { currency }) {
+    const previous = getSetting<string>(userId, DISPLAY_CURRENCY_SETTING);
+    setSetting(userId, DISPLAY_CURRENCY_SETTING, currency);
+    return { currency, previous };
+  },
+};
+
+export const transactionsTools: AgentTool<unknown>[] = [
+  setCategories,
+  markInternal,
+  addPlannedTransactions,
+  setDisplayCurrency,
+] as AgentTool<unknown>[];
