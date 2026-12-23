@@ -38,7 +38,7 @@ describe("tool list", () => {
       const result = await call(tool.name, inputs[tool.name]);
       expect(result.basis).toMatchObject({ currency: "EUR", period: { from: "2025-06-01", to: "2026-06-30" } });
       expect(result.basis.rows).toBeGreaterThan(0);
-      expect(result.basis.filters.internalTransfers).toBe("excluded");
+      expect(result.basis.filters.internalTransfers).toBe(tool.name === "search_transactions" ? "listed and marked" : "excluded");
       expect(JSON.stringify(result).length).toBeLessThan(8_000);
     }
   });

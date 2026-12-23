@@ -1,5 +1,6 @@
 /** One filtered view of a dataset: what the dashboard would show with the same filters. */
 import { addDays, addMonths, endOfMonth, parseISO, startOfMonth } from "date-fns";
+import { CATEGORY_GROUPS, CATEGORY_COLORS } from "@/lib/categories";
 import { round2, rateBetween } from "@/lib/currencies";
 import type { AccountKind, AccountSummary, BankDataset, BankTransaction } from "@/types/bank";
 import {
@@ -89,7 +90,20 @@ export const findAccount = (accounts: AccountSummary[], wanted: string): Account
   const found =
     accounts.find((account) => account.id === wanted) ??
     accounts.find((account) => account.accountAlias.toLowerCase() === wanted.toLowerCase());
-  if (!found) throw new Error(`Unknown or hidden account: ${wanted}. Use get_overview for the list.`);
+  if (!found) {
+    throw new Error(
+      `Unknown or hidden account: ${wanted}. Use get_overview for the list; investment and deposit accounts need includeInvestments or includeDeposits.`
+    );
+  }
+  return found;
+};
+
+const CATEGORY_NAMES: readonly string[] = [...new Set([...Object.keys(CATEGORY_COLORS), ...Object.values(CATEGORY_GROUPS)])];
+
+/** The exact spelling of a category or group; a misspelt one must not silently filter nothing. */
+export const categoryName = (wanted: string): string => {
+  const found = CATEGORY_NAMES.find((name) => name.toLowerCase() === wanted.toLowerCase());
+  if (!found) throw new Error(`Unknown category: ${wanted}. Valid names: ${CATEGORY_NAMES.join(", ")}.`);
   return found;
 };
 
@@ -125,6 +139,9 @@ const spanOf = (rows: BankTransaction[]): Coverage | null =>
   rows.length ? { from: rows[0].bookingDateISO, to: rows.at(-1)!.bookingDateISO } : null;
 
 export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today = isoDay(new Date())): View => {
+  if (filters.from && filters.to && filters.from > filters.to) {
+    throw new Error(`from (${filters.from}) is after to (${filters.to}).`);
+  }
   const toggles = {
     investments: filters.includeInvestments ?? DEFAULT_TOGGLES.investments,
     debts: filters.includeDebts ?? DEFAULT_TOGGLES.debts,
@@ -153,7 +170,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const range = computeRange(period, latest, filters.from ?? "", filters.to ?? "");
   const rows = inRange(scoped, range);
 
-  const excluded = new Set(filters.excludeCategories ?? []);
+  const excluded = new Set((filters.excludeCategories ?? []).map(categoryName));
   let analyzed = applyExclusions(netRefunds(rows), !filters.includeInternalTransfers, excluded);
   const withholding = Boolean(filters.withholdTaxes) && dataset.accounts.some((account) => account.kind === "Business");
   if (withholding) analyzed = withholdTaxes(analyzed).rows;
@@ -186,6 +203,13 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   }
   const partial = months.filter((month) => !month.complete).map((month) => month.month);
   if (partial.length) warnings.push(`Partly covered months: ${partial.slice(0, 6).join(", ")}${partial.length > 6 ? " …" : ""}.`);
+  // As on the dashboard, such rows are in the totals while their days are not in the month count.
+  const outside = coverage ? analyzed.filter((row) => row.bookingDateISO < coverage.from || row.bookingDateISO > coverage.to) : [];
+  if (outside.length) {
+    warnings.push(
+      `${outside.length} counted row(s) are dated outside ${coverage!.from} to ${coverage!.to}, the period behind the averages, so monthly averages are too high.`
+    );
+  }
   if (filters.includePlanned) warnings.push("Includes planned (not yet real) rows.");
 
   return {
@@ -211,6 +235,13 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     warnings,
   };
 };
+
+/** The rows as the bank has them (refunds not netted, transfers listed), with only the category exclusions applied. */
+export const bankView = (view: View, excludeCategories: string[] = []): View => ({
+  ...view,
+  rows: applyExclusions(view.rows, false, new Set(excludeCategories.map(categoryName))),
+  filters: { ...view.filters, internalTransfers: "listed and marked", withholdTaxes: undefined },
+});
 
 /** What every result states about its own basis. */
 export const basisOf = (view: View, rowCount = view.analyzed.length) => ({

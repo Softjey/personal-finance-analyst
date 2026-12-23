@@ -20,11 +20,15 @@ import {
   totalsOf,
   typicalMonth,
 } from "@/lib/analytics/summary";
-import { basisOf, buildView, convert } from "@/lib/analytics/view";
+import { bankView, basisOf, buildView, categoryName, convert } from "@/lib/analytics/view";
 import type { AgentTool } from "../types";
 import { runAnalysis } from "./analytics-run";
 
-const day = z.iso.date();
+// Checked in code: the built-in date format would repeat a long pattern in every tool's schema.
+const day = z
+  .string()
+  .refine((value) => z.iso.date().safeParse(value).success, "Use a real date, yyyy-MM-dd.")
+  .describe("yyyy-MM-dd");
 const currency = z.enum(SUPPORTED_CURRENCIES);
 const count = z.number().int().min(1).max(50);
 const money = z.number().min(0).max(1e12);
@@ -177,13 +181,14 @@ const search = tool(
   async (userId, input) => {
     const data = await dataset(userId);
     const { text, merchant, category, direction, minAmount, maxAmount, sort = "newest", limit = 20, offset = 0, ...rest } = input;
-    const view = buildView(data, rest);
+    const view = bankView(buildView(data, rest), rest.excludeCategories);
+    const wanted = category === undefined ? undefined : categoryName(category);
     const has = (value: string, part: string) => value.toLowerCase().includes(part.toLowerCase());
     const matched = view.rows.filter((row) => {
       const size = Math.abs(row.amount);
       if (text && !has(`${row.merchant} ${row.description} ${row.counterparty ?? ""}`, text)) return false;
       if (merchant && !has(merchantOf(row), merchant)) return false;
-      if (category && ![row.category, groupOf(row.category)].some((name) => name.toLowerCase() === category.toLowerCase())) return false;
+      if (wanted && row.category !== wanted && groupOf(row.category) !== wanted) return false;
       if (direction && (direction === "expense") !== row.amount < 0) return false;
       if (minAmount !== undefined && size < minAmount) return false;
       return maxAmount === undefined || size <= maxAmount;
@@ -236,7 +241,9 @@ const runway = tool(
       .array(z.strictObject({ target: z.string().max(200), percent: z.number().min(0).max(100).optional(), amount: money.optional() }))
       .max(20)
       .optional()
-      .describe("percent of, or amount per month from, a category, group or merchant."),
+      .describe(
+        "percent of, or amount per month from, a category, group or merchant. Eating out: Dining, Fast Food, Food Delivery, Coffee & Bakery."
+      ),
     extraMonthlyIncome: z.number().min(-1e12).max(1e12).optional(),
     extraMonthlyExpense: money.optional(),
     months: z.number().int().min(1).max(120).optional().describe("Also tell what these months would cost."),
@@ -250,7 +257,7 @@ const runway = tool(
 
 const predict = tool(
   "forecast",
-  "Forecast spending and income for coming months, with a backtest showing how accurate the same method was in the past.",
+  "Forecast spending and income for coming months, with a backtest of how accurate it was in the past and a check of the last months predicted from the data before them.",
   { ...filters, months: z.number().int().min(1).max(12).optional().describe("Default 6.") },
   async (userId, input) => {
     const { months = 6, ...rest } = input;
@@ -284,7 +291,7 @@ const analysis = tool(
   async (userId, input) => {
     const { code, rows, ...rest } = input;
     const view = buildView(await dataset(userId), rest);
-    return runAnalysis(userId, view, code, rows === "bank");
+    return runAnalysis(userId, view, code, rows === "bank", rest);
   }
 );
 

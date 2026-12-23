@@ -1,13 +1,14 @@
 /** `run_analysis`: agent-written JavaScript over the user's rows, in the sandbox. */
 import { groupOf } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
-import { basisOf, type View } from "@/lib/analytics/view";
+import { bankView, basisOf, type View, type ViewFilters } from "@/lib/analytics/view";
 import { clip, merchantOf } from "@/lib/analytics/summary";
 import { runSandboxed } from "@/lib/sandbox";
 
 const MAX_RESULT_CHARS = 12_000;
 
-export const runAnalysis = async (userId: string, view: View, code: string, raw: boolean) => {
+export const runAnalysis = async (userId: string, dashboardView: View, code: string, raw: boolean, filters: ViewFilters) => {
+  const view = raw ? bankView(dashboardView, filters.excludeCategories) : dashboardView;
   const rows = raw ? view.rows : view.analyzed;
   const input = {
     currency: view.currency,
