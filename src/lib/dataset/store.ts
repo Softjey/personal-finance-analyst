@@ -37,6 +37,8 @@ export interface NewTransaction {
   category: TransactionCategory;
   isInternal?: boolean;
   refundOf?: string | null;
+  /** The bank's own id of the operation. */
+  externalId?: string | null;
   source?: "import" | "manual" | "agent" | "demo";
   importId?: string | null;
 }
@@ -105,8 +107,8 @@ export const insertTransactions = (userId: string, rows: readonly NewTransaction
   const db = openUserDb(userId);
   const statement = db.prepare(
     `INSERT INTO transactions (id, account_id, date, value_date, seq, description, merchant, counterparty,
-       counterparty_account, amount, balance_after, category, is_internal, refund_of, source, import_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       counterparty_account, amount, balance_after, category, is_internal, refund_of, external_id, source, import_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   return transaction(db, () =>
     rows.map((row, index) => {
@@ -128,6 +130,7 @@ export const insertTransactions = (userId: string, rows: readonly NewTransaction
         row.category,
         row.isInternal || row.category === "Internal Transfer" ? 1 : 0,
         row.refundOf ?? null,
+        row.externalId ?? null,
         row.source ?? "manual",
         row.importId ?? null,
         Date.now()

@@ -96,6 +96,10 @@ export const USER_MIGRATIONS: readonly string[] = [
     balance REAL,
     balance_date TEXT,
     is_demo INTEGER NOT NULL DEFAULT 0,
+    -- Salted HMACs of the spellings of the full number (JSON array); the number itself is not kept.
+    number_hash TEXT,
+    -- Recognises an account without a number in the next statement of the same layout.
+    source_key TEXT,
     import_id TEXT,
     created_at INTEGER NOT NULL
   );
@@ -115,6 +119,11 @@ export const USER_MIGRATIONS: readonly string[] = [
     manual_category TEXT,
     is_internal INTEGER NOT NULL DEFAULT 0,
     refund_of TEXT,
+    external_id TEXT,
+    -- The other side of a transfer between own accounts, and what to restore if an import is undone.
+    transfer_of TEXT,
+    link_import_id TEXT,
+    category_before_link TEXT,
     source TEXT NOT NULL DEFAULT 'manual',
     import_id TEXT,
     created_at INTEGER NOT NULL
@@ -147,6 +156,11 @@ export const USER_MIGRATIONS: readonly string[] = [
     format TEXT NOT NULL,
     rows TEXT NOT NULL,
     text TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    row_count INTEGER NOT NULL,
+    -- The parser that worked for this file and what it returned (validated, JSON).
+    code TEXT,
+    statement TEXT,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   );
