@@ -2,6 +2,8 @@ const MONTHS =
   "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|sty|lut|kwi|maj|cze|lip|sie|wrz|paź|lis|gru|січ|лют|бер|кві|тра|чер|лип|сер|вер|жов|лис|гру|янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек";
 
 export const DATE_PATTERN = [
+  // 20260131
+  String.raw`(?<![\p{L}\d.,])(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?![\p{L}\d]|[.,]\d)`,
   String.raw`(?<!\d)\d{4}[-./]\d{1,2}[-./]\d{1,2}(?!\d)`,
   String.raw`(?<!\d)\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})(?!\d)`,
   String.raw`(?<!\d)\d{1,2}[ -](?:${MONTHS})\p{L}*\.?[ -]\d{4}(?!\d)`,

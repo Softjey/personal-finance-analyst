@@ -5,7 +5,7 @@ import type { ExtractedFile } from "./types";
 const normalize = (cell: string) =>
   cell.normalize("NFKC").toLowerCase().replace(/\d+/g, "0").replace(/\s+/g, " ").trim();
 
-const kind = (cell: string) => (isDate(cell) ? "date" : isAmount(cell) ? "number" : cell.trim() ? "text" : "");
+const kind = (cell: string) => (isDate(cell) ? "date" : isAmount(cell) ? "number" : "text");
 
 function mostCommon(values: string[]): string {
   const counts = new Map<string, number>();
@@ -13,18 +13,18 @@ function mostCommon(values: string[]): string {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? "";
 }
 
-/** Shape of a file without a header row: the usual column kinds, or token kinds for plain lines. */
+/**
+ * Shape of a file without a header row. Which optional columns are filled differs from month to month, so only
+ * the width and the date columns count; for plain lines, the kinds of the first and last token.
+ */
 function headerless(rows: string[][]): string {
-  const data = rows.filter(isDataRow);
+  const dated = rows.filter(isDataRow);
   return mostCommon(
-    (data.length > 0 ? data : rows).map((row) =>
-      row.length > 1
-        ? row.map(kind).join(",")
-        : filled(row[0]?.split(/\s+/) ?? [])
-            .map(kind)
-            .filter((value, i, all) => value !== "text" || all[i - 1] !== "text")
-            .join(","),
-    ),
+    (dated.length > 0 ? dated : rows).map((row) => {
+      if (row.length > 1) return `${row.length}:${row.flatMap((cell, i) => (isDate(cell) ? [i] : [])).join()}`;
+      const tokens = filled(row[0]?.split(/\s+/) ?? []);
+      return `line:${kind(tokens[0] ?? "")},${kind(tokens.at(-1) ?? "")}`;
+    }),
   );
 }
 
@@ -32,5 +32,5 @@ function headerless(rows: string[][]): string {
 export function fingerprint(file: ExtractedFile): string {
   const header = findHeader(file.rows);
   const structure = header < 0 ? ["shape", headerless(file.rows)] : ["header", filled(file.rows[header]).map(normalize)];
-  return createHash("sha256").update(JSON.stringify([1, file.format, ...structure])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([2, file.format, ...structure])).digest("hex");
 }

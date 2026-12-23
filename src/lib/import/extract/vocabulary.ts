@@ -8,6 +8,7 @@ export const VOCABULARY = words(`
   topup withdrawal deposit exchange rate cashback commission interest credit debit incoming outgoing money paid
   received sent refund purchase atm cash running bal posted posting value booking status state completed pending
   reverted product current savings category merchant payer payee recipient sender beneficiary counterparty full last
+  address sort code adres
   four digits exchanged converted direction source target created finished note notes memo check checking bank iban
   swift bic mcc before after title direct monthly pos ach wire online mobile zelle venmo
 
@@ -22,7 +23,7 @@ export const VOCABULARY = words(`
   виписка рахунок рахунку картка картки картку карті карток ваших за період з по від до на дата час опис деталі операції
   операція сума сумі валюта валюті залишок категорія тип комісія кешбек кешбеку курс клієнт власник держатель отримувач
   платник контрагент переказ перекази поповнення зняття готівки оплата покупка повернення відсотки назва номер разом
-  після перед останні мсс призначення платежу сторінка банк
+  після перед останні мсс призначення платежу сторінка банк адреса рнокпп єдрпоу фоп
 
   выписка счет счёт карта карты период дата время описание операция сумма валюта остаток категория комиссия курс клиент
   получатель отправитель перевод пополнение снятие оплата покупка возврат назначение платежа

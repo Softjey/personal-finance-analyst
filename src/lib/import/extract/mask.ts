@@ -30,6 +30,9 @@ const PROTECTED = new RegExp(
 const CUE =
   /(?<!\p{L})(to|from|od|dla|від|від кого|кому|от|zelle|venmo|recipient|sender|nadawca|odbiorca|отримувач|платник)(?!\p{L}):?\s+/giu;
 const STREET = /(?<!\p{L})(ul\.|al\.|os\.|вул\.|ул\.|просп\.|пр-т|street|avenue)(\s*)([^,;]+)/giu;
+// Ukrainian, Russian and Polish surname and patronymic endings, to catch a single surname with no cue word.
+const SURNAME =
+  /(?<!\p{L})\p{Lu}[\p{L}'’ʼ-]{2,}(?:енк[оауа]|ченком|[сц]ьк(?:ий|а|ого|ої|ому)|[чщ]ук[ау]?|юк[ау]?|ович[ау]?|йовича?|[іїо]вн[аиі]|евич[ау]?|евн[аы]|ЕНКО|[СЦ]ЬК(?:ИЙ|А)|ЧУК|ЮК|ОВИЧ|ІВНА|ski(?:ego)?|ska|skiej|[cd]zk[ia]|cki(?:ego)?|cka|wicz[a]?|czyk[a]?|SKI|SKA|CKI|CKA|WICZ|CZYK)(?!\p{L})/gu;
 const INITIALS = /\p{Lu}\p{Ll}+(?:\s\p{Lu}\.){1,2}|(?:\p{Lu}\.\s?){1,2}\p{Lu}\p{Ll}+/gu;
 
 const NAME_COLUMN =
@@ -37,6 +40,9 @@ const NAME_COLUMN =
 const VALUE_COLUMN = /amount|kwota|сума|сумма|balance|saldo|залиш|остат|date|data|дата|fee|rate|курс|кешбе|cashback|commission|коміс/i;
 const SAFE_COLUMN = /categor|kategor|катего|^type|^typ|тип|currency|waluta|валют|status|state|стан|mcc|product|merchant/i;
 const ID_COLUMN = /account|konto|konta|rachun|рахун|счет|iban|card|karta|karty|картк|карт[аы]|numer|number|номер|referen|\bid\b/i;
+
+/** Banks often repeat a name without its diacritics. */
+const fold = (word: string) => word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ł", "l");
 
 class Masker {
   private seen = new Map<string, number>();
@@ -67,7 +73,7 @@ class Masker {
       const lower = word.toLowerCase();
       if (VOCABULARY.has(lower) || MERCHANT_WORDS.has(lower) || PLACEHOLDER.test(word)) return word;
       // Street lines are not remembered: they hold city names that also appear in merchant names.
-      if (remember && word.length >= 3) this.names.add(lower);
+      if (remember && word.length >= 3) this.names.add(fold(word));
       return this.letters(word);
     });
   }
@@ -75,6 +81,8 @@ class Masker {
   private identifiers(value: string, mode: Mode) {
     const out = value
       .replace(/[\p{L}\d._%+-]+@[\p{L}\d.-]+\.\p{L}{2,}/gu, (email) => this.digits(this.letters(email)))
+      // Payment app and messenger handles.
+      .replace(/(?<![\p{L}\d._])@[\p{L}\d_.-]{2,}/gu, (handle) => this.digits(this.letters(handle)))
       .replace(
         /(?<![\p{L}\d])(\p{Lu}{2})(\d{2}(?:[ ]?[\dA-Z]{4}){2,7}(?:[ ]?[\dA-Z]{1,4})?)(?![\p{L}\d])/gu,
         (_, country: string, rest: string) => country + this.digits(rest.replace(/[A-Z]/g, "0")),
@@ -102,7 +110,8 @@ class Masker {
   private freeText(value: string) {
     let out = value
       .replace(STREET, (_, cue: string, space: string, rest: string) => cue + space + this.digits(this.name(rest, false)))
-      .replace(INITIALS, (match) => this.name(match));
+      .replace(INITIALS, (match) => this.name(match))
+      .replace(SURNAME, (match) => this.name(match));
 
     out = out.replace(/\p{Lu}[\p{L}'’ʼ-]*(?:[ \u00a0]+\p{Lu}[\p{L}'’ʼ-]*)+/gu, (phrase) => {
       const words = phrase.split(/[ \u00a0]+/);
@@ -134,7 +143,7 @@ class Masker {
     const merchant = (out.match(WORD) ?? []).some((word) => MERCHANT_WORDS.has(word.toLowerCase()));
     if (mode === "strict" || (mode === "name" && !merchant)) out = this.name(out);
     else if (mode === "body" || mode === "name") out = this.freeText(out);
-    out = out.replace(WORD, (word) => (this.names.has(word.toLowerCase()) ? this.letters(word) : word));
+    out = out.replace(WORD, (word) => (this.names.has(fold(word)) ? this.letters(word) : word));
     return out.slice(0, 160);
   }
 }
