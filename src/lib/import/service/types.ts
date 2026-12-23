@@ -1,0 +1,152 @@
+import type { ParsedStatement } from "@/lib/import/postprocess";
+import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
+
+export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A file name or label may hold a whole account or card number: only its last 4 digits stay. */
+export const shortNumbers = (text: string): string =>
+  text.replace(/\d(?:[ -]?\d){7,}/g, (run) => `…${run.replace(/\D/g, "").slice(-4)}`);
+
+export const SERVICE_LIMITS = {
+  /** Uploads one user can have waiting. */
+  uploads: 30,
+  uploadChars: 60_000_000,
+  /** Uploads together with what their parsers returned. */
+  storedChars: 120_000_000,
+  /** All open drafts of one user together. */
+  draftChars: 100_000_000,
+  filesPerRequest: 10,
+  requestBytes: 30 * 1024 * 1024,
+  openDrafts: 10,
+  draftRows: 50_000,
+  accountsPerDraft: 50,
+  /** Transactions per call of the structured (agent) input. */
+  batchRows: 200,
+  merchantsPerCall: 150,
+  pageRows: 500,
+};
+
+export type ImportErrorCode =
+  | "not_found"
+  | "needs_parser"
+  | "busy"
+  | "invalid"
+  | "too_large"
+  | "too_many_drafts"
+  | "not_a_draft"
+  | "unresolved"
+  | "forbidden";
+
+export class ImportError extends Error {
+  constructor(
+    readonly code: ImportErrorCode,
+    /** Safe to show: ids and counts only, never file contents. */
+    readonly details?: Record<string, unknown>
+  ) {
+    super(code);
+    this.name = "ImportError";
+  }
+}
+
+export interface DraftSource {
+  id: string;
+  /** Rows of one file are never duplicates of each other; agent batches of one statement share it. */
+  fileId: string;
+  name: string;
+  uploadId?: string;
+  fingerprint?: string;
+  code?: string;
+  statement: ParsedStatement;
+}
+
+export type AccountTarget = "new" | { accountId: string } | { draftAccountId: string };
+
+export interface RowEdit {
+  include?: boolean;
+  category?: TransactionCategory;
+  internal?: boolean;
+  pairWith?: string;
+  amount?: number;
+  date?: string;
+  description?: string;
+}
+
+export interface AccountEdit {
+  name?: string;
+  type?: AccountType;
+  kind?: AccountKind;
+  target?: AccountTarget;
+}
+
+/** What a draft stores: the parsed files and the user's changes. Everything else is computed. */
+export interface DraftData {
+  sources: DraftSource[];
+  rows: Record<string, RowEdit>;
+  accounts: Record<string, AccountEdit>;
+  /** Merchant id -> category, from the user or the AI. */
+  merchants: Record<string, TransactionCategory>;
+  rules: { pattern: string; category: TransactionCategory }[];
+  /** Answer for all possible duplicates that have no own answer. */
+  includePossible?: boolean;
+}
+
+export interface DraftAccount {
+  id: string;
+  name: string;
+  number: string;
+  currency: string;
+  kind: AccountKind;
+  type: AccountType;
+  status: "matched" | "new" | "question";
+  /** Stored account the rows go to, when matched. */
+  accountId?: string;
+  /** Stored accounts it may be, when it is a question. */
+  candidates: { accountId: string; name: string; number: string }[];
+  question?: string;
+  openingBalance?: number;
+  closingBalance?: number;
+  rows: number;
+}
+
+export interface DraftRow {
+  id: string;
+  account: string;
+  date: string;
+  amount: number;
+  currency: string;
+  description: string;
+  counterparty?: string;
+  merchant: string;
+  merchantId: string;
+  category: TransactionCategory;
+  /** null: a possible duplicate the user has not decided about. */
+  include: boolean | null;
+  duplicate?: "exact" | "possible";
+  internal: boolean;
+  /** The other side of a transfer: a draft row or a stored transaction. */
+  pairId?: string;
+  /** Possible other sides; nothing is linked until the user says so. */
+  transferCandidates?: string[];
+  refundOf?: string;
+}
+
+export interface DraftSummary {
+  id: string;
+  files: string[];
+  accounts: DraftAccount[];
+  counts: {
+    rows: number;
+    included: number;
+    duplicates: number;
+    possible: number;
+    internal: number;
+    refunds: number;
+    uncategorized: number;
+    transferQuestions: number;
+  };
+  totals: { account: string; currency: string; month: string; in: number; out: number; count: number }[];
+  /** Account ids and row ids that block confirming. */
+  questions: { accounts: string[]; duplicates: number; transfers: number };
+  warnings: string[];
+  canConfirm: boolean;
+}

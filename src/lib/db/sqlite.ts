@@ -6,6 +6,8 @@ export type Database = DatabaseSync;
 
 /** Run `work` in one write transaction; rolls back if it throws. `work` must be synchronous. */
 export const transaction = <T>(db: Database, work: () => T): T => {
+  // Nested calls join the outer transaction, which rolls everything back on a throw.
+  if (db.isTransaction) return work();
   db.exec("BEGIN IMMEDIATE");
   try {
     const result = work();
