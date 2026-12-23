@@ -63,6 +63,15 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 6. Categories: built-in generic rules, then user rules, then the AI for the remaining UNIQUE merchant names only.
 7. Result is a draft. The user reviews, edits, and confirms in the UI. Only that UI action commits; no agent tool can. Confirming saves the recipe and learned rules. Imports can be undone.
 
+### Import service (`src/lib/import/service/`)
+
+- `saveUploads`, `runParser` / `parseWithRecipe` (issues and samples come back masked), `buildDraft`, `appendTransactions` (structured input from agents, 200 rows per call), `getDraft` (paged), `updateDraft`, `listUncategorizedMerchants` / `applyCategories`, `discardDraft`, `listImports`, `undoImport`. All take the user id first.
+- A draft stores only the parsed files and the user's edits. Accounts, duplicates, transfers, refunds and categories are computed from them and the stored data on every read, and once more inside the confirming transaction.
+- `confirmDraft(request, userId, draftId)` accepts only the request of `POST /api/import/drafts/<id>/confirm`. It refuses (`unresolved`) while an account question or a possible duplicate has no answer. Ambiguous transfers stay unlinked unless the user links them.
+- Accounts keep the last 4 digits and a per-user salted HMAC of the full number. A hash match comes first; matching last digits without it is a question. Numberless accounts are recognised by the file layout (`source_key`).
+- Confirming removes demo data, saves recipes and learned rules, deletes the raw files, and keeps only a summary of the draft as the import record. Undo removes its rows, the accounts it created if empty, and the transfer and refund links to them.
+- Routes (`/api/import/`): `uploads` (GET, POST multipart `files`), `uploads/[id]` (DELETE), `drafts` (GET, POST `{uploadIds}`), `drafts/[id]` (GET `?offset&limit&filter&account&search`, PATCH `{edits}`, DELETE), `drafts/[id]/confirm`, `imports`, `imports/[id]/undo` (POST). Errors are `{ error: code }`.
+
 ## Agent tools (`src/lib/agent/`)
 
 One registry, used by the built-in chat and by MCP, so both have the same abilities:

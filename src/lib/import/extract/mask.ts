@@ -17,7 +17,7 @@ export interface AiSample {
   rowCount: number;
 }
 
-type Mode = "strict" | "name" | "body" | "safe" | "id";
+type Mode = "strict" | "name" | "body" | "safe" | "id" | "shop";
 
 const WORD = /\p{L}+(?:['’ʼ-]\p{L}+)*/gu;
 // A word that is already masked; several rules may hit the same text.
@@ -143,6 +143,7 @@ class Masker {
     const merchant = (out.match(WORD) ?? []).some((word) => MERCHANT_WORDS.has(word.toLowerCase()));
     if (mode === "strict" || (mode === "name" && !merchant)) out = this.name(out);
     else if (mode === "body" || mode === "name") out = this.freeText(out);
+    else if (mode === "shop") out = out.replace(INITIALS, (match) => this.name(match)).replace(SURNAME, (match) => this.name(match));
     out = out.replace(WORD, (word) => (this.names.has(fold(word)) ? this.letters(word) : word));
     return out.slice(0, 160);
   }
@@ -166,6 +167,15 @@ function pickRows(rows: string[][]): string[][] {
     return i < 4 || (fresh && shapes.size <= 8);
   });
   return picked.slice(0, 8);
+}
+
+/**
+ * The same masking for loose strings (parser messages, merchant names); equal names mask alike within one masker.
+ * "shop" is for card purchases: identifiers, surnames and initials only, so that shop names survive.
+ */
+export function textMasker(): (text: string, mode?: "name" | "body" | "shop") => string {
+  const masker = new Masker();
+  return (text, mode = "body") => masker.mask(text, mode);
 }
 
 /** A small, masked view of a file: enough for an AI to write a parser, without the identifiers. */
