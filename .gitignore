@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.DS_Store
+npm-debug.log*
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+
+# user data (DATA_DIR default)
+/data/
