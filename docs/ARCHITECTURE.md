@@ -74,6 +74,16 @@ interface AgentTool<I> { name: string; description: string; scope: "read" | "wri
 
 Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check and input validation). `userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. The analytics tools and the dashboard share the row pipeline in `src/lib/analytics/dashboard.ts`, so their figures match. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
 
+## Chat (`/chat`, `/api/chat`)
+
+The Vercel AI SDK UI message protocol, so server and interface can change separately.
+
+- Files go to `POST /api/import/uploads` first. The user message then carries `metadata: { uploads: [{ id, name }] }` and may have no text.
+- `POST /api/chat` takes `{ chatId, message, lang }` (only the new message; history is loaded from the user's db) and answers with a UI message stream. `GET /api/chats` lists chats, `GET /api/chats/[id]` returns `{ id, title, messages }`, `DELETE /api/chats/[id]` removes one.
+- Tool parts are named after the registry tools. A finished `build_import_draft` or `update_import_draft` carries `draftId`; the interface shows `<ImportReview draftId>` for it, and also for `/chat?draft=<id>`. The user confirms there, never through the agent.
+- Errors before the stream are `{ error: code }`: `ai_off`, `allowance_used` (with `resetsAt`), `budget_used`, `rate_limited`, `too_long`, `busy`. Data, history and import review stay usable without AI.
+- Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
+
 ## AI limits (`src/lib/ai/`)
 
 - `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts. OpenAI is told not to store requests, and provider errors are stripped of the request before anyone can log them.
