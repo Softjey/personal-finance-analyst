@@ -51,7 +51,7 @@ export function RestoreForm() {
             <button type="button" className="btn settings-danger" disabled={busy} onClick={() => void submit(true)}>
               {t("settings.restore.switchYes")}
             </button>
-            <button type="button" className="btn" onClick={() => setConfirm(null)}>
+            <button autoFocus type="button" className="btn" onClick={() => setConfirm(null)}>
               {t("settings.cancel")}
             </button>
           </div>

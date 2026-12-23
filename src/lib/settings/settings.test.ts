@@ -180,6 +180,16 @@ describe("import of hostile or unusual files", () => {
 });
 
 describe("delete everything", () => {
+  it("ends an export that is still streaming, without recreating the file", () => {
+    const userId = seed(createUser(), 2500);
+    const chunks = exportJson(userId);
+    chunks.next();
+    chunks.next();
+    eraseAccount(userId);
+    expect(() => [...chunks]).toThrow("Unknown user");
+    expect(files(temp.dir).some((file) => file.includes(userId))).toBe(false);
+  });
+
   it("leaves no file, row or trace of the user id on disk", () => {
     const userId = seed();
     const other = seed();

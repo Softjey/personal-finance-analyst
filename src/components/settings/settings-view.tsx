@@ -93,7 +93,7 @@ function AccessKey({ hasKey }: { hasKey: boolean }) {
           </p>
           <label className="field settings-input">
             <span>{t("settings.key.label")}</span>
-            <input readOnly value={key} onFocus={(event) => event.target.select()} />
+            <input autoFocus readOnly value={key} onFocus={(event) => event.target.select()} />
           </label>
           <div className="chips">
             <button type="button" className="btn primary" onClick={() => void copyKey()}>
@@ -112,7 +112,7 @@ function AccessKey({ hasKey }: { hasKey: boolean }) {
             <button type="button" className="btn settings-danger" disabled={busy} onClick={() => void create()}>
               {t("settings.key.replaceYes")}
             </button>
-            <button type="button" className="btn" onClick={() => setAsking(false)}>
+            <button autoFocus type="button" className="btn" onClick={() => setAsking(false)}>
               {t("settings.cancel")}
             </button>
           </div>
@@ -210,7 +210,7 @@ function SignOut({ hasKey }: { hasKey: boolean }) {
             <button type="button" className="btn settings-danger" onClick={() => void signOut()}>
               {t("settings.signOut.yes")}
             </button>
-            <button type="button" className="btn" onClick={() => setAsking(false)}>
+            <button autoFocus type="button" className="btn" onClick={() => setAsking(false)}>
               {t("settings.cancel")}
             </button>
           </div>
