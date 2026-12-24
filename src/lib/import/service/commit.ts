@@ -10,7 +10,7 @@ import { chronological, type AccountGroup } from "./accounts";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { loadRecord } from "./drafts";
 import type { StoredAccount } from "./stored";
-import { ImportError, type DraftData } from "./types";
+import { ImportError, shortNumbers, type DraftData } from "./types";
 
 interface Anchor {
   balance: number | null;
@@ -30,7 +30,16 @@ export interface ImportRecord {
   anchors: { accountId: string; before: Anchor; after: Anchor }[];
   /** The balance this statement states for each account it added rows to, whether or not it was used. */
   stated?: ({ accountId: string } & Anchor)[];
+  /** Stored rows this statement also contained and left out: they outlive the import that added them. */
+  repeated?: string[];
 }
+
+/** The record as the interface sees it. */
+const summaryOf = (record: ImportRecord): ImportRecord => {
+  const summary = { ...record };
+  delete summary.repeated;
+  return summary;
+};
 
 const same = (a: Anchor, b: Anchor): boolean => a.balance === b.balance && a.date === b.date;
 
@@ -46,9 +55,11 @@ const newAnchor = (groups: AccountGroup[], account: StoredAccount | undefined): 
   return first ? { balance: first.balance, date: first.date } : null;
 };
 
-const writeAccounts = (userId: string, importId: string, computed: Computed, data: DraftData) => {
+const writeAccounts = (userId: string, importId: string, computed: Computed, data: DraftData, repeats: ComputedRow[]) => {
   const db = openUserDb(userId);
   const included = computed.rows.filter((row) => row.include === true);
+  // A statement vouches for its balance also on the accounts where it only repeats known rows.
+  const covered = [...included, ...repeats];
   const byTarget = new Map<string, AccountGroup[]>();
   for (const group of computed.accounts) {
     const merged = computed.accounts.find((item) => item.id === group.mergedInto);
@@ -62,7 +73,7 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
   const stated: NonNullable<ImportRecord["stated"]> = [];
   const state = (accountId: string, target: string, groups: AccountGroup[]) => {
     const anchor = newAnchor(groups, undefined);
-    if (anchor && included.some((row) => row.target === target)) stated.push({ accountId, ...anchor });
+    if (anchor && covered.some((row) => row.target === target)) stated.push({ accountId, ...anchor });
   };
   let created = 0;
   for (const [target, groups] of byTarget) {
@@ -111,7 +122,8 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
     });
     db.prepare("UPDATE accounts SET number_hash = ?, source_key = ? WHERE id = ?").run(
       hashes.length > 0 ? JSON.stringify(hashes) : null,
-      group.sourceKey,
+      // Not for numbered accounts: there the key is an unsalted hash that includes the number.
+      group.fullNumber ? null : group.sourceKey,
       id
     );
     ids.set(target, id);
@@ -122,7 +134,13 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
   return { ids, names, anchors, stated, created };
 };
 
-const writeRows = (userId: string, importId: string, computed: Computed, accountIds: Map<string, string>): number => {
+const writeRows = (
+  userId: string,
+  importId: string,
+  computed: Computed,
+  data: DraftData,
+  accountIds: Map<string, string>
+): number => {
   const db = openUserDb(userId);
   const included = computed.rows.filter((row) => row.include === true);
   const ids = new Map(included.map((row) => [row.id, randomUUID()]));
@@ -152,6 +170,8 @@ const writeRows = (userId: string, importId: string, computed: Computed, account
       externalId: row.externalId ?? null,
       source: "import",
       importId,
+      original: row.original,
+      notTransfer: data.rows[row.id]?.internal === false,
     }))
   );
 
@@ -164,7 +184,7 @@ const writeRows = (userId: string, importId: string, computed: Computed, account
 
   const internal = db.prepare(
     `UPDATE transactions SET category_before_link = COALESCE(category_before_link, category), category = 'Internal Transfer', is_internal = 1,
-       transfer_of = ?, link_import_id = ?
+       transfer_of = ?, link_import_id = ?, not_transfer = 0
      WHERE id = ? AND (transfer_of IS NULL OR transfer_of NOT IN (SELECT id FROM transactions))`
   );
   const refund = db.prepare(
@@ -197,7 +217,7 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
   // Synchronous from the status check to the commit, so parallel confirms cannot both write.
   return transaction(db, () => {
     const record = loadRecord(userId, draftId);
-    if (record.status === "confirmed") return JSON.parse(record.data) as ImportRecord;
+    if (record.status === "confirmed") return summaryOf(JSON.parse(record.data) as ImportRecord);
     if (record.status !== "draft") throw new ImportError("not_a_draft", { draftId });
 
     const data = JSON.parse(record.data) as DraftData;
@@ -209,8 +229,10 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
     }
 
     if (computed.rows.some((row) => row.include === true)) removeDemo(userId);
-    const { ids, names, anchors, stated, created } = writeAccounts(userId, draftId, computed, data);
-    const added = writeRows(userId, draftId, computed, ids);
+    const known = new Set(computed.stored.rows.map((row) => row.id));
+    const repeats = computed.rows.filter((row) => row.include === false && known.has(row.duplicateOf ?? ""));
+    const { ids, names, anchors, stated, created } = writeAccounts(userId, draftId, computed, data, repeats);
+    const added = writeRows(userId, draftId, computed, data, ids);
 
     for (const source of data.sources) {
       if (!source.code || !source.fingerprint) continue;
@@ -228,13 +250,14 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
       id: draftId,
       status: "confirmed",
       confirmedAt: Date.now(),
-      files: [...new Set(data.sources.map((source) => source.name))],
+      files: [...new Set(data.sources.map((source) => shortNumbers(source.name)))],
       accounts: names,
       added,
       skipped: computed.rows.length - added,
       accountsCreated: created,
       anchors,
       stated,
+      repeated: [...new Set(repeats.map((row) => row.duplicateOf!))],
     };
     // An earlier undo of a manual edit would put back balances and links from before this import.
     forgetUndo(userId);
@@ -244,7 +267,7 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
       result.confirmedAt,
       draftId
     );
-    return result;
+    return summaryOf(result);
   });
 };
 
@@ -254,7 +277,32 @@ const records = (db: Database): ImportRecord[] =>
     status: ImportRecord["status"];
   }[]).map((row) => ({ ...(JSON.parse(row.data) as ImportRecord), status: row.status }));
 
-export const listImports = (userId: string): ImportRecord[] => records(openUserDb(userId));
+export const listImports = (userId: string): ImportRecord[] => records(openUserDb(userId)).map(summaryOf);
+
+/** Gives each row of an import that another confirmed statement also had to the oldest such import. */
+const handOver = (db: Database, importId: string): void => {
+  const own = new Set(
+    (db.prepare("SELECT id FROM transactions WHERE import_id = ?").all(importId) as { id: string }[]).map((row) => row.id)
+  );
+  const heirs = new Map<string, string>();
+  for (const other of records(db).reverse()) {
+    if (other.id === importId || other.status !== "confirmed") continue;
+    for (const id of other.repeated ?? []) if (own.has(id) && !heirs.has(id)) heirs.set(id, other.id);
+  }
+  if (heirs.size === 0) return;
+
+  const move = db.prepare("UPDATE transactions SET import_id = ? WHERE id = ?");
+  // Links this import made to older rows stay while the other side does.
+  const relink = db.prepare("UPDATE transactions SET link_import_id = ? WHERE link_import_id = ? AND transfer_of = ?");
+  for (const [id, heir] of heirs) {
+    move.run(heir, id);
+    relink.run(heir, importId, id);
+  }
+  db.prepare("UPDATE transactions SET link_import_id = ? WHERE link_import_id = ? AND transfer_of IS NULL").run(
+    heirs.values().next().value!,
+    importId
+  );
+};
 
 /** Puts the balance back, or hands the earlier one on to a later import that replaced it. */
 const restoreAnchors = (db: Database, record: ImportRecord): void => {
@@ -297,7 +345,8 @@ const restoreAnchors = (db: Database, record: ImportRecord): void => {
 
 /**
  * Removes this import's rows and the accounts it created if nothing else is in them, and undoes the
- * links it made to other rows. Recipes and rules stay. Undoing twice changes nothing.
+ * links it made to other rows. Rows that another confirmed statement also contained stay, as that
+ * import's. Recipes and rules stay. Undoing twice changes nothing.
  */
 export const undoImport = (userId: string, importId: string): ImportRecord => {
   const db = openUserDb(userId);
@@ -305,10 +354,16 @@ export const undoImport = (userId: string, importId: string): ImportRecord => {
     const row = loadRecord(userId, importId);
     if (row.status === "draft") throw new ImportError("not_found", { importId });
     const record = { ...(JSON.parse(row.data) as ImportRecord), status: row.status };
-    if (record.status === "undone") return record;
+    if (record.status === "undone") return summaryOf(record);
+    handOver(db, importId);
 
     const gone = "SELECT id FROM transactions WHERE import_id = ?";
     // Rows made internal by this import, or whose other side disappears with it.
+    // Those the user has since marked as not a transfer only lose the link.
+    db.prepare(
+      `UPDATE transactions SET transfer_of = NULL, link_import_id = NULL, category_before_link = NULL
+       WHERE not_transfer = 1 AND import_id IS NOT ? AND (link_import_id = ? OR transfer_of IN (${gone}))`
+    ).run(importId, importId, importId);
     db.prepare(
       `UPDATE transactions SET category = category_before_link, is_internal = (category_before_link = 'Internal Transfer'),
          transfer_of = NULL, link_import_id = NULL, category_before_link = NULL
@@ -324,6 +379,6 @@ export const undoImport = (userId: string, importId: string): ImportRecord => {
          AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = accounts.id)
          AND NOT EXISTS (SELECT 1 FROM planned_transactions p WHERE p.account_id = accounts.id)`
     ).run();
-    return { ...record, status: "undone" as const };
+    return summaryOf({ ...record, status: "undone" as const });
   });
 };

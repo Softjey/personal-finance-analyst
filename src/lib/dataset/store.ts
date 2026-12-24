@@ -41,6 +41,18 @@ export interface NewTransaction {
   externalId?: string | null;
   source?: "import" | "manual" | "agent" | "demo";
   importId?: string | null;
+  /** Set when the stored values differ from the statement's. */
+  original?: RowIdentity | null;
+  notTransfer?: boolean;
+}
+
+/** The fields that identify an imported row, as its statement had them. */
+export interface RowIdentity {
+  date: string;
+  amount: number;
+  description: string;
+  counterparty?: string;
+  balanceAfter?: number;
 }
 
 export interface NewPlannedTransaction {
@@ -107,8 +119,9 @@ export const insertTransactions = (userId: string, rows: readonly NewTransaction
   const db = openUserDb(userId);
   const statement = db.prepare(
     `INSERT INTO transactions (id, account_id, date, value_date, seq, description, merchant, counterparty,
-       counterparty_account, amount, balance_after, category, is_internal, refund_of, external_id, source, import_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       counterparty_account, amount, balance_after, category, is_internal, refund_of, external_id, source, import_id, created_at,
+       original, not_transfer)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   return transaction(db, () =>
     rows.map((row, index) => {
@@ -133,7 +146,9 @@ export const insertTransactions = (userId: string, rows: readonly NewTransaction
         row.externalId ?? null,
         row.source ?? "manual",
         row.importId ?? null,
-        Date.now()
+        Date.now(),
+        row.original ? JSON.stringify(row.original) : null,
+        row.notTransfer ? 1 : 0
       );
       return id;
     })

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { endSession, getUserId, requireSameOrigin } from "@/lib/auth";
 import { eraseAccount } from "@/lib/settings/account";
+import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 
 const Body = z.object({ confirm: z.literal("delete") });
 
@@ -8,7 +9,9 @@ const Body = z.object({ confirm: z.literal("delete") });
 export async function DELETE(request: Request) {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
-  if (!Body.safeParse(await request.json().catch(() => null)).success) {
+  const raw = await readJson(request);
+  if (raw === TOO_LARGE) return tooLarge();
+  if (!Body.safeParse(raw).success) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }
   const userId = await getUserId();

@@ -49,8 +49,11 @@ const seed = (userId = createUser(), transactions = 2) => {
   db.prepare("INSERT INTO recipes VALUES ('r1', 'fp', 'Test bank', 'function parse() {}', 1, NULL)").run();
   db.prepare("INSERT INTO chats VALUES ('c1', 'Привіт', 1, 2)").run();
   db.prepare("INSERT INTO messages VALUES ('m1', 'c1', 'user', 'Скільки?', 1)").run();
-  db.prepare("INSERT INTO uploads VALUES ('u1', 'x.csv', 'csv', '[]', 'RAW-UPLOAD', 1, 2)").run();
-  db.prepare("INSERT INTO import_drafts VALUES ('d1', 'draft', '[]', 'DRAFT-DATA', 1, 1)").run();
+  db.prepare(
+    `INSERT INTO uploads (id, name, format, rows, text, fingerprint, row_count, created_at, expires_at)
+     VALUES ('u1', 'x.csv', 'csv', '[]', 'RAW-UPLOAD', 'fp', 1, 1, 2)`
+  ).run();
+  db.prepare("INSERT INTO import_drafts (id, data, created_at, updated_at) VALUES ('d1', 'DRAFT-DATA', 1, 1)").run();
   return userId;
 };
 
@@ -60,7 +63,7 @@ describe("export and import", () => {
     replaceAccessKey(from, createSession(from));
     loadDemo(from, "2026-03-01");
     const file = json(from);
-    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "access_key", "_hash", "imp1"]) {
+    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "access_key", "_hash", "numberSalt", "numberHash"]) {
       expect(file).not.toContain(secret);
     }
 

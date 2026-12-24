@@ -57,6 +57,7 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
             <ul>
               <li>{t("privacy.ai.sample")}</li>
               <li>{t("privacy.ai.merchants")}</li>
+              <li>{t("privacy.ai.import")}</li>
               <li>{t("privacy.ai.chat")}</li>
             </ul>
             <p>{t("privacy.ai.masking")}</p>

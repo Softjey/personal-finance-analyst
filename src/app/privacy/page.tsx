@@ -19,7 +19,8 @@ const hostOf = (url: string): string | null => {
 
 const aiInUse = (): PrivacyProps["ai"] => {
   const { model, provider, baseUrl } = aiConfig();
-  return model ? { provider, host: baseUrl ? hostOf(baseUrl) : null } : null;
+  // The scripted development model sends nothing anywhere.
+  return model && provider !== "mock" ? { provider, host: baseUrl ? hostOf(baseUrl) : null } : null;
 };
 
 export default function PrivacyPage() {

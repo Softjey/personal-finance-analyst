@@ -5,7 +5,7 @@ import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
-import { deleteTransactions, updateAccount } from "@/lib/dataset/edit";
+import { deleteTransactions, setInternal, updateAccount, updateTransaction } from "@/lib/dataset/edit";
 import { rememberUndo, undo } from "@/lib/dataset/undo";
 import { buildPdf, buildXlsx } from "@/lib/import/extract/fixtures/build";
 import { useTempDataDir } from "@/test-utils";
@@ -98,18 +98,18 @@ describe("balances across imports and undo", () => {
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     for (let trial = 0; trial < 15; trial += 1) {
       user = createUser();
-      const live: { id: string; added: number[] }[] = [];
+      const live: { id: string; covers: number[] }[] = [];
       for (let step = 0; step < 6; step += 1) {
         if (live.length > 0 && random(3) === 0) {
           undoImport(user, live.splice(random(live.length), 1)[0].id);
         } else {
           const from = [0, 6, 12, 18, 24][random(5)];
           const to = Math.min(36, from + [12, 18, 24][random(3)]);
-          const present = new Set(live.flatMap((item) => item.added));
           const id = await commit(await history(from, to));
-          live.push({ id, added: Array.from({ length: to - from }, (_, i) => from + i).filter((i) => !present.has(i)) });
+          live.push({ id, covers: Array.from({ length: to - from }, (_, i) => from + i) });
         }
-        const rows = live.flatMap((item) => item.added);
+        // A row lives as long as any statement that had it.
+        const rows = [...new Set(live.flatMap((item) => item.covers))];
         const found = await accounts();
         if (rows.length === 0) continue;
         expect(found.map((a) => a.rows), `trial ${trial} step ${step}`).toEqual([rows.length]);
@@ -252,4 +252,111 @@ describe("what the assistant sees and stores", () => {
     }
     expect(error).toMatchObject({ code: "too_large" });
   }, 120_000);
+});
+
+describe("what the user changed survives an overlapping statement", () => {
+  const storedRows = () =>
+    openUserDb(user).prepare("SELECT id, date, amount, description, is_internal, manual_category FROM transactions ORDER BY date, seq").all() as {
+      id: string; date: string; amount: number; description: string; is_internal: number; manual_category: string | null;
+    }[];
+
+  it("does not bring an edited row back, whether edited in the draft or afterwards", async () => {
+    const id = await history(0, 6);
+    const draft = (await buildDraft(user, { uploadIds: [id] })).id;
+    const [first] = (await getDraft(user, draft, { search: "Shop 1" })).rows;
+    await updateDraft(user, draft, [{ type: "row", id: first.id, amount: -999, date: "2026-01-02", description: "Edited in draft" }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    const target = storedRows().find((row) => row.description === "Shop 3")!;
+    updateTransaction(user, target.id, { amount: -1, date: "2026-03-30" });
+    updateTransaction(user, target.id, { description: "Edited twice" });
+
+    const overlap = (await buildDraft(user, { uploadIds: [await history(0, 8)] }));
+    expect(overlap.counts).toMatchObject({ duplicates: 6, possible: 0, included: 2 });
+    await confirmDraft(confirmRequest(overlap.id), user, overlap.id);
+    expect(storedRows()).toHaveLength(8);
+    expect(storedRows().map((row) => row.description)).not.toContain("Shop 3");
+  });
+
+  const OWN: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
+  const TOP_UP = "date,description,amount\n2026-01-06,Top-up przelew,500\n";
+
+  it("never links again a row the user marked as not a transfer", async () => {
+    await commit(await prepare("alpha.csv", alphaCsv(OWN, 1000), ALPHA_PARSER));
+    await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
+    expect(storedRows().map((row) => row.is_internal)).toEqual([1, 1]);
+    const [out, incoming] = storedRows();
+    setInternal(user, [out.id, incoming.id], false);
+    // With the other side gone, no old link stands in the way of a new one.
+    deleteTransactions(user, [incoming.id]);
+    // A third account receives the same amount: without the mark it would be linked to the old row.
+    const third = await prepare("third.csv", "when,what,sum\n2026-01-06,Przelew top-up,500\n", PLAIN_PARSER);
+    const { id: draft, accounts: found } = await buildDraft(user, { uploadIds: [third] });
+    await updateDraft(user, draft, [{ type: "account", id: found[0].id, target: "new" }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    const after = storedRows().filter((row) => row.id === out.id || row.id === incoming.id);
+    expect(after.map((row) => row.is_internal)).toEqual([0]);
+    undoImport(user, draft);
+    expect(storedRows().map((row) => row.is_internal)).toEqual([0]);
+  });
+
+  it("remembers a not-a-transfer answer given in the draft", async () => {
+    const id = await prepare("alpha.csv", alphaCsv(OWN, 1000), ALPHA_PARSER);
+    const draft = (await buildDraft(user, { uploadIds: [id] })).id;
+    const [row] = (await getDraft(user, draft)).rows;
+    await updateDraft(user, draft, [{ type: "row", id: row.id, internal: false }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
+    expect(storedRows()[0].is_internal).toBe(0);
+  });
+});
+
+describe("undo of a statement that a later one repeats", () => {
+  const JANUARY = () => history(0, 12);
+  const BOTH = () => history(0, 24);
+
+  it("keeps the rows the second file had too, and drops them with it", async () => {
+    const january = await commit(await JANUARY());
+    const januaryOnly = await accounts();
+    const both = await commit(await BOTH());
+
+    undoImport(user, january);
+    expect(await accounts()).toEqual([{ balance: balanceBefore(24), start: 5000, rows: 24 }]);
+    undoImport(user, both);
+    expect(await accounts()).toEqual([]);
+    expect(januaryOnly).toHaveLength(1);
+  });
+
+  it("keeps the balance when the second file adds nothing new", async () => {
+    const first = await commit(await JANUARY());
+    const state = await accounts();
+    const again = await commit(await JANUARY());
+    undoImport(user, first);
+    expect(await accounts()).toEqual(state);
+    undoImport(user, again);
+    expect(await accounts()).toEqual([]);
+  });
+
+  it("removes only what no other statement had, in any order", async () => {
+    const january = await commit(await JANUARY());
+    const middle = await commit(await history(6, 18));
+    const all = await commit(await history(0, 24));
+
+    undoImport(user, january);
+    expect((await accounts())[0].rows).toBe(24);
+    undoImport(user, all);
+    // Left: what the middle file had, from its own rows and the ones it repeated.
+    expect(await accounts()).toEqual([{ balance: balanceBefore(18), start: balanceBefore(6), rows: 12 }]);
+    undoImport(user, middle);
+    expect(await accounts()).toEqual([]);
+  });
+
+  it("keeps a transfer linked when the handed-over row is one side of it", async () => {
+    const own: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
+    await commit(await prepare("cash.csv", "date,description,amount\n2026-01-06,Top-up przelew,500\n", PLAIN_PARSER));
+    const first = await commit(await prepare("alpha.csv", alphaCsv(own, 1000), ALPHA_PARSER));
+    await commit(await prepare("alpha-again.csv", alphaCsv(own, 1000), ALPHA_PARSER));
+    undoImport(user, first);
+    const flags = (await getDataset(user)).transactions.map((row) => row.isInternalTransfer);
+    expect(flags).toEqual([true, true]);
+  });
 });

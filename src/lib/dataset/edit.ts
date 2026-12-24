@@ -119,7 +119,7 @@ export const setInternal = (userId: string, ids: readonly string[], internal: bo
     for (const row of before) {
       const id = row.id as string;
       if (internal) {
-        update(db, "transactions", id, { manual_category: "Internal Transfer" });
+        update(db, "transactions", id, { manual_category: "Internal Transfer", not_transfer: 0 });
         continue;
       }
       const guess = categorize({
@@ -129,6 +129,7 @@ export const setInternal = (userId: string, ids: readonly string[], internal: bo
       });
       const next: Row = {
         is_internal: 0,
+        not_transfer: 1,
         category: row.category === "Internal Transfer" ? guess : row.category,
         manual_category: row.manual_category === "Internal Transfer" ? null : row.manual_category,
       };
@@ -204,6 +205,17 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
   if (patch.merchant) next.merchant = patch.merchant;
   if (patch.description) next.description = patch.description;
   if (patch.category) next.manual_category = patch.category;
+  // The first edit of an imported row keeps what the statement said, or a later import would add it again.
+  const identity = next.amount !== undefined || next.date !== undefined || next.description !== undefined || next.account_id !== undefined;
+  if (identity && before.source === "import" && !before.original) {
+    next.original = JSON.stringify({
+      date: before.date,
+      amount: before.amount,
+      description: before.description,
+      counterparty: before.counterparty ?? undefined,
+      balanceAfter: before.balance_after ?? undefined,
+    });
+  }
   update(db, "transactions", id, next);
   if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
   return { transactions: [before] };

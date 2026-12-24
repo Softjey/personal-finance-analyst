@@ -45,6 +45,8 @@ const list = <T extends z.ZodType>(item: T, max: number) =>
       return parsed;
     });
 
+const anchor = z.strictObject({ balance: money.nullable(), date: day.nullable() });
+
 const Export = z.strictObject({
   format: z.literal(EXPORT_FORMAT),
   version: z.literal(EXPORT_VERSION),
@@ -60,6 +62,8 @@ const Export = z.strictObject({
       type: z.enum(["bank", "cash", "investment", "debt", "deposit"]),
       balance: money.nullable(),
       balanceDate: day.nullable(),
+      sourceKey: z.string().max(64).nullable(),
+      importId: id.nullable(),
       createdAt: time,
     }),
     500
@@ -81,7 +85,22 @@ const Export = z.strictObject({
       manualCategory: category.nullable(),
       isInternal: z.boolean(),
       refundOf: id.nullable(),
+      externalId: z.string().max(200).nullable(),
+      transferOf: id.nullable(),
+      linkImportId: id.nullable(),
+      categoryBeforeLink: category.nullable(),
+      original: z
+        .strictObject({
+          date: day,
+          amount: money,
+          description: text,
+          counterparty: text.optional(),
+          balanceAfter: money.optional(),
+        })
+        .nullable(),
+      notTransfer: z.boolean(),
       source: z.enum(["import", "manual", "agent", "demo"]),
+      importId: id.nullable(),
       createdAt: time,
     }),
     200_000
@@ -96,6 +115,24 @@ const Export = z.strictObject({
       amount: money,
       category: category.nullable(),
       createdAt: time,
+    }),
+    10_000
+  ),
+  imports: list(
+    z.strictObject({
+      id,
+      status: z.enum(["confirmed", "undone"]),
+      createdAt: time,
+      updatedAt: time,
+      confirmedAt: time,
+      files: list(text, 100),
+      accounts: list(text, 500),
+      added: z.number().int().min(0),
+      skipped: z.number().int().min(0),
+      accountsCreated: z.number().int().min(0),
+      anchors: list(z.strictObject({ accountId: id, before: anchor, after: anchor }), 500),
+      stated: list(anchor.extend({ accountId: id }), 500),
+      repeated: list(id, 200_000),
     }),
     10_000
   ),
@@ -135,14 +172,16 @@ const consistent = (data: AccountExport): boolean => {
   const accounts = new Set(data.accounts.map((account) => account.id));
   const transactions = new Set(data.transactions.map((row) => row.id));
   return (
-    [data.accounts, data.transactions, data.planned, data.categoryRules, data.recipes, data.chats].every((rows) =>
+    [data.accounts, data.transactions, data.planned, data.imports, data.categoryRules, data.recipes, data.chats].every((rows) =>
       unique(rows.map((row) => row.id))
     ) &&
     unique(data.chats.flatMap((chat) => chat.messages.map((message) => message.id))) &&
     unique(data.categoryRules.map((rule) => rule.pattern)) &&
     unique(data.recipes.map((recipe) => recipe.fingerprint)) &&
     [...data.transactions, ...data.planned].every((row) => accounts.has(row.accountId)) &&
-    data.transactions.every((row) => row.refundOf === null || transactions.has(row.refundOf))
+    data.transactions.every((row) =>
+      [row.refundOf, row.transferOf].every((other) => other === null || transactions.has(other))
+    )
   );
 };
 
@@ -182,25 +221,34 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     // Also forgets the undo snapshot, which could bring demo rows back next to the imported ones.
     removeDemo(userId);
 
-    const account = insert("accounts", "id,name,number,currency,kind,type,balance,balance_date,created_at");
+    // Records left from data deleted by hand describe nothing any more.
+    db.prepare("DELETE FROM import_drafts WHERE status != 'draft'").run();
+
+    const account = insert("accounts", "id,name,number,currency,kind,type,balance,balance_date,source_key,import_id,created_at");
     for (const a of data.accounts) {
       // As when an account is created: never more of the number than its last four digits.
       const digits = a.number.replace(/\D/g, "");
       const number = digits ? `**** ${digits.slice(-4)}` : "";
-      account.run(a.id, a.name, number, a.currency, a.kind, a.type, a.balance, a.balanceDate, a.createdAt);
+      account.run(a.id, a.name, number, a.currency, a.kind, a.type, a.balance, a.balanceDate, a.sourceKey, a.importId,
+        a.createdAt);
     }
     const row = insert(
       "transactions",
-      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,source,created_at"
+      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at"
     );
     for (const t of data.transactions) {
       row.run(t.id, t.accountId, t.date, t.valueDate, t.seq, t.description, t.merchant, t.counterparty,
         t.counterpartyAccount, round2(t.amount), t.balanceAfter, t.category, t.manualCategory,
-        t.isInternal ? 1 : 0, t.refundOf, t.source, t.createdAt);
+        t.isInternal ? 1 : 0, t.refundOf, t.externalId, t.transferOf, t.linkImportId, t.categoryBeforeLink,
+        t.original ? JSON.stringify(t.original) : null, t.notTransfer ? 1 : 0, t.source, t.importId, t.createdAt);
     }
     const planned = insert("planned_transactions", "id,account_id,date,description,counterparty,amount,category,created_at");
     for (const p of data.planned) {
       planned.run(p.id, p.accountId, p.date, p.description, p.counterparty, round2(p.amount), p.category, p.createdAt);
+    }
+    const record = insert("import_drafts", "id,status,data,created_at,updated_at");
+    for (const { createdAt, updatedAt, ...summary } of data.imports) {
+      record.run(summary.id, summary.status, JSON.stringify(summary), createdAt, updatedAt);
     }
     const rule = insert("category_rules", "id,pattern,category,created_at");
     for (const r of data.categoryRules) rule.run(r.id, r.pattern, r.category, r.createdAt);

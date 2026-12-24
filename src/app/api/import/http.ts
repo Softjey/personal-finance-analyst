@@ -2,6 +2,7 @@
 import { ZodError } from "zod";
 import { tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
+import { readJson, TOO_LARGE } from "@/lib/http/body";
 import { ImportError, type ImportErrorCode } from "@/lib/import/service";
 
 const STATUS: Record<ImportErrorCode, number> = {
@@ -40,6 +41,13 @@ export const withUser = async (request: Request, work: (userId: string) => Promi
   }
   const userId = await getUserId();
   return userId ? respond(() => work(userId)) : fail("not_found");
+};
+
+/** The JSON body of an import route, held to the shared limit. */
+export const readImportBody = async (request: Request): Promise<unknown> => {
+  const body = await readJson(request);
+  if (body === TOO_LARGE) throw new ImportError("too_large");
+  return body;
 };
 
 export type IdParams = { params: Promise<{ id: string }> };

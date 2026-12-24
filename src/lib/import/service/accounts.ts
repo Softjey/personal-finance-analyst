@@ -44,8 +44,13 @@ const lastBalance = (rows: readonly ParsedTransaction[]): number | undefined => 
   return (ends.length === 1 ? ends[0] : lastDay.at(-1))?.balanceAfter;
 };
 
+/** What the statement calls the account, without the whole number some banks put in it. */
+const statedNameOf = (account: ParsedAccount): string | undefined =>
+  shortNumbers(account.name?.trim() ?? "").slice(0, 80) || undefined;
+
 const defaultName = (account: ParsedAccount, source: DraftSource): string => {
-  if (account.name?.trim()) return account.name.trim().slice(0, 80);
+  const stated = statedNameOf(account);
+  if (stated) return stated;
   const digits = (account.number ?? "").replace(/\D/g, "").slice(-4);
   const base = digits ? `•••• ${digits}` : shortNumbers(source.name.replace(/\.[^.]+$/, "")).slice(0, 40);
   return `${base} ${account.currency}`;
@@ -87,7 +92,7 @@ export const groupAccounts = (userId: string, data: DraftData): { groups: Accoun
           fullNumber: full,
           hashes: numberHashes(userId, full),
           sourceKey,
-          statedName: account.name?.trim().slice(0, 80) || undefined,
+          statedName: statedNameOf(account),
         };
         groups.push(group);
       }
