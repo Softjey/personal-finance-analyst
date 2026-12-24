@@ -28,7 +28,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Anonymous by default. A user is created on the first WRITE (upload, chat message, demo load, manual transaction), never on a page view, so bots create nothing; one address can create at most 30 users an hour. HttpOnly, SameSite=Lax, Secure (in production) cookie with a random 256-bit token, 1 year, stored hashed.
 - Access key: a random secret (>=128 bits) shown on demand in Settings; it restores the account on another device or after cookies are cleared. Stored hashed, can be regenerated. No email, no password.
 - `getUserId()` (nullable, never creates) and `requireUserId()` (route handlers that write; creates the anonymous user). `startSession(userId)` / `endSession()` sign this browser in or out; `findUserByAccessKey`, `regenerateAccessKey` and `deleteUser` live in `session.ts`, free of request context.
-- State-changing routes return `requireSameOrigin(request)` when it is not null.
+- State-changing routes return `requireSameOrigin(request)` when it is not null. JSON bodies are read through `src/lib/http/body.ts`, limited to 1 MB; file uploads and account import have their own limits.
 
 ## Dataset (`src/lib/dataset/`)
 
@@ -126,7 +126,7 @@ Account tools (`/settings`, `src/lib/settings/`, `/api/account/*`):
 - Restoring by access key asks before leaving an account that has data; attempts are limited. Replacing a key signs out the other devices.
 - Export: everything as versioned JSON and transactions as CSV, streamed, including what later imports and undo need (`source_key`, `external_id`, original row values, transfer and refund links, import records). Without demo data, secrets, hashes, account-number salt and hashes, undo snapshots, uploads and drafts. The number hashes stay behind on purpose (with their salt they let the holder of the file test guesses), so after a move the first import asks once per numbered account which one it is. A new table or setting that holds user data must be added to `export.ts` and `import.ts`.
 - Import of that JSON: strictly validated, size-limited, all or nothing, and only into an account without data.
-- Delete everything at once. `INACTIVE_ACCOUNT_DAYS` (default 0 = never) removes unused accounts, triggered by visits, no cron.
+- Delete everything at once. `INACTIVE_ACCOUNT_DAYS` (default 0 = never) removes unused accounts, triggered by visits and by the hourly housekeeping timer (`src/instrumentation.ts`), which also expires uploads, unfinished drafts and hashed IP addresses when nobody visits.
 - Security headers (CSP, no framing, nosniff, referrer policy, HSTS in production) are set for every route in `next.config.ts`.
 
 ## Conventions
