@@ -10,14 +10,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DraftEdit, DraftPage, DraftSummary, ImportRecord } from "@/lib/import/service";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { call, draftUrl, fetchPage, type Query } from "./api";
+import { call, draftUrl, fetchPage, openDraft, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
 import { isolate } from "./logic";
 import { PAGE_SIZE, Rows } from "./rows";
 import { Totals } from "./summary";
 
-type Ending = { kind: "done"; record: ImportRecord } | { kind: "undone" | "discarded" | "gone" };
+type Ending = { kind: "done"; record: ImportRecord } | { kind: "undone" | "discarded" | "gone" | "signed_out" };
 type Saving = "no" | "saving" | "reconnecting" | "offline";
+
+const endingOf = (record: ImportRecord): Ending =>
+  record.status === "confirmed" ? { kind: "done", record } : { kind: "undone" };
 
 // Outside React: saving the first import remounts the dashboard, and the result must still be shown.
 const finished = new Map<string, ImportRecord>();
@@ -59,6 +62,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
   const [pending, setPending] = useState(0);
   // Bumped after a change, to read the draft again.
   const [version, setVersion] = useState(0);
+  const opened = useRef(false);
   const shown = useRef<DraftSummary | null>(null);
   useEffect(() => {
     shown.current = summary;
@@ -76,7 +80,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     if (!reply.data) return setLoadFailed(true);
     const record = reply.data.imports.find((item) => item.id === draftId);
     if (!record) return setEnding({ kind: "gone" });
-    setEnding(record.status === "confirmed" ? { kind: "done", record } : { kind: "undone" });
+    setEnding(endingOf(record));
   }, [draftId]);
 
   const finishedAlready = ending !== null;
@@ -86,8 +90,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     if (finishedAlready && !finished.has(draftId)) return;
     let stale = false;
     void (async () => {
-      const reply = await fetchPage(draftId, query);
+      const first = opened.current ? { reply: await fetchPage(draftId, query) } : await openDraft(draftId, query);
       if (stale) return;
+      if ("ended" in first) return setEnding(endingOf(first.ended));
+      const { reply } = first;
+      opened.current = Boolean(reply.data);
       if (reply.data) {
         const next = reply.data;
         // The last row of the last page may have left the filter.
@@ -105,6 +112,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
           questions = await fetchPage(draftId, { filter: "attention", limit: ATTENTION_MAX });
         }
         if (!stale && questions.data) setOpen(questions.data);
+      } else if (reply.status === 401) {
+        setEnding({ kind: "signed_out" });
       } else if (reply.status === 404 || reply.error === "not_a_draft") {
         await findEnding();
       } else {
@@ -169,7 +178,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         confirming.current = false;
         return;
       }
-      if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
+      if (reply.status === 401) setEnding({ kind: "signed_out" });
+      else if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
       else {
         // Changed in another tab or by the assistant: show the new numbers before anything is saved.
         setChanged(reply.error === "changed");
@@ -189,6 +199,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     await edits.current;
     const reply = await call("DELETE", draftUrl(draftId));
     if (reply.data) setEnding({ kind: "discarded" });
+    else if (reply.status === 401) setEnding({ kind: "signed_out" });
     else if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
     else setSaveFailed(true);
     removing.current = false;
@@ -224,6 +235,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
                 {t("imp.done.transactions")}
               </Link>
             </>
+          )}
+          {ending.kind === "signed_out" && (
+            <Link href="/settings" className="btn primary">
+              {t("imp.signed_out.settings")}
+            </Link>
           )}
           {onDone && (
             <button

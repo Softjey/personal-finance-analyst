@@ -106,6 +106,8 @@ export interface DraftAccount {
   /** Stored accounts it may be, when it is a question. */
   candidates: { accountId: string; name: string; number: string }[];
   question?: string;
+  /** The user chose "a new one" over what recognition proposed, and may take that back. */
+  separated?: boolean;
   openingBalance?: number;
   closingBalance?: number;
   rows: number;

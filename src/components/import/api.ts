@@ -1,7 +1,7 @@
 "use client";
 
 /** Calls to the import routes. A lost connection or a hung server is `status: 0`. */
-import type { DraftPage } from "@/lib/import/service";
+import type { DraftPage, ImportRecord } from "@/lib/import/service";
 
 export interface Reply<T> {
   status: number;
@@ -40,4 +40,14 @@ export const fetchPage = (draftId: string, query: Partial<Query>): Promise<Reply
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) if (value !== "" && value !== undefined) params.set(key, String(value));
   return call<DraftPage>("GET", `${draftUrl(draftId)}?${params}`);
+};
+
+/**
+ * The first read of a review. A confirmed or undone import is found in the history, so its draft,
+ * which is gone, is never requested.
+ */
+export const openDraft = async (draftId: string, query: Partial<Query>): Promise<{ ended: ImportRecord } | { reply: Reply<DraftPage> }> => {
+  const history = await call<{ imports: ImportRecord[] }>("GET", "/api/import/imports");
+  const ended = history.data?.imports.find((item) => item.id === draftId);
+  return ended ? { ended } : { reply: await fetchPage(draftId, query) };
 };

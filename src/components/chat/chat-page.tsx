@@ -200,7 +200,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   /** The review reports both confirming and discarding; only the server knows which it was. */
   const onReviewDone = useCallback(async (id: string) => {
     const response = await fetch(`/api/import/drafts/${encodeURIComponent(id)}?limit=1`).catch(() => null);
-    if (response?.status === 404) discardDraft(id);
+    if (response?.status === 404 || response?.status === 401) discardDraft(id);
     else finishDraft(id);
   }, []);
 

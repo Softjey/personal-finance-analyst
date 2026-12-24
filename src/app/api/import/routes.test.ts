@@ -73,8 +73,10 @@ describe("import routes", () => {
     expect((await (await listImports()).json()).imports).toHaveLength(1);
     expect((await (await undo(request(`imports/${draft.id}/undo`, "POST"), params(draft.id))).json()).status).toBe("undone");
 
-    cookie = undefined;
-    expect((await readDraft(request(`drafts/${draft.id}`), params(draft.id))).status).toBe(404);
+    expect((await readDraft(request("drafts/nothing"), params("nothing"))).status).toBe(404);
+    cookie = "expired";
+    const signedOut = await readDraft(request(`drafts/${draft.id}`), params(draft.id));
+    expect([signedOut.status, await signedOut.json()]).toEqual([401, { error: "signed_out" }]);
     expect((await (await listImports()).json()).imports).toEqual([]);
   });
 

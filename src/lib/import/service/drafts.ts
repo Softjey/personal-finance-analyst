@@ -39,7 +39,8 @@ export const draftEditSchema = z.discriminatedUnion("type", [
     accountType: z.enum(["bank", "cash", "investment", "debt", "deposit"]).optional(),
     kind: z.enum(["Business", "Personal", "Unknown"]).optional(),
     target: z
-      .union([z.literal("new"), z.object({ accountId: rowId }), z.object({ draftAccountId: rowId })])
+      // "auto" takes the choice back, so the account is recognised (or asked about) again.
+      .union([z.literal("new"), z.literal("auto"), z.object({ accountId: rowId }), z.object({ draftAccountId: rowId })])
       .optional(),
   }),
   z.object({ type: z.literal("duplicates"), include: z.boolean() }),
@@ -343,6 +344,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
       accountId: account.accountId,
       candidates: account.candidates,
       question: account.question,
+      separated: account.separated,
       openingBalance: account.openingBalance,
       closingBalance: account.closingBalance,
       rows: account.rows,
@@ -504,7 +506,7 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       // A merged account is hidden but can still be taken apart again.
       if (!account && !data.accounts[edit.id]) throw unknown(edit.id);
       const target = edit.target;
-      if (target && target !== "new") {
+      if (target && target !== "new" && target !== "auto") {
         const fits =
           "accountId" in target
             ? computed.stored.accounts.some((item) => item.id === target.accountId && item.currency === account?.currency)
@@ -516,8 +518,9 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
         ...(edit.name ? { name: edit.name } : {}),
         ...(edit.accountType ? { type: edit.accountType } : {}),
         ...(edit.kind ? { kind: edit.kind } : {}),
-        ...(target ? { target } : {}),
+        ...(target && target !== "auto" ? { target } : {}),
       };
+      if (target === "auto") delete data.accounts[edit.id].target;
     }
   }
   saveDraft(userId, draftId, data);

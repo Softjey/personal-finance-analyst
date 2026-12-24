@@ -250,6 +250,7 @@ export const resolveAccounts = (groups: AccountGroup[], data: DraftData, stored:
       delete group.accountId;
       delete group.question;
       group.status = "new";
+      group.separated = true;
       group.candidates = [];
     } else if (target && "accountId" in target) {
       const account = stored.accounts.find((item) => item.id === target.accountId && item.currency === group.currency);

@@ -438,6 +438,19 @@ describe("a transfer to an own account in another currency", () => {
   });
 });
 
+describe("an account split off", () => {
+  it("can be taken back to the question or the match", async () => {
+    await importJanuary();
+    const id = await prepare(user, "alpha-feb.csv", alphaCsv(FEB_ALPHA, JAN_ALPHA_END), ALPHA_PARSER);
+    const before = await buildDraft(user, { uploadIds: [id] });
+    const [account] = before.accounts;
+    const split = await updateDraft(user, before.id, [{ type: "account", id: account.id, target: "new" }]);
+    expect(split.accounts[0]).toMatchObject({ status: "new", separated: true });
+    const back = await updateDraft(user, before.id, [{ type: "account", id: account.id, target: "auto" }]);
+    expect(back.accounts).toEqual(before.accounts);
+  });
+});
+
 describe("the draft the user saw", () => {
   it("is what gets saved: a draft changed since is refused", async () => {
     const id = await prepare(user, "alpha.csv", alphaCsv(JAN_ALPHA, 1000), ALPHA_PARSER);
