@@ -2,7 +2,7 @@ import { z } from "zod";
 import { limitByIp } from "@/lib/ai/rate-limit";
 import { getUserId } from "@/lib/auth";
 import { buildDraft, listDrafts } from "@/lib/import/service";
-import { respond, withUser } from "../http";
+import { readImportBody, respond, withUser } from "../http";
 
 const Body = z.object({ uploadIds: z.array(z.string().max(80)).min(1).max(30), draftId: z.string().max(80).optional() });
 
@@ -15,5 +15,5 @@ export async function GET() {
 export async function POST(request: Request) {
   const limited = limitByIp(request, "draft", 60, 10 * 60 * 1000);
   if (limited) return limited;
-  return withUser(request, async (userId) => buildDraft(userId, Body.parse(await request.json().catch(() => null))));
+  return withUser(request, async (userId) => buildDraft(userId, Body.parse(await readImportBody(request))));
 }

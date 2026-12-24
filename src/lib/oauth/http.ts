@@ -1,6 +1,9 @@
 /** Shared by the OAuth and MCP routes: CORS, no-store JSON, body limits and rate limits. */
 import { clientIp, hashIp, rateLimit } from "@/lib/ai";
+import { readBody } from "@/lib/http/body";
 import { OAuthError } from "./types";
+
+export { readBody };
 
 /** Safe for any origin: these routes never read cookies. */
 export const CORS_HEADERS = {
@@ -37,20 +40,6 @@ export const limited = (request: Request, name: string, perIp: number, windowMs:
     : rateLimit(`${name}:all`, perIp * 10, windowMs);
   if (result.ok) return null;
   return json({ error: "rate_limited" }, 429, { "Retry-After": String(Math.ceil(result.retryAfterMs / 1000)) });
-};
-
-/** The body as text, or null when it is larger than `maxBytes`. */
-export const readBody = async (request: Request, maxBytes: number): Promise<string | null> => {
-  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) return null;
-  if (!request.body) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request.body as unknown as AsyncIterable<Uint8Array>) {
-    size += chunk.byteLength;
-    if (size > maxBytes) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 };
 
 export const readForm = async (request: Request): Promise<URLSearchParams> => {

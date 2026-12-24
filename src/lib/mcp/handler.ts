@@ -1,13 +1,13 @@
 /** `/api/mcp`: stateless Streamable HTTP behind a bearer token. */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { rateLimit } from "@/lib/ai";
-import { CORS_HEADERS, json, limited, readBody } from "@/lib/oauth/http";
+import { readBody } from "@/lib/http/body";
+import { CORS_HEADERS, json, limited } from "@/lib/oauth/http";
 import { verifyBearer } from "@/lib/oauth/tokens";
 import { requestBaseUrl, resourceMetadataUrl, resourceUrl } from "@/lib/oauth/urls";
 import { createMcpServer } from "./server";
 
 /** Room for statement text passed to an import tool. */
-const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const PER_IP_PER_MINUTE = 3000;
 /** Counted per account: a refresh gives a new token, and a user can hold several. */
 const PER_USER_PER_MINUTE = 120;
@@ -36,7 +36,7 @@ export const handleMcp = async (request: Request): Promise<Response> => {
     // Stateless: no server-to-client stream to open and no session to end.
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
 
-    const text = await readBody(request, MAX_BODY_BYTES);
+    const text = await readBody(request);
     if (text === null) return json({ error: "too_large" }, 413);
     let parsedBody: unknown;
     try {

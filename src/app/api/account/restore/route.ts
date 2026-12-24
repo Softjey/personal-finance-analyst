@@ -3,6 +3,7 @@ import { clientIp, hashIp } from "@/lib/ai/ip";
 import { rateLimit, tooManyRequests } from "@/lib/ai/rate-limit";
 import { endSession, findUserByAccessKey, getUserId, requireSameOrigin, startSession } from "@/lib/auth";
 import { hasAccessKey, hasContent } from "@/lib/settings/account";
+import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 
 const Body = z.object({ key: z.string().min(1).max(200), confirm: z.boolean().optional() });
 const WINDOW_MS = 15 * 60 * 1000;
@@ -16,7 +17,9 @@ export async function POST(request: Request) {
   const limit = rateLimit(ip ? `access-key:${hashIp(ip)}` : "access-key:all", ip ? 10 : 100, WINDOW_MS);
   if (!limit.ok) return tooManyRequests(limit.retryAfterMs);
 
-  const body = Body.safeParse(await request.json().catch(() => null));
+  const raw = await readJson(request);
+  if (raw === TOO_LARGE) return tooLarge();
+  const body = Body.safeParse(raw);
   if (!body.success) return Response.json({ error: "invalid_body" }, { status: 400 });
   const userId = findUserByAccessKey(body.data.key);
   if (!userId) return Response.json({ error: "unknown_key" }, { status: 404 });

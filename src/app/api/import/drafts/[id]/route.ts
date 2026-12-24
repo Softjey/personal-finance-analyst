@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { discardDraft, draftEditsSchema, getDraft, PAGE_FILTERS, updateDraft } from "@/lib/import/service";
-import { withUser, type IdParams } from "../../http";
+import { readImportBody, withUser, type IdParams } from "../../http";
 
 const Query = z.object({
   offset: z.coerce.number().int().min(0).optional(),
@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: IdParams) {
 export async function PATCH(request: Request, { params }: IdParams) {
   const { id } = await params;
   return withUser(request, async (userId) => {
-    const body = z.object({ edits: draftEditsSchema }).parse(await request.json().catch(() => null));
+    const body = z.object({ edits: draftEditsSchema }).parse(await readImportBody(request));
     return updateDraft(userId, id, body.edits);
   });
 }
