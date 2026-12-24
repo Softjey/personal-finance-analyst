@@ -435,6 +435,7 @@ export function CategoriesView() {
               <h2>{t("panel.quarter")}</h2>
               <div className="sub">
                 {t("quarter.changed", { from: f.quarterComparison.previous.label, to: f.quarterComparison.current.label })}
+                {f.quarterComparison.perMonth && ` · ${t("quarter.per_month")}`}
               </div>
             </div>
             <div className="chips">

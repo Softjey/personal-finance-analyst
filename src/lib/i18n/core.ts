@@ -110,6 +110,7 @@ export const coreStrings: Strings = {
 
     // Quarter drivers
     "quarter.changed": "Що змінилось: {from} → {to}",
+    "quarter.per_month": "квартал охоплено даними не повністю, тому показано середнє за місяць",
 
     // Transactions panel
     "tx.search": "Пошук за описом, продавцем, категорією…",
@@ -313,6 +314,7 @@ export const coreStrings: Strings = {
 
     // Quarter drivers
     "quarter.changed": "What changed: {from} → {to}",
+    "quarter.per_month": "a quarter is only partly covered, so these are monthly averages",
 
     // Transactions panel
     "tx.search": "Search by description, merchant, category…",
