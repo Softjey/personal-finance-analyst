@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
+import { focusComposer } from "./focus";
 import { deleteChat, newChat, openChat } from "./store";
 
 interface ChatSummary {
@@ -14,7 +15,10 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The delete button to focus again after "No": the question had replaced it. */
+  const [kept, setKept] = useState<string | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
+  const toggle = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/chats").catch(() => null);
@@ -31,24 +35,30 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
   const close = () => {
     if (menu.current) menu.current.open = false;
     setAsking(null);
+    setKept(null);
   };
 
   const open = async (id: string) => {
-    setFailed(!(await openChat(id)));
+    const ok = await openChat(id);
+    setFailed(!ok);
     close();
+    if (ok) focusComposer();
   };
 
   const remove = async (id: string) => {
     const ok = await deleteChat(id);
     setFailed(!ok);
     setAsking(null);
+    // Deleting the open chat replaces the whole conversation, this list included.
+    if (ok && id === currentId) focusComposer();
+    else toggle.current?.focus();
     if (ok) await load();
   };
 
   return (
     <div className="chat-list">
-      <details ref={menu} className="menu" onKeyDown={(event) => event.key === "Escape" && close()}>
-        <summary>{t("chat.list.title")}</summary>
+      <details ref={menu} className="menu" onKeyDown={(event) => event.key === "Escape" && (close(), toggle.current?.focus())}>
+        <summary ref={toggle}>{t("chat.list.title")}</summary>
         <div className="menu-panel">
           {!chats.length && <p className="sub">{t("chat.list.empty")}</p>}
           <ul>
@@ -57,17 +67,18 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
               return (
                 <li key={chat.id}>
                   {asking === chat.id ? (
-                    <>
+                    // Keys: a reused button would not take the focus that `autoFocus` gives a new one.
+                    <Fragment key="ask">
                       <span className="chat-list-title">{t("chat.list.confirm")}</span>
                       <button type="button" className="btn" onClick={() => void remove(chat.id)}>
                         {t("chat.list.yes")}
                       </button>
-                      <button type="button" className="btn" onClick={() => setAsking(null)}>
+                      <button type="button" className="btn" autoFocus onClick={() => (setAsking(null), setKept(chat.id))}>
                         {t("chat.list.no")}
                       </button>
-                    </>
+                    </Fragment>
                   ) : (
-                    <>
+                    <Fragment key="row">
                       <button
                         type="button"
                         className="chat-list-title"
@@ -76,10 +87,10 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
                       >
                         {title}
                       </button>
-                      <button type="button" className="btn chat-icon" aria-label={t("chat.list.delete", { title })} onClick={() => setAsking(chat.id)}>
+                      <button type="button" className="btn chat-icon" aria-label={t("chat.list.delete", { title })} autoFocus={kept === chat.id} onClick={() => setAsking(chat.id)}>
                         ✕
                       </button>
-                    </>
+                    </Fragment>
                   )}
                 </li>
               );
@@ -87,7 +98,7 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
           </ul>
         </div>
       </details>
-      <button type="button" className="btn" onClick={() => (newChat(), close())}>
+      <button type="button" className="btn" onClick={() => (newChat(), close(), focusComposer())}>
         {t("chat.list.new")}
       </button>
       {failed && (

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { translations } from "@/lib/i18n";
 import { agentTools } from "@/lib/agent/registry";
 import {
-  CHAT_ERRORS, chatError, DRAFT_ERRORS, draftPlaces, linkKind, needsNoAi, newId, plainText, preview, UPLOAD_ERRORS,
+  canRetryUpload, canSubmit, CHAT_ERRORS, chatError, DRAFT_ERRORS, draftPlaces, hasDetails, linkKind, needsNoAi, newId, noAiState, plainText, preview,
+  UPLOAD_ERRORS,
 } from "./logic";
 
 describe("chatError", () => {
@@ -18,6 +19,12 @@ describe("chatError", () => {
     expect(chatError(new Error("secret provider text")).code).toBe("internal");
     expect(chatError(new TypeError("Failed to fetch")).code).toBe("network");
   });
+});
+
+it("turns a failure for lack of AI into the notice with a way on", () => {
+  expect(noAiState({ code: "allowance_used", resetsAt: null }, "w")).toMatchObject({ available: false, reason: "user_limit", resetsAt: "w" });
+  expect(noAiState({ code: "budget_used", resetsAt: null }, "w")?.resetsAt).toBeNull();
+  expect(noAiState({ code: "network", resetsAt: null }, "w")).toBeNull();
 });
 
 describe("linkKind", () => {
@@ -44,6 +51,14 @@ describe("draftPlaces", () => {
     expect([...places]).toEqual([["d1", "b"]]);
   });
 
+  it("moves the review after a later change of categories", () => {
+    const places = draftPlaces([
+      { parts: [call("tool-build_import_draft", "a", { draftId: "d1" })] },
+      { parts: [call("tool-apply_import_categories", "b", { updated: 2 }, { draftId: "d1" })] },
+    ]);
+    expect([...places]).toEqual([["d1", "b"]]);
+  });
+
   it("ignores failed calls, other tools and odd ids", () => {
     const places = draftPlaces([
       {
@@ -56,6 +71,36 @@ describe("draftPlaces", () => {
     ]);
     expect(places.size).toBe(0);
   });
+});
+
+describe("canSubmit", () => {
+  const known = { knownRecipe: true, parsed: false };
+  const unknown = { knownRecipe: false, parsed: false };
+
+  it("imports known layouts without AI, even with a note beside them", () => {
+    expect(canSubmit("note", [known], true)).toBe(true);
+    expect(canSubmit("", [known, unknown], true)).toBe(false);
+    expect(canSubmit("question", [], true)).toBe(false);
+  });
+
+  it("refuses empty and over-long messages", () => {
+    expect(canSubmit("  ", [], false)).toBe(false);
+    expect(canSubmit("a".repeat(4000), [], false)).toBe(true);
+    expect(canSubmit("a".repeat(4001), [unknown], false)).toBe(false);
+  });
+});
+
+it("offers a retry only when it can help", () => {
+  expect(UPLOAD_ERRORS.filter(canRetryUpload)).toEqual(["timeout", "busy", "quota", "invalid", "rate_limited", "network", "internal"]);
+});
+
+it("offers details of calculations, not of import steps", () => {
+  expect(agentTools.filter((tool) => !hasDetails(tool.name)).map((tool) => tool.name).sort()).toEqual(
+    [
+      "add_import_transactions", "apply_import_categories", "build_import_draft", "get_import_draft",
+      "list_import_files", "list_uncategorized_merchants", "run_import_parser", "update_import_draft",
+    ]
+  );
 });
 
 describe("strings", () => {

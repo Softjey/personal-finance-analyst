@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useI18n } from "@/lib/i18n-context";
-import { ACCEPT, MAX_FILES } from "./logic";
+import { ACCEPT, canRetryUpload, MAX_FILES } from "./logic";
 import { addFiles, removeFile, retryFile, useChatStore, type FileItem } from "./store";
 
 /** A button that opens the system file picker. */
@@ -29,14 +29,17 @@ export function PickFiles({ className, label, children }: { className: string; l
   );
 }
 
-export function FileTray() {
+export function FileTray({ noAi = false }: { noAi?: boolean }) {
   const { t } = useI18n();
   const { files, overflow } = useChatStore();
 
   const status = (file: FileItem) => {
     if (file.status === "error") return t(`chat.upload.error.${file.error}`);
     if (file.status === "waiting") return t("chat.files.waiting");
-    if (file.status === "done") return t(file.upload?.knownRecipe ? "chat.files.known" : "chat.files.ready");
+    if (file.status === "done") {
+      if (noAi && !file.upload?.knownRecipe && !file.upload?.parsed) return t("chat.files.needs_ai");
+      return t(file.upload?.knownRecipe ? "chat.files.known" : "chat.files.ready");
+    }
     return file.percent < 100 ? t("chat.files.uploading", { percent: file.percent }) : t("chat.files.reading");
   };
 
@@ -53,7 +56,7 @@ export function FileTray() {
               </span>
               {file.status === "uploading" && <progress max={100} value={file.percent} aria-label={file.name} />}
             </div>
-            {file.status === "error" && file.error !== "too_big" && (
+            {file.status === "error" && canRetryUpload(file.error) && (
               <button type="button" className="btn" onClick={() => retryFile(file.key)}>
                 {t("chat.upload.retry")}
               </button>

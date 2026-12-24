@@ -4,14 +4,27 @@ import Link from "next/link";
 import { DemoButton } from "@/components/demo-button";
 import { useI18n } from "@/lib/i18n-context";
 import { FileTray, PickFiles } from "./files";
+import { canSubmit, MAX_TEXT_CHARS } from "./logic";
 import { setText, useChatStore } from "./store";
 
 /** The first visit: one invitation to add statements, and a way to look around without any. */
-export function Welcome({ onSubmit, pending, notice }: { onSubmit: () => void; pending: boolean; notice: React.ReactNode }) {
+export function Welcome({
+  onSubmit,
+  pending,
+  blocked,
+  notice,
+}: {
+  onSubmit: () => void;
+  pending: boolean;
+  /** AI is off or used up: only files of known layouts can be imported. */
+  blocked: boolean;
+  notice: React.ReactNode;
+}) {
   const { t } = useI18n();
   const { files, text } = useChatStore();
   const uploading = files.some((file) => file.status === "waiting" || file.status === "uploading");
-  const ready = files.some((file) => file.status === "done");
+  const uploads = files.flatMap((file) => (file.upload ? [file.upload] : []));
+  const ready = uploads.length > 0 && canSubmit(text, uploads, blocked);
 
   return (
     <div className="chat-welcome">
@@ -23,11 +36,16 @@ export function Welcome({ onSubmit, pending, notice }: { onSubmit: () => void; p
           <PickFiles className="btn primary chat-big">{t("chat.drop.pick")}</PickFiles>
           <p className="sub">{t("chat.drop.formats")}</p>
         </div>
-        <FileTray />
+        <FileTray noAi={blocked} />
         <label className="chat-instructions">
           <span>{t("chat.instructions.label")}</span>
           <textarea rows={3} value={text} placeholder={t("chat.instructions.example")} onChange={(event) => setText(event.target.value)} />
         </label>
+        {text.trim().length > MAX_TEXT_CHARS && (
+          <p className="sub negative" role="alert">
+            {t("chat.input.too_long", { count: MAX_TEXT_CHARS })}
+          </p>
+        )}
         {notice}
         {files.length > 0 && (
           <button type="button" className="btn primary chat-big" disabled={!ready || uploading || pending} onClick={onSubmit}>
