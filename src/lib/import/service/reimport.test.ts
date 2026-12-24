@@ -6,7 +6,7 @@ import { addAccount, addTransaction, updateTransaction } from "@/lib/dataset/edi
 import { exportJson } from "@/lib/settings/export";
 import { importData, parseExport } from "@/lib/settings/import";
 import { useTempDataDir } from "@/test-utils";
-import { buildDraft, confirmDraft, parseWithRecipe, runParser, saveUploads, undoImport, updateDraft } from "./index";
+import { buildDraft, confirmDraft, getDraftSummary, parseWithRecipe, runParser, saveUploads, undoImport, updateDraft } from "./index";
 import { BETA_PARSER, betaCsv, confirmRequest, type BetaRow } from "./test-statements";
 
 let temp: ReturnType<typeof useTempDataDir>;
@@ -36,7 +36,7 @@ const draftOf = async (text: string, code: string) => {
   if ((await parseWithRecipe(user, result.id)).status !== "parsed") expect((await runParser(user, result.id, code)).errors).toEqual([]);
   return buildDraft(user, { uploadIds: [result.id] });
 };
-const confirm = (id: string) => confirmDraft(confirmRequest(id), user, id);
+const confirm = async (id: string) => confirmDraft(confirmRequest(id), user, id, (await getDraftSummary(user, id)).revision);
 
 describe("after the user rearranged their data", () => {
   it("finds a row that was moved to another account, also after moving to another server", async () => {
