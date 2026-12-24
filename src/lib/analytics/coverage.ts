@@ -49,6 +49,8 @@ export interface AccountData {
 /** A statement may start or end this many days inside a month and still cover it. */
 const TOLERANCE_DAYS = 2;
 const MIN_ROWS = 3;
+/** Under this many covered days there is not one month to average. */
+const MIN_MONTH_DAYS = 28;
 const MIN_SLACK_DAYS = 7;
 /** Without a known balance, an account silent this long before the newest data is taken as closed. */
 const CLOSED_AFTER_DAYS = 92;
@@ -58,20 +60,48 @@ const later = (a: string, b: string): string => (a > b ? a : b);
 const earlier = (a: string, b: string): string => (a < b ? a : b);
 const isZero = (amount: number): boolean => Math.abs(amount) < 0.005;
 
+const usualGap = (dates: string[]): number => median(dates.slice(1).map((date, index) => daysBetween(dates[index], date) - 1));
+/**
+ * An account used nearly every day does not go quiet for a month: a silence that long is a statement
+ * nobody uploaded. Needs enough days of data to know the habit.
+ */
+const DAILY_USE_GAP = 2;
+const DAILY_USE_DATES = 20;
+const MISSING_STATEMENT_DAYS = 26;
+const longSilence = (dates: string[], otherwise: number): number =>
+  dates.length >= DAILY_USE_DATES && usualGap(dates) <= DAILY_USE_GAP ? MISSING_STATEMENT_DAYS : otherwise;
+
 /** Silences over the threshold between consecutive dates, with `margin` days cut off both sides. */
-const silences = (dates: string[], minDays: number, usual: number, factor: number, margin: number): Coverage[] => {
-  const threshold = Math.max(minDays, usual * factor);
+const silences = (dates: string[], minDays: number, factor: number, margin: number): Coverage[] => {
+  const threshold = longSilence(dates, Math.max(minDays, usualGap(dates) * factor));
   return dates.slice(1).flatMap((date, index) =>
     daysBetween(dates[index], date) - 1 > threshold ? [{ from: shift(dates[index], margin), to: shift(date, -margin) }] : []
   );
 };
 
-const usualGap = (dates: string[]): number => median(dates.slice(1).map((date, index) => daysBetween(dates[index], date) - 1));
 const datesOf = (rows: BankTransaction[]): string[] => [...new Set(rows.map((row) => row.bookingDateISO))].sort();
 
 const bankRows = (accounts: AccountSummary[], rows: BankTransaction[]): BankTransaction[] => {
   const ids = new Set(accounts.filter((account) => account.type === "bank").map((account) => account.id));
   return rows.filter((row) => !row.isPlanned && ids.has(row.accountId));
+};
+
+/**
+ * The newest day the data reaches. A statement date of a rarely used account says nothing about the
+ * others, so only accounts in regular use reach beyond their last row; an unused one reaches nowhere.
+ */
+const newestData = (accounts: AccountSummary[], real: BankTransaction[]): string => {
+  const rows = new Map<string, { count: number; last: string }>();
+  for (const row of real) {
+    const seen = rows.get(row.accountId);
+    rows.set(row.accountId, { count: (seen?.count ?? 0) + 1, last: later(seen?.last ?? "", row.bookingDateISO) });
+  }
+  const regular = [...rows.values()].some((item) => item.count >= MIN_ROWS);
+  return accounts.reduce((max, account) => {
+    const own = account.type === "bank" ? rows.get(account.id) : undefined;
+    if (!own) return max;
+    return later(max, !regular || own.count >= MIN_ROWS ? (account.exportDate ?? own.last) : own.last);
+  }, "");
 };
 
 /** What each bank account's data reaches over. `rows` are all real rows, whatever the period. */
@@ -83,7 +113,7 @@ export const accountData = (accounts: AccountSummary[], rows: BankTransaction[])
     if (list) list.push(row);
     else byAccount.set(row.accountId, [row]);
   }
-  const newest = accounts.reduce((max, account) => (account.type === "bank" ? later(max, account.exportDate ?? "") : max), "");
+  const newest = newestData(accounts, real);
 
   return accounts.flatMap((account) => {
     const own = byAccount.get(account.id) ?? [];
@@ -101,21 +131,21 @@ export const accountData = (accounts: AccountSummary[], rows: BankTransaction[])
         closed: known ? isZero(account.currentBalance) : daysBetween(account.exportDate, newest) - 1 > CLOSED_AFTER_DAYS,
         slack,
         // A rarely used account is quiet for months without any statement missing.
-        holes: own.length >= real.length / 5 ? silences(dates, 62, usual, 4, slack) : [],
+        holes: own.length >= real.length / 5 ? silences(dates, 62, 4, slack) : [],
       },
     ];
   });
 };
 
 /** The statements' span within the range; null without bank statements or when the range misses them. */
-const statementSpan = (accounts: AccountSummary[], range: DateRange): Coverage | null => {
+const statementSpan = (accounts: AccountSummary[], real: BankTransaction[], range: DateRange): Coverage | null => {
   const bank = accounts.filter((account) => account.type === "bank");
   const personal = bank.filter((account) => account.kind === "Personal" && account.periodStart);
   const starts = (personal.length ? personal : bank).flatMap((account) => account.periodStart ?? []);
-  const ends = bank.flatMap((account) => account.exportDate ?? []);
-  if (!starts.length || !ends.length) return null;
+  const end = newestData(accounts, real);
+  if (!starts.length || !end) return null;
   const from = later(starts.reduce(earlier), range.start ?? "");
-  const to = range.end ? earlier(ends.reduce(later), range.end) : ends.reduce(later);
+  const to = range.end ? earlier(end, range.end) : end;
   return from <= to ? { from, to } : null;
 };
 
@@ -139,6 +169,8 @@ export interface PeriodStats {
   coverage: Coverage | null;
   /** Days of the coverage that some account has data for. */
   coveredDays: number;
+  /** Set when the statements cover under a month: the "monthly" figures are then just those days' money. */
+  shortDays: number | null;
   /** Every month of the covered time and of the counted rows, quiet ones included. */
   months: MonthPoint[];
   /** Fractional number of months behind the averages, at least 1. */
@@ -165,13 +197,13 @@ export const periodStats = (
   range: DateRange,
   counted: BankTransaction[]
 ): PeriodStats => {
-  const hasBank = accounts.some((account) => account.type === "bank");
-  const statements = statementSpan(accounts, range);
+  const real = bankRows(accounts, history);
+  const hasStatements = accounts.some((account) => account.type === "bank" && account.periodStart);
+  const statements = statementSpan(accounts, real, range);
   const rowDates = datesOf(counted);
-  const coverage = statements ?? (!hasBank && rowDates.length ? { from: rowDates[0], to: rowDates.at(-1)! } : null);
+  const coverage = statements ?? (!hasStatements && rowDates.length ? { from: rowDates[0], to: rowDates.at(-1)! } : null);
 
-  const allDates = datesOf(bankRows(accounts, history));
-  const holes = statements ? silences(allDates, 45, usualGap(allDates), 3, 1) : [];
+  const holes = statements ? silences(datesOf(real), 45, 3, 1) : [];
   const data = statements ? accountData(accounts, history) : [];
 
   const averaged = statements
@@ -232,6 +264,7 @@ export const periodStats = (
   return {
     coverage,
     coveredDays,
+    shortDays: statements && coveredDays < MIN_MONTH_DAYS ? coveredDays : null,
     months,
     averageMonths,
     averaged,

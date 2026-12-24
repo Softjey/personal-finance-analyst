@@ -50,9 +50,11 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 - Only bank accounts with three or more rows can make a month partial. Cash, debt, deposit, investment and unused accounts cannot.
 - An account reaches from its first row to its newest row or statement date, plus its usual quiet time (at least 7 days). An account with a known zero opening balance misses nothing before it; one that is empty now (or silent 92+ days with no known balance) misses nothing after it.
+- Only accounts in regular use (three or more rows) stretch the span past their last row to their statement date; an unused account stretches nothing.
+- A silence of 27+ days of an account used nearly every day is a missing statement, not a month of no spending.
 - Months are `complete`, `partial` (the span or one of its accounts does not reach over them) or `empty` (no bank account has data; left out of the averages).
 - Monthly averages divide the money of the covered span by that span. Money dated outside it stays in totals only. Without bank statements, every calendar month the entries span counts.
-- A refund of a purchase made before the period lowers the period's spending in that category; it is never income.
+- A refund of a purchase made before the period lowers the period's spending in that category; it is never income. What finds nothing to lower is named in a note, as is data of under a month.
 
 ## Demo (`src/lib/demo/`)
 

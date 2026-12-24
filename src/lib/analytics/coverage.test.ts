@@ -156,3 +156,80 @@ describe("refunds of purchases made before the period", () => {
     expect(view.expense).toBe(10);
   });
 });
+
+describe("what the statements really cover", () => {
+  const main: Spec = { id: "main", opening: 1000, rows: every5("2026-01-01", "2026-03-31") };
+  /** A statement date later than the last row, as an unused or rarely used account has. */
+  const exported = (data: BankDataset, id: string, date: string): BankDataset => ({
+    ...data,
+    accounts: data.accounts.map((account) => (account.id === id ? { ...account, exportDate: date } : account)),
+  });
+
+  it.each([
+    ["an unused account", []],
+    ["a once used account", [["2026-01-10", -1]] as Spec["rows"]],
+  ])("does not stretch the averaged span to the statement date of %s", (_name, rows) => {
+    const alone = buildView(dataset(main));
+    const view = buildView(exported(dataset(main, { id: "pocket", opening: 50, rows }), "pocket", "2026-12-20"));
+    expect(view.coverage).toEqual(alone.coverage);
+    expect(view.averageMonths).toBeCloseTo(90 / MONTH, 9);
+    expect(view.missing).toEqual([]);
+  });
+
+  /** A payment every second day. */
+  const daily = (from: string, to: string): Spec["rows"] => {
+    const rows: Spec["rows"] = [];
+    for (let day = Date.parse(from); day <= Date.parse(to); day += 2 * 86_400_000) rows.push([new Date(day).toISOString().slice(0, 10), -10]);
+    return rows;
+  };
+  const noApril = [...daily("2026-01-01", "2026-03-31"), ...daily("2026-05-01", "2026-06-30")];
+
+  it("does not take a missing monthly statement for a month without spending", () => {
+    const data = dataset({ id: "main", opening: 5000, rows: noApril });
+    const view = buildView(data);
+    expect(statuses(data)["2026-04"]).toBe("empty");
+    // 181 days less March 31 to April 30, between the last and the next payment.
+    expect(view.averageMonths).toBeCloseTo(150 / MONTH, 9);
+  });
+
+  it("names the account whose monthly statement is missing", () => {
+    const data = dataset(
+      { id: "main", opening: 5000, rows: daily("2026-01-01", "2026-06-30") },
+      { id: "card", opening: 5000, rows: noApril }
+    );
+    expect(partial(data)).toEqual(["2026-04"]);
+    expect(buildView(data).missing).toEqual(["card"]);
+  });
+
+  it("treats an empty bank account beside cash entries as having no statements", () => {
+    const view = buildView(
+      dataset(
+        { id: "bank", opening: 0, rows: [] },
+        { id: "wallet", type: "cash", opening: 500, rows: [["2026-01-10", -30], ["2026-02-10", -30]] }
+      )
+    );
+    expect(view.coverage).toEqual({ from: "2026-01-10", to: "2026-02-10" });
+    expect(view.avgMonthlyExpense).toBe(30);
+  });
+
+  it("says when there is less than a month of data", () => {
+    const view = buildView(dataset({ id: "main", rows: daily("2026-03-02", "2026-03-08") }));
+    expect(view.warnings.join(" ")).toMatch(/Only 7 days of data/);
+    expect(buildView(dataset(main)).warnings.join(" ")).not.toMatch(/days of data/);
+  });
+
+  it("names the part of a refund that lowers no spending", () => {
+    const data = dataset({
+      id: "main",
+      opening: 1000,
+      rows: [
+        ["2026-01-20", -100, "Electronics"],
+        ["2026-02-10", -30, "Electronics"],
+        ["2026-02-15", 100, "Other Income", { refundOf: "main-0" }],
+      ],
+    });
+    const february = { from: "2026-02-01", to: "2026-02-28" };
+    expect(buildView(data, february).warnings.join(" ")).toMatch(/70 EUR is in neither spending nor income/);
+    expect(buildView(data, { ...february, excludeCategories: ["Electronics"] }).warnings.join(" ")).not.toMatch(/neither/);
+  });
+});

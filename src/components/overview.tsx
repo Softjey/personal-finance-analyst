@@ -167,7 +167,7 @@ export function Overview() {
         </div>
       </section>
 
-      {(f.partialMonths.length > 0 || f.uncountedRows > 0) && (
+      {(f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
         <p className="sub" role="note">
           {f.partialMonths.length > 0 &&
             t("ov.coverage.partial", {
@@ -175,6 +175,8 @@ export function Overview() {
             })}
           {f.missingAccounts.length > 0 && ` ${t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}`}
           {f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
+          {f.shortDays !== null && ` ${t("ov.coverage.short", { count: f.shortDays })}`}
+          {f.leftOutRefunds > 0 && ` ${t("ov.coverage.refunds", { amount: formatMoney(f.leftOutRefunds, currency) })}`}
         </p>
       )}
 
