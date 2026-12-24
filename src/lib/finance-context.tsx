@@ -253,9 +253,14 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   // For analysis refunds are netted into their purchase; the bank rows themselves (balances, the
   // Transactions list) stay untouched.
-  const nettedTransactions = useMemo(
-    () => netRefunds(filteredTransactions, scopedTransactions),
-    [filteredTransactions, scopedTransactions]
+  const { nettedTransactions, unusedRefunds } = useMemo(() => {
+    const unused: BankTransaction[] = [];
+    return { nettedTransactions: netRefunds(filteredTransactions, scopedTransactions, unused), unusedRefunds: unused };
+  }, [filteredTransactions, scopedTransactions]);
+  /** Refunds of earlier purchases that found no spending to lower: in no total, so the user is told. */
+  const leftOutRefunds = useMemo(
+    () => applyExclusions(unusedRefunds, excludeInternalTransfers, excludedCategories).reduce((sum, row) => sum + row.amount, 0),
+    [unusedRefunds, excludeInternalTransfers, excludedCategories]
   );
 
   const unwithheldTransactions = useMemo(
@@ -786,7 +791,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     selectedQuarterKey, setSelectedQuarterKey,
     activeCategory, setActiveCategory, toggleCategory, excludedCategories, setExcludedCategories, toggleExcludedCategory, availableCategories,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
-    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, monthlySpendOf, monthDeltas, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
+    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, monthDeltas, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
     bestIncomeMonth, quarterlyData, quarterComparison, cashflowSeries, spendTrend, balanceHistory, cumulativeFlow,
     expenseByCategory, donutData, spendByMerchant, weekdaySpending, topCategory, biggestSingleExpense, biggestExpenses,
     recentTransactions, spendingTransactions, incomeTransactions, categoryTrend,

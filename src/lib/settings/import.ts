@@ -63,7 +63,7 @@ const Export = z.strictObject({
       type: z.enum(["bank", "cash", "investment", "debt", "deposit"]),
       balance: money.nullable(),
       balanceDate: day.nullable(),
-      sourceKey: z.string().max(64).nullable(),
+      sourceKey: z.string().max(200).nullable(),
       importId: id.nullable(),
       createdAt: time,
     }),
@@ -97,6 +97,7 @@ const Export = z.strictObject({
           description: text,
           counterparty: text.optional(),
           balanceAfter: money.optional(),
+          accountId: id.optional(),
         })
         .nullable(),
       notTransfer: z.boolean(),

@@ -53,6 +53,8 @@ export interface RowIdentity {
   description: string;
   counterparty?: string;
   balanceAfter?: number;
+  /** Set when the row was moved by hand: the account its statement belongs to. */
+  accountId?: string;
 }
 
 export interface NewPlannedTransaction {

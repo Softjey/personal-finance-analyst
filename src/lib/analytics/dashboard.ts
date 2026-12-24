@@ -154,8 +154,13 @@ export const scopedRows = (
  * as extra income and extra spending. When the purchase is known but lies before the period (`known`
  * holds every row in scope), the refund lowers the period's other spending in the purchase's category,
  * the refund's own month first; what finds nothing to lower is left out, as it is not income either.
+ * Those leftovers are added to `unused`, so the user can be told about them.
  */
-export const netRefunds = (input: BankTransaction[], known: BankTransaction[] = input): BankTransaction[] => {
+export const netRefunds = (
+  input: BankTransaction[],
+  known: BankTransaction[] = input,
+  unused: BankTransaction[] = []
+): BankTransaction[] => {
   const present = new Map(input.map((row) => [row.id, row]));
   const all = known === input ? present : new Map(known.map((row) => [row.id, row]));
   const reduction = new Map<string, number>();
@@ -196,6 +201,10 @@ export const netRefunds = (input: BankTransaction[], known: BankTransaction[] = 
     for (const row of spending) {
       if (left <= 0.005) break;
       left -= reduce(row, left);
+    }
+    // Filed like the purchase, so the same exclusions apply to it.
+    if (left > 0.005) {
+      unused.push({ ...refund, amount: left, category: original.category, isInternalTransfer: original.isInternalTransfer });
     }
   }
   return rows.flatMap((row) => {

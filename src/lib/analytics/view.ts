@@ -134,7 +134,8 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const rows = inRange(scoped, range);
 
   const excluded = new Set((filters.excludeCategories ?? []).map(categoryName));
-  let analyzed = applyExclusions(netRefunds(rows, scoped), !filters.includeInternalTransfers, excluded);
+  const unused: BankTransaction[] = [];
+  let analyzed = applyExclusions(netRefunds(rows, scoped, unused), !filters.includeInternalTransfers, excluded);
   const withholding = Boolean(filters.withholdTaxes) && dataset.accounts.some((account) => account.kind === "Business");
   if (withholding) analyzed = withholdTaxes(analyzed).rows;
 
@@ -168,6 +169,15 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     warnings.push(
       `${outside} counted row(s) are dated when no statement covers (the averages rest on ${stats.coverage!.from} to ${stats.coverage!.to}): they are in the totals, not in the monthly averages.`
     );
+  }
+  const leftOut = applyExclusions(unused, !filters.includeInternalTransfers, excluded).reduce((total, row) => total + row.amount, 0);
+  if (leftOut) {
+    warnings.push(
+      `Refunds of purchases made before this period exceed the spending in their categories: ${round2(leftOut)} ${currency} is in neither spending nor income.`
+    );
+  }
+  if (stats.shortDays !== null) {
+    warnings.push(`Only ${stats.shortDays} days of data: the monthly figures are just the money of those days, not a full month.`);
   }
   if (filters.includePlanned) warnings.push("Includes planned (not yet real) rows.");
 

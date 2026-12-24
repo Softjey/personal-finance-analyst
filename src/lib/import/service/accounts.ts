@@ -166,6 +166,14 @@ const fold = (from: AccountGroup, into: AccountGroup, data: DraftData, stored: S
   }
 };
 
+/** `source_key` holds one key per file layout the account was seen in, so both a CSV and an XLSX export find it. */
+export const layoutsOf = (sourceKey: string | null): string[] => sourceKey?.split(" ") ?? [];
+const MAX_LAYOUTS = 8;
+export const addLayouts = (sourceKey: string | null, groups: readonly AccountGroup[]): string | null => {
+  const seen = groups.filter((group) => !group.fullNumber).map((group) => group.sourceKey);
+  return [...new Set([...layoutsOf(sourceKey), ...seen])].slice(-MAX_LAYOUTS).join(" ") || null;
+};
+
 const option = (account: StoredAccount) => ({ accountId: account.id, name: account.name, number: account.number });
 
 const assign = (group: AccountGroup, account: StoredAccount): void => {
@@ -196,7 +204,7 @@ const matchStored = (group: AccountGroup, stored: StoredAccount[]): void => {
     pool = same.filter((account) => account.hashes.length === 0);
   } else {
     const known = same.filter(
-      (account) => account.sourceKey === group.sourceKey && (!group.number || account.number === group.number)
+      (account) => layoutsOf(account.sourceKey).includes(group.sourceKey) && (!group.number || account.number === group.number)
     );
     if (known.length === 1) return assign(group, known[0]);
     // With nothing to identify it, only an account that has no number either can be the same one.

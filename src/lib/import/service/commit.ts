@@ -7,7 +7,7 @@ import { createAccount, insertTransactions, listCategoryRules, saveCategoryRule 
 import { forgetUndo } from "@/lib/dataset/undo";
 import { getRates } from "@/lib/dataset/rates";
 import { removeDemo } from "@/lib/demo/load";
-import { chronological, type AccountGroup } from "./accounts";
+import { addLayouts, chronological, type AccountGroup } from "./accounts";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { loadRecord, summarize } from "./drafts";
 import type { StoredAccount } from "./stored";
@@ -92,8 +92,8 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
       if (account.hashes.length === 0 && hashes.length > 0) {
         db.prepare("UPDATE accounts SET number_hash = ? WHERE id = ?").run(JSON.stringify(hashes), account.id);
       }
-      if (hashes.length === 0 && !account.sourceKey) {
-        db.prepare("UPDATE accounts SET source_key = ? WHERE id = ?").run(group.sourceKey, account.id);
+      if (hashes.length === 0) {
+        db.prepare("UPDATE accounts SET source_key = ? WHERE id = ?").run(addLayouts(account.sourceKey, groups), account.id);
       }
       state(account.id, target, groups);
       let anchor = newAnchor(groups, account);
@@ -124,7 +124,7 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
     db.prepare("UPDATE accounts SET number_hash = ?, source_key = ? WHERE id = ?").run(
       hashes.length > 0 ? JSON.stringify(hashes) : null,
       // Not for numbered accounts: there the key is an unsalted hash that includes the number.
-      group.fullNumber ? null : group.sourceKey,
+      group.fullNumber ? null : addLayouts(null, groups),
       id
     );
     ids.set(target, id);
@@ -350,7 +350,17 @@ const restoreAnchors = (db: Database, record: ImportRecord): void => {
       .filter((other) => other.accountId === item.accountId)
       .sort((a, b) => ((a.date ?? "") < (b.date ?? "") ? 1 : -1))[0];
     const current = read(item.accountId);
-    if (!best || !current) continue;
+    if (!current) continue;
+    if (!best) {
+      // An account an import created, kept for rows entered by hand: with every statement that stated
+      // its balance undone, the balance is unknown again.
+      const created = db.prepare("SELECT 1 FROM accounts WHERE id = ? AND import_id IS NOT NULL").get(item.accountId);
+      const undone = [record, ...records(db).filter((other) => other.status === "undone")]
+        .flatMap((other) => other.stated ?? [])
+        .filter((other) => other.accountId === item.accountId);
+      if (created && undone.some((other) => same(current, other))) write(item.accountId, { balance: null, date: null });
+      continue;
+    }
     if (same(current, item) || current.date === null || (best.date ?? "") >= current.date) write(item.accountId, best);
   }
 };
