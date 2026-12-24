@@ -1,12 +1,159 @@
 # Account Balance Analyzer
 
-Upload bank statements and see where your money goes: balances, spending by category, trends, refunds,
-several currencies. No sign-up. Ukrainian and English.
+[Українською](README.uk.md)
+
+Upload your bank statements in a chat, check what the AI read, and see where your money goes: balances,
+spending by category, monthly trends, refunds, several currencies. Ask questions about your own money.
+No sign-up. Free and open source (MIT).
+
+![Overview page with demo data](docs/images/dashboard-en.jpg)
+
+## Use the hosted version
+
+The link is at the top of the [repository page](https://github.com/Softjey/account-balance-analyzer).
+
+1. Open the site and go to **Chat**. Or press the demo button first to look around with made-up data.
+2. Drop in your statements: CSV, TSV, TXT, XLS, XLSX or PDF with selectable text.
+3. Check the result and confirm it. Nothing is saved as your data before that.
+4. In **Settings**, copy your access key. It is the only way back if you clear your cookies.
+
+The hosted version has a weekly AI allowance. Everything else keeps working when it runs out, and you
+can connect your own assistant instead (see below).
+
+## Run it yourself
+
+With Docker:
 
 ```bash
-npm install
-npm run dev -- -p 3100
+git clone https://github.com/Softjey/account-balance-analyzer.git
+cd account-balance-analyzer
+docker compose up -d --build
 ```
 
-Requires Node.js 24+. Data stays in `./data` (one SQLite file per user). Settings: [.env.example](.env.example).
-Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Licence: MIT.
+Or with Node.js 24 or newer:
+
+```bash
+git clone https://github.com/Softjey/account-balance-analyzer.git
+cd account-balance-analyzer
+npm ci
+npm run build
+npm start -- -H 127.0.0.1
+```
+
+Open <http://localhost:3000>. There are no limits on your own copy. Without an AI model the app still
+shows the demo and takes manual entries, but it cannot read a new bank format or chat.
+
+More: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) (settings, backups, updates, HTTPS) and
+[docs/DEPLOY.md](docs/DEPLOY.md) (hosting it for others on Railway).
+
+## Bring your own AI model
+
+Put the settings into a file named `.env` in the project folder, then restart
+(`docker compose up -d` or `npm start`).
+
+Anthropic:
+
+```ini
+AI_PROVIDER=anthropic
+AI_API_KEY=your-key
+AI_MODEL=claude-haiku-5-5
+```
+
+OpenAI:
+
+```ini
+AI_PROVIDER=openai
+AI_API_KEY=your-key
+AI_MODEL=gpt-6-luna
+```
+
+[Ollama](https://ollama.com), on your own computer, so nothing leaves it:
+
+```ini
+AI_PROVIDER=openai-compatible
+AI_MODEL=qwen3
+# With Docker:
+AI_BASE_URL=http://host.docker.internal:11434/v1
+# With Node.js:
+# AI_BASE_URL=http://localhost:11434/v1
+```
+
+```bash
+ollama pull qwen3
+```
+
+Ollama needs a large context window, or it silently cuts the instructions: start it with
+`OLLAMA_CONTEXT_LENGTH=64000`. Small local models often fail at reading a new bank format.
+
+## Connect your assistant (MCP)
+
+ChatGPT, Claude, Claude Code, Codex and other MCP clients can read your data and, if you allow it,
+prepare imports and fix categories. They cannot delete anything.
+
+Open **Connect** in the app: it has the steps and ready commands for each assistant. The server address
+is `https://<your site>/api/mcp`. For example, in Claude Code:
+
+```bash
+claude mcp add --scope user --transport http balance http://localhost:3000/api/mcp
+```
+
+ChatGPT and Claude on the web can only reach a public `https` address, not `localhost`.
+
+## Privacy in brief
+
+- Each user has a separate database file on the server. No names, emails, passwords or trackers.
+- Statement files are deleted when you confirm or discard the import, at the latest after about 7 days.
+- The AI provider sees samples of unknown formats (numbers and most names masked), shop names for
+  categories, and, when you chat, your messages and whatever data the answer needs, unmasked.
+- Whoever runs the server can technically read its disk. Run your own copy if that matters.
+- You can export or delete everything in Settings.
+
+The full text is on the `/privacy` page of the app.
+
+## Limits
+
+- No bank connections: you upload statements yourself.
+- Scans and photos of statements are not read.
+- Up to 10 files at once, 10 MB each, 30 MB together.
+- Check the import before confirming, and check important figures: the AI can be wrong.
+- It is not financial advice.
+
+## How the code is organised
+
+Next.js (App Router), TypeScript, SQLite built into Node, one process and one data folder.
+
+| Folder | What is in it |
+| --- | --- |
+| `src/app` | Pages and API routes |
+| `src/components` | Interface |
+| `src/lib/db`, `auth`, `dataset` | Storage (one file per user), identity, all reads and writes |
+| `src/lib/import` | Reading files, AI-written parsers, duplicates, transfers, refunds |
+| `src/lib/sandbox` | The only place AI-written code runs (QuickJS in a worker thread) |
+| `src/lib/agent`, `chat`, `mcp`, `oauth` | Tools shared by the built-in chat and MCP |
+| `src/lib/ai` | Model providers, allowance and budgets |
+
+The full design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); AI cost estimates are in
+[docs/COSTS.md](docs/COSTS.md).
+
+## Contribute
+
+Issues and pull requests are welcome. Use made-up data only: never attach a real statement.
+
+```bash
+npm ci
+npm run dev
+```
+
+Before a pull request:
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+```
+
+Change `docs/ARCHITECTURE.md` first if you change how parts fit together. Interface text goes through
+`src/lib/i18n*`, in Ukrainian and English. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org).
+
+## Licence
+
+[MIT](LICENSE)
