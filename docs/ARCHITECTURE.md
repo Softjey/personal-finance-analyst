@@ -113,7 +113,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
   Request bodies are read with a size cap.
 - History is replayed to the model byte for byte, under a system prompt and tool list fixed per chat, so prompt caches hit and thinking blocks stay valid (earlier reasoning is dropped only when the prompt, tools or model changed). Anthropic clears old large tool results itself (context editing); for other providers they are shortened in steps of four turns.
 - Model output is untrusted (statement text can end up in it): the interface must not load images or other remote content from it.
-- In a turn that attaches files, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
+- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
 - `AI_PROVIDER=mock` is a scripted model (`src/lib/chat/mock.ts`) for development and end-to-end checks; it refuses to run in production. `scripts/eval-ai.mjs` is the owner's opt-in check of a real model.
 - Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
 

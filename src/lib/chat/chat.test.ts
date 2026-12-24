@@ -239,6 +239,18 @@ describe("history", () => {
 });
 
 describe("write tools and hostile text", () => {
+  it("cannot change saved data once a turn without attachments has read a draft", async () => {
+    const userId = await signIn();
+    loadDemo(userId);
+    const change = { tool: "set_categories", input: { merchant: "market", category: "Shopping" } };
+    const { options } = scripted({ tool: "list_import_files", input: {} }, change);
+    const output = (await send("look at my files", {}, options)).filter((part) => part.type === "tool-output-available").at(-1)!.output;
+    expect(output).toMatchObject({ ok: false, error: "not_during_import" });
+    // The next turn has read nothing.
+    const later = (await send("now change it", {}, scripted(change).options)).filter((part) => part.type === "tool-output-available").at(-1)!.output;
+    expect(later).not.toMatchObject({ error: "not_during_import" });
+  });
+
   it("cannot change saved data in a turn that reads files", async () => {
     const userId = await signIn();
     loadDemo(userId);
