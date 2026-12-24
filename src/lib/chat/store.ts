@@ -38,6 +38,26 @@ export const readChat = (userId: string, chatId: string): { id: string; title: s
 export const deleteChat = (userId: string, chatId: string): boolean =>
   openUserDb(userId).prepare("DELETE FROM chats WHERE id = ?").run(chatId).changes > 0;
 
+/** What one user's chats may occupy; the oldest chats make room for new messages. */
+export const CHAT_STORAGE = { chats: 100, chars: 50_000_000 };
+
+const prune = (userId: string, keep: string): void => {
+  const db = openUserDb(userId);
+  const rows = db
+    .prepare(
+      "SELECT chats.id AS id, COALESCE(SUM(length(messages.content)), 0) AS size FROM chats " +
+        "LEFT JOIN messages ON messages.chat_id = chats.id GROUP BY chats.id " +
+        "ORDER BY chats.id = ? DESC, chats.updated_at DESC, chats.rowid DESC"
+    )
+    .all(keep) as { id: string; size: number }[];
+  const remove = db.prepare("DELETE FROM chats WHERE id = ?");
+  let size = 0;
+  rows.forEach((row, index) => {
+    size += row.size;
+    if (index > 0 && (index >= CHAT_STORAGE.chats || size > CHAT_STORAGE.chars)) remove.run(row.id);
+  });
+};
+
 /** Creates the chat on its first message. `replaced` are rows that this message takes the place of. */
 export const addUserMessage = (
   userId: string,
@@ -52,6 +72,7 @@ export const addUserMessage = (
     const remove = db.prepare("DELETE FROM messages WHERE id = ?");
     for (const id of replaced) remove.run(id);
     insert(userId, chatId, message, now);
+    prune(userId, chatId);
   });
 };
 

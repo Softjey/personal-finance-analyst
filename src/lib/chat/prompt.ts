@@ -15,7 +15,7 @@ export const importGuidance = (uploadIds: readonly string[]): string =>
   `[Attached statement files, upload ids: ${uploadIds.join(", ")}
 Import them now:
 1. Call list_import_files.
-2. A file with knownRecipe or parsed true needs no parser. For every other attached file, write parse(file) for its masked sample and call run_import_parser. Take all values from file.rows: the sample hides identifiers. If the report has errors, fix the code and run it again, at most 4 attempts per file; then leave that file out and tell the user.
+2. Files with knownRecipe or parsed true, and files marked sameLayoutAs, need no parser. For each other attached file or layout, write parse(file) for the masked sample and call run_import_parser with that file's id. Take all values from file.rows: the sample hides identifiers. If the report has errors, fix the code and run it again, at most 4 attempts per file; then leave that file out and tell the user.
 3. Call build_import_draft once with all attached files that work.
 4. Call list_uncategorized_merchants and apply_import_categories for those you can tell; repeat while "remaining" is above 0, at most 3 times.
 5. Apply what the user asked in this message: set_display_currency for the currency to show, update_import_draft for transfers between own accounts and for merchant categories (rule: true).

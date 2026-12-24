@@ -9,13 +9,16 @@ import {
   toUIMessageStream,
   type LanguageModel,
   type ModelMessage,
+  RetryError,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "@/lib/agent/types";
 import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
 import { NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { listUploads } from "@/lib/import/service";
+import { readBody } from "@/lib/oauth/http";
 import { historySize, modelHistory, type StoredMessage } from "./history";
 import { dateNote, importGuidance, systemPrompt } from "./prompt";
 import { addAnswer, addUserMessage, findChat, loadMessages } from "./store";
@@ -70,6 +73,7 @@ const fail = (error: string, status: number, details?: object): Response => Resp
 
 /** Stream and pre-stream names of what stopped the model. Never the provider's own text. */
 export const errorCode = (error: unknown): "ai_off" | "allowance_used" | "budget_used" | "ai_failed" => {
+  if (RetryError.isInstance(error)) return errorCode(error.lastError);
   if (!(error instanceof AllowanceError)) return "ai_failed";
   if (error.reason === "not_configured") return "ai_off";
   return error.reason === "user_limit" || error.reason === "ip_limit" ? "allowance_used" : "budget_used";
@@ -110,6 +114,37 @@ const finished = (message: UIMessage): UIMessage => ({
   }),
 });
 
+/**
+ * The browser always learns how a turn ended: a connection to the provider that breaks, an answer
+ * that was cut off and a turn that produced nothing to show all become an error part.
+ */
+const reportFailures = (source: ReadableStream<UIMessageChunk>): ReadableStream<UIMessageChunk> => {
+  const reader = source.getReader();
+  let failed = false;
+  let shown = false;
+  return new ReadableStream<UIMessageChunk>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) return controller.close();
+        if (value.type === "error") failed = true;
+        // The run's own time limit; a browser that left does not read this.
+        else if (value.type === "abort" && !failed) controller.enqueue({ type: "error", errorText: "ai_failed" });
+        else if (value.type === "text-delta" || value.type.startsWith("tool-")) shown = true;
+        else if (value.type === "finish" && !failed && (value.finishReason !== "stop" || !shown)) {
+          controller.enqueue({ type: "error", errorText: "ai_failed" });
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        logFailure(error);
+        controller.enqueue({ type: "error", errorText: errorCode(error) });
+        controller.close();
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+};
+
 export interface ChatOptions {
   /** Tests only; otherwise the configured, metered model. */
   model?: (who: { userId: string; ip: string | null }) => LanguageModel | null;
@@ -119,8 +154,9 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
   if (!aiConfig().model) return fail("ai_off", 503);
-  const raw = await request.text().catch(() => "");
-  if (raw.length > CHAT_LIMITS.bodyChars) return fail("too_long", 413);
+  // Read with a cap: the framework does not limit request bodies.
+  const raw = await readBody(request, CHAT_LIMITS.bodyChars * 4).catch(() => "");
+  if (raw === null || raw.length > CHAT_LIMITS.bodyChars) return fail("too_long", 413);
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -254,7 +290,7 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
       },
     });
     release = null;
-    return createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream, headers: { "cache-control": "no-store" } });
+    return createUIMessageStreamResponse({ stream: reportFailures(stream), consumeSseStream: consumeStream, headers: { "cache-control": "no-store" } });
   } catch (error) {
     if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     logFailure(error);
