@@ -29,6 +29,42 @@ const withoutReasoning = (messages: ModelMessage[]): ModelMessage[] =>
     return content.length ? [{ ...message, content }] : [];
   });
 
+/**
+ * A provider rejects a tool call without a result and an answer that is only thinking, and the chat
+ * would then fail for good. A call that was cut off (length, filter, lost connection) gets a result;
+ * the call itself stays, so thinking blocks around it remain valid.
+ */
+const replayable = (messages: ModelMessage[]): ModelMessage[] => {
+  const answered = new Set(
+    messages.flatMap((message) =>
+      typeof message.content === "string"
+        ? []
+        : message.content.flatMap((part) => (part.type === "tool-result" ? [part.toolCallId] : []))
+    )
+  );
+  const copy = [...messages];
+  return messages.flatMap((message, index): ModelMessage[] => {
+    if (message.role === "tool") return [copy[index]];
+    if (message.role !== "assistant" || typeof message.content === "string") return [message];
+    if (message.content.every((part) => part.type === "reasoning" || part.type === "reasoning-file")) return [];
+    const open = message.content.flatMap((part) =>
+      part.type === "tool-call" && !answered.has(part.toolCallId) ? [part] : []
+    );
+    if (open.length === 0) return [message];
+    const results = open.map(({ toolCallId, toolName }) => ({
+      type: "tool-result" as const,
+      toolCallId,
+      toolName,
+      output: { type: "error-text" as const, value: "Interrupted: this call did not finish." },
+    }));
+    // Calls of one answer have their results in the one tool message after it.
+    const next = copy[index + 1];
+    if (next?.role !== "tool") return [message, { role: "tool", content: results }];
+    copy[index + 1] = { ...next, content: [...next.content, ...results] };
+    return [message];
+  });
+};
+
 const shortened = (messages: ModelMessage[]): ModelMessage[] =>
   messages.map((message) => {
     if (message.role !== "tool") return message;
@@ -57,7 +93,7 @@ export const modelHistory = (
   let turn = -1;
   return stored.flatMap((message) => {
     if (message.ui.role === "user") turn += 1;
-    let model = message.model;
+    let model = replayable(message.model);
     if (message.ui.role === "assistant" && message.prefix !== prefix) model = withoutReasoning(model);
     return turn < boundary ? shortened(model) : model;
   });
