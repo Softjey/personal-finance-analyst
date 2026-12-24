@@ -2,6 +2,9 @@
  * Everything a user can take with them: JSON (the format `import.ts` reads) and transactions as CSV.
  * Both are produced a page at a time, so large histories stream. Left out: demo data, secrets and
  * temporary things (undo snapshots, raw uploads, import drafts).
+ *
+ * The salt and hashes of account numbers stay behind too: with both, whoever holds the file could test
+ * guesses of a number. After a move the first import asks once which account a statement belongs to.
  */
 import { matchRule, prepareRules } from "@/lib/categorize";
 import { isSupportedCurrency } from "@/lib/currencies";
@@ -9,6 +12,7 @@ import { openUserDb } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { getSetting, listCategoryRules } from "@/lib/dataset/store";
 import { translate, type Lang } from "@/lib/i18n";
+import type { ImportRecord } from "@/lib/import/service";
 import type { TransactionCategory } from "@/types/bank";
 
 export const EXPORT_FORMAT = "account-balance-analyzer";
@@ -16,7 +20,15 @@ export const EXPORT_VERSION = 1;
 const PAGE = 1000;
 
 type Row = Record<string, string | number | null>;
-type Table = "accounts" | "transactions" | "planned_transactions" | "category_rules" | "recipes" | "chats" | "messages";
+type Table =
+  | "accounts"
+  | "transactions"
+  | "planned_transactions"
+  | "category_rules"
+  | "recipes"
+  | "chats"
+  | "messages"
+  | "import_drafts";
 
 const lastRowid = (userId: string, table: Table): number =>
   Number(
@@ -69,6 +81,7 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     recipes: lastRowid(userId, "recipes"),
     chats: lastRowid(userId, "chats"),
     messages: lastRowid(userId, "messages"),
+    imports: lastRowid(userId, "import_drafts"),
   };
   const accounts = realAccounts(userId);
   const transactionIds = new Set<string>();
@@ -89,6 +102,8 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     type: row.type,
     balance: row.balance,
     balanceDate: row.balance_date,
+    sourceKey: row.source_key,
+    importId: row.import_id,
     createdAt: row.created_at,
   }));
   yield `],"transactions":[`;
@@ -110,7 +125,14 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
           manualCategory: row.manual_category,
           isInternal: row.is_internal === 1,
           refundOf: row.refund_of && transactionIds.has(String(row.refund_of)) ? row.refund_of : null,
+          externalId: row.external_id,
+          transferOf: row.transfer_of && transactionIds.has(String(row.transfer_of)) ? row.transfer_of : null,
+          linkImportId: row.link_import_id,
+          categoryBeforeLink: row.category_before_link,
+          original: row.original ? (JSON.parse(String(row.original)) as object) : null,
+          notTransfer: row.not_transfer === 1,
           source: row.source,
+          importId: row.import_id,
           createdAt: row.created_at,
         }
       : null
@@ -137,6 +159,26 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     category: row.category,
     createdAt: row.created_at,
   }));
+  // What each confirmed import did, so that it can still be undone.
+  yield `],"imports":[`;
+  yield* items(rows(userId, "import_drafts", max.imports, "status != 'draft'"), (row) => {
+    const record = JSON.parse(String(row.data)) as ImportRecord;
+    return {
+      id: row.id,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      confirmedAt: record.confirmedAt,
+      files: record.files,
+      accounts: record.accounts,
+      added: record.added,
+      skipped: record.skipped,
+      accountsCreated: record.accountsCreated,
+      anchors: record.anchors,
+      stated: record.stated ?? [],
+      repeated: record.repeated ?? [],
+    };
+  });
   yield `],"recipes":[`;
   yield* items(rows(userId, "recipes", max.recipes), (row) => ({
     id: row.id,

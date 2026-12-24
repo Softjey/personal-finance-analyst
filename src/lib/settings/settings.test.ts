@@ -63,7 +63,7 @@ describe("export and import", () => {
     replaceAccessKey(from, createSession(from));
     loadDemo(from, "2026-03-01");
     const file = json(from);
-    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "access_key", "_hash", "imp1"]) {
+    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "access_key", "_hash", "numberSalt", "numberHash"]) {
       expect(file).not.toContain(secret);
     }
 
