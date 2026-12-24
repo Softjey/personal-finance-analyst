@@ -121,7 +121,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 
 - `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts. OpenAI is told not to store requests, and provider errors are stripped of the request before anyone can log them.
 - Weekly allowance per user (`AI_WEEKLY_TOKENS`, 0 = unlimited, the self-host default), counted in cost-weighted tokens (cost divided by the input price), a per-IP cap so that new anonymous accounts do not reset it, and a global USD cap per UTC day and month (`AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, 0 = none). A budget with a model of unknown price stops the server at start. IPs come only from a header the proxy overwrites, are stored as a keyed hash and are dropped after a week.
-- Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend.
+- Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend. The chat and its indicator show AI as used up once the smallest useful request (`MIN_REQUEST`) no longer fits.
 - `rateLimit(key, limit, windowMs)` is the general limiter for uploads, access-key attempts and OAuth.
 - When the allowance ends only AI stops; the UI offers MCP or the reset date. No key configured: the app works without AI and says so. Costs: `docs/COSTS.md`.
 

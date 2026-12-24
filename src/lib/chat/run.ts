@@ -15,7 +15,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "@/lib/agent/types";
-import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
+import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, MIN_REQUEST, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
 import { NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { listUploads } from "@/lib/import/service";
 import { readBody } from "@/lib/oauth/http";
@@ -177,7 +177,7 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
     const rate = rateLimit(`chat:${userId}`, CHAT_LIMITS.perUser.limit, CHAT_LIMITS.perUser.windowMs, { userId });
     if (!rate.ok) return tooManyRequests(rate.retryAfterMs);
     const ip = clientIp(request);
-    const allowance = getAllowance(userId, { ip });
+    const allowance = getAllowance(userId, { ip, request: MIN_REQUEST });
     if (!allowance.available) {
       const code = errorCode(new AllowanceError(allowance.reason!, allowance.resetsAt));
       const resetsAt = allowance.resetsAt === null ? null : new Date(allowance.resetsAt).toISOString();
