@@ -17,6 +17,7 @@ import { z } from "zod";
 import type { ToolContext } from "@/lib/agent/types";
 import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
 import { NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { diskLow } from "@/lib/http/guard";
 import { listUploads } from "@/lib/import/service";
 import { readBody } from "@/lib/oauth/http";
 import { historySize, modelHistory, type StoredMessage } from "./history";
@@ -153,10 +154,13 @@ export interface ChatOptions {
 export const handleChat = async (request: Request, options: ChatOptions = {}): Promise<Response> => {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
-  if (!aiConfig().model) return fail("ai_off", 503);
+  const limited = limitByIp(request, "chat", CHAT_LIMITS.perIp.limit, CHAT_LIMITS.perIp.windowMs);
+  if (limited) return limited;
   // Read with a cap: the framework does not limit request bodies.
   const raw = await readBody(request, CHAT_LIMITS.bodyChars * 4).catch(() => "");
   if (raw === null || raw.length > CHAT_LIMITS.bodyChars) return fail("too_long", 413);
+  if (!aiConfig().model) return fail("ai_off", 503);
+  if (diskLow()) return fail("busy", 503);
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -169,8 +173,6 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
   const text = message.parts.map((part) => part.text).join("\n").trim();
   if (text.length > CHAT_LIMITS.textChars) return fail("too_long", 413);
 
-  const limited = limitByIp(request, "chat", CHAT_LIMITS.perIp.limit, CHAT_LIMITS.perIp.windowMs);
-  if (limited) return limited;
   let release: (() => void) | null = null;
   try {
     const userId = await requireUserId();

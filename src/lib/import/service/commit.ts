@@ -2,7 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { requireSameOrigin } from "@/lib/auth/origin";
 import { openUserDb, transaction, type Database } from "@/lib/db";
-import { createAccount, insertTransactions, saveCategoryRule } from "@/lib/dataset/store";
+import { LIMITS } from "@/lib/dataset/edit";
+import { createAccount, insertTransactions, listCategoryRules, saveCategoryRule } from "@/lib/dataset/store";
 import { forgetUndo } from "@/lib/dataset/undo";
 import { getRates } from "@/lib/dataset/rates";
 import { removeDemo } from "@/lib/demo/load";
@@ -229,6 +230,9 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
     }
 
     if (computed.rows.some((row) => row.include === true)) removeDemo(userId);
+    // Every page view works through all stored rows, so the total is bounded, not only one import.
+    const incoming = computed.rows.filter((row) => row.include === true).length;
+    if (computed.stored.rows.length + incoming > LIMITS.transactions) throw new ImportError("too_large");
     const known = new Set(computed.stored.rows.map((row) => row.id));
     const repeats = computed.rows.filter((row) => row.include === false && known.has(row.duplicateOf ?? ""));
     const { ids, names, anchors, stated, created } = writeAccounts(userId, draftId, computed, data, repeats);
@@ -241,7 +245,13 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
          ON CONFLICT(fingerprint) DO UPDATE SET code = excluded.code, last_used_at = excluded.last_used_at`
       ).run(randomUUID(), source.fingerprint, source.name, source.code, Date.now(), Date.now());
     }
-    for (const rule of data.rules) saveCategoryRule(userId, rule.pattern, rule.category);
+    // Reading costs rows times rules: past the limit new rules are dropped, changed ones still saved.
+    const patterns = new Set(listCategoryRules(userId).map((rule) => rule.pattern));
+    for (const rule of data.rules) {
+      if (!patterns.has(rule.pattern) && patterns.size >= LIMITS.rules) continue;
+      patterns.add(rule.pattern);
+      saveCategoryRule(userId, rule.pattern, rule.category);
+    }
     for (const source of data.sources) {
       if (source.uploadId) db.prepare("DELETE FROM uploads WHERE id = ?").run(source.uploadId);
     }

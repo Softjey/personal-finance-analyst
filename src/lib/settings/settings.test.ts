@@ -8,6 +8,7 @@ import { createSession, createUser, resolveSession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/ai/rate-limit";
 import { openAppDb, openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
+import { LIMITS } from "@/lib/dataset/edit";
 import { createAccount, getSetting, insertPlanned, insertTransactions, saveCategoryRule, setSetting } from "@/lib/dataset/store";
 import { loadDemo } from "@/lib/demo/load";
 import { useTempDataDir } from "@/test-utils";
@@ -313,5 +314,17 @@ describe("retention", () => {
     expect(removeInactiveAccounts(now)).toBe(1);
     expect(left().sort()).toEqual([visited, connected, fresh].sort());
     expect(() => openUserDb(stale)).toThrow();
+  });
+});
+
+describe("an account file that would slow the server for everybody", () => {
+  it("is refused when it holds more rules than the app keeps", () => {
+    const rules = Array.from({ length: LIMITS.rules + 1 }, (_, i) => ({ id: `r${i}`, pattern: `shop ${i}`, category: "Groceries", createdAt: 1 }));
+    const file = {
+      format: "account-balance-analyzer", version: 1, exportedAt: "2026-01-01T00:00:00.000Z", settings: {},
+      accounts: [], transactions: [], planned: [], imports: [], categoryRules: rules, recipes: [], chats: [],
+    };
+    expect(() => parseExport(JSON.stringify(file))).toThrow("invalid_file");
+    expect(() => parseExport(JSON.stringify({ ...file, categoryRules: rules.slice(1) }))).not.toThrow();
   });
 });

@@ -1,5 +1,6 @@
 import { getUserId, requireSameOrigin } from "@/lib/auth";
 import { deleteChat, readChat } from "@/lib/chat/store";
+import { limitWrites } from "@/lib/http/guard";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -12,8 +13,8 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  const forbidden = requireSameOrigin(request);
-  if (forbidden) return forbidden;
+  const refused = requireSameOrigin(request) ?? limitWrites(request);
+  if (refused) return refused;
   const userId = await getUserId();
   return userId && deleteChat(userId, (await params).id) ? Response.json({ ok: true }) : notFound();
 }

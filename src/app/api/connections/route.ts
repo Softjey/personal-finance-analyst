@@ -5,6 +5,7 @@ import { cleanName } from "@/lib/oauth/clients";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { createPersonalToken, revokeConnection } from "@/lib/oauth/tokens";
 import { OAuthError } from "@/lib/oauth/types";
+import { limitWrites } from "@/lib/http/guard";
 
 const NewToken = z.object({ label: z.string().max(200), write: z.boolean(), lang: z.enum(["uk", "en"]) });
 const Revoke = z.object({ id: z.string().min(1).max(100) });
@@ -13,8 +14,8 @@ const error = (code: string, status: number) => Response.json({ error: code }, {
 
 /** Creates a personal token for the signed-in user. It never creates an account. */
 export async function POST(request: Request) {
-  const forbidden = requireSameOrigin(request);
-  if (forbidden) return forbidden;
+  const refused = requireSameOrigin(request) ?? limitWrites(request);
+  if (refused) return refused;
   const userId = await getUserId();
   if (!userId) return error("no_session", 401);
   const raw = await readJson(request);
@@ -38,8 +39,8 @@ export async function POST(request: Request) {
 
 /** Revokes one connection or token of the signed-in user. */
 export async function DELETE(request: Request) {
-  const forbidden = requireSameOrigin(request);
-  if (forbidden) return forbidden;
+  const refused = requireSameOrigin(request) ?? limitWrites(request);
+  if (refused) return refused;
   const userId = await getUserId();
   if (!userId) return error("no_session", 401);
   const raw = await readJson(request);

@@ -29,6 +29,9 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Access key: a random secret (>=128 bits) shown on demand in Settings; it restores the account on another device or after cookies are cleared. Stored hashed, can be regenerated. No email, no password.
 - `getUserId()` (nullable, never creates) and `requireUserId()` (route handlers that write; creates the anonymous user). `startSession(userId)` / `endSession()` sign this browser in or out; `findUserByAccessKey`, `regenerateAccessKey` and `deleteUser` live in `session.ts`, free of request context.
 - State-changing routes return `requireSameOrigin(request)` when it is not null. JSON bodies are read through `src/lib/http/body.ts`, limited to 1 MB; file uploads and account import have their own limits.
+- Every state-changing route checks, in this order, the origin, a per-address rate limit (`limitWrites` or a stricter one in `src/lib/http/guard.ts` / `src/lib/ai/`), and only then reads a size-capped body. `src/security.test.ts` walks all route files and fails when a handler skips one of these. Routes for programs (OAuth token, registration, revocation, MCP) have no origin check and must never read cookies.
+- Requests that hold large bodies (file uploads, account import) take one of a few slots, per address and in total. New data is refused while the data volume has less than `MIN_FREE_DISK_MB` free (default 200, 0 = off).
+- Stored data is bounded (`LIMITS` in `src/lib/dataset/edit.ts`): 100,000 transactions and 500 category rules per user, whether typed, imported from statements or loaded from an account file.
 
 ## Dataset (`src/lib/dataset/`)
 
