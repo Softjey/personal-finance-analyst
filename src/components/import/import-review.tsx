@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DraftEdit, DraftPage, DraftSummary, ImportRecord } from "@/lib/import/service";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { call, draftUrl, fetchPage, openDraft, type Query } from "./api";
+import { call, draftUrl, fetchPage, readReview, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
 import { isolate } from "./logic";
 import { PAGE_SIZE, Rows } from "./rows";
@@ -90,8 +90,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     if (finishedAlready && !finished.has(draftId)) return;
     let stale = false;
     void (async () => {
-      const first = opened.current ? { reply: await fetchPage(draftId, query) } : await openDraft(draftId, query);
-      if (stale) return;
+      const first = await readReview(draftId, query, { first: !opened.current, saved: finishedAlready });
+      if (stale || !first) return;
       if ("ended" in first) return setEnding(endingOf(first.ended));
       const { reply } = first;
       opened.current = Boolean(reply.data);

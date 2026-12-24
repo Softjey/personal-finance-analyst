@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openDraft } from "./api";
+import { readReview } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -12,12 +12,20 @@ const serve = (imports: object[]) => {
   return asked;
 };
 
-describe("opening a review", () => {
+describe("reading a review", () => {
+  const open = { first: true, saved: false };
+
   it("does not request the draft of an import that was confirmed", async () => {
     const asked = serve([{ id: "d1", status: "confirmed" }]);
-    expect(await openDraft("d1", {})).toEqual({ ended: { id: "d1", status: "confirmed" } });
+    expect(await readReview("d1", {}, open)).toEqual({ ended: { id: "d1", status: "confirmed" } });
     expect(asked).toEqual(["/api/import/imports"]);
-    await openDraft("d2", {});
+    await readReview("d2", {}, open);
     expect(asked.at(-1)).toBe("/api/import/drafts/d2?");
+  });
+
+  it("only checks the history once the screen shows the saved result", async () => {
+    const asked = serve([]);
+    expect(await readReview("d1", {}, { first: false, saved: true })).toBeNull();
+    expect(asked).toEqual(["/api/import/imports"]);
   });
 });

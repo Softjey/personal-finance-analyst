@@ -42,12 +42,24 @@ export const fetchPage = (draftId: string, query: Partial<Query>): Promise<Reply
   return call<DraftPage>("GET", `${draftUrl(draftId)}?${params}`);
 };
 
-/**
- * The first read of a review. A confirmed or undone import is found in the history, so its draft,
- * which is gone, is never requested.
- */
-export const openDraft = async (draftId: string, query: Partial<Query>): Promise<{ ended: ImportRecord } | { reply: Reply<DraftPage> }> => {
+const findImport = async (draftId: string): Promise<ImportRecord | undefined> => {
   const history = await call<{ imports: ImportRecord[] }>("GET", "/api/import/imports");
-  const ended = history.data?.imports.find((item) => item.id === draftId);
-  return ended ? { ended } : { reply: await fetchPage(draftId, query) };
+  return history.data?.imports.find((item) => item.id === draftId);
+};
+
+/**
+ * One read of a review. A confirmed or undone import is found in the history, so its draft, which is
+ * gone, is never requested: not when the review is first opened, and not once it already shows the
+ * result (`saved`), which is only checked in case the import was undone since.
+ */
+export const readReview = async (
+  draftId: string,
+  query: Partial<Query>,
+  { first, saved }: { first: boolean; saved: boolean }
+): Promise<{ ended: ImportRecord } | { reply: Reply<DraftPage> } | null> => {
+  if (first || saved) {
+    const ended = await findImport(draftId);
+    if (ended) return { ended };
+  }
+  return saved ? null : { reply: await fetchPage(draftId, query) };
 };
