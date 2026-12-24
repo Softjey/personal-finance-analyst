@@ -44,6 +44,16 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 - Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,planned,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings); loading or removing demo data drops it.
 
+## Coverage and averages (`src/lib/analytics/coverage.ts`)
+
+`periodStats` is the only place that decides which data exists; the dashboard and the agent tools both use it.
+
+- Only bank accounts with three or more rows can make a month partial. Cash, debt, deposit, investment and unused accounts cannot.
+- An account reaches from its first row to its newest row or statement date, plus its usual quiet time (at least 7 days). An account with a known zero opening balance misses nothing before it; one that is empty now (or silent 92+ days with no known balance) misses nothing after it.
+- Months are `complete`, `partial` (the span or one of its accounts does not reach over them) or `empty` (no bank account has data; left out of the averages).
+- Monthly averages divide the money of the covered span by that span. Money dated outside it stays in totals only. Without bank statements, every calendar month the entries span counts.
+- A refund of a purchase made before the period lowers the period's spending in that category; it is never income.
+
 ## Demo (`src/lib/demo/`)
 
 A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else.

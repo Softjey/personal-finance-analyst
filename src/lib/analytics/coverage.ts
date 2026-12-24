@@ -1,0 +1,244 @@
+/**
+ * Coverage, defined once for the dashboard and the agent tools: which account has data for which
+ * days, which months are therefore complete, partial or empty, and which money the monthly averages
+ * are made of.
+ *
+ * - Only bank accounts have statements. Cash, debt, deposit and investment entries never make a month
+ *   partial, and neither does a bank account with fewer than three rows.
+ * - The averaged span runs from the first personal statement row (business rows only without personal
+ *   ones) to the newest export, clipped to the period, less the stretches no bank account has data for.
+ *   Money dated elsewhere is counted in totals but not in averages.
+ * - A month is partial when the span or one of its accounts does not reach over it.
+ */
+import { addDays, addMonths, endOfMonth, parseISO } from "date-fns";
+import type { AccountSummary, BankTransaction } from "@/types/bank";
+import { daysBetween, isoDay, monthlyTotals, type DateRange } from "./dashboard";
+import { median, sum } from "./stats";
+
+export interface Coverage {
+  from: string;
+  to: string;
+}
+
+export type MonthStatus = "complete" | "partial" | "empty";
+
+export interface MonthPoint {
+  month: string;
+  income: number;
+  expense: number;
+  net: number;
+  status: MonthStatus;
+  /** `status === "complete"`. */
+  complete: boolean;
+}
+
+export interface AccountData {
+  account: AccountSummary;
+  from: string;
+  to: string;
+  /** It held no money before its first row, so nothing earlier is missing. */
+  opened: boolean;
+  /** Empty now, or long silent with no balance to tell: nothing later is missing. */
+  closed: boolean;
+  /** Days this far from the first and last row are still covered: the account's usual quiet time. */
+  slack: number;
+  /** Long silences inside the data of a much used account. */
+  holes: Coverage[];
+}
+
+/** A statement may start or end this many days inside a month and still cover it. */
+const TOLERANCE_DAYS = 2;
+const MIN_ROWS = 3;
+const MIN_SLACK_DAYS = 7;
+/** Without a known balance, an account silent this long before the newest data is taken as closed. */
+const CLOSED_AFTER_DAYS = 92;
+
+const shift = (date: string, days: number): string => isoDay(addDays(parseISO(date), days));
+const later = (a: string, b: string): string => (a > b ? a : b);
+const earlier = (a: string, b: string): string => (a < b ? a : b);
+const isZero = (amount: number): boolean => Math.abs(amount) < 0.005;
+
+/** Silences over the threshold between consecutive dates, with `margin` days cut off both sides. */
+const silences = (dates: string[], minDays: number, usual: number, factor: number, margin: number): Coverage[] => {
+  const threshold = Math.max(minDays, usual * factor);
+  return dates.slice(1).flatMap((date, index) =>
+    daysBetween(dates[index], date) - 1 > threshold ? [{ from: shift(dates[index], margin), to: shift(date, -margin) }] : []
+  );
+};
+
+const usualGap = (dates: string[]): number => median(dates.slice(1).map((date, index) => daysBetween(dates[index], date) - 1));
+const datesOf = (rows: BankTransaction[]): string[] => [...new Set(rows.map((row) => row.bookingDateISO))].sort();
+
+const bankRows = (accounts: AccountSummary[], rows: BankTransaction[]): BankTransaction[] => {
+  const ids = new Set(accounts.filter((account) => account.type === "bank").map((account) => account.id));
+  return rows.filter((row) => !row.isPlanned && ids.has(row.accountId));
+};
+
+/** What each bank account's data reaches over. `rows` are all real rows, whatever the period. */
+export const accountData = (accounts: AccountSummary[], rows: BankTransaction[]): AccountData[] => {
+  const real = bankRows(accounts, rows);
+  const byAccount = new Map<string, BankTransaction[]>();
+  for (const row of real) {
+    const list = byAccount.get(row.accountId);
+    if (list) list.push(row);
+    else byAccount.set(row.accountId, [row]);
+  }
+  const newest = accounts.reduce((max, account) => (account.type === "bank" ? later(max, account.exportDate ?? "") : max), "");
+
+  return accounts.flatMap((account) => {
+    const own = byAccount.get(account.id) ?? [];
+    if (account.type !== "bank" || own.length < MIN_ROWS || !account.periodStart || !account.exportDate) return [];
+    const dates = datesOf(own);
+    const usual = usualGap(dates);
+    const slack = Math.max(MIN_SLACK_DAYS, 2 * usual);
+    const known = !account.balanceUnknown;
+    return [
+      {
+        account,
+        from: account.periodStart,
+        to: account.exportDate,
+        opened: known && isZero(account.startBalance),
+        closed: known ? isZero(account.currentBalance) : daysBetween(account.exportDate, newest) - 1 > CLOSED_AFTER_DAYS,
+        slack,
+        // A rarely used account is quiet for months without any statement missing.
+        holes: own.length >= real.length / 5 ? silences(dates, 62, usual, 4, slack) : [],
+      },
+    ];
+  });
+};
+
+/** The statements' span within the range; null without bank statements or when the range misses them. */
+const statementSpan = (accounts: AccountSummary[], range: DateRange): Coverage | null => {
+  const bank = accounts.filter((account) => account.type === "bank");
+  const personal = bank.filter((account) => account.kind === "Personal" && account.periodStart);
+  const starts = (personal.length ? personal : bank).flatMap((account) => account.periodStart ?? []);
+  const ends = bank.flatMap((account) => account.exportDate ?? []);
+  if (!starts.length || !ends.length) return null;
+  const from = later(starts.reduce(earlier), range.start ?? "");
+  const to = range.end ? earlier(ends.reduce(later), range.end) : ends.reduce(later);
+  return from <= to ? { from, to } : null;
+};
+
+const overlapDays = (a: Coverage, b: Coverage): number => {
+  const from = later(a.from, b.from);
+  const to = earlier(a.to, b.to);
+  return from <= to ? daysBetween(from, to) : 0;
+};
+
+/** Calendar months from one `yyyy-MM` to another, inclusive. */
+const monthsBetween = (first: string, last: string): string[] => {
+  const months: string[] = [];
+  for (let date = parseISO(`${first}-01`); isoDay(date).slice(0, 7) <= last; date = addMonths(date, 1)) {
+    months.push(isoDay(date).slice(0, 7));
+  }
+  return months;
+};
+
+export interface PeriodStats {
+  /** Days behind the averages; null when there are no bank accounts and no rows, or the range misses the statements. */
+  coverage: Coverage | null;
+  /** Days of the coverage that some account has data for. */
+  coveredDays: number;
+  /** Every month of the covered time and of the counted rows, quiet ones included. */
+  months: MonthPoint[];
+  /** Fractional number of months behind the averages, at least 1. */
+  averageMonths: number;
+  /** The counted rows that belong to that time: the only ones monthly figures are made of. */
+  averaged: BankTransaction[];
+  /** Names of accounts with no data for some part of the covered time. */
+  missing: string[];
+  averagedIncome: number;
+  averagedExpense: number;
+  avgMonthlyIncome: number;
+  avgMonthlyExpense: number;
+}
+
+/**
+ * @param accounts accounts in scope
+ * @param history all real rows, whatever the period and filters: they tell what data exists
+ * @param range the selected period
+ * @param counted the rows the totals are made of
+ */
+export const periodStats = (
+  accounts: AccountSummary[],
+  history: BankTransaction[],
+  range: DateRange,
+  counted: BankTransaction[]
+): PeriodStats => {
+  const hasBank = accounts.some((account) => account.type === "bank");
+  const statements = statementSpan(accounts, range);
+  const rowDates = datesOf(counted);
+  const coverage = statements ?? (!hasBank && rowDates.length ? { from: rowDates[0], to: rowDates.at(-1)! } : null);
+
+  const allDates = datesOf(bankRows(accounts, history));
+  const holes = statements ? silences(allDates, 45, usualGap(allDates), 3, 1) : [];
+  const data = statements ? accountData(accounts, history) : [];
+
+  const averaged = statements
+    ? counted.filter(
+        (row) =>
+          row.bookingDateISO >= statements.from &&
+          row.bookingDateISO <= statements.to &&
+          !holes.some((hole) => row.bookingDateISO >= hole.from && row.bookingDateISO <= hole.to)
+      )
+    : counted;
+  const coveredDays = coverage
+    ? daysBetween(coverage.from, coverage.to) - sum(holes.map((hole) => overlapDays(hole, coverage)))
+    : 0;
+  // Without statements the entries are all there is, so every calendar month they span counts.
+  const averageMonths = statements
+    ? Math.max(coveredDays / (365.25 / 12), 1)
+    : Math.max(rowDates.length ? monthsBetween(rowDates[0].slice(0, 7), rowDates.at(-1)!.slice(0, 7)).length : 0, 1);
+
+  const totals = new Map(monthlyTotals(counted).map((item) => [item.month, item]));
+  const keys = new Set(totals.keys());
+  if (coverage) for (const month of monthsBetween(coverage.from.slice(0, 7), coverage.to.slice(0, 7))) keys.add(month);
+  const missing = new Set<string>();
+
+  const statusOf = (month: string): MonthStatus => {
+    if (!coverage) return "partial";
+    const first = `${month}-01`;
+    const last = isoDay(endOfMonth(parseISO(first)));
+    const inMonth = { from: later(first, coverage.from), to: earlier(last, coverage.to) };
+    if (inMonth.from <= inMonth.to && !totals.has(month)) {
+      if (sum(holes.map((hole) => overlapDays(hole, inMonth))) >= daysBetween(inMonth.from, inMonth.to)) return "empty";
+    }
+    const needed = { from: shift(first, TOLERANCE_DAYS), to: shift(last, -TOLERANCE_DAYS) };
+    let complete = coverage.from <= needed.from && coverage.to >= needed.to && !holes.some((hole) => overlapDays(hole, needed));
+    // Each account has to reach over its share of the covered part of the month.
+    const from = later(needed.from, coverage.from);
+    const to = earlier(needed.to, coverage.to);
+    if (from <= to) {
+      for (const item of data) {
+        const late = !item.opened && shift(item.from, -item.slack) > from;
+        const short = !item.closed && shift(item.to, item.slack) < to;
+        if (late || short || item.holes.some((hole) => overlapDays(hole, { from, to }))) {
+          missing.add(item.account.accountAlias);
+          complete = false;
+        }
+      }
+    }
+    return complete ? "complete" : "partial";
+  };
+
+  const months = [...keys].sort().map((month) => {
+    const status = statusOf(month);
+    return { ...(totals.get(month) ?? { month, income: 0, expense: 0, net: 0 }), status, complete: status === "complete" };
+  });
+  const monthly = monthlyTotals(averaged);
+  const averagedIncome = sum(monthly.map((item) => item.income));
+  const averagedExpense = sum(monthly.map((item) => item.expense));
+
+  return {
+    coverage,
+    coveredDays,
+    months,
+    averageMonths,
+    averaged,
+    missing: [...missing],
+    averagedIncome,
+    averagedExpense,
+    avgMonthlyIncome: averagedIncome / averageMonths,
+    avgMonthlyExpense: averagedExpense / averageMonths,
+  };
+};

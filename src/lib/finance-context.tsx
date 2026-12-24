@@ -5,7 +5,6 @@ import { format, getDay, getQuarter, getYear, parseISO } from "date-fns";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
-  averageMonthsOf,
   computeRange,
   inRange,
   modelRowsOf,
@@ -19,6 +18,7 @@ import {
   type PeriodId,
   type ScopeFilter,
 } from "@/lib/analytics/dashboard";
+import { periodStats } from "@/lib/analytics/coverage";
 import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
 import { rateBetween } from "@/lib/currencies";
@@ -252,7 +252,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   // For analysis refunds are netted into their purchase; the bank rows themselves (balances, the
   // Transactions list) stay untouched.
-  const nettedTransactions = useMemo(() => netRefunds(filteredTransactions), [filteredTransactions]);
+  const nettedTransactions = useMemo(
+    () => netRefunds(filteredTransactions, scopedTransactions),
+    [filteredTransactions, scopedTransactions]
+  );
 
   const unwithheldTransactions = useMemo(
     () => applyExclusions(nettedTransactions, excludeInternalTransfers, excludedCategories),
@@ -325,21 +328,30 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     };
   }, [monthlyData]);
 
-  const averageMonths = useMemo(
-    () => averageMonthsOf(filteredAccounts, range, monthlyData.length),
-    [filteredAccounts, range, monthlyData.length]
+  // Coverage and averages: the same function the agent tools use.
+  const stats = useMemo(
+    () => periodStats(filteredAccounts, rawTransactions, range, analyzedTransactions),
+    [filteredAccounts, rawTransactions, range, analyzedTransactions]
   );
-
-  const avgMonthlySpend = useMemo(
-    () => monthlyData.reduce((sum, item) => sum + item.expense, 0) / averageMonths,
-    [monthlyData, averageMonths]
-  );
-
-  const avgMonthlyIncome = useMemo(
-    () => monthlyData.reduce((sum, item) => sum + item.income, 0) / averageMonths,
-    [monthlyData, averageMonths]
-  );
-
+  const { averageMonths, avgMonthlyIncome, avgMonthlyExpense: avgMonthlySpend } = stats;
+  const averagedTotals = {
+    income: stats.averagedIncome,
+    expense: stats.averagedExpense,
+    net: stats.averagedIncome - stats.averagedExpense,
+  };
+  const partialMonths = stats.months.filter((month) => month.status !== "complete").map((month) => month.month);
+  const uncountedRows = analyzedTransactions.length - stats.averaged.length;
+  /** Spending per month of a category or group, from the same rows as the averages. */
+  const monthlySpendOf = useMemo(() => {
+    const byName = new Map<string, number>();
+    stats.averaged.forEach((transaction) => {
+      if (transaction.amount >= 0) return;
+      for (const name of new Set([transaction.category, groupOf(transaction.category)])) {
+        byName.set(name, (byName.get(name) ?? 0) + Math.abs(transaction.amount));
+      }
+    });
+    return (name: string): number => (byName.get(name) ?? 0) / stats.averageMonths;
+  }, [stats]);
   const avgMonthlyNet = avgMonthlyIncome - avgMonthlySpend;
 
   // Balance at the start and end of the selected period; the change includes transfers, as money really moved.
@@ -783,7 +795,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     selectedQuarterKey, setSelectedQuarterKey,
     activeCategory, setActiveCategory, toggleCategory, excludedCategories, setExcludedCategories, toggleExcludedCategory, availableCategories,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
-    totals, monthlyData, averageMonths, monthDeltas, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
+    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, monthlySpendOf, monthDeltas, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
     bestIncomeMonth, quarterlyData, quarterComparison, cashflowSeries, spendTrend, balanceHistory, cumulativeFlow,
     expenseByCategory, donutData, spendByMerchant, weekdaySpending, topCategory, biggestSingleExpense, biggestExpenses,
     recentTransactions, spendingTransactions, incomeTransactions, categoryTrend,

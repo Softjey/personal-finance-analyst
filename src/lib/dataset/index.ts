@@ -132,6 +132,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
       ...(source.type === "debt" ? { isDebt: true } : {}),
       ...(source.type === "deposit" ? { isDeposit: true } : {}),
       ...(source.is_demo ? { isDemo: true } : {}),
+      ...(source.balance === null ? { balanceUnknown: true } : {}),
     };
 
     let running = startBalance;

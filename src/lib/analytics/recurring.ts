@@ -95,6 +95,7 @@ export const recurringReport = (view: View, limit: number) => {
     .filter((row) => !keys.has(keyOf(row)) && visits.get(keyOf(row))! <= 3 && Math.abs(row.amount) >= threshold)
     .sort((a, b) => a.amount - b.amount);
   const irregularTotal = sum(irregular.map((row) => Math.abs(row.amount)));
+  const averaged = new Set(view.averaged);
   const active = recurring.filter((item) => item.active);
 
   return {
@@ -105,7 +106,7 @@ export const recurringReport = (view: View, limit: number) => {
       largeFrom: round2(threshold),
       count: irregular.length,
       total: round2(irregularTotal),
-      perMonth: round2(irregularTotal / view.averageMonths),
+      perMonth: round2(sum(irregular.filter((row) => averaged.has(row)).map((row) => Math.abs(row.amount))) / view.averageMonths),
       shareOfSpending: round2(irregularTotal / (view.expense || 1)),
       largest: irregular.slice(0, limit).map((row) => ({
         date: row.bookingDateISO,

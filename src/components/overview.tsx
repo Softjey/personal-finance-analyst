@@ -33,12 +33,13 @@ export function Overview() {
   const expenseTotal = f.totals.expense;
   // Monthly average over the months the statements really cover in the selected period (fractional).
   const months = f.averageMonths;
-  const monthly = (value: number): string => formatMoney(value / months, currency);
+  const monthly = (name: string): string => formatMoney(f.monthlySpendOf(name), currency);
   const periodTotal = (value: number, sign = false): string =>
     months > 1 ? t("ov.structure.periodTotal", { amount: sign ? signed(value, currency) : formatMoney(value, currency), count: formatNumber(Number(months.toFixed(1))) }) : "";
   // Hovering a row (group or sub-category) shows its details in the donut center, like hovering a slice.
   const [hoverRow, setHoverRow] = useState<{ name: string; value: number; share: number } | null>(null);
   const incomeTotal = f.totals.income;
+  const remainsName = t("ov.structure.remains");
 
   // Expandable breakdown: groups by default, a group's categories on demand (arrow) or by drilling in (click).
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -83,7 +84,6 @@ export function Overview() {
     onMouseEnter: () => setHoverRow({ name, value, share }),
     onMouseLeave: () => setHoverRow(null),
   });
-  const centerBase = drilled && drillNode ? drillNode.total : expenseTotal;
   const spentOfIncome = incomeTotal > 0 ? expenseTotal / incomeTotal : null;
   const maxGroup = Math.max(...tree.map((node) => node.total), 1);
   const movers = f.categoryMovers.slice(0, 5);
@@ -142,17 +142,17 @@ export function Overview() {
           <article className="card kpi">
             <div className="eyebrow">{t("stat.income")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlyIncome, currency)}</div>
-            <span className="sub">{periodTotal(f.totals.income)}</span>
+            <span className="sub">{periodTotal(f.averagedTotals.income)}</span>
           </article>
           <article className="card kpi">
             <div className="eyebrow">{t("stat.expense")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlySpend, currency)}</div>
-            <span className="sub">{periodTotal(f.totals.expense)}</span>
+            <span className="sub">{periodTotal(f.averagedTotals.expense)}</span>
           </article>
           <article className="card kpi">
             <div className="eyebrow">{t("stat.net")}</div>
             <div className={`kpi-value ${f.avgMonthlyNet >= 0 ? "positive" : "negative"}`}>{signed(f.avgMonthlyNet, currency)}</div>
-            <span className="sub">{periodTotal(f.totals.net, true)}</span>
+            <span className="sub">{periodTotal(f.averagedTotals.net, true)}</span>
           </article>
           <article className="card kpi">
             <div className="eyebrow">{t("stat.savingsRate")}</div>
@@ -166,6 +166,17 @@ export function Overview() {
           </article>
         </div>
       </section>
+
+      {(f.partialMonths.length > 0 || f.uncountedRows > 0) && (
+        <p className="sub" role="note">
+          {f.partialMonths.length > 0 &&
+            t("ov.coverage.partial", {
+              months: `${f.partialMonths.slice(0, 6).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
+            })}
+          {f.missingAccounts.length > 0 && ` ${t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}`}
+          {f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
+        </p>
+      )}
 
       {/* ALL OTHER KEY STATS */}
       <section className="card stats-strip" aria-label="Key stats">
@@ -195,7 +206,7 @@ export function Overview() {
         <div className="strip-cell" style={{ borderRight: 0 }}>
           <div className="eyebrow">{t("stat.topCategory")}</div>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-            <div className="kpi-value">{f.topCategory ? monthly(f.topCategory.value) : "—"}</div>
+            <div className="kpi-value">{f.topCategory ? monthly(f.topCategory.category) : "—"}</div>
             <span className="sub">{f.topCategory ? `${categoryName(f.topCategory.category)} · ${formatPercent(f.topCategory.share)}` : ""}</span>
           </div>
           <div className="bar">
@@ -301,7 +312,7 @@ export function Overview() {
                     {categoryName(hoveredSlice.name)}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
-                    {monthly(hoveredSlice.value)}
+                    {hoveredSlice.name === remainsName ? formatMoney(Math.max(f.avgMonthlyNet, 0), currency) : monthly(hoveredSlice.name)}
                   </div>
                   <div className="sub" style={{ fontSize: 11.5 }}>
                     {formatPercent(hoveredSlice.share)}
@@ -314,7 +325,7 @@ export function Overview() {
                     {categoryName(drillNode.group)}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
-                    {monthly(drillNode.total)}
+                    {monthly(drillNode.group)}
                   </div>
                   <div className="sub" style={{ fontSize: 11.5 }}>
                     {formatPercent(denominator > 0 ? drillNode.total / denominator : 0)}
@@ -331,7 +342,9 @@ export function Overview() {
                       ? spentOfIncome === null
                         ? "—"
                         : formatPercent(spentOfIncome)
-                      : monthly(centerBase)}
+                      : drilled && drillNode
+                        ? monthly(drillNode.group)
+                        : formatMoney(f.avgMonthlySpend, currency)}
                   </div>
                   <div className="sub" style={{ fontSize: 12 }}>
                     {base === "income"
@@ -377,7 +390,7 @@ export function Overview() {
                           {categoryName(node.group)}
                         </span>
                         <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                          {monthly(node.total)}{" "}
+                          {monthly(node.group)}{" "}
                           <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(denominator > 0 ? node.total / denominator : 0)}</span>
                         </span>
                       </div>
@@ -404,7 +417,7 @@ export function Overview() {
                                 {categoryName(kid.category)}
                               </span>
                               <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                                {monthly(kid.value)}{" "}
+                                {monthly(kid.category)}{" "}
                                 <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(node.total > 0 ? kid.value / node.total : 0)}</span>
                               </span>
                             </div>

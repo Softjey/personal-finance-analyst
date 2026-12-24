@@ -85,12 +85,12 @@ describe("comparisons", () => {
 });
 
 describe("averages", () => {
-  it("warns when money outside the statement period inflates them", async () => {
+  it("says when money outside the statement period is left out of them", async () => {
     const user = userWith([["2026-05-01", -100], ["2026-05-31", -100]]);
     const business = createAccount(user, { name: "Firm", currency: "EUR", kind: "Business" });
     insertTransactions(user, [{ accountId: business, date: "2026-01-10", amount: -100, category: "Shopping", description: "Tool" }]);
     const { basis } = await call(user, "summarize");
-    expect(basis.warnings.join(" ")).toMatch(/1 counted row\(s\) are dated outside 2026-05-01 to 2026-05-31/);
+    expect(basis.warnings.join(" ")).toMatch(/1 counted row\(s\) are dated when no statement covers \(the averages rest on 2026-05-01 to 2026-05-31\)/);
   });
 });
 

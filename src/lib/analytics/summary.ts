@@ -37,6 +37,7 @@ const KEYS: Record<"category" | "group" | "merchant" | "account", (row: BankTran
 
 export const breakdown = (view: View, by: keyof typeof KEYS, direction: Direction, limit: number) => {
   const rows = ofDirection(view.analyzed, direction);
+  const monthly = totalBy(ofDirection(view.averaged, direction), KEYS[by]);
   const total = sum(rows.map((row) => Math.abs(row.amount)));
   const sorted = [...totalBy(rows, KEYS[by])].sort((a, b) => b[1].total - a[1].total);
   const rest = sorted.slice(limit);
@@ -44,7 +45,7 @@ export const breakdown = (view: View, by: keyof typeof KEYS, direction: Directio
     items: sorted.slice(0, limit).map(([name, entry]) => ({
       name: clip(name),
       total: round2(entry.total),
-      perMonth: round2(entry.total / view.averageMonths),
+      perMonth: round2((monthly.get(name)?.total ?? 0) / view.averageMonths),
       share: round2(entry.total / (total || 1)),
       count: entry.count,
     })),
@@ -136,7 +137,7 @@ export const compare = (
       ? { from: isoDay(addDays(parseISO(from), -days)), to: isoDay(addDays(parseISO(from), -1)) }
       : { from: isoDay(addYears(parseISO(from), -1)), to: isoDay(addYears(parseISO(to), -1)) };
   const earlier = buildView(dataset, { ...filters, period: "custom", ...shift }, today);
-  const coveredDays = earlier.coverage ? daysBetween(earlier.coverage.from, earlier.coverage.to) : 0;
+  const coveredDays = earlier.coverage ? earlier.coveredDays : 0;
 
   const changes = (by: "group" | "merchant", limit: number) => {
     const now = totalBy(ofDirection(view.analyzed, direction), KEYS[by]);
@@ -164,7 +165,9 @@ export const compare = (
     changeShare: previous ? round2((current - previous) / previous) : null,
     ...(coveredDays < expectedDays
       ? { insufficient: `The earlier period has data for only ${coveredDays} of ${expectedDays} days; the change is not reliable.` }
-      : {}),
+      : earlier.missing.length || view.missing.length
+        ? { insufficient: `No data for part of a period from: ${[...new Set([...earlier.missing, ...view.missing])].slice(0, 5).join(", ")}; the change is not reliable.` }
+        : {}),
     byGroup: changes("group", 8),
     byMerchant: changes("merchant", 8),
   };
@@ -176,7 +179,7 @@ export const monthRows = (view: View) =>
     income: round2(month.income),
     expense: round2(month.expense),
     net: round2(month.net),
-    ...(month.complete ? {} : { partial: true }),
+    ...(month.status === "complete" ? {} : { [month.status]: true }),
   }));
 
 export const totalsOf = (view: View) => ({

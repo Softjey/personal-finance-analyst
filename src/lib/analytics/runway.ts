@@ -48,7 +48,8 @@ const FLEXIBILITY: Record<string, { effect: "low" | "medium"; share: number }> =
 const monthsOf = (balance: number, burn: number): number | null => (burn > 0 ? round2(Math.max(balance, 0) / burn) : null);
 
 export const runwayReport = (view: View, scenario: Scenario = {}) => {
-  const expenses = ofDirection(view.analyzed, "expense");
+  // Monthly figures: only the money of the time the averages cover.
+  const expenses = ofDirection(view.averaged, "expense");
   const matching = (target: string) => {
     const wanted = target.toLowerCase();
     return expenses.filter((row) => [row.category, groupOf(row.category), merchantOf(row)].some((name) => name.toLowerCase() === wanted));
