@@ -20,22 +20,24 @@ The app's copy of this table is in `src/lib/ai/pricing.ts`; `AI_PRICE_*` overrid
 
 ## Three scenarios
 
-Assumptions: about 4K tokens of system prompt and tool descriptions; effort `medium`, with hidden
-thinking counted as output; prompt caching on; no prompt over 100K tokens.
+Assumptions: about 9K tokens of system prompt and tool descriptions; effort `medium`, with hidden
+thinking counted as output; prompt caching on; no prompt over 100K tokens. The prompt sizes come from
+request bodies captured with a fake provider and synthetic statements (about 3.8 characters a token);
+thinking and the length of answers and parsers are guesses.
 
-- **First import, 3 statements of unknown formats.** Writing a parser for each (2 calls each: 16K in,
-  6K out per statement), categorising about 400 merchant names (4 calls: 8K in, 10K out), and about
-  6 chat steps around it (48K in, mostly cached; 4K out).
-- **Import in a known format.** The saved parser runs without AI: one categorising call for new
-  merchants and two short chat steps.
-- **10 questions.** About 3 model calls per question. The conversation grows from 5K to 35K tokens, so
+- **First import, 3 statements of unknown formats.** About 12 model calls in one chat turn: list the
+  files, one parser per format, the draft, about 400 merchant names in three rounds, and the answer.
+  The prompt grows from 9K to about 30K tokens and is sent again on every call, mostly from the cache.
+- **Import in a known format, asked for in the chat.** About 4 calls. The interface skips the model
+  when every layout is known, which costs nothing.
+- **10 questions.** About 3 model calls per question. The conversation grows from 10K to 40K tokens, so
   almost all input is read from the cache.
 
 | Scenario | New input | Cache write | Cache read | Output | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 | Allowance used on Haiku |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| First import, 3 statements | 16K | 52K | 36K | 32K | $0.025 | $0.49 | $0.97 | ~245K |
-| Known-format import | 2K | 6K | 10K | 2.5K | $0.002 | $0.045 | $0.09 | ~23K |
-| 10 questions | 0 | 60K | 540K | 25K | $0.025 | $0.45 | $0.91 | ~250K |
+| First import, 3 statements | 0 | 30K | 180K | 28K | $0.020 | $0.37 | $0.75 | ~200K |
+| Known-format import | 0 | 12K | 30K | 3K | $0.003 | $0.06 | $0.13 | ~33K |
+| 10 questions | 0 | 70K | 700K | 25K | $0.028 | $0.50 | $0.99 | ~280K |
 
 Real use can easily be 2-3 times higher: long statements, repeated parser fixes, long answers.
 

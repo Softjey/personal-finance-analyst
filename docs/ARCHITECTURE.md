@@ -94,6 +94,12 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 - Errors before the stream are `{ error: code }`: `ai_off`, `allowance_used` (with `resetsAt`), `budget_used`, `rate_limited`, `too_long`, `busy`. Data, history and import review stay usable without AI.
 - Once the stream runs, a failure arrives as an error part whose `errorText` is `allowance_used`, `budget_used`, `ai_off` or `ai_failed`; a failed tool call has `ai_failed` too. Provider text never reaches the browser or the logs. Also before the stream: `invalid_body` (400), `internal` (500). `too_long` covers a message over 4000 characters and a chat that has grown too long (start a new one).
 - `GET /api/chats` answers `{ chats: [{ id, title, createdAt, updatedAt }] }`. Sending the last user message again, with the same message id, replaces it and its answer (retry).
+- A turn that ends any other way than a finished answer (cut off at the output limit, filtered, lost
+  connection, time limit, nothing to show) has an `ai_failed` error part. A tool call that never got a
+  result is replayed with an "interrupted" result, and an answer that was only thinking is not
+  replayed, because providers reject both.
+- One user keeps at most 100 chats and 50 MB of messages; the oldest chats are removed to make room.
+  Request bodies are read with a size cap.
 - History is replayed to the model byte for byte, under a system prompt and tool list fixed per chat, so prompt caches hit and thinking blocks stay valid (earlier reasoning is dropped only when the prompt, tools or model changed). Anthropic clears old large tool results itself (context editing); for other providers they are shortened in steps of four turns.
 - Model output is untrusted (statement text can end up in it): the interface must not load images or other remote content from it.
 - In a turn that attaches files, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
