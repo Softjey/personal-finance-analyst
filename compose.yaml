@@ -1,0 +1,30 @@
+# Self-hosting with Docker: `docker compose up -d --build`, then open http://localhost:3000.
+# Settings (AI model and so on) go into a .env file next to this one, see .env.example.
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_REPO_URL: ${NEXT_PUBLIC_REPO_URL:-https://github.com/Softjey/account-balance-analyzer}
+    # Only this computer can reach it. Put an https proxy in front to open it to others.
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fixed here so that a .env cannot move the data out of the volume.
+      DATA_DIR: /data
+      PORT: "3000"
+      # Plain http on this computer; set COOKIE_SECURE=1 in .env when you serve https.
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - data:/data
+    # Lets the app reach an AI server on the host, such as Ollama.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+volumes:
+  data:
