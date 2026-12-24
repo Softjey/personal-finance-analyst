@@ -49,9 +49,9 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const files = (readdirSync(APP, { recursive: true }) as string[]).filter((file) => /(^|\/)route\.[tj]sx?$/.test(file));
 const handlers: { route: string; method: string; run: Handler }[] = [];
 for (const file of files) {
-  const module = (await import(/* @vite-ignore */ path.join(APP, file))) as Record<string, Handler>;
+  const handlersOf = (await import(/* @vite-ignore */ path.join(APP, file))) as Record<string, Handler>;
   for (const method of METHODS) {
-    if (module[method]) handlers.push({ route: path.dirname(file), method, run: module[method] });
+    if (handlersOf[method]) handlers.push({ route: path.dirname(file), method, run: handlersOf[method] });
   }
 }
 
