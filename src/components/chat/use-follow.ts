@@ -5,6 +5,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 const distanceToEnd = () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
 
 /**
+ * Where "the newest" is: the end of the page, but the top of an import review that closes the
+ * conversation. Its questions and its result ("saved, open the overview") are at the top.
+ */
+const newest = () => {
+  const end = document.documentElement.scrollHeight;
+  const review = [...document.querySelectorAll(".chat-draft")].at(-1);
+  const message = [...document.querySelectorAll(".chat-message")].at(-1);
+  if (!review || (message && review.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING)) return end;
+  return Math.min(end, review.getBoundingClientRect().top + window.scrollY - 12);
+};
+
+/**
  * Keeps the newest text in view while the reader is at the bottom of the page, and leaves the
  * page alone as soon as they scroll up.
  */
@@ -40,7 +52,7 @@ export const useFollow = (content: unknown, enabled: boolean) => {
       stick.current = false;
       return;
     }
-    window.scrollTo({ top: document.documentElement.scrollHeight });
+    window.scrollTo({ top: newest() });
     lastY.current = window.scrollY;
   }, [content, enabled]);
 

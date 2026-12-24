@@ -10,6 +10,10 @@ export const UPLOAD_ERRORS = [
   "network", "internal",
 ] as const;
 
+/** Failures that the same file can get past later; for the others "Retry" would only repeat the answer. */
+export const canRetryUpload = (error: (typeof UPLOAD_ERRORS)[number] | undefined): boolean =>
+  ["busy", "timeout", "quota", "invalid", "rate_limited", "network", "internal"].includes(error ?? "");
+
 export const DRAFT_ERRORS = [
   "not_found", "needs_parser", "busy", "invalid", "too_large", "too_many_drafts", "not_a_draft", "unresolved",
   "forbidden", "rate_limited", "forbidden_origin", "network", "internal",
@@ -21,6 +25,28 @@ export const CHAT_ERRORS = [
 ] as const;
 
 export type ChatErrorCode = (typeof CHAT_ERRORS)[number];
+
+/**
+ * The allowance state a failed answer proves, when it failed for lack of AI. The server can still
+ * report a little allowance left that is too little for one request.
+ */
+export const noAiState = (
+  failure: { code: ChatErrorCode; resetsAt: string | number | null } | null,
+  weeklyReset: string | null
+) => {
+  if (!failure) return null;
+  const reason = { ai_off: "not_configured", allowance_used: "user_limit", budget_used: "daily_budget" }[failure.code as string];
+  if (!reason) return null;
+  const sent = typeof failure.resetsAt === "string" ? failure.resetsAt : null;
+  return {
+    available: false,
+    reason,
+    limit: null,
+    remaining: null,
+    // The weekly date says nothing about when a shared budget comes back.
+    resetsAt: sent ?? (reason === "user_limit" ? weeklyReset : null),
+  };
+};
 
 /** The code in `{ error }` JSON, when it is one of `known`. */
 export const codeFrom = <C extends string>(body: unknown, known: readonly C[]): C | null => {
@@ -66,7 +92,7 @@ export const linkKind = (href: string | undefined): "internal" | "external" | "n
 export const DRAFT_ID = /^[\w-]{1,80}$/;
 
 /** Tools whose finished call leaves a draft for the user to review. */
-const DRAFT_TOOLS = ["build_import_draft", "update_import_draft", "add_import_transactions"];
+const DRAFT_TOOLS = ["build_import_draft", "update_import_draft", "add_import_transactions", "apply_import_categories"];
 
 export const draftIdOf = (tool: string, part: { state?: string; input?: unknown; output?: unknown }): string | null => {
   if (!DRAFT_TOOLS.includes(tool) || part.state !== "output-available") return null;
@@ -90,6 +116,27 @@ export const draftPlaces = (
     }
   }
   return places;
+};
+
+const IMPORT_STEPS = [
+  "list_import_files", "run_import_parser", "build_import_draft", "add_import_transactions",
+  "list_uncategorized_merchants", "apply_import_categories", "update_import_draft", "get_import_draft",
+];
+
+/** An import step's data is file ids and parser code; only results worth checking are offered. */
+export const hasDetails = (tool: string): boolean => !IMPORT_STEPS.includes(tool);
+
+export const MAX_TEXT_CHARS = 4000;
+
+/** Without AI only files of known layouts can be imported; a message beside them has nobody to read it. */
+export const canSubmit = (
+  text: string,
+  files: readonly { knownRecipe: boolean; parsed: boolean }[],
+  blocked: boolean
+): boolean => {
+  if (text.trim().length > MAX_TEXT_CHARS) return false;
+  if (blocked) return needsNoAi(files);
+  return Boolean(text.trim()) || files.length > 0;
 };
 
 export const needsNoAi = (files: readonly { knownRecipe: boolean; parsed: boolean }[]): boolean =>

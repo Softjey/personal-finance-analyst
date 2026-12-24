@@ -79,6 +79,13 @@
   background: #fafbfc;
 }
 
+/* A phone has nothing to drag from. */
+@media (pointer: coarse) {
+  .chat-drop strong {
+    display: none;
+  }
+}
+
 .chat-instructions {
   display: flex;
   flex-direction: column;
@@ -280,13 +287,6 @@ button.chat-list-title:hover,
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.chat-step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
 }
 
 .chat-tool {

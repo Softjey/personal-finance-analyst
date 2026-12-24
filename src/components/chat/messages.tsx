@@ -3,7 +3,7 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { memo, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
-import { preview } from "./logic";
+import { hasDetails, preview } from "./logic";
 import { Markdown } from "./markdown";
 
 interface ToolPart {
@@ -30,7 +30,7 @@ function ToolStep({ tool, part, live }: { tool: string; part: ToolPart; live: bo
         {running && "…"}
         {failed && <span className="negative"> · {t("chat.tool.failed")}</span>}
       </span>
-      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      {hasDetails(tool) && <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>{t("chat.how.title")}</summary>
         {/* Built only when opened: results can be large. */}
         {open && (
@@ -51,7 +51,7 @@ function ToolStep({ tool, part, live }: { tool: string; part: ToolPart; live: bo
             )}
           </div>
         )}
-      </details>
+      </details>}
     </div>
   );
 }
@@ -65,12 +65,11 @@ export const Message = memo(function Message({
   message: UIMessage;
   /** This answer is still arriving. */
   live: boolean;
-  /** `toolCallId=draftId` pairs whose review belongs in this message, joined by commas. */
+  /** Ids of the drafts whose review follows this message, joined by commas. */
   drafts: string;
   renderDraft: (draftId: string) => React.ReactNode;
 }) {
   const { t } = useI18n();
-  const places = new Map(drafts ? drafts.split(",").map((pair) => pair.split("=") as [string, string]) : []);
   const uploads = (message.metadata as { uploads?: { id: string; name: string }[] } | undefined)?.uploads;
   const user = message.role === "user";
 
@@ -98,14 +97,9 @@ export const Message = memo(function Message({
           );
         }
         if (!isToolUIPart(part)) return null;
-        const draftId = places.get(part.toolCallId);
-        return (
-          <div key={part.toolCallId} className="chat-step">
-            <ToolStep tool={String(getToolName(part))} part={part as ToolPart} live={live} />
-            {draftId && renderDraft(draftId)}
-          </div>
-        );
+        return <ToolStep key={part.toolCallId} tool={String(getToolName(part))} part={part as ToolPart} live={live} />;
       })}
+      {drafts && drafts.split(",").map(renderDraft)}
     </article>
   );
 });

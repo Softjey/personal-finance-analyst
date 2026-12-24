@@ -12,10 +12,11 @@ import { useI18n } from "@/lib/i18n-context";
 import { AllowanceHint, AllowanceNotice, useAllowance } from "./allowance";
 import { ChatList } from "./chat-list";
 import { FileTray, PickFiles } from "./files";
-import { chatError, codeFrom, DRAFT_ERRORS, draftPlaces, needsNoAi, plainText } from "./logic";
+import { canSubmit, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, MAX_TEXT_CHARS, needsNoAi, noAiState, plainText } from "./logic";
 import { Message } from "./messages";
 import { addFiles, clearFiles, discardDraft, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
 import { useFollow } from "./use-follow";
+import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
 
 export function ChatPage({ draft }: { draft: string | null }) {
@@ -78,16 +79,18 @@ function Prompts({ onAsk, disabled }: { onAsk: (text: string) => void; disabled:
   );
 }
 
-/** An open import someone left earlier, so it is not lost with a closed tab. */
-function UnfinishedImport() {
+/** An open import that is not on screen, so a reload or a closed tab does not lose it. */
+function UnfinishedImport({ shown }: { shown: ReadonlyMap<string, unknown> }) {
   const { t } = useI18n();
-  const [draft, setFound] = useState<{ id: string; files: string[] } | null>(null);
+  const [drafts, setFound] = useState<{ id: string; files: string[] }[]>([]);
+  const { done, discarded } = useChatStore();
   useEffect(() => {
     void fetch("/api/import/drafts")
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { drafts?: { id: string; files: string[] }[] } | null) => setFound(body?.drafts?.[0] ?? null))
+      .then((body: { drafts?: { id: string; files: string[] }[] } | null) => setFound(body?.drafts ?? []))
       .catch(() => null);
   }, []);
+  const draft = drafts.find(({ id }) => !shown.has(id) && !done.includes(id) && !discarded.includes(id));
   if (!draft) return null;
   return (
     <div className="chat-notice row">
@@ -115,10 +118,15 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   const blocked = allowance?.available === false;
   const uploading = files.some((file) => file.status === "waiting" || file.status === "uploading");
   const uploads = files.flatMap((file) => (file.upload ? [file.upload] : []));
-  const places = useMemo(() => draftPlaces(messages), [messages]);
+  // A review belongs below the finished answer: opened earlier it would sit in the middle of it,
+  // and show the draft from before the later steps changed it.
+  const places = useMemo(() => draftPlaces(busy ? messages.slice(0, -1) : messages), [messages, busy]);
   const last = messages.at(-1);
   const { behind, jump } = useFollow(messages, messages.length > 0);
   const failure = error ? chatError(error) : null;
+  // "No AI" failures are explained by the same notice as a known empty allowance, with a way on.
+  const noAi = noAiState(failure, allowance?.resetsAt ?? null);
+  const shownAllowance = noAi && !blocked ? noAi : allowance;
 
   // Counts finished answers: the chat list and the allowance are read again after each.
   const [wasBusy, setWasBusy] = useState(busy);
@@ -141,10 +149,10 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     // A ready question goes alone: the files in the tray stay for the user to send.
     const attached = prompt === undefined ? uploads : [];
     if (prompt === undefined && uploading) return;
-    if (!message && !attached.length) return;
+    if (!canSubmit(message, attached, Boolean(blocked))) return;
     setDraftError(null);
 
-    if (!message && needsNoAi(attached)) {
+    if ((!message || blocked) && needsNoAi(attached)) {
       setDrafting(true);
       const response = await fetch("/api/import/drafts", {
         method: "POST",
@@ -163,6 +171,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     }
     if (blocked) return;
 
+    focusComposer();
     jump();
     void sendMessage({
       role: "user",
@@ -196,8 +205,8 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   }, []);
 
   const renderDraft = useCallback(
-    (id: string) => <DraftSlot key={id} draftId={id} onDone={onReviewDone} onAsk={onAsk} />,
-    [onReviewDone, onAsk]
+    (id: string) => <DraftSlot key={id} draftId={id} onDone={onReviewDone} />,
+    [onReviewDone]
   );
 
   const standalone = draftId && !places.has(draftId) && !discarded.includes(draftId) ? draftId : null;
@@ -205,7 +214,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   // AI being off or used up matters here only for files that need it and for questions.
   const notice = (
     <>
-      <AllowanceNotice allowance={allowance} />
+      <AllowanceNotice allowance={shownAllowance} />
       {draftError && (
         <p className="sub negative" role="alert">
           {t(`chat.draft.error.${draftError}`)}
@@ -220,12 +229,14 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     return (
       <div className="chat">
         {overlay}
-        <Welcome onSubmit={() => void submit()} pending={drafting} notice={notice} />
+        <Welcome onSubmit={() => void submit()} pending={drafting} blocked={blocked} notice={notice} />
       </div>
     );
   }
 
-  const canSend = !busy && !drafting && !uploading && Boolean(text.trim() || uploads.length) && (!blocked || (!text.trim() && needsNoAi(uploads)));
+  const canSend = !busy && !drafting && !uploading && canSubmit(text, uploads, Boolean(blocked));
+  // Ready questions until the first own question: right after an import, not one more click away.
+  const offerPrompts = hasData && !busy && !messages.some((m) => m.role === "user" && !(m.metadata as { uploads?: unknown })?.uploads);
   const before = standalone ? Math.min(draftAt ?? messages.length, messages.length) : messages.length;
   const list = (slice: UIMessage[]) =>
     slice.map((message) => (
@@ -233,12 +244,9 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
         key={message.id}
         message={message}
         live={busy && message === last}
-        drafts={message.parts
-          .flatMap((part) => {
-            const call = (part as { toolCallId?: string }).toolCallId;
-            const id = call ? [...places].find(([, place]) => place === call)?.[0] : undefined;
-            return id ? [`${call}=${id}`] : [];
-          })
+        drafts={[...places]
+          .filter(([, call]) => message.parts.some((part) => (part as { toolCallId?: string }).toolCallId === call))
+          .map(([id]) => id)
           .join(",")}
         renderDraft={renderDraft}
       />
@@ -249,15 +257,8 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       {overlay}
       <div className="chat-bar">
         <ChatList currentId={chat.id} version={answered} />
-        <AllowanceHint allowance={allowance} />
+        <AllowanceHint allowance={shownAllowance} />
       </div>
-
-      {!messages.length && !standalone && (
-        <>
-          <UnfinishedImport />
-          {hasData && <Prompts onAsk={onAsk} disabled={blocked} />}
-        </>
-      )}
 
       <div className="chat-log">
         {list(messages.slice(0, before))}
@@ -266,13 +267,15 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
         {busy && (status === "submitted" || !last?.parts.some((part) => part.type === "text" && part.text)) && (
           <p className="sub chat-thinking">{t("chat.thinking")}</p>
         )}
+        {!busy && !standalone && <UnfinishedImport shown={places} />}
+        {offerPrompts && <Prompts onAsk={onAsk} disabled={blocked} />}
       </div>
 
       <p className="sr-only" role="status">
         {busy ? t("chat.thinking") : announcement}
       </p>
 
-      {failure && (
+      {failure && !noAi && (
         <div className="chat-notice row" role="alert">
           <span>{t(`chat.error.${failure.code}`)}</span>
           {failure.code === "too_long" ? (
@@ -280,7 +283,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
               {t("chat.list.new")}
             </button>
           ) : (
-            !blocked && !["ai_off", "allowance_used", "budget_used"].includes(failure.code) && (
+            !blocked && (
               <button type="button" className="btn" onClick={retry}>
                 {t("chat.retry")}
               </button>
@@ -311,7 +314,12 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
             {t("chat.latest")}
           </button>
         )}
-        <FileTray />
+        <FileTray noAi={blocked} />
+        {text.trim().length > MAX_TEXT_CHARS && (
+          <p className="sub negative" role="alert">
+            {t("chat.input.too_long", { count: MAX_TEXT_CHARS })}
+          </p>
+        )}
         {drafting && <p className="sub">{t("chat.files.draft")}</p>}
         <div className="chat-input">
           <PickFiles className="btn chat-icon" label={t("chat.input.attach")}>
@@ -355,20 +363,25 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   );
 }
 
-function DraftSlot({ draftId, onDone, onAsk }: { draftId: string; onDone: (id: string) => void; onAsk: (text: string) => void }) {
+function DraftSlot({ draftId, onDone }: { draftId: string; onDone: (id: string) => void }) {
   const { t } = useI18n();
   const { done, discarded } = useChatStore();
   if (discarded.includes(draftId)) return null;
-  if (!done.includes(draftId)) return <ImportReview draftId={draftId} onDone={() => onDone(draftId)} />;
+  if (!done.includes(draftId)) {
+    return (
+      <div className="chat-draft">
+        <ImportReview draftId={draftId} onDone={() => onDone(draftId)} />
+      </div>
+    );
+  }
   return (
-    <section className="chat-notice">
+    <section className="chat-notice chat-draft">
       <strong role="status">{t("chat.done.title")}</strong>
       <div className="chips">
         <Link href="/" className="btn primary chat-linkbtn">
           {t("chat.done.dashboard")}
         </Link>
       </div>
-      <Prompts onAsk={onAsk} disabled={false} />
     </section>
   );
 }
