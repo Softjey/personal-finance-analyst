@@ -4,6 +4,7 @@ import { getDataset } from "@/lib/dataset";
 import { openUserDb } from "@/lib/db";
 import { groupOf } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
+import { accountData } from "@/lib/analytics/coverage";
 import { daysBetween, isoDay, PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
 import { forecast } from "@/lib/analytics/forecast";
 import { recurringReport } from "@/lib/analytics/recurring";
@@ -86,18 +87,19 @@ const overview = tool(
     );
     const latest = data.accounts.reduce((max, account) => ((account.exportDate ?? "") > max ? account.exportDate! : max), "");
     const real = data.transactions.filter((row) => !row.isPlanned);
+    const reach = new Map(accountData(data.accounts, data.transactions).map((item) => [item.account.id, item]));
     const gaps = data.accounts.flatMap((account) => {
       const found: { account: string; issue: string }[] = [];
       const name = clip(account.accountAlias);
       if (unknownBalance.has(account.id)) found.push({ account: name, issue: "no known balance: it is counted from zero" });
       if (!account.transactionCount) found.push({ account: name, issue: "no transactions" });
-      if (account.type !== "bank" || !account.exportDate) return found;
-      const behind = daysBetween(account.exportDate, latest) - 1;
-      if (behind > 35) found.push({ account: name, issue: `ends ${account.exportDate}, ${behind} days before the newest data` });
-      const dates = real.filter((row) => row.accountId === account.id).map((row) => row.bookingDateISO);
-      dates.slice(1).forEach((date, index) => {
-        if (daysBetween(dates[index], date) > 46) found.push({ account: name, issue: `no transactions from ${dates[index]} to ${date}` });
-      });
+      const covered = reach.get(account.id);
+      if (!covered) return found;
+      const behind = daysBetween(covered.to, latest) - 1;
+      if (!covered.closed && behind > covered.slack) {
+        found.push({ account: name, issue: `ends ${covered.to}, ${behind} days before the newest data` });
+      }
+      for (const hole of covered.holes) found.push({ account: name, issue: `no transactions from ${hole.from} to ${hole.to}` });
       return found;
     });
     const uncategorized = view.analyzed.filter((row) => row.category === "Other Expense" || row.category === "Online Payments");
@@ -282,7 +284,7 @@ const predict = tool(
 
 const analysis = tool(
   "run_analysis",
-  "For anything the other tools cannot answer. Runs your JavaScript in a sandbox: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, planned}], accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
+  "For anything the other tools cannot answer. Runs your JavaScript in a sandbox: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, planned, inMonthlyAverage}] (monthly figures = sum of rows with inMonthlyAverage / averageMonths), accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
   {
     ...filters,
     code: z.string().min(1).max(20_000),

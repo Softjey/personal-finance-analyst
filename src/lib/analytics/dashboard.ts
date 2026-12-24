@@ -150,16 +150,24 @@ export const scopedRows = (
 };
 
 /**
- * A refund reverses a purchase, so for analysis it is netted into that purchase (same month, same
- * category) instead of showing up as extra income and extra spending. A refund whose purchase is
- * outside the given rows stays as is.
+ * A refund reverses a purchase, so for analysis it is netted into that purchase instead of showing up
+ * as extra income and extra spending. When the purchase is known but lies before the period (`known`
+ * holds every row in scope), the refund lowers the period's other spending in the purchase's category,
+ * the refund's own month first; what finds nothing to lower is left out, as it is not income either.
  */
-export const netRefunds = (input: BankTransaction[]): BankTransaction[] => {
+export const netRefunds = (input: BankTransaction[], known: BankTransaction[] = input): BankTransaction[] => {
   const present = new Map(input.map((row) => [row.id, row]));
+  const all = known === input ? present : new Map(known.map((row) => [row.id, row]));
   const reduction = new Map<string, number>();
+  const reduce = (original: BankTransaction, wanted: number): number => {
+    const netted = Math.min(wanted, Math.abs(original.amount) - (reduction.get(original.id) ?? 0));
+    reduction.set(original.id, (reduction.get(original.id) ?? 0) + netted);
+    return netted;
+  };
   const rows: BankTransaction[] = [];
+  const earlierPurchases: { refund: BankTransaction; original: BankTransaction }[] = [];
   input.forEach((row) => {
-    const original = row.refundOf ? present.get(row.refundOf) : undefined;
+    const original = row.refundOf ? all.get(row.refundOf) : undefined;
     // A row the user marked as an own transfer (or whose purchase they did) is no longer a refund of it.
     if (
       !original ||
@@ -170,12 +178,26 @@ export const netRefunds = (input: BankTransaction[]): BankTransaction[] => {
       rows.push(row);
       return;
     }
-    const room = Math.abs(original.amount) - (reduction.get(original.id) ?? 0);
-    const netted = Math.min(row.amount, room);
-    reduction.set(original.id, (reduction.get(original.id) ?? 0) + netted);
+    if (!present.has(original.id)) {
+      // A purchase made after the period says nothing about it.
+      if (original.bookingDateISO <= row.bookingDateISO) earlierPurchases.push({ refund: row, original });
+      else rows.push(row);
+      return;
+    }
+    const netted = reduce(original, row.amount);
     // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
     if (row.amount - netted > 0.005) rows.push({ ...row, amount: row.amount - netted });
   });
+  for (const { refund, original } of earlierPurchases) {
+    const spending = input
+      .filter((row) => row.amount < 0 && row.category === original.category && row.isInternalTransfer === original.isInternalTransfer)
+      .sort((a, b) => Number(b.monthKey === refund.monthKey) - Number(a.monthKey === refund.monthKey) || b.bookingDateISO.localeCompare(a.bookingDateISO));
+    let left = refund.amount;
+    for (const row of spending) {
+      if (left <= 0.005) break;
+      left -= reduce(row, left);
+    }
+  }
   return rows.flatMap((row) => {
     const cut = reduction.get(row.id);
     if (!cut) return [row];
@@ -235,40 +257,7 @@ export const withholdTaxes = (rows: BankTransaction[]): { rows: BankTransaction[
   return { rows: result, taxTotal: [...withheldByMonth.values()].reduce((sum, value) => sum + value, 0) };
 };
 
-export interface Coverage {
-  from: string;
-  to: string;
-}
-
-/**
- * The days the statements really cover within the range: from when personal statements start
- * (business-only view: business statements) to the latest export. Null without bank accounts or
- * when the range lies outside the data.
- */
-export const coverageOf = (accounts: AccountSummary[], range: DateRange): Coverage | null => {
-  const real = accounts.filter((account) => account.type === "bank");
-  const personal = real.filter((account) => account.kind === "Personal");
-  const starts = (personal.length ? personal : real).map((account) => account.periodStart).filter(Boolean) as string[];
-  const ends = real.map((account) => account.exportDate).filter(Boolean) as string[];
-  if (!starts.length || !ends.length) return null;
-  const dataStart = starts.reduce((a, b) => (a < b ? a : b));
-  const dataEnd = ends.reduce((a, b) => (a > b ? a : b));
-  const from = range.start && range.start > dataStart ? range.start : dataStart;
-  const to = range.end && range.end < dataEnd ? range.end : dataEnd;
-  return from <= to ? { from, to } : null;
-};
-
 export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-
-/**
- * How many months the statements cover, as a fraction (e.g. 2.5). Counting "months with any rows" is
- * wrong at the edges: the first and the current month are often only partly covered.
- */
-export const averageMonthsOf = (accounts: AccountSummary[], range: DateRange, monthsWithRows: number): number => {
-  const covered = coverageOf(accounts, range);
-  if (!covered) return Math.max(monthsWithRows, 1);
-  return Math.max(daysBetween(covered.from, covered.to) / (365.25 / 12), 1);
-};
 
 export const monthlyTotals = (rows: BankTransaction[]): { month: string; income: number; expense: number; net: number }[] => {
   const grouped = new Map<string, { income: number; expense: number }>();

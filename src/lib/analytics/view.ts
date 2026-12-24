@@ -1,30 +1,28 @@
 /** One filtered view of a dataset: what the dashboard would show with the same filters. */
-import { addDays, addMonths, endOfMonth, parseISO, startOfMonth } from "date-fns";
 import { CATEGORY_GROUPS, CATEGORY_COLORS } from "@/lib/categories";
 import { round2, rateBetween } from "@/lib/currencies";
 import type { AccountKind, AccountSummary, BankDataset, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
-  averageMonthsOf,
   computeRange,
-  coverageOf,
   daysBetween,
   DEFAULT_TOGGLES,
   inRange,
   isoDay,
   modelRowsOf,
-  monthlyTotals,
   netRefunds,
   scopedAccounts,
   scopedRows,
   visibleAccounts,
   visibleRows,
   withholdTaxes,
-  type Coverage,
   type DateRange,
   type PeriodId,
   type ScopeFilter,
 } from "./dashboard";
+import { periodStats, type Coverage, type MonthPoint, type MonthStatus } from "./coverage";
+
+export type { MonthPoint } from "./coverage";
 
 export interface ViewFilters {
   period?: PeriodId;
@@ -47,26 +45,23 @@ export interface ViewFilters {
   withholdTaxes?: boolean;
 }
 
-export interface MonthPoint {
-  month: string;
-  income: number;
-  expense: number;
-  net: number;
-  /** False when the statements cover only part of the month (beyond a two-day tolerance). */
-  complete: boolean;
-}
-
 export interface View {
   currency: string;
   range: DateRange;
-  /** Days the data covers inside the range; null when there are no bank accounts or no data there. */
+  /** Days behind the averages; null when the range misses the statements. */
   coverage: Coverage | null;
+  /** How many of those days have data. */
+  coveredDays: number;
   /** Accounts in scope after all filters. */
   accounts: AccountSummary[];
   /** Bank rows in scope and period, as the Transactions list shows them. */
   rows: BankTransaction[];
   /** Rows the dashboard figures are computed from: refunds netted, exclusions and tax withholding applied. */
   analyzed: BankTransaction[];
+  /** The analyzed rows that belong to the covered time: monthly figures are made of these only. */
+  averaged: BankTransaction[];
+  /** Accounts without data for part of the covered time. */
+  missing: string[];
   months: MonthPoint[];
   /** Fractional number of months behind the averages. */
   averageMonths: number;
@@ -80,7 +75,6 @@ export interface View {
   warnings: string[];
 }
 
-const TOLERANCE_DAYS = 2;
 const STALE_DAYS = 35;
 
 export const convert = (dataset: BankDataset, amount: number, from: string, to: string): number =>
@@ -106,37 +100,6 @@ export const categoryName = (wanted: string): string => {
   if (!found) throw new Error(`Unknown category: ${wanted}. Valid names: ${CATEGORY_NAMES.join(", ")}.`);
   return found;
 };
-
-/** Calendar months from one `yyyy-MM` to another, inclusive. */
-const monthsBetween = (first: string, last: string): string[] => {
-  const months: string[] = [];
-  for (let date = parseISO(`${first}-01`); isoDay(date).slice(0, 7) <= last; date = addMonths(date, 1)) {
-    months.push(isoDay(date).slice(0, 7));
-  }
-  return months;
-};
-
-const isComplete = (month: string, covered: Coverage | null): boolean => {
-  if (!covered) return false;
-  const first = startOfMonth(parseISO(`${month}-01`));
-  return (
-    covered.from <= isoDay(addDays(first, TOLERANCE_DAYS)) &&
-    covered.to >= isoDay(addDays(endOfMonth(first), -TOLERANCE_DAYS))
-  );
-};
-
-/** Every month of the covered time, including months without any money moving. */
-const monthSeries = (rows: BankTransaction[], covered: Coverage | null): MonthPoint[] => {
-  const totals = new Map(monthlyTotals(rows).map((item) => [item.month, item]));
-  const keys = new Set(totals.keys());
-  if (covered) for (const month of monthsBetween(covered.from.slice(0, 7), covered.to.slice(0, 7))) keys.add(month);
-  return [...keys]
-    .sort()
-    .map((month) => ({ ...(totals.get(month) ?? { month, income: 0, expense: 0, net: 0 }), complete: isComplete(month, covered) }));
-};
-
-const spanOf = (rows: BankTransaction[]): Coverage | null =>
-  rows.length ? { from: rows[0].bookingDateISO, to: rows.at(-1)!.bookingDateISO } : null;
 
 export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today = isoDay(new Date())): View => {
   if (filters.from && filters.to && filters.from > filters.to) {
@@ -171,17 +134,13 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const rows = inRange(scoped, range);
 
   const excluded = new Set((filters.excludeCategories ?? []).map(categoryName));
-  let analyzed = applyExclusions(netRefunds(rows), !filters.includeInternalTransfers, excluded);
+  let analyzed = applyExclusions(netRefunds(rows, scoped), !filters.includeInternalTransfers, excluded);
   const withholding = Boolean(filters.withholdTaxes) && dataset.accounts.some((account) => account.kind === "Business");
   if (withholding) analyzed = withholdTaxes(analyzed).rows;
 
-  // Cash or debt accounts have no statements, so their rows alone show which days are covered.
-  const coverage = coverageOf(accounts, range) ?? (accounts.some((account) => account.type === "bank") ? null : spanOf(analyzed));
-  const months = monthSeries(analyzed, coverage);
-  const averageMonths = averageMonthsOf(accounts, range, monthlyTotals(analyzed).length);
   const income = analyzed.reduce((total, row) => (row.amount > 0 ? total + row.amount : total), 0);
   const expense = Math.abs(analyzed.reduce((total, row) => (row.amount < 0 ? total + row.amount : total), 0));
-  const monthly = monthlyTotals(analyzed);
+  const stats = periodStats(accounts, dataset.transactions, range, analyzed);
   // A selected account or currency is already in its own currency; the all-currencies view converts.
   const restate = !scope.account && scope.currency === "all";
   const balance = accounts.reduce(
@@ -193,21 +152,21 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   if (dataset.isDemo) warnings.push("Includes demo data.");
   const newest = accounts.reduce((max, account) => ((account.exportDate ?? "") > max ? account.exportDate! : max), "");
   if (newest && daysBetween(newest, today) - 1 > STALE_DAYS) warnings.push(`The newest data is from ${newest}.`);
-  const behind = accounts.filter(
-    (account) => account.type === "bank" && account.exportDate && daysBetween(account.exportDate, newest) - 1 > STALE_DAYS
-  );
-  if (behind.length) {
+  if (stats.missing.length) {
     warnings.push(
-      `${behind.length} bank account(s) end over ${STALE_DAYS} days before the others, so recent months may be incomplete (see get_overview).`
+      `No data for part of the period from: ${stats.missing.slice(0, 5).join(", ")}, so those months are incomplete (see get_overview).`
     );
   }
-  const partial = months.filter((month) => !month.complete).map((month) => month.month);
-  if (partial.length) warnings.push(`Partly covered months: ${partial.slice(0, 6).join(", ")}${partial.length > 6 ? " …" : ""}.`);
-  // As on the dashboard, such rows are in the totals while their days are not in the month count.
-  const outside = coverage ? analyzed.filter((row) => row.bookingDateISO < coverage.from || row.bookingDateISO > coverage.to) : [];
-  if (outside.length) {
+  const list = (status: MonthStatus) => {
+    const found = stats.months.filter((month) => month.status === status).map((month) => month.month);
+    return found.length ? `${found.slice(0, 6).join(", ")}${found.length > 6 ? " …" : ""}` : "";
+  };
+  if (list("partial")) warnings.push(`Partly covered months: ${list("partial")}.`);
+  if (list("empty")) warnings.push(`Months without any data, left out of the averages: ${list("empty")}.`);
+  const outside = analyzed.length - stats.averaged.length;
+  if (outside) {
     warnings.push(
-      `${outside.length} counted row(s) are dated outside ${coverage!.from} to ${coverage!.to}, the period behind the averages, so monthly averages are too high.`
+      `${outside} counted row(s) are dated when no statement covers (the averages rest on ${stats.coverage!.from} to ${stats.coverage!.to}): they are in the totals, not in the monthly averages.`
     );
   }
   if (filters.includePlanned) warnings.push("Includes planned (not yet real) rows.");
@@ -215,16 +174,19 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   return {
     currency,
     range,
-    coverage,
+    coverage: stats.coverage,
+    coveredDays: stats.coveredDays,
     accounts,
     rows,
     analyzed,
-    months,
-    averageMonths,
+    averaged: stats.averaged,
+    missing: stats.missing,
+    months: stats.months,
+    averageMonths: stats.averageMonths,
     income,
     expense,
-    avgMonthlyIncome: monthly.reduce((total, item) => total + item.income, 0) / averageMonths,
-    avgMonthlyExpense: monthly.reduce((total, item) => total + item.expense, 0) / averageMonths,
+    avgMonthlyIncome: stats.avgMonthlyIncome,
+    avgMonthlyExpense: stats.avgMonthlyExpense,
     balance,
     filters: {
       period,

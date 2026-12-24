@@ -10,6 +10,7 @@ const MAX_RESULT_CHARS = 12_000;
 export const runAnalysis = async (userId: string, dashboardView: View, code: string, raw: boolean, filters: ViewFilters) => {
   const view = raw ? bankView(dashboardView, filters.excludeCategories) : dashboardView;
   const rows = raw ? view.rows : view.analyzed;
+  const averaged = new Set(dashboardView.averaged.map((row) => row.id));
   const input = {
     currency: view.currency,
     period: view.coverage,
@@ -25,6 +26,7 @@ export const runAnalysis = async (userId: string, dashboardView: View, code: str
       account: row.accountAlias,
       internal: row.isInternalTransfer,
       planned: row.isPlanned,
+      inMonthlyAverage: averaged.has(row.id),
     })),
     // Balances are in each account's own currency.
     accounts: view.accounts.map((account) => ({

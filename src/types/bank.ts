@@ -87,6 +87,8 @@ export interface AccountSummary {
    */
   isDeposit?: boolean;
   isDemo?: boolean;
+  /** Nobody stated a balance, so it is counted from zero. */
+  balanceUnknown?: boolean;
 }
 
 export interface BankTransaction {
