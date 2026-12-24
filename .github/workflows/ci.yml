@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t app .
+      - run: docker build -t personal-finance-analyst .
       # A root-owned volume, as hosts such as Railway mount it; the server must still run as "node".
       - run: |
           docker volume create data
           docker run --rm -v data:/data alpine sh -c 'chown -R root:root /data && chmod 755 /data'
-          docker run -d --name app -p 3000:3000 -v data:/data -e COOKIE_SECURE=0 -e RATES_OFFLINE=1 app
+          docker run -d --name app -p 3000:3000 -v data:/data -e COOKIE_SECURE=0 -e RATES_OFFLINE=1 personal-finance-analyst
           curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://localhost:3000/api/health
           curl -fsS -c jar -X POST -H "Origin: http://localhost:3000" http://localhost:3000/api/demo
           test "$(docker exec app stat -c %U /data/app.db)" = node

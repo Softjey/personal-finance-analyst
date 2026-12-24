@@ -48,9 +48,12 @@ one replica, restart policy "On failure", and the variable
 
 ## Variables
 
+A public site **must** set the allowance, both budgets, the free disk floor and the inactivity period.
+Without them anyone can spend your money or fill the disk, and data is kept for ever.
+
 ```ini
 APP_URL=https://your-app.up.railway.app
-NEXT_PUBLIC_REPO_URL=https://github.com/Softjey/account-balance-analyzer
+NEXT_PUBLIC_REPO_URL=https://github.com/Softjey/personal-finance-analyst
 DATA_DIR=/data
 
 AI_PROVIDER=anthropic
@@ -62,20 +65,24 @@ AI_WEEKLY_TOKENS=1500000
 AI_IP_WEEKLY_TOKENS=4500000
 AI_DAILY_BUDGET_USD=10
 AI_MONTHLY_BUDGET_USD=50
+
+MIN_FREE_DISK_MB=200
+INACTIVE_ACCOUNT_DAYS=400
 ```
 
-| Variable | Meaning |
-| --- | --- |
-| `APP_URL` | The public address, without a trailing slash. MCP sign-in depends on it |
-| `AI_*` model | Provider, model, key and thinking effort |
-| `AI_WEEKLY_TOKENS` | One user's weekly allowance. `0` = unlimited: never on a public site |
-| `AI_IP_WEEKLY_TOKENS` | The same for all accounts behind one address |
-| `AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD` | The most the app lets the AI cost per UTC day and month |
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `APP_URL` | yes | The public address, without a trailing slash. MCP sign-in depends on it |
+| `AI_*` model | for AI | Provider, model, key and thinking effort |
+| `AI_WEEKLY_TOKENS` | yes | One user's weekly allowance. `0` = unlimited |
+| `AI_IP_WEEKLY_TOKENS` | no | The same for all accounts behind one address. Default: 3 times one user's |
+| `AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD` | yes, both | The most the app lets the AI cost per UTC day and month. `0` = no limit |
+| `MIN_FREE_DISK_MB` | yes | New data is refused when the volume has less than this free. `0` turns it off |
+| `INACTIVE_ACCOUNT_DAYS` | yes | Accounts unused this long are deleted, and `/privacy` says so. `0` = never |
 
 The numbers are estimates, explained in [COSTS.md](COSTS.md). A budget needs a known price: for a model
 other than Claude also set `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT` (USD per million tokens), or the
-server refuses to start. Optional: `INACTIVE_ACCOUNT_DAYS` (delete unused accounts; shown on the privacy
-page).
+server refuses to start.
 
 Do **not** set `PORT` (Railway does), `COOKIE_SECURE` or `TRUSTED_IP_HEADER`: on Railway the app trusts
 `X-Real-IP`, which Railway's edge sets. `RAILWAY_RUN_UID` is not needed: the container takes ownership
@@ -113,7 +120,8 @@ for i in $(seq 1 11); do curl -s -o /dev/null -w '%{http_code} ' -X POST $SITE/a
 4. In the browser: load the demo, then in a private window upload a made-up CSV, confirm it and ask one
    question in the chat (this costs a little). Then delete that account in Settings.
 5. Redeploy and check that the demo data is still there: the volume is mounted.
-6. Logs show no "per-IP AI cap is off" warning.
+6. Logs show no "per-IP AI cap is off" warning, and `$SITE/privacy` states that unused accounts are
+   deleted after 400 days.
 7. The server does not run as root: in `railway ssh`, `ps -o user,args` shows `node` next to
    `node server.js` (or `next-server`).
 

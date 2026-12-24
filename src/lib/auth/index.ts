@@ -7,7 +7,7 @@ import { createSession, createUser, deleteSession, resolveSession, SESSION_TTL_M
 export { createSecret, deleteUser, findUserByAccessKey, hashSecret, regenerateAccessKey } from "./session";
 export { requireSameOrigin } from "./origin";
 
-export const SESSION_COOKIE = "aba_session";
+export const SESSION_COOKIE = "pfa_session";
 
 /** For pages and reads: the current user, or null. Never creates anything. */
 export const getUserId = async (): Promise<string | null> => {

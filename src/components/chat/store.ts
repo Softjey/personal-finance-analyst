@@ -41,7 +41,7 @@ interface State {
   discarded: readonly string[];
 }
 
-const STORAGE_KEY = "aba-chat";
+const STORAGE_KEY = "pfa-chat";
 const initial: State = { chat: null, files: [], overflow: false, text: "", draftId: null, draftAt: null, done: [], discarded: [] };
 
 let state = initial;

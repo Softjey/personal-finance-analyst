@@ -7,8 +7,8 @@ import "./styles/settings.css";
 import "./styles/transactions.css";
 
 export const metadata: Metadata = {
-  title: "Account Balance Analyzer",
-  description: "Dashboard for account balances, incomes, and expenses based on your bank statements.",
+  title: "Personal Finance Analyst",
+  description: "Upload your bank statements. AI shows where your money goes.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

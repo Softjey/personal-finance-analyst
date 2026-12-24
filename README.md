@@ -1,8 +1,10 @@
-# Account Balance Analyzer
+# Personal Finance Analyst
 
 [Українською](README.uk.md)
 
-Upload your bank statements in a chat, check what the AI read, and see where your money goes: balances,
+**Upload your bank statements. AI shows where your money goes.**
+
+Drop them into a chat, check what the AI read, and see balances,
 spending by category, monthly trends, refunds, several currencies. Ask questions about your own money.
 No sign-up. Free and open source (MIT).
 
@@ -10,7 +12,7 @@ No sign-up. Free and open source (MIT).
 
 ## Use the hosted version
 
-The link is at the top of the [repository page](https://github.com/Softjey/account-balance-analyzer).
+The link is at the top of the [repository page](https://github.com/Softjey/personal-finance-analyst).
 
 1. Open the site and go to **Chat**. Or press the demo button first to look around with made-up data.
 2. Drop in your statements: CSV, TSV, TXT, XLS, XLSX or PDF with selectable text.
@@ -25,16 +27,16 @@ can connect your own assistant instead (see below).
 With Docker:
 
 ```bash
-git clone https://github.com/Softjey/account-balance-analyzer.git
-cd account-balance-analyzer
+git clone https://github.com/Softjey/personal-finance-analyst.git
+cd personal-finance-analyst
 docker compose up -d --build
 ```
 
 Or with Node.js 24 or newer:
 
 ```bash
-git clone https://github.com/Softjey/account-balance-analyzer.git
-cd account-balance-analyzer
+git clone https://github.com/Softjey/personal-finance-analyst.git
+cd personal-finance-analyst
 npm ci
 npm run build
 npm start -- -H 127.0.0.1
@@ -94,7 +96,7 @@ Open **Connect** in the app: it has the steps and ready commands for each assist
 is `https://<your site>/api/mcp`. For example, in Claude Code:
 
 ```bash
-claude mcp add --scope user --transport http balance http://localhost:3000/api/mcp
+claude mcp add --scope user --transport http personal-finance-analyst http://localhost:3000/api/mcp
 ```
 
 ChatGPT and Claude on the web can only reach a public `https` address, not `localhost`.

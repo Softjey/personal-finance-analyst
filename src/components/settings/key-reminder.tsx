@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n-context";
 
-const STORAGE_KEY = "aba-key-reminder";
+const STORAGE_KEY = "pfa-key-reminder";
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

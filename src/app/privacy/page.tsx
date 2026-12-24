@@ -7,7 +7,7 @@ import { inactiveAccountDays } from "@/lib/settings/retention";
 // The provider and retention come from the server's environment, not the build's.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Privacy · Account Balance Analyzer" };
+export const metadata: Metadata = { title: "Privacy · Personal Finance Analyst" };
 
 const hostOf = (url: string): string | null => {
   try {

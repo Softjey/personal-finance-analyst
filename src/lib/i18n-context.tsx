@@ -12,7 +12,7 @@ import {
   type TranslateParams,
 } from "@/lib/i18n";
 
-const STORAGE_KEY = "aba-lang";
+const STORAGE_KEY = "pfa-lang";
 
 const isLang = (value: string | null): value is Lang => value !== null && (LANGS as readonly string[]).includes(value);
 

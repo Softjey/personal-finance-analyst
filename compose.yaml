@@ -1,11 +1,14 @@
 # Self-hosting with Docker: `docker compose up -d --build`, then open http://localhost:3000.
 # Settings (AI model and so on) go into a .env file next to this one, see .env.example.
+name: personal-finance-analyst
+
 services:
   app:
+    image: personal-finance-analyst
     build:
       context: .
       args:
-        NEXT_PUBLIC_REPO_URL: ${NEXT_PUBLIC_REPO_URL:-https://github.com/Softjey/account-balance-analyzer}
+        NEXT_PUBLIC_REPO_URL: ${NEXT_PUBLIC_REPO_URL:-https://github.com/Softjey/personal-finance-analyst}
     # Only this computer can reach it. Put an https proxy in front to open it to others.
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"

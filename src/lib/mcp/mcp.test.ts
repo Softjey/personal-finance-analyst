@@ -102,7 +102,7 @@ const post = (path: string, fields: Record<string, string>, headers: Record<stri
 
 const signedIn = (): string => {
   const userId = createUser();
-  cookieJar.set("aba_session", createSession(userId));
+  cookieJar.set("pfa_session", createSession(userId));
   return userId;
 };
 
@@ -310,7 +310,7 @@ describe("MCP over OAuth", () => {
   });
 
   it("tells an app with a forgotten client id to register again", async () => {
-    const refused = await exchange({ grant_type: "refresh_token", client_id: "gone", refresh_token: "aba_rt_x" });
+    const refused = await exchange({ grant_type: "refresh_token", client_id: "gone", refresh_token: "pfa_rt_x" });
     expect(refused.body.error).toBe("invalid_client");
   });
 
@@ -488,7 +488,7 @@ describe("personal tokens", () => {
     expect(listConnections(stranger)).toEqual([]);
     await deleteConnection(request("DELETE", { id }));
     expect((await rpc(token)).status).toBe(200);
-    cookieJar.set("aba_session", createSession(owner));
+    cookieJar.set("pfa_session", createSession(owner));
     await deleteConnection(request("DELETE", { id }));
     expect((await rpc(token)).status).toBe(401);
   });
