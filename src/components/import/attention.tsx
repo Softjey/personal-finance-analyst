@@ -3,6 +3,7 @@ import type { ReactNode, Ref } from "react";
 import { formatMoney } from "@/lib/format";
 import type { DraftEdit, DraftPage, DraftRef, DraftSummary } from "@/lib/import/service";
 import { useI18n } from "@/lib/i18n-context";
+import { isolate } from "./logic";
 
 const KNOWN_WARNINGS = new Set(["ambiguous_dates", "all_amounts_positive", "zero_amount", "skipped_rows"]);
 
@@ -11,7 +12,7 @@ export const hasAttention = (summary: DraftSummary): boolean =>
   summary.warnings.length + summary.fileWarnings.length > 0;
 
 const describe = (row: Pick<DraftRef, "date" | "amount" | "currency" | "description">): string =>
-  `${row.date} · ${formatMoney(row.amount, row.currency)} · ${row.description}`;
+  `${row.date} · ${formatMoney(row.amount, row.currency)} · ${isolate(row.description)}`;
 
 function Question({ children, answers }: { children: ReactNode; answers: ReactNode }) {
   return (
@@ -37,7 +38,8 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
   const rows = open?.rows ?? [];
   const duplicates = rows.filter((row) => row.include === null);
   const transfers = rows.filter((row) => row.include !== null && row.transferCandidates);
-  const more = open !== null && open.total > rows.length;
+  // One request cannot return more than 500; answering makes room for the rest.
+  const more = open !== null && open.total > rows.length && rows.length < 500;
   const refs = open?.refs ?? {};
 
   return (
@@ -56,7 +58,7 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
           {summary.fileWarnings.map((warning, index) => (
             <li key={index}>
               {t("imp.warn.file", {
-                file: warning.file,
+                file: isolate(warning.file),
                 message: t(`imp.warn.${KNOWN_WARNINGS.has(warning.code) ? warning.code : "other"}`, { count: warning.count }),
               })}
             </li>
@@ -80,7 +82,7 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                         className="btn"
                         onClick={() => onEdit({ type: "account", id: account.id, target: { accountId: candidate.accountId } })}
                       >
-                        {t("imp.q.same", { name: candidate.name, number: candidate.number })}
+                        {t("imp.q.same", { name: isolate(candidate.name), number: candidate.number })}
                       </button>
                     ))}
                     <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
@@ -89,7 +91,7 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                   </>
                 }
               >
-                {t("imp.q.account", { name: [account.name, account.number].filter(Boolean).join(" ") })}
+                {t("imp.q.account", { name: isolate([account.name, account.number].filter(Boolean).join(" ")) })}
               </Question>
             ))}
           </ul>
@@ -160,11 +162,12 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                           className="btn"
                           onClick={() => onEdit({ type: "row", id: row.id, internal: true, pairWith: id })}
                         >
-                          {t("imp.q.pairWith", { other: [refs[id].account, describe(refs[id])].join(" · ") })}
+                          {t("imp.q.pairWith", { other: [isolate(refs[id].account), describe(refs[id])].join(" · ") })}
                         </button>
                       ) : null
                     )}
-                    {!row.transferCandidates?.length && (
+                    {/* Without a pair to pick, or with more than fit, "mine" can still be said. */}
+                    {(!row.transferCandidates?.length || row.transferCandidates.length > 4) && (
                       <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, internal: true })}>
                         {t("imp.q.ownTransfer")}
                       </button>

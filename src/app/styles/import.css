@@ -17,6 +17,11 @@
   margin-top: 16px;
 }
 
+/* `display` below would otherwise show a hidden button. */
+.imp-review .btn[hidden] {
+  display: none;
+}
+
 .imp-review .btn {
   display: inline-flex;
   align-items: center;
@@ -286,6 +291,10 @@
 
 .imp-history .imp-full {
   flex-basis: 100%;
+}
+
+.imp-history .imp-name {
+  overflow-wrap: anywhere;
 }
 
 .imp-history .btn {

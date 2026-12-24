@@ -218,13 +218,13 @@ export function Rows({ summary, page, query, onQuery, onEdit }: Props) {
 
       {total > 0 && (
         <nav className="imp-pager" aria-label={t("imp.rows")}>
-          <button type="button" className="btn" disabled={offset === 0} onClick={() => onQuery({ offset: Math.max(0, offset - PAGE_SIZE) })}>
+          <button type="button" className="btn" hidden={total <= PAGE_SIZE} disabled={offset === 0} onClick={() => onQuery({ offset: Math.max(0, offset - PAGE_SIZE) })}>
             {t("imp.rows.prev")}
           </button>
           <span className="sub" role="status">
             {t("imp.rows.range", { from: formatNumber(offset + 1), to: formatNumber(offset + (page?.rows.length ?? 0)), total: formatNumber(total) })}
           </span>
-          <button type="button" className="btn" disabled={offset + PAGE_SIZE >= total} onClick={() => onQuery({ offset: offset + PAGE_SIZE })}>
+          <button type="button" className="btn" hidden={total <= PAGE_SIZE} disabled={offset + PAGE_SIZE >= total} onClick={() => onQuery({ offset: offset + PAGE_SIZE })}>
             {t("imp.rows.next")}
           </button>
         </nav>

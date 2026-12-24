@@ -5,6 +5,7 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import type { DraftEdit, DraftSummary } from "@/lib/import/service";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { accountEdit, isolate, leftOut } from "./logic";
 
 type Account = DraftSummary["accounts"][number];
 
@@ -74,15 +75,13 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            const name = String(form.get("name")).trim();
-            onEdit({
-              type: "account",
-              id: account.id,
-              ...(name ? { name } : {}),
-              accountType: form.get("type") as Account["type"],
+            const change = accountEdit(account, {
+              name: String(form.get("name")),
+              type: form.get("type") as Account["type"],
               kind: form.get("kind") as Account["kind"],
-              ...(form.get("separate") ? { target: "new" as const } : {}),
+              separate: Boolean(form.get("separate")),
             });
+            if (change) onEdit(change);
             setEditing(false);
           }}
         >
@@ -125,18 +124,20 @@ export function Totals({ summary, onEdit }: { summary: DraftSummary; onEdit: (ed
   const { t } = useI18n();
   const period = usePeriod(summary);
   const { counts, questions } = summary;
-  const otherSkipped = counts.rows - counts.included - counts.duplicates - questions.duplicates;
+  const skipped = leftOut(summary);
 
   return (
     <>
       <p className="imp-headline">
-        {counts.included > 0 ? t("imp.toAdd", { count: formatNumber(counts.included) }) : t(counts.rows > 0 ? "imp.nothing" : "imp.empty")}
+        {/* With duplicates still unanswered it is too early to say that nothing is new. */}
+        {counts.included > 0 || questions.duplicates > 0
+          ? t("imp.toAdd", { count: formatNumber(counts.included) })
+          : t(counts.rows > 0 ? "imp.nothing" : "imp.empty")}
       </p>
       <p className="sub">
         {[
           period,
-          counts.duplicates > 0 && t("imp.duplicatesSkipped", { count: formatNumber(counts.duplicates) }),
-          otherSkipped > 0 && t("imp.otherSkipped", { count: formatNumber(otherSkipped) }),
+          skipped > 0 && t("imp.leftOut", { count: formatNumber(skipped) }),
           counts.uncategorized > 0 && t("imp.uncategorized", { count: formatNumber(counts.uncategorized) }),
         ]
           .filter(Boolean)
@@ -147,7 +148,7 @@ export function Totals({ summary, onEdit }: { summary: DraftSummary; onEdit: (ed
           <AccountRow key={account.id} account={account} summary={summary} onEdit={onEdit} />
         ))}
       </ul>
-      <p className="sub imp-files">{t("imp.files", { files: summary.files.join(", ") })}</p>
+      <p className="sub imp-files">{t("imp.files", { files: summary.files.map(isolate).join(", ") })}</p>
     </>
   );
 }
