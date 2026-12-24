@@ -98,18 +98,18 @@ describe("balances across imports and undo", () => {
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     for (let trial = 0; trial < 15; trial += 1) {
       user = createUser();
-      const live: { id: string; added: number[] }[] = [];
+      const live: { id: string; covers: number[] }[] = [];
       for (let step = 0; step < 6; step += 1) {
         if (live.length > 0 && random(3) === 0) {
           undoImport(user, live.splice(random(live.length), 1)[0].id);
         } else {
           const from = [0, 6, 12, 18, 24][random(5)];
           const to = Math.min(36, from + [12, 18, 24][random(3)]);
-          const present = new Set(live.flatMap((item) => item.added));
           const id = await commit(await history(from, to));
-          live.push({ id, added: Array.from({ length: to - from }, (_, i) => from + i).filter((i) => !present.has(i)) });
+          live.push({ id, covers: Array.from({ length: to - from }, (_, i) => from + i) });
         }
-        const rows = live.flatMap((item) => item.added);
+        // A row lives as long as any statement that had it.
+        const rows = [...new Set(live.flatMap((item) => item.covers))];
         const found = await accounts();
         if (rows.length === 0) continue;
         expect(found.map((a) => a.rows), `trial ${trial} step ${step}`).toEqual([rows.length]);
@@ -307,5 +307,56 @@ describe("what the user changed survives an overlapping statement", () => {
     await confirmDraft(confirmRequest(draft), user, draft);
     await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
     expect(storedRows()[0].is_internal).toBe(0);
+  });
+});
+
+describe("undo of a statement that a later one repeats", () => {
+  const JANUARY = () => history(0, 12);
+  const BOTH = () => history(0, 24);
+
+  it("keeps the rows the second file had too, and drops them with it", async () => {
+    const january = await commit(await JANUARY());
+    const januaryOnly = await accounts();
+    const both = await commit(await BOTH());
+
+    undoImport(user, january);
+    expect(await accounts()).toEqual([{ balance: balanceBefore(24), start: 5000, rows: 24 }]);
+    undoImport(user, both);
+    expect(await accounts()).toEqual([]);
+    expect(januaryOnly).toHaveLength(1);
+  });
+
+  it("keeps the balance when the second file adds nothing new", async () => {
+    const first = await commit(await JANUARY());
+    const state = await accounts();
+    const again = await commit(await JANUARY());
+    undoImport(user, first);
+    expect(await accounts()).toEqual(state);
+    undoImport(user, again);
+    expect(await accounts()).toEqual([]);
+  });
+
+  it("removes only what no other statement had, in any order", async () => {
+    const january = await commit(await JANUARY());
+    const middle = await commit(await history(6, 18));
+    const all = await commit(await history(0, 24));
+
+    undoImport(user, january);
+    expect((await accounts())[0].rows).toBe(24);
+    undoImport(user, all);
+    // Left: what the middle file had, from its own rows and the ones it repeated.
+    expect(await accounts()).toEqual([{ balance: balanceBefore(18), start: balanceBefore(6), rows: 12 }]);
+    undoImport(user, middle);
+    expect(await accounts()).toEqual([]);
+  });
+
+  it("keeps a transfer linked when the handed-over row is one side of it", async () => {
+    const own: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
+    await commit(await prepare("cash.csv", "date,description,amount\n2026-01-06,Top-up przelew,500\n", PLAIN_PARSER));
+    const first = await commit(await prepare("alpha.csv", alphaCsv(own, 1000), ALPHA_PARSER));
+    await commit(await prepare("alpha-again.csv", alphaCsv(own, 1000), ALPHA_PARSER));
+    undoImport(user, first);
+    const flags = (await getDataset(user)).transactions.map((row) => row.isInternalTransfer);
+    expect(flags).toEqual([true, true]);
   });
 });
