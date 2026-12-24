@@ -4,6 +4,7 @@ import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { openUserDb, transaction } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
+import { LIMITS } from "@/lib/dataset/edit";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { hasContent } from "./account";
@@ -103,7 +104,7 @@ const Export = z.strictObject({
       importId: id.nullable(),
       createdAt: time,
     }),
-    200_000
+    LIMITS.transactions
   ),
   planned: list(
     z.strictObject({
@@ -116,7 +117,7 @@ const Export = z.strictObject({
       category: category.nullable(),
       createdAt: time,
     }),
-    10_000
+    LIMITS.planned
   ),
   imports: list(
     z.strictObject({
@@ -132,12 +133,12 @@ const Export = z.strictObject({
       accountsCreated: z.number().int().min(0),
       anchors: list(z.strictObject({ accountId: id, before: anchor, after: anchor }), 500),
       stated: list(anchor.extend({ accountId: id }), 500),
-      repeated: list(id, 200_000),
+      repeated: list(id, LIMITS.transactions),
     }),
     10_000
   ),
   // A rule remembers a whole merchant name, which in imported rows can be a long description.
-  categoryRules: list(z.strictObject({ id, pattern: text.trim().min(1), category, createdAt: time }), 10_000),
+  categoryRules: list(z.strictObject({ id, pattern: text.trim().min(1), category, createdAt: time }), LIMITS.rules),
   recipes: list(
     z.strictObject({
       id,
