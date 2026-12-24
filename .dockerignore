@@ -1,0 +1,13 @@
+.git
+.github
+.railway
+.next
+node_modules
+data
+docs
+*.md
+.env*
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+compose.yaml

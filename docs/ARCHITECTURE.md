@@ -148,6 +148,10 @@ Account tools (`/settings`, `src/lib/settings/`, `/api/account/*`):
 - Delete everything at once. `INACTIVE_ACCOUNT_DAYS` (default 0 = never) removes unused accounts, triggered by visits and by the hourly housekeeping timer (`src/instrumentation.ts`), which also expires uploads, unfinished drafts and hashed IP addresses when nobody visits.
 - Security headers (CSP, no framing, nosniff, referrer policy, HSTS in production) are set for every route in `next.config.ts`.
 
+## Running it
+
+One Docker image (`Dockerfile`, Node 24, Next standalone output, data in `/data`); it takes ownership of the data folder and runs as `node`. `GET /api/health` answers `{ ok }` (503 when `app.db` cannot be locked for writing) and nothing else. On SIGTERM Next stops listening and lets open requests finish; SQLite is closed on exit. Hosting: `.railway/railway.ts` and `docs/DEPLOY.md`.
+
 ## Conventions
 
 - UI text only through `src/lib/i18n.ts`, Ukrainian and English; each feature has its own `src/lib/i18n/<feature>.ts` and `src/app/styles/<feature>.css`. Code, comments, docs and commits in English; Conventional Commits.

@@ -33,6 +33,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   devIndicators: false,
   poweredByHeader: false,
+  // The Docker image runs the self-contained server; `npm start` needs the ordinary output.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
+  // No next/image here, so the image needs no sharp (and none of its LGPL libvips binaries).
+  images: { unoptimized: true },
+  outputFileTracingExcludes: { "/*": ["node_modules/sharp/**", "node_modules/@img/**"] },
   turbopack: {
     root: process.cwd(),
   },

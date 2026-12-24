@@ -6,5 +6,9 @@ export async function register() {
     checkAiSetup();
     const { startHousekeeping } = await import("@/lib/settings/housekeeping");
     startHousekeeping();
+    // Next's server handles SIGTERM and SIGINT: it stops listening, lets open requests finish and
+    // exits. Closing SQLite then writes the WAL back into each database file.
+    const { closeAll } = await import("@/lib/db");
+    process.once("exit", closeAll);
   }
 }
