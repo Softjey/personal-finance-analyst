@@ -141,6 +141,10 @@ export const USER_MIGRATIONS: readonly string[] = [
     transfer_of TEXT,
     link_import_id TEXT,
     category_before_link TEXT,
+    -- What the bank said before an edit (JSON), so an overlapping statement still recognises the row.
+    original TEXT,
+    -- The user said this row is not a transfer between own accounts: never link it again.
+    not_transfer INTEGER NOT NULL DEFAULT 0,
     source TEXT NOT NULL DEFAULT 'manual',
     import_id TEXT,
     created_at INTEGER NOT NULL

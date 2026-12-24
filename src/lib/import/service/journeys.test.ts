@@ -5,7 +5,7 @@ import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
-import { deleteTransactions, updateAccount } from "@/lib/dataset/edit";
+import { deleteTransactions, setInternal, updateAccount, updateTransaction } from "@/lib/dataset/edit";
 import { rememberUndo, undo } from "@/lib/dataset/undo";
 import { buildPdf, buildXlsx } from "@/lib/import/extract/fixtures/build";
 import { useTempDataDir } from "@/test-utils";
@@ -252,4 +252,60 @@ describe("what the assistant sees and stores", () => {
     }
     expect(error).toMatchObject({ code: "too_large" });
   }, 120_000);
+});
+
+describe("what the user changed survives an overlapping statement", () => {
+  const storedRows = () =>
+    openUserDb(user).prepare("SELECT id, date, amount, description, is_internal, manual_category FROM transactions ORDER BY date, seq").all() as {
+      id: string; date: string; amount: number; description: string; is_internal: number; manual_category: string | null;
+    }[];
+
+  it("does not bring an edited row back, whether edited in the draft or afterwards", async () => {
+    const id = await history(0, 6);
+    const draft = (await buildDraft(user, { uploadIds: [id] })).id;
+    const [first] = (await getDraft(user, draft, { search: "Shop 1" })).rows;
+    await updateDraft(user, draft, [{ type: "row", id: first.id, amount: -999, date: "2026-01-02", description: "Edited in draft" }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    const target = storedRows().find((row) => row.description === "Shop 3")!;
+    updateTransaction(user, target.id, { amount: -1, date: "2026-03-30" });
+    updateTransaction(user, target.id, { description: "Edited twice" });
+
+    const overlap = (await buildDraft(user, { uploadIds: [await history(0, 8)] }));
+    expect(overlap.counts).toMatchObject({ duplicates: 6, possible: 0, included: 2 });
+    await confirmDraft(confirmRequest(overlap.id), user, overlap.id);
+    expect(storedRows()).toHaveLength(8);
+    expect(storedRows().map((row) => row.description)).not.toContain("Shop 3");
+  });
+
+  const OWN: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
+  const TOP_UP = "date,description,amount\n2026-01-06,Top-up przelew,500\n";
+
+  it("never links again a row the user marked as not a transfer", async () => {
+    await commit(await prepare("alpha.csv", alphaCsv(OWN, 1000), ALPHA_PARSER));
+    await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
+    expect(storedRows().map((row) => row.is_internal)).toEqual([1, 1]);
+    const [out, incoming] = storedRows();
+    setInternal(user, [out.id, incoming.id], false);
+    // With the other side gone, no old link stands in the way of a new one.
+    deleteTransactions(user, [incoming.id]);
+    // A third account receives the same amount: without the mark it would be linked to the old row.
+    const third = await prepare("third.csv", "when,what,sum\n2026-01-06,Przelew top-up,500\n", PLAIN_PARSER);
+    const { id: draft, accounts: found } = await buildDraft(user, { uploadIds: [third] });
+    await updateDraft(user, draft, [{ type: "account", id: found[0].id, target: "new" }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    const after = storedRows().filter((row) => row.id === out.id || row.id === incoming.id);
+    expect(after.map((row) => row.is_internal)).toEqual([0]);
+    undoImport(user, draft);
+    expect(storedRows().map((row) => row.is_internal)).toEqual([0]);
+  });
+
+  it("remembers a not-a-transfer answer given in the draft", async () => {
+    const id = await prepare("alpha.csv", alphaCsv(OWN, 1000), ALPHA_PARSER);
+    const draft = (await buildDraft(user, { uploadIds: [id] })).id;
+    const [row] = (await getDraft(user, draft)).rows;
+    await updateDraft(user, draft, [{ type: "row", id: row.id, internal: false }]);
+    await confirmDraft(confirmRequest(draft), user, draft);
+    await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
+    expect(storedRows()[0].is_internal).toBe(0);
+  });
 });

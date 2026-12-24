@@ -122,7 +122,13 @@ const writeAccounts = (userId: string, importId: string, computed: Computed, dat
   return { ids, names, anchors, stated, created };
 };
 
-const writeRows = (userId: string, importId: string, computed: Computed, accountIds: Map<string, string>): number => {
+const writeRows = (
+  userId: string,
+  importId: string,
+  computed: Computed,
+  data: DraftData,
+  accountIds: Map<string, string>
+): number => {
   const db = openUserDb(userId);
   const included = computed.rows.filter((row) => row.include === true);
   const ids = new Map(included.map((row) => [row.id, randomUUID()]));
@@ -152,6 +158,8 @@ const writeRows = (userId: string, importId: string, computed: Computed, account
       externalId: row.externalId ?? null,
       source: "import",
       importId,
+      original: row.original,
+      notTransfer: data.rows[row.id]?.internal === false,
     }))
   );
 
@@ -164,7 +172,7 @@ const writeRows = (userId: string, importId: string, computed: Computed, account
 
   const internal = db.prepare(
     `UPDATE transactions SET category_before_link = COALESCE(category_before_link, category), category = 'Internal Transfer', is_internal = 1,
-       transfer_of = ?, link_import_id = ?
+       transfer_of = ?, link_import_id = ?, not_transfer = 0
      WHERE id = ? AND (transfer_of IS NULL OR transfer_of NOT IN (SELECT id FROM transactions))`
   );
   const refund = db.prepare(
@@ -210,7 +218,7 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
 
     if (computed.rows.some((row) => row.include === true)) removeDemo(userId);
     const { ids, names, anchors, stated, created } = writeAccounts(userId, draftId, computed, data);
-    const added = writeRows(userId, draftId, computed, ids);
+    const added = writeRows(userId, draftId, computed, data, ids);
 
     for (const source of data.sources) {
       if (!source.code || !source.fingerprint) continue;
@@ -309,6 +317,11 @@ export const undoImport = (userId: string, importId: string): ImportRecord => {
 
     const gone = "SELECT id FROM transactions WHERE import_id = ?";
     // Rows made internal by this import, or whose other side disappears with it.
+    // Those the user has since marked as not a transfer only lose the link.
+    db.prepare(
+      `UPDATE transactions SET transfer_of = NULL, link_import_id = NULL, category_before_link = NULL
+       WHERE not_transfer = 1 AND import_id IS NOT ? AND (link_import_id = ? OR transfer_of IN (${gone}))`
+    ).run(importId, importId, importId);
     db.prepare(
       `UPDATE transactions SET category = category_before_link, is_internal = (category_before_link = 'Internal Transfer'),
          transfer_of = NULL, link_import_id = NULL, category_before_link = NULL

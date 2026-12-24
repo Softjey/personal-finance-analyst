@@ -1,6 +1,6 @@
 /** Turns a draft's files and edits into what the review screen shows and what confirming writes. */
 import { categorize, matchRule, normalizeText, prepareRules } from "@/lib/categorize";
-import { listCategoryRules } from "@/lib/dataset/store";
+import { listCategoryRules, type RowIdentity } from "@/lib/dataset/store";
 import type { Rates } from "@/lib/dataset/rates";
 import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/lib/import/postprocess";
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
@@ -18,6 +18,8 @@ export interface ComputedRow extends DraftRow {
   externalId?: string;
   bankCategory?: string;
   duplicateOf?: string;
+  /** The parsed values, when the user changed them in the draft. */
+  original?: RowIdentity;
   /** The category to store: without user rules, which apply on read. */
   storedCategory: TransactionCategory;
   /** The category if the row were not an internal transfer. */
@@ -64,6 +66,7 @@ const buildRows = (data: DraftData, byRef: Map<string, AccountGroup>, groups: Ac
       const description = edit?.description ?? parsed.description;
       const amount = edit?.amount ?? parsed.amount;
       const merchant = parsed.counterparty?.trim() || description.trim() || "—";
+      const edited = amount !== parsed.amount || (edit?.date ?? parsed.date) !== parsed.date || description !== parsed.description;
       rows.push({
         id,
         sourceId: source.id,
@@ -80,6 +83,17 @@ const buildRows = (data: DraftData, byRef: Map<string, AccountGroup>, groups: Ac
         bankCategory: parsed.bankCategory,
         merchant,
         merchantId: merchantIdentity(merchant, amount),
+        ...(edited
+          ? {
+              original: {
+                date: parsed.date,
+                amount: parsed.amount,
+                description: parsed.description,
+                counterparty: parsed.counterparty,
+                balanceAfter: parsed.balanceAfter,
+              },
+            }
+          : {}),
         category: "Other Expense",
         storedCategory: "Other Expense",
         unlinkedCategory: "Other Expense",
@@ -97,9 +111,10 @@ const buildRows = (data: DraftData, byRef: Map<string, AccountGroup>, groups: Ac
 const markDuplicates = (data: DraftData, rows: ComputedRow[], stored: Stored): void => {
   const targets = new Set(rows.map((row) => row.target));
   const fileOf = new Map(data.sources.map((source) => [source.id, source.fileId]));
+  // Both sides as their statements had them: an edit must not make a row look new.
   const found = findDuplicates(
-    rows.map((row) => ({ ...row, accountId: row.target, fileId: fileOf.get(row.sourceId)! })),
-    stored.rows.filter((row) => targets.has(row.accountId))
+    rows.map((row) => ({ ...row, ...row.original, accountId: row.target, fileId: fileOf.get(row.sourceId)! })),
+    stored.rows.filter((row) => targets.has(row.accountId)).map((row) => ({ ...row, ...row.original }))
   );
   const exact = new Map(found.duplicates.map((item) => [item.id, item.of]));
   const possible = new Map(found.possible.map((item) => [item.id, item.of]));
@@ -169,7 +184,7 @@ const markTransfers = (
   const existing = new Map<string, StoredRow>();
   const candidates: TransferRow[] = [];
   for (const row of stored.rows) {
-    if (row.transferOf) continue;
+    if (row.transferOf || row.notTransfer) continue;
     const counterpartyAccount = standIn(row.counterpartyAccount);
     if (!near(row) && !newAccounts.has(counterpartyAccount ?? "")) continue;
     existing.set(row.id, row);
