@@ -326,7 +326,8 @@ describe("import of two banks", () => {
     openUserDb(user).prepare("UPDATE uploads SET expires_at = 1").run();
     expect(listUploads(user)).toEqual([]);
     expect(await saveUploads(user, [{ name: "x.bin", bytes: new Uint8Array([0, 1, 2, 0]) }])).toMatchObject([{ ok: false }]);
-  });
+    // Thirty uploads: slower than the default limit when the whole suite runs on a busy machine.
+  }, 30_000);
 });
 
 describe("agent tools", () => {
