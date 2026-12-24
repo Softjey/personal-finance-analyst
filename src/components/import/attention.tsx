@@ -167,7 +167,7 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                       ) : null
                     )}
                     {/* Without a pair to pick, or with more than fit, "mine" can still be said. */}
-                    {(!row.transferCandidates?.length || row.transferCandidates.length > 4) && (
+                    {(row.internal || !row.transferCandidates?.length || row.transferCandidates.length > 4) && (
                       <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, internal: true })}>
                         {t("imp.q.ownTransfer")}
                       </button>

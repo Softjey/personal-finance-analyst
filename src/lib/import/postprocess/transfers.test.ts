@@ -74,6 +74,18 @@ describe("linkTransfers", () => {
     expect(result.oneSided).toEqual([{ id: "out", otherAccountId: "b", partial: false }]);
   });
 
+  it("asks about the other side of a proven transfer when the conversion rate keeps the two apart", () => {
+    const out = row("out", "a", -90, { counterpartyAccount: OWN[1].number });
+    const usd = (amount: number) => [out, row("in", "b", amount, { currency: "USD", description: "Incoming" })];
+    for (const options of [{ rate }, {}]) {
+      expect(linkTransfers(usd(106), OWN, options).oneSided).toEqual([{ id: "out", otherAccountId: "b", partial: false, possible: ["in"] }]);
+    }
+    // Far from any rate: another payment.
+    expect(linkTransfers(usd(500), OWN, { rate }).oneSided).toEqual([{ id: "out", otherAccountId: "b", partial: false }]);
+    const back = [row("in", "b", 106, { currency: "USD", counterpartyAccount: OWN[0].number }), row("out", "a", -90, { description: "Sent" })];
+    expect(linkTransfers(back, OWN, { rate }).oneSided).toEqual([{ id: "in", otherAccountId: "a", partial: false, possible: ["out"] }]);
+  });
+
   it("recognises own accounts stored with the last four digits only", () => {
     const own = [{ id: "a", number: "**** 3000" }, { id: "b", number: "**** 9890" }];
     const out = row("out", "a", -100, { counterpartyAccount: "DE12500105170648489890" });

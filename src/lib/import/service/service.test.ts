@@ -400,6 +400,44 @@ describe("a large import", () => {
   }, 60_000);
 });
 
+describe("a transfer to an own account in another currency", () => {
+  const EUR_NUMBER = "DE89370400440532013000";
+  const side = (statement: string, number: string, currency: string, amount: number, counterpartyAccount?: string) =>
+    ({
+      statement,
+      batch: 0,
+      accounts: [{ ref: "r", number, currency }],
+      transactions: [{ accountRef: "r", date: "2026-03-02", amount, currency, description: "Payment", counterpartyAccount }],
+    }) as const;
+  const zloty = side("pln.csv", ALPHA_NUMBER, "PLN", -430, EUR_NUMBER);
+  const euro = side("eur.csv", EUR_NUMBER, "EUR", 100);
+
+  it("asks about the incoming side instead of counting it as income", async () => {
+    const draftId = (await appendTransactions(user, zloty)).draftId!;
+    await appendTransactions(user, { ...euro, draftId });
+    const page = await getDraft(user, draftId, { filter: "attention" });
+    const [incoming] = page.rows;
+    expect(incoming).toMatchObject({ amount: 100, internal: false, transferCandidates: [expect.any(String)] });
+    expect(page.refs[incoming.transferCandidates![0]]).toMatchObject({ amount: -430 });
+
+    await updateDraft(user, draftId, [{ type: "row", id: incoming.id, internal: true, pairWith: incoming.transferCandidates![0] }]);
+    expect((await getDraftSummary(user, draftId)).counts).toMatchObject({ internal: 2, transferQuestions: 0 });
+  });
+
+  it("asks also when one side is already saved", async () => {
+    for (const [first, second] of [[zloty, euro], [euro, zloty]]) {
+      const other = createUser();
+      await confirm(other, (await appendTransactions(other, first)).draftId!);
+      const draftId = (await appendTransactions(other, second)).draftId!;
+      const [asked] = (await getDraft(other, draftId, { filter: "attention" })).rows;
+      expect(asked.transferCandidates).toHaveLength(1);
+      await updateDraft(other, draftId, [{ type: "row", id: asked.id, internal: true, pairWith: asked.transferCandidates![0] }]);
+      await confirm(other, draftId);
+      expect((await getDataset(other)).transactions.map((t) => t.isInternalTransfer)).toEqual([true, true]);
+    }
+  });
+});
+
 describe("what the review screen reads", () => {
   it("separates own transfers in the totals and names the account of a referenced row", async () => {
     const ids = [
