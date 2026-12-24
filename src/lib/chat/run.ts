@@ -156,11 +156,11 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
   if (forbidden) return forbidden;
   const limited = limitByIp(request, "chat", CHAT_LIMITS.perIp.limit, CHAT_LIMITS.perIp.windowMs);
   if (limited) return limited;
-  if (!aiConfig().model) return fail("ai_off", 503);
-  if (diskLow()) return fail("busy", 503);
   // Read with a cap: the framework does not limit request bodies.
   const raw = await readBody(request, CHAT_LIMITS.bodyChars * 4).catch(() => "");
   if (raw === null || raw.length > CHAT_LIMITS.bodyChars) return fail("too_long", 413);
+  if (!aiConfig().model) return fail("ai_off", 503);
+  if (diskLow()) return fail("busy", 503);
   let json: unknown;
   try {
     json = JSON.parse(raw);
