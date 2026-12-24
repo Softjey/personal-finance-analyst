@@ -414,6 +414,7 @@ export function CategoriesView() {
               <div className="sub">{t("cat.movers.sub")}</div>
             </div>
           </div>
+          {f.categoryMovers.length === 0 && <p className="sub">—</p>}
           {f.categoryMovers.slice(0, 7).map((item) => (
             <div key={item.category} className="list-row">
               <span className="name">
