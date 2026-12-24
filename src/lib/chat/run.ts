@@ -21,7 +21,7 @@ import { listUploads } from "@/lib/import/service";
 import { readBody } from "@/lib/oauth/http";
 import { historySize, modelHistory, type StoredMessage } from "./history";
 import { dateNote, importGuidance, systemPrompt } from "./prompt";
-import { addAnswer, addUserMessage, findChat, loadMessages } from "./store";
+import { addAnswer, addUserMessage, findChat, isDeletedChat, loadMessages } from "./store";
 import { chatTools, toolsSignature } from "./tools";
 
 export const CHAT_LIMITS = {
@@ -198,6 +198,7 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
 
     const now = Date.now();
     const chat = findChat(userId, chatId);
+    if (!chat && isDeletedChat(userId, chatId)) return fail("chat_deleted", 410);
     let history = chat ? loadMessages(userId, chatId) : [];
     // Sending the last message again (a retry) replaces it and its answer.
     const lastUser = history.findLastIndex((item) => item.ui.role === "user");

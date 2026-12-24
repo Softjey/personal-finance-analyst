@@ -278,7 +278,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       {failure && !noAi && (
         <div className="chat-notice row" role="alert">
           <span>{t(`chat.error.${failure.code}`)}</span>
-          {failure.code === "too_long" ? (
+          {failure.code === "too_long" || failure.code === "chat_deleted" ? (
             <button type="button" className="btn" onClick={newChat}>
               {t("chat.list.new")}
             </button>

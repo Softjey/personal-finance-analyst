@@ -207,6 +207,8 @@ export const USER_MIGRATIONS: readonly string[] = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  -- So that a tab still showing a deleted chat cannot bring it back.
+  CREATE TABLE deleted_chats (id TEXT PRIMARY KEY);
   CREATE TABLE messages (
     id TEXT PRIMARY KEY,
     chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,

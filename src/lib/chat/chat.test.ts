@@ -228,6 +228,16 @@ describe("history", () => {
     expect((await getChat(new Request("http://app.test"), params("chat1"))).status).toBe(404);
   });
 
+  it("does not recreate a deleted chat from a tab that still shows it", async () => {
+    await send("one");
+    await removeChat(new Request("http://app.test", { method: "DELETE", headers: { host: "app.test", origin: "http://app.test" } }), params("chat1"));
+    const response = await handleChat(request(body("two")));
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ error: "chat_deleted" });
+    expect((await (await listChatsRoute()).json()).chats).toEqual([]);
+    await send("three", { chatId: "chat2" });
+  });
+
   it("deletes a chat only from this site", async () => {
     await send("one");
     const remove = (origin: string) =>

@@ -35,8 +35,17 @@ export const readChat = (userId: string, chatId: string): { id: string; title: s
   return chat && { id: chat.id, title: chat.title, messages: loadMessages(userId, chatId).map((message) => message.ui) };
 };
 
-export const deleteChat = (userId: string, chatId: string): boolean =>
-  openUserDb(userId).prepare("DELETE FROM chats WHERE id = ?").run(chatId).changes > 0;
+export const deleteChat = (userId: string, chatId: string): boolean => {
+  const db = openUserDb(userId);
+  return transaction(db, () => {
+    const deleted = db.prepare("DELETE FROM chats WHERE id = ?").run(chatId).changes > 0;
+    if (deleted) db.prepare("INSERT OR IGNORE INTO deleted_chats (id) VALUES (?)").run(chatId);
+    return deleted;
+  });
+};
+
+export const isDeletedChat = (userId: string, chatId: string): boolean =>
+  openUserDb(userId).prepare("SELECT 1 FROM deleted_chats WHERE id = ?").get(chatId) !== undefined;
 
 /** What one user's chats may occupy; the oldest chats make room for new messages. */
 export const CHAT_STORAGE = { chats: 100, chars: 50_000_000 };
