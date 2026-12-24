@@ -44,6 +44,16 @@ describe.each(FIXTURES)("%s", (name, rowCount, secrets) => {
   });
 });
 
+describe("files that are not statements", () => {
+  it("are refused by name or RTF header, even when they would read as text", async () => {
+    const text = new TextEncoder().encode("Shopping list\nmilk, 2\nbread, 1\n");
+    for (const name of ["notes.docx", "Notes.RTF", "data.json", "scan.png"]) {
+      await expect(extractFile(name, text)).rejects.toMatchObject({ code: "unsupported_type" });
+    }
+    await expect(extractFile("a.txt", new TextEncoder().encode("{\\rtf1\\ansi Hello}"))).rejects.toMatchObject({ code: "unsupported_type" });
+  });
+});
+
 describe("sampleForAi", () => {
   it("keeps dates, amounts, currencies and merchants", async () => {
     const shown = async (name: string) => JSON.stringify(sampleForAi(await load(name)));
