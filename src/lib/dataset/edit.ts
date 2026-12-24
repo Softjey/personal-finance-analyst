@@ -11,7 +11,7 @@ import { categorize, matchRule, prepareRules } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
-import { createAccount, deleteCategoryRule, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule } from "./store";
+import { createAccount, deleteCategoryRule, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule, type RowIdentity } from "./store";
 import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
 
@@ -207,14 +207,19 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
   if (patch.category) next.manual_category = patch.category;
   // The first edit of an imported row keeps what the statement said, or a later import would add it again.
   const identity = next.amount !== undefined || next.date !== undefined || next.description !== undefined || next.account_id !== undefined;
-  if (identity && before.source === "import" && !before.original) {
-    next.original = JSON.stringify({
-      date: before.date,
-      amount: before.amount,
-      description: before.description,
-      counterparty: before.counterparty ?? undefined,
-      balanceAfter: before.balance_after ?? undefined,
-    });
+  // A row moved by hand also keeps its statement's account, where the next import looks for it.
+  if (identity && before.source === "import") {
+    const original: RowIdentity = before.original
+      ? (JSON.parse(String(before.original)) as RowIdentity)
+      : {
+          date: before.date as string,
+          amount: before.amount as number,
+          description: before.description as string,
+          counterparty: (before.counterparty as string | null) ?? undefined,
+          balanceAfter: (before.balance_after as number | null) ?? undefined,
+        };
+    if (next.account_id !== undefined && next.account_id !== before.account_id) original.accountId ??= before.account_id as string;
+    next.original = JSON.stringify(original);
   }
   update(db, "transactions", id, next);
   if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
