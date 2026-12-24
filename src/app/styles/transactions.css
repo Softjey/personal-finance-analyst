@@ -257,8 +257,9 @@
   }
 }
 
-/* Each transaction becomes a small card instead of a sideways-scrolling row. */
-@media (max-width: 700px) {
+/* Each transaction becomes a small card instead of a sideways-scrolling row. The table needs about
+   910px, so this follows the card's width, not the window's: the sidebar takes a part of it. */
+@container (max-width: 900px) {
   .tx-table,
   .tx-table tbody,
   .tx-table thead,
@@ -329,6 +330,17 @@
     font-size: 12px;
   }
 
+  .tx-table tbody tr.edit-row {
+    display: block;
+  }
+
+  .tx-table tbody tr.edit-row td {
+    display: block;
+    padding: 10px;
+  }
+}
+
+@media (max-width: 700px) {
   .bulk-bar {
     gap: 6px;
     font-size: 13px;
@@ -337,15 +349,6 @@
   .bulk-bar .btn {
     min-height: 34px;
     padding: 4px 10px;
-  }
-
-  .tx-table tbody tr.edit-row {
-    display: block;
-  }
-
-  .tx-table tbody tr.edit-row td {
-    display: block;
-    padding: 10px;
   }
 
   .edit-grid input,
