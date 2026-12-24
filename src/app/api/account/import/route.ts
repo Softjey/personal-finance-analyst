@@ -1,11 +1,11 @@
 import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { claimSlot, diskFull, diskLow } from "@/lib/http/guard";
 import { hasContent } from "@/lib/settings/account";
 import { importData, ImportError, MAX_IMPORT_BYTES, parseExport } from "@/lib/settings/import";
 
 /** A large file takes a few hundred MB while being checked, so only a few at a time. */
-const MAX_PARALLEL = 2;
-let running = 0;
+const SLOTS = { total: 2, perIp: 1 };
 
 const STATUS = { invalid_file: 400, unsupported_version: 400, not_empty: 409 };
 const fail = (error: string, status: number) => Response.json({ error }, { status });
@@ -37,9 +37,11 @@ export async function POST(request: Request) {
   if (limited) return limited;
   const current = await getUserId();
   if (current && hasContent(current)) return fail("not_empty", 409);
-  if (running >= MAX_PARALLEL) return fail("busy", 503);
+  if (diskLow()) return diskFull();
+  // One per address: a slow upload must not keep everybody else out.
+  const release = claimSlot(request, "account-import", SLOTS);
+  if (!release) return fail("busy", 503);
 
-  running += 1;
   try {
     const text = await readLimited(request);
     if (text === null) return fail("too_big", 413);
@@ -50,6 +52,6 @@ export async function POST(request: Request) {
     if (error instanceof ImportError) return fail(error.code, STATUS[error.code]);
     return fail("failed", 500);
   } finally {
-    running -= 1;
+    release();
   }
 }

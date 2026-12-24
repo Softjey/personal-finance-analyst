@@ -2,6 +2,7 @@ import { limitByIp } from "@/lib/ai/rate-limit";
 import { getUserId, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { listUploads, saveUploads, SERVICE_LIMITS, sweepExpired } from "@/lib/import/service";
 import { fail, respond } from "../http";
+import { claimSlot, diskFull, diskLow } from "@/lib/http/guard";
 
 /** Multipart field names and boundaries on top of the files themselves. */
 const FORM_OVERHEAD = 64 * 1024;
@@ -31,12 +32,26 @@ const readForm = async (request: Request): Promise<FormData | "too_large" | null
   }
 };
 
+const SLOTS = { total: 6, perIp: 3 };
+
 /** Multipart form, one or more `files` fields. Answers per file. */
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
   const limited = limitByIp(request, "upload", 30, 10 * 60 * 1000);
   if (limited) return limited;
+  if (diskLow()) return diskFull();
+  // Each request holds its files in memory, so only a few run at once.
+  const release = claimSlot(request, "upload", SLOTS);
+  if (!release) return fail("busy");
+  try {
+    return await receive(request);
+  } finally {
+    release();
+  }
+}
+
+const receive = async (request: Request): Promise<Response> => {
   const form = await readForm(request);
   if (form === "too_large") return fail("too_large");
   const files = form?.getAll("files").filter((item): item is File => typeof item !== "string") ?? [];
@@ -50,7 +65,7 @@ export async function POST(request: Request) {
     );
     return { files: await saveUploads(userId, inputs) };
   });
-}
+};
 
 export async function GET() {
   const userId = await getUserId();

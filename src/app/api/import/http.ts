@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
 import { readJson, TOO_LARGE } from "@/lib/http/body";
+import { limitWrites } from "@/lib/http/guard";
 import { ImportError, type ImportErrorCode } from "@/lib/import/service";
 
 const STATUS: Record<ImportErrorCode, number> = {
@@ -36,8 +37,8 @@ export const respond = async (work: () => Promise<unknown>): Promise<Response> =
 /** For routes over existing data: the same-origin check (when writing) and the session user. */
 export const withUser = async (request: Request, work: (userId: string) => Promise<unknown>): Promise<Response> => {
   if (request.method !== "GET") {
-    const forbidden = requireSameOrigin(request);
-    if (forbidden) return forbidden;
+    const refused = requireSameOrigin(request) ?? limitWrites(request);
+    if (refused) return refused;
   }
   const userId = await getUserId();
   return userId ? respond(() => work(userId)) : fail("not_found");

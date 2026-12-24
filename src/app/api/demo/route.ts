@@ -1,12 +1,14 @@
 import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { loadDemo, removeDemo } from "@/lib/demo/load";
+import { diskFull, diskLow, limitWrites } from "@/lib/http/guard";
 
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
   const limited = limitByIp(request, "demo", 30, 10 * 60 * 1000);
   if (limited) return limited;
+  if (diskLow()) return diskFull();
   try {
     loadDemo(await requireUserId());
   } catch (error) {
@@ -17,8 +19,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const forbidden = requireSameOrigin(request);
-  if (forbidden) return forbidden;
+  const refused = requireSameOrigin(request) ?? limitWrites(request);
+  if (refused) return refused;
   const userId = await getUserId();
   if (userId) removeDemo(userId);
   return Response.json({ ok: true });

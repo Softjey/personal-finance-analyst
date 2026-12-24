@@ -4,14 +4,15 @@ import { oauthErrorResponse, readForm } from "@/lib/oauth/http";
 import { createCode } from "@/lib/oauth/tokens";
 import { toLang } from "@/lib/oauth/types";
 import { requestBaseUrl } from "@/lib/oauth/urls";
+import { limitWrites } from "@/lib/http/guard";
 
 const redirect = (location: string) =>
   new Response(null, { status: 303, headers: { Location: location, "Cache-Control": "no-store" } });
 
 /** The consent form. Everything in it is checked again; the user comes only from the session. */
 export async function POST(request: Request) {
-  const forbidden = requireSameOrigin(request);
-  if (forbidden) return forbidden;
+  const refused = requireSameOrigin(request) ?? limitWrites(request);
+  if (refused) return refused;
   try {
     const form = await readForm(request);
     const base = requestBaseUrl(request);

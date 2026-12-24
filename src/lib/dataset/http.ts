@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
+import { limitWrites } from "@/lib/http/guard";
 import { EditError } from "./edit";
 
 const STATUS = { not_found: 404, demo_data: 409, limit: 409 };
@@ -14,6 +15,8 @@ export const mutate = async <S extends z.ZodType>(
 ): Promise<Response> => {
   const forbidden = requireSameOrigin(request);
   if (forbidden) return forbidden;
+  const limited = limitWrites(request);
+  if (limited) return limited;
   const raw = schema ? await readJson(request) : null;
   if (raw === TOO_LARGE) return tooLarge();
   const body = schema?.safeParse(raw);
