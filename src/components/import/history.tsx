@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { showNotice } from "@/components/manual/client";
 import type { ImportRecord } from "@/lib/import/service";
 import { LANG_LOCALE } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { call } from "./api";
+import { isolate } from "./logic";
 
 export function ImportHistory() {
   const { t, lang } = useI18n();
@@ -48,10 +50,10 @@ export function ImportHistory() {
       <ul className="edit-list">
         {imports.map((item) => (
           <li key={item.id}>
-            <span className="edit-name">
-              <strong>{item.files.join(", ")}</strong>
+            <span className="edit-name imp-name">
+              <strong>{item.files.map(isolate).join(", ")}</strong>
               <span className="sub">
-                {date.format(item.confirmedAt)} · {t("imp.history.added", { count: item.added })}
+                {date.format(item.confirmedAt)} · {t("imp.history.added", { count: formatNumber(item.added) })}
               </span>
             </span>
             {item.status === "undone" ? (
@@ -59,15 +61,25 @@ export function ImportHistory() {
             ) : asking === item.id ? (
               <div className="edit-form danger imp-full" role="alert">
                 <p>
-                  {item.accountsCreated > 0
-                    ? t("imp.history.ask", { count: item.added, accounts: item.accountsCreated })
-                    : t("imp.history.askNoAccounts", { count: item.added })}
+                  {item.added === 0
+                    ? t("imp.history.askNothing")
+                    : item.accountsCreated > 0
+                      ? t("imp.history.ask", { count: formatNumber(item.added), accounts: item.accountsCreated })
+                      : t("imp.history.askNoAccounts", { count: formatNumber(item.added) })}
                 </p>
                 <div className="chips">
                   <button type="button" className="btn danger" disabled={busy} onClick={() => void undo(item.id)}>
                     {t("imp.history.yes")}
                   </button>
-                  <button type="button" className="btn" autoFocus onClick={() => setAsking(null)}>
+                  <button
+                    type="button"
+                    className="btn"
+                    autoFocus
+                    onClick={() => {
+                      setAsking(null);
+                      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-undo="${CSS.escape(item.id)}"]`)?.focus());
+                    }}
+                  >
                     {t("imp.history.no")}
                   </button>
                 </div>
@@ -76,6 +88,7 @@ export function ImportHistory() {
               <button
                 type="button"
                 className="btn"
+                data-undo={item.id}
                 aria-label={t("imp.history.undoLabel", { files: item.files.join(", ") })}
                 onClick={() => setAsking(item.id)}
               >
