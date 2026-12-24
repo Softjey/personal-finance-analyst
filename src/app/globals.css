@@ -941,11 +941,18 @@ tr.internal-row td {
 }
 
 @media (max-width: 900px) {
+  /* A column, so a short page does not stretch the header to fill the screen. */
+  .shell {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
   .sidebar {
     position: static;
     height: auto;
-    flex: 1 1 100%;
+    flex: none;
     padding: 14px 16px;
+    gap: 12px;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -973,6 +980,7 @@ tr.internal-row td {
   }
 
   .main {
+    flex: 1 0 auto;
     padding: 20px 16px 96px;
   }
 
