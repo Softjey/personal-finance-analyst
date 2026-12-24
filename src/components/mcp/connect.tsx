@@ -86,7 +86,7 @@ function Steps({ tab, url, token }: { tab: Tab; url: string; token: string }) {
   const address = <CopyBlock text={url} label={t("mcp.url")} />;
 
   if (tab === "claude") {
-    const link = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Balance&connectorUrl=${encodeURIComponent(url)}`;
+    const link = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent("Personal Finance Analyst")}&connectorUrl=${encodeURIComponent(url)}`;
     return (
       <>
         <p>
@@ -130,11 +130,11 @@ function Steps({ tab, url, token }: { tab: Tab; url: string; token: string }) {
     return (
       <>
         <p>{t("mcp.cli.run")}</p>
-        <CopyBlock text={`claude mcp add --scope user --transport http balance ${url}`} />
-        <CopyBlock text="claude mcp login balance" />
+        <CopyBlock text={`claude mcp add --scope user --transport http personal-finance-analyst ${url}`} />
+        <CopyBlock text="claude mcp login personal-finance-analyst" />
         <p className="sub">{t("mcp.cli.browser")}</p>
         <p>{t("mcp.cli.token")}</p>
-        <CopyBlock text={`claude mcp add --scope user --transport http balance ${url} --header "Authorization: Bearer ${token}"`} />
+        <CopyBlock text={`claude mcp add --scope user --transport http personal-finance-analyst ${url} --header "Authorization: Bearer ${token}"`} />
       </>
     );
   }
@@ -142,11 +142,11 @@ function Steps({ tab, url, token }: { tab: Tab; url: string; token: string }) {
     return (
       <>
         <p>{t("mcp.cli.run")}</p>
-        <CopyBlock text={`codex mcp add balance --url ${url}`} />
-        <CopyBlock text="codex mcp login balance" />
+        <CopyBlock text={`codex mcp add personal-finance-analyst --url ${url}`} />
+        <CopyBlock text="codex mcp login personal-finance-analyst" />
         <p className="sub">{t("mcp.cli.browser")}</p>
         <p>{t("mcp.codex.config")}</p>
-        <CopyBlock text={`[mcp_servers.balance]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${token}" }`} />
+        <CopyBlock text={`[mcp_servers.personal-finance-analyst]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${token}" }`} />
       </>
     );
   }

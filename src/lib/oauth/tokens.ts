@@ -117,8 +117,8 @@ const issue = (
   /** When the user approved the connection; rotation keeps it. */
   createdAt = now
 ): TokenResponse => {
-  const access = `aba_at_${createSecret()}`;
-  const refresh = `aba_rt_${createSecret()}`;
+  const access = `pfa_at_${createSecret()}`;
+  const refresh = `pfa_rt_${createSecret()}`;
   const common = { ...grant, label: null, created_at: createdAt };
   insertToken(db, { ...common, token_hash: hashSecret(access), kind: "access", scopes: scopes.access, expires_at: now + ACCESS_TTL_MS });
   insertToken(db, { ...common, token_hash: hashSecret(refresh), kind: "refresh", scopes: scopes.refresh, expires_at: now + REFRESH_TTL_MS });
@@ -272,7 +272,7 @@ export const createPersonalToken = (
     .prepare("SELECT COUNT(*) AS n FROM oauth_tokens WHERE user_id = ? AND kind = 'personal'")
     .get(input.userId) as { n: number };
   if (count.n >= MAX_PERSONAL_TOKENS) throw new OAuthError("too_many_tokens", "Delete an old token first.", 409);
-  const token = `aba_pt_${createSecret()}`;
+  const token = `pfa_pt_${createSecret()}`;
   const id = createSecret(16);
   insertToken(db, {
     token_hash: hashSecret(token),

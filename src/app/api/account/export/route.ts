@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const day = new Date().toISOString().slice(0, 10);
   if (query.get("format") === "csv") {
     const lang = query.get("lang") === "en" ? "en" : "uk";
-    return download(exportCsv(userId, lang), `transactions-${day}.csv`, "text/csv");
+    return download(exportCsv(userId, lang), `personal-finance-analyst-transactions-${day}.csv`, "text/csv");
   }
-  return download(exportJson(userId), `balance-export-${day}.json`, "application/json");
+  return download(exportJson(userId), `personal-finance-analyst-export-${day}.json`, "application/json");
 }

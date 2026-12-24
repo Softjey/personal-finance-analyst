@@ -84,7 +84,7 @@ describe("one user with another's ids", () => {
     const victim = await person("victim-chat");
     const attacker = await person("attacker-chat");
     const before = dump(victim.userId);
-    jar.set("aba_session", createSession(attacker.userId));
+    jar.set("pfa_session", createSession(attacker.userId));
 
     expect((await readChatRoute(web("/x", "GET"), params(victim.chatId))).status).toBe(404);
     expect((await readDraftRoute(web("/x", "GET"), params(victim.draft))).status).toBe(404);
@@ -154,7 +154,7 @@ describe("deleting the account while work is running", () => {
     vi.stubEnv("AI_PROVIDER", "mock");
     const userId = createUser();
     loadDemo(userId);
-    jar.set("aba_session", createSession(userId));
+    jar.set("pfa_session", createSession(userId));
     const response = await handleChat(
       web("/api/chat", "POST", { chatId: "c1", lang: "en", message: { id: "m1", role: "user", parts: [{ type: "text", text: "Hi" }] } })
     );

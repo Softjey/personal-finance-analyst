@@ -108,7 +108,7 @@ beforeEach(() => {
   userId = createUser();
   token = createSession(userId);
   jar.clear();
-  jar.set("aba_session", token);
+  jar.set("pfa_session", token);
 });
 
 const refusedByLimit = (response: Response): boolean =>

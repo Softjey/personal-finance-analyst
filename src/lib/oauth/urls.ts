@@ -54,5 +54,5 @@ export const protectedResourceMetadata = (base: string) => ({
   authorization_servers: [base],
   scopes_supported: ["read", "write"],
   bearer_methods_supported: ["header"],
-  resource_name: "Account Balance Analyzer",
+  resource_name: "Personal Finance Analyst",
 });

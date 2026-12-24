@@ -1,8 +1,10 @@
-# Account Balance Analyzer
+# Personal Finance Analyst
 
 [English](README.md)
 
-Закидаєш банківські виписки в чат, перевіряєш, що прочитав ШІ, і бачиш, куди йдуть гроші: баланси,
+**Завантаж банківські виписки. ШІ покаже, куди йдуть твої гроші.**
+
+Закидаєш їх у чат, перевіряєш, що прочитав ШІ, і бачиш баланси,
 витрати за категоріями, динаміку по місяцях, повернення, кілька валют. Можна питати про власні гроші
 звичайними словами. Без реєстрації. Безкоштовно, відкритий код (MIT).
 
@@ -10,7 +12,7 @@
 
 ## Користуватися готовим сайтом
 
-Посилання вгорі [сторінки репозиторію](https://github.com/Softjey/account-balance-analyzer).
+Посилання вгорі [сторінки репозиторію](https://github.com/Softjey/personal-finance-analyst).
 
 1. Відкрий сайт і перейди в **Чат**. Або спершу натисни кнопку демо, щоб озирнутися на вигаданих даних.
 2. Перетягни виписки: CSV, TSV, TXT, XLS, XLSX або PDF, у якому текст можна виділити.
@@ -25,16 +27,16 @@
 З Docker:
 
 ```bash
-git clone https://github.com/Softjey/account-balance-analyzer.git
-cd account-balance-analyzer
+git clone https://github.com/Softjey/personal-finance-analyst.git
+cd personal-finance-analyst
 docker compose up -d --build
 ```
 
 Або з Node.js 24 чи новішим:
 
 ```bash
-git clone https://github.com/Softjey/account-balance-analyzer.git
-cd account-balance-analyzer
+git clone https://github.com/Softjey/personal-finance-analyst.git
+cd personal-finance-analyst
 npm ci
 npm run build
 npm start -- -H 127.0.0.1
@@ -93,7 +95,7 @@ ChatGPT, Claude, Claude Code, Codex та інші MCP-клієнти можут�
 сервера: `https://<твій сайт>/api/mcp`. Наприклад, у Claude Code:
 
 ```bash
-claude mcp add --scope user --transport http balance http://localhost:3000/api/mcp
+claude mcp add --scope user --transport http personal-finance-analyst http://localhost:3000/api/mcp
 ```
 
 ChatGPT і Claude у браузері бачать лише публічну адресу з `https`, а не `localhost`.

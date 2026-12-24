@@ -321,7 +321,7 @@ describe("an account file that would slow the server for everybody", () => {
   it("is refused when it holds more rules than the app keeps", () => {
     const rules = Array.from({ length: LIMITS.rules + 1 }, (_, i) => ({ id: `r${i}`, pattern: `shop ${i}`, category: "Groceries", createdAt: 1 }));
     const file = {
-      format: "account-balance-analyzer", version: 1, exportedAt: "2026-01-01T00:00:00.000Z", settings: {},
+      format: "personal-finance-analyst", version: 1, exportedAt: "2026-01-01T00:00:00.000Z", settings: {},
       accounts: [], transactions: [], planned: [], imports: [], categoryRules: rules, recipes: [], chats: [],
     };
     expect(() => parseExport(JSON.stringify(file))).toThrow("invalid_file");

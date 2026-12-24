@@ -1,13 +1,13 @@
 {
-  "name": "account-balance-analyzer",
+  "name": "personal-finance-analyst",
   "version": "1.0.0",
   "private": true,
-  "description": "Upload bank statements, see where your money goes. Self-hostable, with AI import and MCP.",
+  "description": "Upload your bank statements. AI shows where your money goes.",
   "license": "MIT",
   "author": "Softjey",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Softjey/account-balance-analyzer.git"
+    "url": "git+https://github.com/Softjey/personal-finance-analyst.git"
   },
   "type": "module",
   "engines": {

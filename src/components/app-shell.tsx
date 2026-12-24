@@ -168,7 +168,7 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
               <path d="M3 14V9M9 14V4M15 14v-6" />
             </svg>
           </span>
-          Balance
+          Personal Finance Analyst
         </div>
 
         <nav className="nav" aria-label="Sections">

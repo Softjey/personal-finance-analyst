@@ -110,6 +110,7 @@ p {
 }
 
 .brand-mark {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 9px;
@@ -949,8 +950,20 @@ tr.internal-row td {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  /* Stacked, with room for "Personal Finance" on one line wherever the screen has it. */
+  .brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: min(9em, calc(100vw - 236px));
+    padding: 0;
+    font-size: 15px;
+    line-height: 1.25;
   }
 
   .sidebar .nav,

@@ -12,6 +12,10 @@ ENV NEXT_PUBLIC_REPO_URL=$NEXT_PUBLIC_REPO_URL BUILD_STANDALONE=1
 RUN npm run build && rm -rf .next/standalone/node_modules/sharp .next/standalone/node_modules/@img
 
 FROM node:24-alpine
+LABEL org.opencontainers.image.title="Personal Finance Analyst" \
+  org.opencontainers.image.description="Upload your bank statements. AI shows where your money goes." \
+  org.opencontainers.image.source="https://github.com/Softjey/personal-finance-analyst" \
+  org.opencontainers.image.licenses="MIT"
 RUN apk add --no-cache su-exec
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 DATA_DIR=/data
