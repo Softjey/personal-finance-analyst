@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { agentInstructions } from "@/lib/agent/instructions";
+import { CATEGORY_COLORS } from "@/lib/categories";
 import { readyPrompts } from "@/lib/agent/prompts";
 import { runTool, toolsFor } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
@@ -210,6 +211,14 @@ describe("guidance", () => {
     expect(agentInstructions(input)).toBe(agentInstructions({ ...input }));
     expect(agentInstructions({ ...input, lang: "uk" })).toContain("Ukrainian");
     expect(agentInstructions(input).length).toBeLessThan(1600);
+  });
+
+  it("tells the model what the person calls each category", () => {
+    const input = { today: "2026-06-30", source: "chat" } as const;
+    const uk = agentInstructions({ ...input, lang: "uk" });
+    for (const id of Object.keys(CATEGORY_COLORS)) expect(uk).toContain(`${id} = `);
+    expect(uk).toContain("Groceries = Продукти");
+    expect(agentInstructions({ ...input, lang: "en" })).not.toContain(" = ");
   });
 
   it("offers ready questions in both languages", () => {

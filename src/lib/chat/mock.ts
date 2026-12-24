@@ -4,6 +4,7 @@
  * about spending.
  */
 import type { Model } from "@/lib/ai/model";
+import { categoryStrings } from "@/lib/i18n/categories";
 
 type V4 = Extract<Model, { specificationVersion: "v4" }>;
 type Options = Parameters<V4["doGenerate"]>[0];
@@ -105,7 +106,7 @@ const questionStep = (last: (name: string) => Result | undefined, uk: boolean): 
   const basis = summary.value?.basis as { currency?: string } | undefined;
   const categories = summary.value?.by_category as { items: { name: string; total: number }[] } | undefined;
   const top = (categories?.items ?? [])
-    .map((item) => `${item.name}: ${item.total}`)
+    .map((item) => `${(uk && categoryStrings.uk[`category.${item.name}`]) || item.name}: ${item.total}`)
     .join("; ");
   return {
     say: uk
