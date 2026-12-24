@@ -14,6 +14,7 @@ const STATUS: Record<ImportErrorCode, number> = {
   too_many_drafts: 409,
   not_a_draft: 409,
   unresolved: 409,
+  changed: 409,
   forbidden: 403,
 };
 

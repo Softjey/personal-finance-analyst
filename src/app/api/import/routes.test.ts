@@ -64,7 +64,11 @@ describe("import routes", () => {
 
     const path = `drafts/${draft.id}/confirm`;
     expect((await confirm(request(path, "POST", undefined, "http://evil.test"), params(draft.id))).status).toBe(403);
-    expect((await confirm(request(path, "POST"), params(draft.id))).status).toBe(200);
+    const send = (revision: string) => confirm(request(path, "POST", JSON.stringify({ revision })), params(draft.id));
+    const stale = await send(draft.revision);
+    expect([stale.status, await stale.json()]).toEqual([409, { error: "changed", draftId: draft.id }]);
+    const { summary } = await (await readDraft(request(`drafts/${draft.id}`), params(draft.id))).json();
+    expect((await send(summary.revision)).status).toBe(200);
     expect((await discard(request(`drafts/${draft.id}`, "DELETE"), params(draft.id))).status).toBe(409);
     expect((await (await listImports()).json()).imports).toHaveLength(1);
     expect((await (await undo(request(`imports/${draft.id}/undo`, "POST"), params(draft.id))).json()).status).toBe("undone");

@@ -12,7 +12,7 @@ import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { call, draftUrl, fetchPage, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
-import { isolate, sameSummary } from "./logic";
+import { isolate } from "./logic";
 import { PAGE_SIZE, Rows } from "./rows";
 import { Totals } from "./summary";
 
@@ -59,6 +59,10 @@ function Review({ draftId, onDone }: ImportReviewProps) {
   const [pending, setPending] = useState(0);
   // Bumped after a change, to read the draft again.
   const [version, setVersion] = useState(0);
+  const shown = useRef<DraftSummary | null>(null);
+  useEffect(() => {
+    shown.current = summary;
+  }, [summary]);
   const edits = useRef<Promise<void>>(Promise.resolve());
   const confirming = useRef(false);
   const removing = useRef(false);
@@ -144,18 +148,10 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     setSaving("saving");
     setChanged(false);
     await edits.current;
-    // Another tab or the assistant may have changed the draft: never save numbers the user has not seen.
-    const current = await fetchPage(draftId, { limit: 1 });
-    if (current.data && summary && !sameSummary(summary, current.data.summary)) {
-      setSummary(current.data.summary);
-      setChanged(true);
-      setVersion((value) => value + 1);
-      setSaving("no");
-      confirming.current = false;
-      return;
-    }
+    // What is on the screen, not what an edit has since returned: that is what the user agreed to.
+    const revision = shown.current?.revision;
     for (let attempt = 0; ; attempt += 1) {
-      const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`);
+      const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`, { revision });
       if (reply.data) {
         finished.set(draftId, reply.data);
         setEnding({ kind: "done", record: reply.data });
@@ -175,7 +171,9 @@ function Review({ draftId, onDone }: ImportReviewProps) {
       }
       if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
       else {
-        setSaveFailed(reply.error !== "unresolved");
+        // Changed in another tab or by the assistant: show the new numbers before anything is saved.
+        setChanged(reply.error === "changed");
+        setSaveFailed(reply.error !== "unresolved" && reply.error !== "changed");
         setVersion((current) => current + 1);
       }
       break;

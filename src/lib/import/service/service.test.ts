@@ -24,7 +24,7 @@ import {
   undoImport,
   updateDraft,
 } from "./index";
-import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, type AlphaRow, type BetaRow } from "./test-statements";
+import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, confirmSeen, type AlphaRow, type BetaRow } from "./test-statements";
 
 let temp: ReturnType<typeof useTempDataDir>;
 let user: string;
@@ -71,7 +71,7 @@ const prepare = async (userId: string, name: string, text: string, code: string)
   return result.id;
 };
 
-const confirm = (userId: string, draftId: string) => confirmDraft(confirmRequest(draftId), userId, draftId);
+const confirm = (userId: string, draftId: string) => confirmSeen(userId, draftId);
 
 const importJanuary = async (userId = user) => {
   const ids = [
@@ -276,7 +276,7 @@ describe("import of two banks", () => {
       confirmRequest("another-draft"),
       new Request("http://app.test/api/chat", { method: "POST", headers: { host: "app.test", origin: "http://app.test" } }),
     ]) {
-      await expect(confirmDraft(request, user, draft)).rejects.toMatchObject({ code: "forbidden" });
+      await expect(confirmDraft(request, user, draft, "")).rejects.toMatchObject({ code: "forbidden" });
     }
     const [a, b, c] = await Promise.all([confirm(user, draft), confirm(user, draft), confirm(user, draft)]);
     expect([b, c]).toEqual([a, a]);
@@ -405,10 +405,10 @@ describe("a transfer to an own account in another currency", () => {
   const side = (statement: string, number: string, currency: string, amount: number, counterpartyAccount?: string) =>
     ({
       statement,
-      batch: 0,
+      batch: 0 as number,
       accounts: [{ ref: "r", number, currency }],
       transactions: [{ accountRef: "r", date: "2026-03-02", amount, currency, description: "Payment", counterpartyAccount }],
-    }) as const;
+    });
   const zloty = side("pln.csv", ALPHA_NUMBER, "PLN", -430, EUR_NUMBER);
   const euro = side("eur.csv", EUR_NUMBER, "EUR", 100);
 
@@ -435,6 +435,19 @@ describe("a transfer to an own account in another currency", () => {
       await confirm(other, draftId);
       expect((await getDataset(other)).transactions.map((t) => t.isInternalTransfer)).toEqual([true, true]);
     }
+  });
+});
+
+describe("the draft the user saw", () => {
+  it("is what gets saved: a draft changed since is refused", async () => {
+    const id = await prepare(user, "alpha.csv", alphaCsv(JAN_ALPHA, 1000), ALPHA_PARSER);
+    const seen = await buildDraft(user, { uploadIds: [id] });
+    const [row] = (await getDraft(user, seen.id)).rows;
+    const changed = await updateDraft(user, seen.id, [{ type: "row", id: row.id, include: false }]);
+    expect(changed.revision).not.toBe(seen.revision);
+    await expect(confirmDraft(confirmRequest(seen.id), user, seen.id, seen.revision)).rejects.toMatchObject({ code: "changed" });
+    expect(listImports(user)).toEqual([]);
+    expect((await confirmDraft(confirmRequest(seen.id), user, seen.id, changed.revision)).added).toBe(JAN_ALPHA.length - 1);
   });
 });
 

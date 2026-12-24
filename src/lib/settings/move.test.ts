@@ -6,7 +6,6 @@ import { getDataset } from "@/lib/dataset";
 import { getSetting } from "@/lib/dataset/store";
 import {
   buildDraft,
-  confirmDraft,
   listImports,
   parseWithRecipe,
   runParser,
@@ -14,7 +13,7 @@ import {
   undoImport,
   updateDraft,
 } from "@/lib/import/service";
-import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, type AlphaRow, type BetaRow } from "@/lib/import/service/test-statements";
+import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmSeen, type AlphaRow, type BetaRow } from "@/lib/import/service/test-statements";
 import { useTempDataDir } from "@/test-utils";
 import { exportJson } from "./export";
 import { importData, parseExport } from "./import";
@@ -43,7 +42,7 @@ const upload = async (user: string, name: string, text: string, code?: string) =
   return result.id;
 };
 
-const confirm = (user: string, draft: string) => confirmDraft(confirmRequest(draft), user, draft);
+const confirm = (user: string, draft: string) => confirmSeen(user, draft);
 const accountIds = (user: string) =>
   (openUserDb(user).prepare("SELECT id FROM accounts ORDER BY created_at, rowid").all() as { id: string }[]).map((row) => row.id);
 const view = async (user: string) => {

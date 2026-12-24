@@ -287,6 +287,25 @@ export const appendTransactions = async (userId: string, input: z.input<typeof a
 
 const isOpenQuestion = (row: ComputedRow): boolean => row.include === null;
 
+const publicRow = (row: ComputedRow): DraftRow => ({
+  id: row.id,
+  account: row.account,
+  date: row.date,
+  amount: row.amount,
+  currency: row.currency,
+  description: row.description,
+  counterparty: row.counterparty,
+  merchant: row.merchant,
+  merchantId: row.merchantId,
+  category: row.category,
+  include: row.include,
+  duplicate: row.duplicate,
+  internal: row.internal,
+  pairId: row.pairId,
+  transferCandidates: row.transferCandidates,
+  refundOf: row.refundOf,
+});
+
 export const summarize = (draftId: string, data: DraftData, computed: Computed): DraftSummary => {
   const { rows, accounts } = computed;
   const totals = new Map<string, DraftSummary["totals"][number]>();
@@ -310,7 +329,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     duplicates: rows.filter(isOpenQuestion).length,
     transfers: rows.filter((row) => row.transferCandidates).length,
   };
-  return {
+  const summary = {
     id: draftId,
     files: [...new Set(data.sources.map((source) => source.name))],
     accounts: accounts.map((account) => ({
@@ -344,6 +363,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,
   };
+  return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow)])) };
 };
 
 const computeDraft = async (userId: string, draftId: string): Promise<{ data: DraftData; computed: Computed }> => {
@@ -398,25 +418,6 @@ export interface DraftPage {
   refs: Record<string, DraftRef>;
   duplicateOf: Record<string, string>;
 }
-
-const publicRow = (row: ComputedRow): DraftRow => ({
-  id: row.id,
-  account: row.account,
-  date: row.date,
-  amount: row.amount,
-  currency: row.currency,
-  description: row.description,
-  counterparty: row.counterparty,
-  merchant: row.merchant,
-  merchantId: row.merchantId,
-  category: row.category,
-  include: row.include,
-  duplicate: row.duplicate,
-  internal: row.internal,
-  pairId: row.pairId,
-  transferCandidates: row.transferCandidates,
-  refundOf: row.refundOf,
-});
 
 export const getDraft = async (userId: string, draftId: string, options: PageOptions = {}): Promise<DraftPage> => {
   const { data, computed } = await computeDraft(userId, draftId);

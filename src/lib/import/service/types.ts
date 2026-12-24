@@ -35,6 +35,7 @@ export type ImportErrorCode =
   | "too_many_drafts"
   | "not_a_draft"
   | "unresolved"
+  | "changed"
   | "forbidden";
 
 export class ImportError extends Error {
@@ -134,6 +135,8 @@ export interface DraftRow {
 
 export interface DraftSummary {
   id: string;
+  /** Changes whenever anything confirming would write does; confirming sends back the one seen. */
+  revision: string;
   files: string[];
   accounts: DraftAccount[];
   counts: {
