@@ -19,6 +19,7 @@ import {
   type ScopeFilter,
 } from "@/lib/analytics/dashboard";
 import { periodStats } from "@/lib/analytics/coverage";
+import { categoryShifts, quarterBasis } from "@/lib/analytics/windows";
 import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
 import { rateBetween } from "@/lib/currencies";
@@ -445,20 +446,28 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
     const current = quarterlyData[index];
     const previous = index > 0 ? quarterlyData[index - 1] : null;
-    if (!previous) return { current, previous: null, drivers: [] };
+    if (!previous) return { current, previous: null, drivers: [], perMonth: false };
 
+    const { perMonth, divisors } = quarterBasis([current.key, previous.key], stats);
     const categories = new Set([...current.byCategory.keys(), ...previous.byCategory.keys()]);
     const drivers = [...categories]
       .map((category) => {
-        const now = current.byCategory.get(category) ?? 0;
-        const before = previous.byCategory.get(category) ?? 0;
+        const now = (current.byCategory.get(category) ?? 0) / divisors[0];
+        const before = (previous.byCategory.get(category) ?? 0) / divisors[1];
         return { category, current: now, previous: before, change: Number((now - before).toFixed(2)) };
       })
       .filter((driver) => Math.abs(driver.change) >= 0.01)
       .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 
-    return { current, previous, drivers };
-  }, [quarterlyData, selectedQuarterKey]);
+    const expense = current.expense / divisors[0];
+    const earlier = previous.expense / divisors[1];
+    return {
+      current: { ...current, expense, expenseDelta: safeDelta(expense, earlier) },
+      previous: { ...previous, expense: earlier },
+      drivers,
+      perMonth,
+    };
+  }, [quarterlyData, selectedQuarterKey, stats]);
 
   const cashflowSeries = useMemo(() => {
     const grouped = new Map<string, { label: string; income: number; expense: number }>();
@@ -743,38 +752,20 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     });
   }, [modelRows, includePlanned, allAccounts, range, rateToBase]);
 
-  // Which expense categories moved most: last 3 calendar months vs the 3 before them.
+  // Which expense categories moved most: the last 3 months of data against the 3 before them.
   const categoryMovers = useMemo(() => {
-    const months = [...new Set(spendingTransactions.map((transaction) => transaction.monthKey))].sort();
-    const last = months.slice(-3);
-    const previous = months.slice(-6, -3);
-    const sparkMonths = months.slice(-6);
-    const byCategory = new Map<string, Map<string, number>>();
-
-    spendingTransactions.forEach((transaction) => {
-      const group = groupOf(transaction.category);
-      const series = byCategory.get(group) ?? new Map<string, number>();
-      series.set(transaction.monthKey, (series.get(transaction.monthKey) ?? 0) + Math.abs(transaction.amount));
-      byCategory.set(group, series);
-    });
-
-    const sum = (series: Map<string, number>, keys: string[]) => keys.reduce((acc, key) => acc + (series.get(key) ?? 0), 0);
-
-    return [...byCategory.entries()]
-      .map(([category, series]) => {
-        // Monthly averages, so the numbers read like the rest of the dashboard.
-        const now = sum(series, last) / Math.max(last.length, 1);
-        const before = sum(series, previous) / Math.max(previous.length, 1);
-        return {
-          category,
-          last: Number(now.toFixed(2)),
-          change: Number((now - before).toFixed(2)),
-          spark: sparkMonths.map((key) => series.get(key) ?? 0),
-        };
-      })
-      .filter((item) => Math.abs(item.change) >= 1)
-      .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
-  }, [spendingTransactions]);
+    const sparkMonths = [...new Set(spendingTransactions.map((transaction) => transaction.monthKey))].sort().slice(-6);
+    return categoryShifts(stats).map((item) => ({
+      ...item,
+      spark: sparkMonths.map((month) =>
+        spendingTransactions.reduce(
+          (total, transaction) =>
+            transaction.monthKey === month && groupOf(transaction.category) === item.category ? total - transaction.amount : total,
+          0
+        )
+      ),
+    }));
+  }, [stats, spendingTransactions]);
 
   return {
     isDemo,

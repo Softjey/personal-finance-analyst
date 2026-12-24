@@ -69,6 +69,11 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
       {sums.transfersIn + sums.transfersOut > 0 && (
         <p className="sub">{t("imp.account.transfers", { in: money(sums.transfersIn), out: money(sums.transfersOut) })}</p>
       )}
+      {account.separated && (
+        <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "auto" })}>
+          {t("imp.account.rechoose")}
+        </button>
+      )}
       {editing && (
         <form
           className="imp-edit"

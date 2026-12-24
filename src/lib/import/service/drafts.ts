@@ -39,7 +39,8 @@ export const draftEditSchema = z.discriminatedUnion("type", [
     accountType: z.enum(["bank", "cash", "investment", "debt", "deposit"]).optional(),
     kind: z.enum(["Business", "Personal", "Unknown"]).optional(),
     target: z
-      .union([z.literal("new"), z.object({ accountId: rowId }), z.object({ draftAccountId: rowId })])
+      // "auto" takes the choice back, so the account is recognised (or asked about) again.
+      .union([z.literal("new"), z.literal("auto"), z.object({ accountId: rowId }), z.object({ draftAccountId: rowId })])
       .optional(),
   }),
   z.object({ type: z.literal("duplicates"), include: z.boolean() }),
@@ -287,6 +288,25 @@ export const appendTransactions = async (userId: string, input: z.input<typeof a
 
 const isOpenQuestion = (row: ComputedRow): boolean => row.include === null;
 
+const publicRow = (row: ComputedRow): DraftRow => ({
+  id: row.id,
+  account: row.account,
+  date: row.date,
+  amount: row.amount,
+  currency: row.currency,
+  description: row.description,
+  counterparty: row.counterparty,
+  merchant: row.merchant,
+  merchantId: row.merchantId,
+  category: row.category,
+  include: row.include,
+  duplicate: row.duplicate,
+  internal: row.internal,
+  pairId: row.pairId,
+  transferCandidates: row.transferCandidates,
+  refundOf: row.refundOf,
+});
+
 export const summarize = (draftId: string, data: DraftData, computed: Computed): DraftSummary => {
   const { rows, accounts } = computed;
   const totals = new Map<string, DraftSummary["totals"][number]>();
@@ -310,7 +330,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     duplicates: rows.filter(isOpenQuestion).length,
     transfers: rows.filter((row) => row.transferCandidates).length,
   };
-  return {
+  const summary = {
     id: draftId,
     files: [...new Set(data.sources.map((source) => source.name))],
     accounts: accounts.map((account) => ({
@@ -324,6 +344,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
       accountId: account.accountId,
       candidates: account.candidates,
       question: account.question,
+      separated: account.separated,
       openingBalance: account.openingBalance,
       closingBalance: account.closingBalance,
       rows: account.rows,
@@ -344,6 +365,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,
   };
+  return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow)])) };
 };
 
 const computeDraft = async (userId: string, draftId: string): Promise<{ data: DraftData; computed: Computed }> => {
@@ -398,25 +420,6 @@ export interface DraftPage {
   refs: Record<string, DraftRef>;
   duplicateOf: Record<string, string>;
 }
-
-const publicRow = (row: ComputedRow): DraftRow => ({
-  id: row.id,
-  account: row.account,
-  date: row.date,
-  amount: row.amount,
-  currency: row.currency,
-  description: row.description,
-  counterparty: row.counterparty,
-  merchant: row.merchant,
-  merchantId: row.merchantId,
-  category: row.category,
-  include: row.include,
-  duplicate: row.duplicate,
-  internal: row.internal,
-  pairId: row.pairId,
-  transferCandidates: row.transferCandidates,
-  refundOf: row.refundOf,
-});
 
 export const getDraft = async (userId: string, draftId: string, options: PageOptions = {}): Promise<DraftPage> => {
   const { data, computed } = await computeDraft(userId, draftId);
@@ -503,7 +506,7 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       // A merged account is hidden but can still be taken apart again.
       if (!account && !data.accounts[edit.id]) throw unknown(edit.id);
       const target = edit.target;
-      if (target && target !== "new") {
+      if (target && target !== "new" && target !== "auto") {
         const fits =
           "accountId" in target
             ? computed.stored.accounts.some((item) => item.id === target.accountId && item.currency === account?.currency)
@@ -515,8 +518,9 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
         ...(edit.name ? { name: edit.name } : {}),
         ...(edit.accountType ? { type: edit.accountType } : {}),
         ...(edit.kind ? { kind: edit.kind } : {}),
-        ...(target ? { target } : {}),
+        ...(target && target !== "auto" ? { target } : {}),
       };
+      if (target === "auto") delete data.accounts[edit.id].target;
     }
   }
   saveDraft(userId, draftId, data);

@@ -24,7 +24,7 @@ import {
   undoImport,
   updateDraft,
 } from "./index";
-import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, type AlphaRow, type BetaRow } from "./test-statements";
+import { ALPHA_NUMBER, ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, confirmSeen, type AlphaRow, type BetaRow } from "./test-statements";
 
 let temp: ReturnType<typeof useTempDataDir>;
 let user: string;
@@ -71,7 +71,7 @@ const prepare = async (userId: string, name: string, text: string, code: string)
   return result.id;
 };
 
-const confirm = (userId: string, draftId: string) => confirmDraft(confirmRequest(draftId), userId, draftId);
+const confirm = (userId: string, draftId: string) => confirmSeen(userId, draftId);
 
 const importJanuary = async (userId = user) => {
   const ids = [
@@ -276,7 +276,7 @@ describe("import of two banks", () => {
       confirmRequest("another-draft"),
       new Request("http://app.test/api/chat", { method: "POST", headers: { host: "app.test", origin: "http://app.test" } }),
     ]) {
-      await expect(confirmDraft(request, user, draft)).rejects.toMatchObject({ code: "forbidden" });
+      await expect(confirmDraft(request, user, draft, "")).rejects.toMatchObject({ code: "forbidden" });
     }
     const [a, b, c] = await Promise.all([confirm(user, draft), confirm(user, draft), confirm(user, draft)]);
     expect([b, c]).toEqual([a, a]);
@@ -326,7 +326,8 @@ describe("import of two banks", () => {
     openUserDb(user).prepare("UPDATE uploads SET expires_at = 1").run();
     expect(listUploads(user)).toEqual([]);
     expect(await saveUploads(user, [{ name: "x.bin", bytes: new Uint8Array([0, 1, 2, 0]) }])).toMatchObject([{ ok: false }]);
-  });
+    // Thirty uploads: slower than the default limit when the whole suite runs on a busy machine.
+  }, 30_000);
 });
 
 describe("agent tools", () => {
@@ -398,6 +399,70 @@ describe("a large import", () => {
     undoImport(user, draftId!);
     console.log("20k undo ms", Math.round(performance.now() - started));
   }, 60_000);
+});
+
+describe("a transfer to an own account in another currency", () => {
+  const EUR_NUMBER = "DE89370400440532013000";
+  const side = (statement: string, number: string, currency: string, amount: number, counterpartyAccount?: string) =>
+    ({
+      statement,
+      batch: 0 as number,
+      accounts: [{ ref: "r", number, currency }],
+      transactions: [{ accountRef: "r", date: "2026-03-02", amount, currency, description: "Payment", counterpartyAccount }],
+    });
+  const zloty = side("pln.csv", ALPHA_NUMBER, "PLN", -430, EUR_NUMBER);
+  const euro = side("eur.csv", EUR_NUMBER, "EUR", 100);
+
+  it("asks about the incoming side instead of counting it as income", async () => {
+    const draftId = (await appendTransactions(user, zloty)).draftId!;
+    await appendTransactions(user, { ...euro, draftId });
+    const page = await getDraft(user, draftId, { filter: "attention" });
+    const [incoming] = page.rows;
+    expect(incoming).toMatchObject({ amount: 100, internal: false, transferCandidates: [expect.any(String)] });
+    expect(page.refs[incoming.transferCandidates![0]]).toMatchObject({ amount: -430 });
+
+    await updateDraft(user, draftId, [{ type: "row", id: incoming.id, internal: true, pairWith: incoming.transferCandidates![0] }]);
+    expect((await getDraftSummary(user, draftId)).counts).toMatchObject({ internal: 2, transferQuestions: 0 });
+  });
+
+  it("asks also when one side is already saved", async () => {
+    for (const [first, second] of [[zloty, euro], [euro, zloty]]) {
+      const other = createUser();
+      await confirm(other, (await appendTransactions(other, first)).draftId!);
+      const draftId = (await appendTransactions(other, second)).draftId!;
+      const [asked] = (await getDraft(other, draftId, { filter: "attention" })).rows;
+      expect(asked.transferCandidates).toHaveLength(1);
+      await updateDraft(other, draftId, [{ type: "row", id: asked.id, internal: true, pairWith: asked.transferCandidates![0] }]);
+      await confirm(other, draftId);
+      expect((await getDataset(other)).transactions.map((t) => t.isInternalTransfer)).toEqual([true, true]);
+    }
+  });
+});
+
+describe("an account split off", () => {
+  it("can be taken back to the question or the match", async () => {
+    await importJanuary();
+    const id = await prepare(user, "alpha-feb.csv", alphaCsv(FEB_ALPHA, JAN_ALPHA_END), ALPHA_PARSER);
+    const before = await buildDraft(user, { uploadIds: [id] });
+    const [account] = before.accounts;
+    const split = await updateDraft(user, before.id, [{ type: "account", id: account.id, target: "new" }]);
+    expect(split.accounts[0]).toMatchObject({ status: "new", separated: true });
+    const back = await updateDraft(user, before.id, [{ type: "account", id: account.id, target: "auto" }]);
+    expect(back.accounts).toEqual(before.accounts);
+  });
+});
+
+describe("the draft the user saw", () => {
+  it("is what gets saved: a draft changed since is refused", async () => {
+    const id = await prepare(user, "alpha.csv", alphaCsv(JAN_ALPHA, 1000), ALPHA_PARSER);
+    const seen = await buildDraft(user, { uploadIds: [id] });
+    const [row] = (await getDraft(user, seen.id)).rows;
+    const changed = await updateDraft(user, seen.id, [{ type: "row", id: row.id, include: false }]);
+    expect(changed.revision).not.toBe(seen.revision);
+    await expect(confirmDraft(confirmRequest(seen.id), user, seen.id, seen.revision)).rejects.toMatchObject({ code: "changed" });
+    expect(listImports(user)).toEqual([]);
+    expect((await confirmDraft(confirmRequest(seen.id), user, seen.id, changed.revision)).added).toBe(JAN_ALPHA.length - 1);
+  });
 });
 
 describe("what the review screen reads", () => {

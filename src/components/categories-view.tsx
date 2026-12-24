@@ -414,6 +414,7 @@ export function CategoriesView() {
               <div className="sub">{t("cat.movers.sub")}</div>
             </div>
           </div>
+          {f.categoryMovers.length === 0 && <p className="sub">—</p>}
           {f.categoryMovers.slice(0, 7).map((item) => (
             <div key={item.category} className="list-row">
               <span className="name">
@@ -435,6 +436,7 @@ export function CategoriesView() {
               <h2>{t("panel.quarter")}</h2>
               <div className="sub">
                 {t("quarter.changed", { from: f.quarterComparison.previous.label, to: f.quarterComparison.current.label })}
+                {f.quarterComparison.perMonth && ` · ${t("quarter.per_month")}`}
               </div>
             </div>
             <div className="chips">

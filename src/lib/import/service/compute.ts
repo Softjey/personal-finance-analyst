@@ -228,6 +228,12 @@ const markTransfers = (
       // A stored row that pointed to an account which is only now being added.
       relink(item.id).internal = true;
     }
+    // The question goes to the side nothing proves; a stored row cannot be asked about, so this one is.
+    for (const id of item.possible ?? []) {
+      const other = incoming.get(id);
+      if (other) other.transferCandidates = [...(other.transferCandidates ?? []), item.id];
+      else if (row) row.transferCandidates = [...(row.transferCandidates ?? []), id];
+    }
   }
   for (const item of result.ambiguous) {
     const row = incoming.get(item.id);

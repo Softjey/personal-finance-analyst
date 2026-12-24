@@ -13,6 +13,11 @@ import { priceUsage, type TokenUsage } from "./pricing";
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const WEEK_MS = 7 * DAY_MS;
 export const RESERVATION_TTL_MS = 15 * 60 * 1000;
+/**
+ * The smallest request worth making: the chat's instructions and tools alone are about this long.
+ * With less left than it reserves, AI is shown as used up instead of failing on the first message.
+ */
+export const MIN_REQUEST: TokenUsage = { inputTokens: 10_000, cacheWriteTokens: 10_000, outputTokens: 8192 };
 /** Longer than any calendar month, which the monthly budget needs. */
 const USAGE_RETENTION_MS = 35 * DAY_MS;
 
@@ -100,7 +105,7 @@ const check = (
   const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
   const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
 
-  // `need` is 0 for a status query: then a limit blocks once it is reached, not only when exceeded.
+  // `need` is 0 for a plain status query: then a limit blocks once it is reached, not only when exceeded.
   const over = (spent: number, more: number, cap: number) => (more > 0 ? spent + more > cap : spent >= cap);
 
   const blocked = ((): Check["blocked"] => {
@@ -137,10 +142,18 @@ const check = (
   };
 };
 
-/** `userId` is null for a visitor who has not written anything yet. */
-export const getAllowance = (userId: string | null, options: { ip?: string | null; now?: number } = {}): Allowance => {
+/**
+ * `userId` is null for a visitor who has not written anything yet. With `request`, a limit counts as
+ * reached when that request no longer fits; without it, only when nothing is left.
+ */
+export const getAllowance = (
+  userId: string | null,
+  options: { ip?: string | null; now?: number; request?: TokenUsage } = {}
+): Allowance => {
   const ipHash = options.ip ? hashIp(options.ip) : null;
-  return check(openAppDb(), aiConfig(), { userId, ipHash }, { tokens: 0, costUsd: 0 }, options.now ?? Date.now()).allowance;
+  const config = aiConfig();
+  const { weighted, costUsd } = options.request ? priceUsage(config.price, options.request) : { weighted: 0, costUsd: 0 };
+  return check(openAppDb(), config, { userId, ipHash }, { tokens: weighted, costUsd }, options.now ?? Date.now()).allowance;
 };
 
 /** Drops IP hashes after a week and old usage rows, as the privacy page promises. */

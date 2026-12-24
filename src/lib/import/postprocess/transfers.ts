@@ -31,14 +31,19 @@ export interface TransferResult {
   /** Not linked: the user decides which candidate, if any, is the other side. */
   ambiguous: { id: string; candidates: string[]; reason: "several_candidates" | "no_evidence" }[];
   /**
-   * Moves to or from an own account whose other side is not among the rows.
+   * Moves to or from an own account whose other side could not be paired.
    * `partial`: only the last four digits of that account are known, so this is less certain.
+   * `possible`: rows of that account in another currency that may be the other side after all, at a
+   * worse rate than pairing accepts. The user has to be asked, or they would count as income or spending.
    */
-  oneSided: { id: string; otherAccountId: string; partial: boolean }[];
+  oneSided: { id: string; otherAccountId: string; partial: boolean; possible?: string[] }[];
 }
 
 const FX_TOLERANCE = 0.03;
 const MAX_LAG_DAYS = 4;
+/** Banks convert at rates further from the official one than pairing accepts. */
+const ASK_TOLERANCE = 0.15;
+const ASK_CANDIDATES = 4;
 /** The receiving bank may book a day before the sending one. */
 const EARLY_ARRIVAL_DAYS = 1;
 /** More equal candidates than this is never decided automatically. */
@@ -292,10 +297,43 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
     result.pairs.push({ outId: out.row.id, inId: into.row.id, reason: evidence === 2 ? "account_number" : "wording" });
   }
 
+  // Unused rows by account and day.
+  const open = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    if (used.has(entry) || unsure.has(entry) || entry.external) continue;
+    const key = `${entry.row.accountId}|${entry.day}`;
+    const list = open.get(key);
+    if (list) list.push(entry);
+    else open.set(key, [entry]);
+  }
+
+  /** The other side of a proven transfer, when a conversion rate keeps the two from pairing. */
+  const possibleSides = (entry: Entry, target: string): string[] => {
+    const sign = Math.sign(entry.row.amount);
+    const found: { id: string; deviation: number }[] = [];
+    for (let lag = -EARLY_ARRIVAL_DAYS; lag <= maxLagDays; lag += 1) {
+      // The lag runs from the outgoing side to the incoming one.
+      const list = open.get(`${target}|${entry.day - sign * lag}`) ?? [];
+      for (const other of list.slice(0, SCAN_LIMIT)) {
+        if (other.row.currency === entry.row.currency || Math.sign(other.row.amount) !== -sign) continue;
+        if (other.target && other.target !== entry.row.accountId) continue;
+        const from = rate?.(entry.row.currency, entry.row.date);
+        const to = rate?.(other.row.currency, entry.row.date);
+        const deviation = from && to ? Math.abs(other.minor / ((entry.minor * from) / to) - 1) : ASK_TOLERANCE;
+        if (deviation <= ASK_TOLERANCE) found.push({ id: other.row.id, deviation });
+      }
+    }
+    return found
+      .sort((a, b) => a.deviation - b.deviation || compareText(a.id, b.id))
+      .slice(0, ASK_CANDIDATES)
+      .map((item) => item.id);
+  };
+
   const listed = new Set(result.ambiguous.flatMap((item) => item.candidates));
   for (const entry of entries) {
     if (!entry.target || used.has(entry) || unsure.has(entry) || listed.has(entry.row.id)) continue;
-    result.oneSided.push({ id: entry.row.id, otherAccountId: entry.target, partial: entry.partial });
+    const possible = entry.partial ? [] : possibleSides(entry, entry.target);
+    result.oneSided.push({ id: entry.row.id, otherAccountId: entry.target, partial: entry.partial, ...(possible.length ? { possible } : {}) });
   }
   return result;
 };

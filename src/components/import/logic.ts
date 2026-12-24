@@ -4,9 +4,6 @@ import type { DraftEdit, DraftSummary } from "@/lib/import/service";
 /** Rows that confirming leaves out: duplicates and those the user removed, not unanswered ones. */
 export const leftOut = ({ counts, questions }: DraftSummary): number => counts.rows - counts.included - questions.duplicates;
 
-/** Whether the draft on the server is still the one whose numbers are on the screen. */
-export const sameSummary = (shown: DraftSummary, current: DraftSummary): boolean => JSON.stringify(shown) === JSON.stringify(current);
-
 type Account = DraftSummary["accounts"][number];
 
 export interface AccountForm {

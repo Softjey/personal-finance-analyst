@@ -15,14 +15,14 @@ import {
 } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "@/lib/agent/types";
-import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
+import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, MIN_REQUEST, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
 import { NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { diskLow } from "@/lib/http/guard";
 import { listUploads } from "@/lib/import/service";
 import { readBody } from "@/lib/oauth/http";
 import { historySize, modelHistory, type StoredMessage } from "./history";
 import { dateNote, importGuidance, systemPrompt } from "./prompt";
-import { addAnswer, addUserMessage, findChat, loadMessages } from "./store";
+import { addAnswer, addUserMessage, findChat, isDeletedChat, loadMessages } from "./store";
 import { chatTools, toolsSignature } from "./tools";
 
 export const CHAT_LIMITS = {
@@ -179,7 +179,7 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
     const rate = rateLimit(`chat:${userId}`, CHAT_LIMITS.perUser.limit, CHAT_LIMITS.perUser.windowMs, { userId });
     if (!rate.ok) return tooManyRequests(rate.retryAfterMs);
     const ip = clientIp(request);
-    const allowance = getAllowance(userId, { ip });
+    const allowance = getAllowance(userId, { ip, request: MIN_REQUEST });
     if (!allowance.available) {
       const code = errorCode(new AllowanceError(allowance.reason!, allowance.resetsAt));
       const resetsAt = allowance.resetsAt === null ? null : new Date(allowance.resetsAt).toISOString();
@@ -200,6 +200,7 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
 
     const now = Date.now();
     const chat = findChat(userId, chatId);
+    if (!chat && isDeletedChat(userId, chatId)) return fail("chat_deleted", 410);
     let history = chat ? loadMessages(userId, chatId) : [];
     // Sending the last message again (a retry) replaces it and its answer.
     const lastUser = history.findLastIndex((item) => item.ui.role === "user");

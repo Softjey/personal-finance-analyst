@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { deleteUser } from "@/lib/auth/session";
 import { openAppDb } from "@/lib/db";
-import { AllowanceError, getAllowance, reserve, settle, RESERVATION_TTL_MS, WEEK_MS } from "./allowance";
+import { AllowanceError, getAllowance, MIN_REQUEST, reserve, settle, RESERVATION_TTL_MS, WEEK_MS } from "./allowance";
 import { priceUsage, knownPrice } from "./pricing";
 import { newUser, NOW, rows, setupAiEnv } from "./test-env";
 
@@ -41,6 +41,15 @@ describe("pricing", () => {
 });
 
 describe("weekly allowance", () => {
+  it("is used up when less is left than the smallest useful request reserves", () => {
+    env = setupAiEnv({ AI_WEEKLY_TOKENS: "200000" });
+    const userId = newUser();
+    const state = () => getAllowance(userId, { now: NOW, request: MIN_REQUEST });
+    expect(state().available).toBe(true);
+    settle(reserve({ userId, ip: null, estimate: output(170_000), now: NOW }), output(170_000));
+    expect(state()).toMatchObject({ available: false, reason: "user_limit", remaining: 30_000 });
+  });
+
   it("never lets parallel reservations overspend", async () => {
     env = setupAiEnv({ AI_WEEKLY_TOKENS: "1000" });
     const userId = newUser();

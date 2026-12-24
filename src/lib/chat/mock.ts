@@ -4,6 +4,7 @@
  * about spending.
  */
 import type { Model } from "@/lib/ai/model";
+import { categoryStrings } from "@/lib/i18n/categories";
 
 type V4 = Extract<Model, { specificationVersion: "v4" }>;
 type Options = Parameters<V4["doGenerate"]>[0];
@@ -73,7 +74,7 @@ const importStep = (uploads: string[], results: Result[], last: (name: string) =
   if (runs.length < unread.length) return { call: "run_import_parser", input: { uploadId: unread[runs.length].id, code: MOCK_PARSER } };
   const usable = attached.filter((file) => file.parsed || file.knownRecipe || runs[unread.indexOf(file)]?.value?.ok).map((file) => file.id);
   const failed = {
-    say: uk ? "Не вдалося прочитати ці файли. Спробуйте виписку у форматі CSV." : "I could not read these files. Try a CSV statement.",
+    say: uk ? "Не вдалося прочитати ці файли. Спробуй виписку у форматі CSV." : "I could not read these files. Try a CSV statement.",
   };
   if (usable.length === 0) return failed;
   const draft = last("build_import_draft");
@@ -90,7 +91,7 @@ const importStep = (uploads: string[], results: Result[], last: (name: string) =
   const counts = draft.value?.counts as { rows: number };
   return {
     say: uk
-      ? `Я прочитав виписки: транзакцій — ${counts.rows}. Перевірте чернетку й підтвердіть її, доки це не збережено.`
+      ? `Виписки прочитано: операцій — ${counts.rows}. Перевір чернетку й підтвердь її: поки що нічого не збережено.`
       : `I read your statements: ${counts.rows} transactions. Check the draft and confirm it; nothing is saved yet.`,
   };
 };
@@ -98,14 +99,14 @@ const importStep = (uploads: string[], results: Result[], last: (name: string) =
 const questionStep = (last: (name: string) => Result | undefined, uk: boolean): Step => {
   if (!last("get_overview")) return { call: "get_overview", input: {} };
   if (!last("get_overview")!.value) {
-    return { say: uk ? "Даних ще немає: додайте виписку." : "There is no data yet: add a statement first." };
+    return { say: uk ? "Даних ще немає: додай виписку." : "There is no data yet: add a statement first." };
   }
   const summary = last("summarize");
   if (!summary) return { call: "summarize", input: { groupBy: "category", limit: 3 } };
   const basis = summary.value?.basis as { currency?: string } | undefined;
   const categories = summary.value?.by_category as { items: { name: string; total: number }[] } | undefined;
   const top = (categories?.items ?? [])
-    .map((item) => `${item.name}: ${item.total}`)
+    .map((item) => `${(uk && categoryStrings.uk[`category.${item.name}`]) || item.name}: ${item.total}`)
     .join("; ");
   return {
     say: uk

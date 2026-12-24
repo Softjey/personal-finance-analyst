@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftSummary } from "@/lib/import/service";
-import { accountEdit, isolate, leftOut, sameSummary } from "./logic";
+import { accountEdit, isolate, leftOut } from "./logic";
 
 const account: DraftSummary["accounts"][number] = {
   id: "a_1",
@@ -17,6 +17,7 @@ const account: DraftSummary["accounts"][number] = {
 
 const summary = (included: number, duplicates: number, open: number): DraftSummary => ({
   id: "d",
+  revision: "r",
   files: ["a.csv"],
   accounts: [account],
   counts: { rows: 14, included, duplicates, possible: 1, internal: 0, refunds: 0, uncategorized: 0, transferQuestions: 0 },
@@ -32,11 +33,6 @@ describe("import review logic", () => {
     expect(leftOut(summary(11, 2, 1))).toBe(2);
     // Both exact duplicates still flagged, but one of them is now added.
     expect(leftOut(summary(13, 2, 0))).toBe(1);
-  });
-
-  it("notices a draft that changed elsewhere", () => {
-    expect(sameSummary(summary(13, 2, 0), summary(13, 2, 0))).toBe(true);
-    expect(sameSummary(summary(13, 2, 0), summary(12, 2, 0))).toBe(false);
   });
 
   it("sends only the account fields that changed", () => {

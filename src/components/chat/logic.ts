@@ -20,7 +20,7 @@ export const DRAFT_ERRORS = [
 ] as const;
 
 export const CHAT_ERRORS = [
-  "ai_off", "allowance_used", "budget_used", "rate_limited", "too_long", "busy", "forbidden_origin", "network",
+  "ai_off", "allowance_used", "budget_used", "rate_limited", "too_long", "busy", "chat_deleted", "forbidden_origin", "network",
   "internal",
 ] as const;
 

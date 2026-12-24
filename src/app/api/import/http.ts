@@ -15,6 +15,7 @@ const STATUS: Record<ImportErrorCode, number> = {
   too_many_drafts: 409,
   not_a_draft: 409,
   unresolved: 409,
+  changed: 409,
   forbidden: 403,
 };
 
@@ -41,7 +42,8 @@ export const withUser = async (request: Request, work: (userId: string) => Promi
     if (refused) return refused;
   }
   const userId = await getUserId();
-  return userId ? respond(() => work(userId)) : fail("not_found");
+  // No session (expired, signed out, cleared cookies) is not the same as a missing draft.
+  return userId ? respond(() => work(userId)) : Response.json({ error: "signed_out" }, { status: 401 });
 };
 
 /** The JSON body of an import route, held to the shared limit. */

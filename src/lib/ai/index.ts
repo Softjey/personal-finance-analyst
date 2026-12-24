@@ -1,6 +1,7 @@
 export {
   AllowanceError,
   getAllowance,
+  MIN_REQUEST,
   reserve,
   settle,
   RESERVATION_TTL_MS,

@@ -11,7 +11,6 @@ import { buildPdf, buildXlsx } from "@/lib/import/extract/fixtures/build";
 import { useTempDataDir } from "@/test-utils";
 import {
   buildDraft,
-  confirmDraft,
   getDraft,
   listUploads,
   parseWithRecipe,
@@ -20,7 +19,7 @@ import {
   undoImport,
   updateDraft,
 } from "./index";
-import { ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmRequest, type AlphaRow } from "./test-statements";
+import { ALPHA_PARSER, alphaCsv, BETA_PARSER, betaCsv, confirmSeen, type AlphaRow } from "./test-statements";
 
 let temp: ReturnType<typeof useTempDataDir>;
 let user: string;
@@ -49,7 +48,7 @@ const prepare = async (name: string, text: string, code: string) => {
 
 const commit = async (...uploadIds: string[]) => {
   const draft = (await buildDraft(user, { uploadIds })).id;
-  await confirmDraft(confirmRequest(draft), user, draft);
+  await confirmSeen(user, draft);
   return draft;
 };
 
@@ -184,7 +183,7 @@ describe("links and drafts", () => {
     const draft = await buildDraft(user, { uploadIds: [plain, numbered] });
     const [first, second] = draft.accounts;
     await updateDraft(user, draft.id, [{ type: "account", id: second.id, target: { draftAccountId: first.id } }]);
-    await confirmDraft(confirmRequest(draft.id), user, draft.id);
+    await confirmSeen(user, draft.id);
     expect(await accounts()).toEqual([{ balance: 990, start: 1005, rows: 2 }]);
     expect(openUserDb(user).prepare("SELECT number, number_hash IS NOT NULL AS hashed FROM accounts").all()).toEqual([
       { number: "**** 2874", hashed: 1 },
@@ -265,14 +264,14 @@ describe("what the user changed survives an overlapping statement", () => {
     const draft = (await buildDraft(user, { uploadIds: [id] })).id;
     const [first] = (await getDraft(user, draft, { search: "Shop 1" })).rows;
     await updateDraft(user, draft, [{ type: "row", id: first.id, amount: -999, date: "2026-01-02", description: "Edited in draft" }]);
-    await confirmDraft(confirmRequest(draft), user, draft);
+    await confirmSeen(user, draft);
     const target = storedRows().find((row) => row.description === "Shop 3")!;
     updateTransaction(user, target.id, { amount: -1, date: "2026-03-30" });
     updateTransaction(user, target.id, { description: "Edited twice" });
 
     const overlap = (await buildDraft(user, { uploadIds: [await history(0, 8)] }));
     expect(overlap.counts).toMatchObject({ duplicates: 6, possible: 0, included: 2 });
-    await confirmDraft(confirmRequest(overlap.id), user, overlap.id);
+    await confirmSeen(user, overlap.id);
     expect(storedRows()).toHaveLength(8);
     expect(storedRows().map((row) => row.description)).not.toContain("Shop 3");
   });
@@ -292,7 +291,7 @@ describe("what the user changed survives an overlapping statement", () => {
     const third = await prepare("third.csv", "when,what,sum\n2026-01-06,Przelew top-up,500\n", PLAIN_PARSER);
     const { id: draft, accounts: found } = await buildDraft(user, { uploadIds: [third] });
     await updateDraft(user, draft, [{ type: "account", id: found[0].id, target: "new" }]);
-    await confirmDraft(confirmRequest(draft), user, draft);
+    await confirmSeen(user, draft);
     const after = storedRows().filter((row) => row.id === out.id || row.id === incoming.id);
     expect(after.map((row) => row.is_internal)).toEqual([0]);
     undoImport(user, draft);
@@ -304,7 +303,7 @@ describe("what the user changed survives an overlapping statement", () => {
     const draft = (await buildDraft(user, { uploadIds: [id] })).id;
     const [row] = (await getDraft(user, draft)).rows;
     await updateDraft(user, draft, [{ type: "row", id: row.id, internal: false }]);
-    await confirmDraft(confirmRequest(draft), user, draft);
+    await confirmSeen(user, draft);
     await commit(await prepare("cash.csv", TOP_UP, PLAIN_PARSER));
     expect(storedRows()[0].is_internal).toBe(0);
   });

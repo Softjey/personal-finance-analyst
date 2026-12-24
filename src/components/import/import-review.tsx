@@ -10,14 +10,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DraftEdit, DraftPage, DraftSummary, ImportRecord } from "@/lib/import/service";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { call, draftUrl, fetchPage, type Query } from "./api";
+import { call, draftUrl, fetchPage, readReview, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
-import { isolate, sameSummary } from "./logic";
+import { isolate } from "./logic";
 import { PAGE_SIZE, Rows } from "./rows";
 import { Totals } from "./summary";
 
-type Ending = { kind: "done"; record: ImportRecord } | { kind: "undone" | "discarded" | "gone" };
+type Ending = { kind: "done"; record: ImportRecord } | { kind: "undone" | "discarded" | "gone" | "signed_out" };
 type Saving = "no" | "saving" | "reconnecting" | "offline";
+
+const endingOf = (record: ImportRecord): Ending =>
+  record.status === "confirmed" ? { kind: "done", record } : { kind: "undone" };
 
 // Outside React: saving the first import remounts the dashboard, and the result must still be shown.
 const finished = new Map<string, ImportRecord>();
@@ -59,6 +62,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
   const [pending, setPending] = useState(0);
   // Bumped after a change, to read the draft again.
   const [version, setVersion] = useState(0);
+  const opened = useRef(false);
+  const shown = useRef<DraftSummary | null>(null);
+  useEffect(() => {
+    shown.current = summary;
+  }, [summary]);
   const edits = useRef<Promise<void>>(Promise.resolve());
   const confirming = useRef(false);
   const removing = useRef(false);
@@ -72,7 +80,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     if (!reply.data) return setLoadFailed(true);
     const record = reply.data.imports.find((item) => item.id === draftId);
     if (!record) return setEnding({ kind: "gone" });
-    setEnding(record.status === "confirmed" ? { kind: "done", record } : { kind: "undone" });
+    setEnding(endingOf(record));
   }, [draftId]);
 
   const finishedAlready = ending !== null;
@@ -82,8 +90,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     if (finishedAlready && !finished.has(draftId)) return;
     let stale = false;
     void (async () => {
-      const reply = await fetchPage(draftId, query);
-      if (stale) return;
+      const first = await readReview(draftId, query, { first: !opened.current, saved: finishedAlready });
+      if (stale || !first) return;
+      if ("ended" in first) return setEnding(endingOf(first.ended));
+      const { reply } = first;
+      opened.current = Boolean(reply.data);
       if (reply.data) {
         const next = reply.data;
         // The last row of the last page may have left the filter.
@@ -101,6 +112,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
           questions = await fetchPage(draftId, { filter: "attention", limit: ATTENTION_MAX });
         }
         if (!stale && questions.data) setOpen(questions.data);
+      } else if (reply.status === 401) {
+        setEnding({ kind: "signed_out" });
       } else if (reply.status === 404 || reply.error === "not_a_draft") {
         await findEnding();
       } else {
@@ -144,18 +157,10 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     setSaving("saving");
     setChanged(false);
     await edits.current;
-    // Another tab or the assistant may have changed the draft: never save numbers the user has not seen.
-    const current = await fetchPage(draftId, { limit: 1 });
-    if (current.data && summary && !sameSummary(summary, current.data.summary)) {
-      setSummary(current.data.summary);
-      setChanged(true);
-      setVersion((value) => value + 1);
-      setSaving("no");
-      confirming.current = false;
-      return;
-    }
+    // What is on the screen, not what an edit has since returned: that is what the user agreed to.
+    const revision = shown.current?.revision;
     for (let attempt = 0; ; attempt += 1) {
-      const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`);
+      const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`, { revision });
       if (reply.data) {
         finished.set(draftId, reply.data);
         setEnding({ kind: "done", record: reply.data });
@@ -173,9 +178,12 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         confirming.current = false;
         return;
       }
-      if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
+      if (reply.status === 401) setEnding({ kind: "signed_out" });
+      else if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
       else {
-        setSaveFailed(reply.error !== "unresolved");
+        // Changed in another tab or by the assistant: show the new numbers before anything is saved.
+        setChanged(reply.error === "changed");
+        setSaveFailed(reply.error !== "unresolved" && reply.error !== "changed");
         setVersion((current) => current + 1);
       }
       break;
@@ -191,6 +199,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     await edits.current;
     const reply = await call("DELETE", draftUrl(draftId));
     if (reply.data) setEnding({ kind: "discarded" });
+    else if (reply.status === 401) setEnding({ kind: "signed_out" });
     else if (reply.status === 404 || reply.error === "not_a_draft") await findEnding();
     else setSaveFailed(true);
     removing.current = false;
@@ -226,6 +235,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
                 {t("imp.done.transactions")}
               </Link>
             </>
+          )}
+          {ending.kind === "signed_out" && (
+            <Link href="/settings" className="btn primary">
+              {t("imp.signed_out.settings")}
+            </Link>
           )}
           {onDone && (
             <button

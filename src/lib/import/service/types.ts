@@ -35,6 +35,7 @@ export type ImportErrorCode =
   | "too_many_drafts"
   | "not_a_draft"
   | "unresolved"
+  | "changed"
   | "forbidden";
 
 export class ImportError extends Error {
@@ -105,6 +106,8 @@ export interface DraftAccount {
   /** Stored accounts it may be, when it is a question. */
   candidates: { accountId: string; name: string; number: string }[];
   question?: string;
+  /** The user chose "a new one" over what recognition proposed, and may take that back. */
+  separated?: boolean;
   openingBalance?: number;
   closingBalance?: number;
   rows: number;
@@ -134,6 +137,8 @@ export interface DraftRow {
 
 export interface DraftSummary {
   id: string;
+  /** Changes whenever anything confirming would write does; confirming sends back the one seen. */
+  revision: string;
   files: string[];
   accounts: DraftAccount[];
   counts: {

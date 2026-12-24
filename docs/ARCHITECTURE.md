@@ -103,7 +103,7 @@ Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` of
 The Vercel AI SDK UI message protocol, so server and interface can change separately.
 
 - Files go to `POST /api/import/uploads` first. The user message then carries `metadata: { uploads: [{ id, name }] }` and may have no text.
-- `POST /api/chat` takes `{ chatId, message, lang }` (only the new message; history is loaded from the user's db) and answers with a UI message stream. `GET /api/chats` lists chats, `GET /api/chats/[id]` returns `{ id, title, messages }`, `DELETE /api/chats/[id]` removes one.
+- `POST /api/chat` takes `{ chatId, message, lang }` (only the new message; history is loaded from the user's db) and answers with a UI message stream. `GET /api/chats` lists chats, `GET /api/chats/[id]` returns `{ id, title, messages }`, `DELETE /api/chats/[id]` removes one for good: its id is remembered, and a later message to it (say from another tab) is answered 410 `chat_deleted`.
 - Tool parts are named after the registry tools. A finished `build_import_draft` or `update_import_draft` carries `draftId`; the interface shows `<ImportReview draftId>` for it, and also for `/chat?draft=<id>`. The user confirms there, never through the agent.
 - Errors before the stream are `{ error: code }`: `ai_off`, `allowance_used` (with `resetsAt`), `budget_used`, `rate_limited`, `too_long`, `busy`. Data, history and import review stay usable without AI.
 - Once the stream runs, a failure arrives as an error part whose `errorText` is `allowance_used`, `budget_used`, `ai_off` or `ai_failed`; a failed tool call has `ai_failed` too. Provider text never reaches the browser or the logs. Also before the stream: `invalid_body` (400), `internal` (500). `too_long` covers a message over 4000 characters and a chat that has grown too long (start a new one).
@@ -116,7 +116,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
   Request bodies are read with a size cap.
 - History is replayed to the model byte for byte, under a system prompt and tool list fixed per chat, so prompt caches hit and thinking blocks stay valid (earlier reasoning is dropped only when the prompt, tools or model changed). Anthropic clears old large tool results itself (context editing); for other providers they are shortened in steps of four turns.
 - Model output is untrusted (statement text can end up in it): the interface must not load images or other remote content from it.
-- In a turn that attaches files, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
+- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
 - `AI_PROVIDER=mock` is a scripted model (`src/lib/chat/mock.ts`) for development and end-to-end checks; it refuses to run in production. `scripts/eval-ai.mjs` is the owner's opt-in check of a real model.
 - Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
 
@@ -124,7 +124,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 
 - `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts. OpenAI is told not to store requests, and provider errors are stripped of the request before anyone can log them.
 - Weekly allowance per user (`AI_WEEKLY_TOKENS`, 0 = unlimited, the self-host default), counted in cost-weighted tokens (cost divided by the input price), a per-IP cap so that new anonymous accounts do not reset it, and a global USD cap per UTC day and month (`AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, 0 = none). A budget with a model of unknown price stops the server at start. IPs come only from a header the proxy overwrites, are stored as a keyed hash and are dropped after a week.
-- Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend.
+- Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend. The chat and its indicator show AI as used up once the smallest useful request (`MIN_REQUEST`) no longer fits.
 - `rateLimit(key, limit, windowMs)` is the general limiter for uploads, access-key attempts and OAuth.
 - When the allowance ends only AI stops; the UI offers MCP or the reset date. No key configured: the app works without AI and says so. Costs: `docs/COSTS.md`.
 

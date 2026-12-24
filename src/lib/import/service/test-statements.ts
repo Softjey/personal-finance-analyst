@@ -1,4 +1,6 @@
 /** Synthetic statements of two invented banks, with the parsers an AI would write for them. */
+import { confirmDraft } from "./commit";
+import { getDraftSummary } from "./drafts";
 
 /** Bank one: semicolons, account number above the header, running balance. */
 export interface AlphaRow {
@@ -67,3 +69,9 @@ function parse(file) {
 
 export const confirmRequest = (draftId: string, origin = "http://app.test"): Request =>
   new Request(`http://app.test/api/import/drafts/${draftId}/confirm`, { method: "POST", headers: { host: "app.test", origin } });
+
+/** Confirms as the review screen does: with the revision of the draft it shows. */
+export const confirmSeen = async (userId: string, draftId: string) => {
+  const seen = await getDraftSummary(userId, draftId).catch(() => null);
+  return confirmDraft(confirmRequest(draftId), userId, draftId, seen?.revision ?? "");
+};

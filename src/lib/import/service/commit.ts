@@ -9,7 +9,7 @@ import { getRates } from "@/lib/dataset/rates";
 import { removeDemo } from "@/lib/demo/load";
 import { chronological, type AccountGroup } from "./accounts";
 import { compute, type Computed, type ComputedRow } from "./compute";
-import { loadRecord } from "./drafts";
+import { loadRecord, summarize } from "./drafts";
 import type { StoredAccount } from "./stored";
 import { ImportError, shortNumbers, type DraftData } from "./types";
 
@@ -209,9 +209,10 @@ const assertUiRequest = (request: Request, draftId: string): void => {
 
 /**
  * Writes the draft, all of it or nothing, and deletes the raw files. Confirming again returns the
- * first result. `userId` must be the session user of `request`.
+ * first result. `userId` must be the session user of `request`, and `revision` the one of the summary
+ * the user saw: a draft that has changed since is refused.
  */
-export const confirmDraft = async (request: Request, userId: string, draftId: string): Promise<ImportRecord> => {
+export const confirmDraft = async (request: Request, userId: string, draftId: string, revision: string): Promise<ImportRecord> => {
   assertUiRequest(request, draftId);
   const rates = await getRates();
   const db = openUserDb(userId);
@@ -223,6 +224,7 @@ export const confirmDraft = async (request: Request, userId: string, draftId: st
 
     const data = JSON.parse(record.data) as DraftData;
     const computed = compute(userId, data, rates);
+    if (summarize(draftId, data, computed).revision !== revision) throw new ImportError("changed", { draftId });
     const questions = computed.accounts.filter((account) => account.status === "question").map((account) => account.id);
     const undecided = computed.rows.filter((row) => row.include === null).length;
     if (questions.length > 0 || undecided > 0) {
