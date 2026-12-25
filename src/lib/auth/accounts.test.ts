@@ -199,6 +199,14 @@ describe("change password", () => {
     expect((await login("ann@example.test", NEXT)).status).toBe(200);
   });
 
+  it("unlinks a Google account that whoever knew the old password may have added", async () => {
+    await register();
+    const userId = currentUser()!;
+    openAppDb().prepare("UPDATE users SET google_sub = 'intruder' WHERE id = ?").run(userId);
+    expect((await change({ current: PASSWORD, password: NEXT })).status).toBe(200);
+    expect(findUser(userId)?.googleSub).toBeNull();
+  });
+
   it("sets the first password of an account without one, keeping assistants", async () => {
     const userId = guest();
     openAppDb().prepare("UPDATE users SET email = 'g@example.test', google_sub = 's' WHERE id = ?").run(userId);
@@ -206,6 +214,7 @@ describe("change password", () => {
     expect((await change({ password: NEXT })).status).toBe(200);
     expect(findByEmail("g@example.test")?.passwordHash).toMatch(/^scrypt\$/);
     expect(verifyBearer(token, "r")).not.toBeNull();
+    expect(findByEmail("g@example.test")?.googleSub).toBe("s");
   });
 
   it("limits guesses of the current password", async () => {

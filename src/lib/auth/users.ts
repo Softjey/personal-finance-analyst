@@ -86,7 +86,8 @@ const disconnectAssistants = (userId: string): void => {
 
 /**
  * A new password. Every other browser is signed out and reset links stop working; replacing a password
- * also disconnects assistants, because whoever knew the old one may have connected something.
+ * also disconnects assistants and Google, because whoever knew the old one may have connected
+ * something. The owner's Google sign-in with a confirmed email joins again by itself.
  */
 export const setPassword = (userId: string, passwordHash: string, currentToken = ""): void => {
   const db = openAppDb();
@@ -95,7 +96,10 @@ export const setPassword = (userId: string, passwordHash: string, currentToken =
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, userId);
     db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     deleteOtherSessions(userId, currentToken);
-    if (replacing) disconnectAssistants(userId);
+    if (replacing) {
+      disconnectAssistants(userId);
+      db.prepare("UPDATE users SET google_sub = NULL WHERE id = ?").run(userId);
+    }
   });
 };
 
@@ -132,6 +136,7 @@ export const resetPassword = (token: string, passwordHash: string, now = Date.no
       .get(hashSecret(token), now) as { user_id: string } | undefined;
     if (!row) return false;
     setPassword(row.user_id, passwordHash);
+    // Also for an account that had no password, which setPassword leaves connected.
     disconnectAssistants(row.user_id);
     db.prepare("UPDATE users SET email_verified = 1, google_sub = NULL WHERE id = ?").run(row.user_id);
     return true;
