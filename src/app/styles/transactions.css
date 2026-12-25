@@ -357,8 +357,3 @@
     font-size: 16px !important;
   }
 }
-
-/* With forms under the welcome text, it must not push them off the screen. */
-.empty-state:not(:last-child) {
-  margin: 4vh auto 16px;
-}

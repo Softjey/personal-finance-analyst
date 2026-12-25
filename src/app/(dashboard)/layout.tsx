@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const userId = await getUserId();
   const dataset = await getDataset(userId);
-
   const account = accountOf(userId);
   // People from before accounts existed: their data is lost with the browser unless they sign up.
   const remindGuest = userId !== null && account.isGuest && hasRealAccounts(userId);

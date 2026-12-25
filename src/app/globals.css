@@ -885,26 +885,86 @@ tr.internal-row td {
   margin-top: 4px;
 }
 
-.empty-state {
-  max-width: 520px;
-  margin: 20vh auto;
+/* A failure goes under the buttons, not between them. */
+.demo-banner .chips .negative {
+  order: 1;
+  flex-basis: 100%;
+}
+
+/* Centred in whatever the page leaves between its top and the footer. */
+.start {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.start-card {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 32px;
   text-align: center;
 }
 
-.empty-state h1 {
-  font-size: 24px;
-  margin-bottom: 8px;
+.start-mark {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
 }
 
-.empty-actions {
+.start h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.start-lead {
+  max-width: 420px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  margin-top: 20px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
 }
 
-.empty-actions a.btn {
+.start-actions .btn,
+.demo-banner .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   text-decoration: none;
+}
+
+.start-actions .btn {
+  min-height: 44px;
+  padding-inline: 20px;
+}
+
+.start-link {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.start-signin {
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .btn.primary {
@@ -914,7 +974,16 @@ tr.internal-row td {
 }
 
 .demo-banner {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 10px 8px 16px;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
 }
 
 .mobile-nav {
@@ -1071,6 +1140,51 @@ tr.internal-row td {
 
   .controls .field {
     flex: 1 1 140px;
+  }
+
+  /* Both buttons side by side, so the banner stays two rows high. */
+  .demo-banner {
+    padding: 8px;
+    gap: 6px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .demo-banner .chips {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-self: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .demo-banner .btn {
+    padding-inline: 8px;
+    min-height: 40px;
+    line-height: 1.2;
+  }
+
+  .demo-banner .negative {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .start-card {
+    padding: 28px 18px;
+  }
+
+  .start h1 {
+    font-size: 24px;
+  }
+
+  .start-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .start-actions .btn {
+    width: 100%;
   }
 }
 

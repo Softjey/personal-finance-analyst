@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DemoSettings } from "@/components/demo-button";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
 import { AccountCard, type AccountInfo, type GoogleResult } from "./account-card";
@@ -21,6 +22,7 @@ export function SettingsView({ hasUser, account, google, googleResult }: Setting
       {account ? <AccountCard account={account} google={google} result={googleResult} /> : <GuestPrompt />}
       {hasUser && <Export />}
       {account && <Import />}
+      <DemoSettings />
       {hasUser && <DeleteAll />}
     </div>
   );

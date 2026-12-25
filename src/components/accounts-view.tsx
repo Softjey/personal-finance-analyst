@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { AccountForm } from "@/components/manual/account-form";
 import { Notices, send, useChange } from "@/components/manual/client";
 import { DemoNotice } from "@/components/manual/fields";
@@ -18,7 +18,19 @@ export function AccountsView() {
   const router = useRouter();
   const f = useFinance();
   const { change, busy } = useChange();
-  const [adding, setAdding] = useState(false);
+  // `?add=1` opens the form for the first account, reached from the start block or after the demo.
+  const addAsked = useSearchParams().get("add") === "1";
+  const empty = f.allAccounts.length === 0;
+  const [adding, setAdding] = useState(addAsked && empty);
+  // Once an account exists the address is plain again. No navigation: only the query goes.
+  useEffect(() => {
+    if (addAsked && !empty) window.history.replaceState(null, "", "/accounts");
+  }, [addAsked, empty]);
+  const cancelAdd = () => {
+    setAdding(false);
+    // Without data this brings the start block back.
+    if (addAsked) window.history.replaceState(null, "", "/accounts");
+  };
   // The card being edited, or waiting for the delete to be confirmed.
   const [active, setActive] = useState<{ id: string; action: "edit" | "delete" } | null>(null);
 
@@ -69,15 +81,13 @@ export function AccountsView() {
           </button>
         </div>
       ) : f.isDemo ? (
-        <DemoNotice onClose={() => setAdding(false)} />
+        <DemoNotice onClose={cancelAdd} />
       ) : (
         <section className="card">
-          <AccountForm onClose={() => setAdding(false)} />
+          <AccountForm onClose={cancelAdd} onSaved={() => setAdding(false)} />
         </section>
       )}
-      {f.allAccounts.length === 0 ? (
-        <p className="sub">{t("edit.noAccounts")}</p>
-      ) : (
+      {!empty && (
       <section className="card" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <div>
           <div className="eyebrow">{t("acc.total", { currency: f.baseCurrency })}</div>
