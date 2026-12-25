@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { openAppDb } from "@/lib/db";
 import { createSecret } from "@/lib/auth/session";
+import { callbackOf, relaysHome } from "./assistants";
 import { OAuthError } from "./types";
 
 /** A registered client that nobody connected is removed after this long. */
@@ -20,10 +21,9 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export const isLoopback = (uri: URL): boolean => uri.protocol === "http:" && LOOPBACK_HOSTS.has(uri.hostname);
 
-/** Where the hosted assistants receive their codes. Anyone else's site gets a warning on consent. */
-const ASSISTANT_HOSTS = new Set(["claude.ai", "claude.com", "chatgpt.com", "chat.openai.com"]);
-
-export const isKnownAssistant = (uri: URL): boolean => uri.protocol === "https:" && ASSISTANT_HOSTS.has(uri.host);
+/** A documented assistant callback. Any other website gets a warning on consent. */
+export const isKnownAssistant = (uri: URL, state: string | null = null): boolean =>
+  callbackOf(uri) !== null && relaysHome(uri, state);
 
 const parseRedirect = (value: string): URL | null => {
   // Printable ASCII only: the value goes into a Location header exactly as registered.
