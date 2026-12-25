@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { format, getDay, getQuarter, getYear, parseISO } from "date-fns";
+import { formatDate } from "@/lib/format";
+import { settleClosing } from "@/lib/money";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
@@ -378,12 +380,16 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         change += transaction.amount;
       }
     });
-    return {
+    const result = {
       opening: Number(openingAtRange.toFixed(2)),
       closing: Number((openingAtRange + change).toFixed(2)),
       change: Number(change.toFixed(2)),
     };
-  }, [balanceRows, filteredAccounts, range, restateBase, rateToBase]);
+    // Planned rows are not in the current balance, so with them the two rightly differ.
+    const reachesToday = !range.end || range.end >= format(new Date(), "yyyy-MM-dd");
+    if (!reachesToday || balanceRows.some((transaction) => transaction.isPlanned)) return result;
+    return settleClosing(result, totals.currentBalance, balanceRows.length);
+  }, [balanceRows, filteredAccounts, range, restateBase, rateToBase, totals.currentBalance]);
 
   // Runway: how many months the balance covers the average spend (plus the mandatory payment, see above).
   const runwayBurn = avgMonthlySpend + (withholding ? mandatoryMonthly * rateBetween(baseCurrency, effectiveCurrency, ratesToPivot) : 0);
@@ -651,7 +657,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const periodLabel =
     !range.start && !range.end
       ? t("period.allDates")
-      : `${range.start ?? (minDateISO || t("period.start"))} → ${range.end ?? maxDateISO}`;
+      : `${formatDate(range.start ?? (minDateISO || t("period.start")))} → ${formatDate(range.end ?? maxDateISO)}`;
 
   // Per-category spending over time, bucketed by month (drives the category line chart).
   const categoryTrend = useMemo(() => {

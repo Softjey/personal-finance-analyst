@@ -1,7 +1,9 @@
-export type Scope = "read" | "write";
-export type TokenLang = "uk" | "en";
+import type { Lang } from "@/lib/i18n/types";
 
-export const toLang = (value: unknown): TokenLang => (value === "en" ? "en" : "uk");
+export type Scope = "read" | "write";
+export type TokenLang = Lang;
+
+export { toLang } from "@/lib/i18n/detect";
 
 /** The known scopes in a space-separated string. Write access includes read access. */
 export const parseScopes = (value: string | null | undefined): Scope[] => {

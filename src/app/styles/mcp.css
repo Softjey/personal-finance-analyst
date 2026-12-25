@@ -4,25 +4,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mcp .card > .chips {
-  margin-bottom: 12px;
-}
-.mcp h3 {
-  margin: 20px 0 0;
-  font-size: 14px;
-}
-.mcp .card p {
-  margin: 8px 0;
-}
 .mcp-consent .card p {
   margin: 8px 0;
-}
-.mcp ol {
-  padding-left: 20px;
-  line-height: 1.6;
-}
-.mcp li {
-  margin-bottom: 6px;
 }
 .mcp-consent {
   display: flex;
@@ -51,11 +34,6 @@
 }
 .mcp-host {
   font-family: ui-monospace, monospace;
-}
-.mcp-warning {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--accent-soft);
 }
 .mcp-warning.mcp-danger {
   background: var(--bad-soft);
@@ -140,4 +118,331 @@
 }
 .mcp-list .sub {
   display: block;
+}
+
+/* ---------- Connect page ---------- */
+.mcp {
+  max-width: 920px;
+}
+.mcp ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mcp h2,
+.mcp h3 {
+  text-wrap: balance;
+}
+.mcp p {
+  line-height: 1.5;
+}
+.mcp a:not(.btn) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mcp :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mcp-hero :focus-visible {
+  outline-color: #fff;
+}
+.mcp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px 32px;
+}
+.mcp .mcp-hero {
+  padding: 32px;
+}
+.mcp-hero h2 {
+  font-family: var(--font-num);
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.mcp-hero p {
+  margin-top: 12px;
+  max-width: 44ch;
+  color: #cbd5e1;
+}
+/* The same shape as the person's messages on the Chat page. */
+.mcp .mcp-hero ul {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.mcp-hero li {
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.mcp-hero li:nth-child(2) {
+  margin-right: 20px;
+}
+.mcp-privacy {
+  display: flex;
+  gap: 8px;
+  margin: -8px 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mcp-privacy svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.mcp-notice,
+.mcp-warning {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.mcp .mcp-notice,
+.mcp .mcp-warning {
+  font-size: 13px;
+}
+.mcp h2.mcp-group {
+  margin: 4px 4px 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mcp .mcp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.mcp-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* Cards of one row share a height until somebody opens one. */
+.mcp .mcp-grid:not(:has(details[open])) {
+  align-items: stretch;
+}
+.mcp .mcp-assistant.connected {
+  border-color: var(--accent);
+}
+.mcp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mcp-head > div {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.mcp-head h3 {
+  font-size: 16px;
+}
+.mcp-head p {
+  margin-top: 2px;
+}
+.mcp-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #fff;
+}
+.mcp-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.mcp-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  text-align: center;
+}
+.mcp-assistant > .mcp-cta {
+  /* Keeps the buttons of one row level. */
+  margin-top: auto;
+}
+/* The chat cards differ in length: the short one keeps its button under its title. */
+.mcp .mcp-grid-chat .mcp-cta {
+  margin-top: 0;
+}
+.mcp .btn.primary:hover {
+  background: #115e59;
+}
+.mcp-assistant ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.mcp-assistant li + li {
+  margin-top: 6px;
+}
+.mcp-done {
+  margin: -6px 0;
+  font-size: 13px;
+  color: var(--good);
+}
+.mcp-done.failed {
+  color: var(--bad);
+}
+.mcp-done:empty {
+  display: none;
+}
+.mcp-assistant > .mcp-copy,
+.mcp-assistant > .sub {
+  margin: 0;
+}
+/* A command keeps its two lines whole and scrolls sideways instead of breaking words. */
+.mcp .mcp-command code {
+  padding-bottom: 4px;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.mcp-assistant > .mcp-command {
+  margin-top: auto;
+}
+.mcp-assistant > .mcp-command + .mcp-cta {
+  margin-top: 0;
+}
+.mcp-more {
+  font-size: 13px;
+}
+.mcp-more > summary {
+  width: fit-content;
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mcp-more > p,
+.mcp-more > ol {
+  margin-top: 8px;
+}
+.mcp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mcp-ask p {
+  margin: 4px 0;
+}
+.mcp-dev > summary {
+  cursor: pointer;
+}
+.mcp-dev-title {
+  margin-right: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mcp h3 {
+  margin: 0;
+}
+.mcp-dev > h3 {
+  margin: 24px 0 4px;
+  font-size: 14px;
+}
+.mcp-dev > p {
+  margin: 8px 0;
+}
+.mcp-item {
+  flex: 1 1 240px;
+}
+.mcp .mcp-list li {
+  flex-wrap: wrap;
+}
+.mcp-list li:last-child {
+  padding-bottom: 0;
+}
+.mcp-list .btn {
+  min-height: 36px;
+}
+.mcp-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.mcp .mcp-danger-button {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+@media (max-width: 720px) {
+  .mcp-hero {
+    grid-template-columns: 1fr;
+  }
+  .mcp .mcp-hero {
+    padding: 20px 18px;
+    gap: 16px;
+  }
+  /* One example is enough on a phone: the buttons must not sit screens away. */
+  .mcp-hero li + li {
+    display: none;
+  }
+  .mcp .mcp-hero li {
+    margin-right: 0;
+  }
+  .mcp .mcp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* On a phone the first button must be on the first screen. */
+@media (max-width: 600px) {
+  .stack.mcp {
+    gap: 12px;
+  }
+
+  .mcp .card.mcp-hero {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .mcp-hero h2 {
+    font-size: 17px;
+  }
+
+  .mcp-hero p {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .mcp-hero li {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .mcp .mcp-privacy {
+    margin: -4px 2px 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .mcp .card.mcp-assistant {
+    padding: 14px;
+  }
 }

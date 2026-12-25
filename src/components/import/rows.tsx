@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import { CategoryOptions, Field, MIN_DATE } from "@/components/manual/fields";
 import { getCategoryColor } from "@/lib/categories";
-import { withAlpha } from "@/components/ui";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { chipStyle } from "@/lib/color";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { DraftEdit, DraftPage, DraftSummary } from "@/lib/import/service";
 import { useI18n } from "@/lib/i18n-context";
 import type { TransactionCategory } from "@/types/bank";
@@ -39,7 +39,7 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
         <strong>{name}</strong>
         {name !== row.description && <span className="sub">{row.description}</span>}
         <span className="sub">
-          {row.date} · {account}
+          {formatDate(row.date)} · {account}
         </span>
       </div>
       <span className={`num imp-row-amount ${row.amount > 0 ? "positive" : ""}`}>{formatMoney(row.amount, row.currency)}</span>
@@ -47,7 +47,7 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
         <select
           className="cat-select"
           aria-label={t("imp.row.category", { name })}
-          style={{ background: withAlpha(color, 0.12), color }}
+          style={chipStyle(color)}
           value={row.category}
           onChange={(event) => {
             const category = event.target.value as TransactionCategory;

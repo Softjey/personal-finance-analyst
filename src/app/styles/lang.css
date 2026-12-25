@@ -1,0 +1,32 @@
+/* Three languages have to fit where two did: the sidebar and a 375 px phone header. */
+.seg button[lang] {
+  padding-inline: 10px;
+}
+
+.not-found {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Longer words (Polish tabs) must not push a phone screen sideways. */
+@media (max-width: 480px) {
+  .seg {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .seg button {
+    padding-inline: 10px;
+  }
+}
+
+/* The language switch itself stays on one line. */
+.seg:has(> button[lang]) {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}

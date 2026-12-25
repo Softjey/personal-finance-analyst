@@ -56,7 +56,9 @@
   border-radius: 8px;
   min-width: 36px;
   min-height: 36px;
-  color: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -250,10 +252,98 @@
   background: rgba(255, 255, 255, 0.15);
 }
 
+/* Quiet, and apart from the everyday actions. */
+.btn.quiet-danger {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--bad);
+}
+
+.btn.quiet-danger:hover {
+  background: var(--bad-soft);
+}
+
+/* As many columns as fit: an amount is never split in two. */
+.acc-card .acc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.acc-card .acc-stats > div {
+  flex: 1 1 auto;
+}
+
+.acc-card .acc-stats .num {
+  white-space: nowrap;
+}
+
+.acc-card .acc-stats .eyebrow {
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  /* The message on its own line, then the actions; closing stays in the corner. */
+  .notice {
+    position: relative;
+    width: 100%;
+    min-height: 44px;
+    padding-right: 48px;
+  }
+
+  .notice > span {
+    flex-basis: 100%;
+  }
+
+  /* "Always for «merchant»" takes what Undo leaves, so both stay in one row. */
+  .notice > .btn:has(+ .btn) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .notice > .icon-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+}
+
 @media (max-width: 900px) {
   /* Above the bottom navigation. */
   .notice-area {
     bottom: 80px;
+  }
+}
+
+/* Internal and planned rows are not counted. They look muted, but stay readable: their controls work.
+   Replaces the see-through rows of globals.css. */
+.tx-table tr.internal-row,
+.tx-table tr.planned-row {
+  background: #f6f7f9;
+}
+
+.tx-table tr.internal-row td,
+.tx-table tr.planned-row td {
+  opacity: 1;
+  color: var(--muted);
+}
+
+.tx-table tr.internal-row:hover td,
+.tx-table tr.planned-row:hover td {
+  background: transparent;
+}
+
+/* The width of a common laptop screen: tighten the table so that the delete button stays in view. */
+@container (min-width: 901px) and (max-width: 1000px) {
+  .tx-table th,
+  .tx-table td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .tx-table .cat-select {
+    max-width: 150px;
   }
 }
 
@@ -356,9 +446,4 @@
     /* Below 16px iOS zooms the page on focus. */
     font-size: 16px !important;
   }
-}
-
-/* With forms under the welcome text, it must not push them off the screen. */
-.empty-state:not(:last-child) {
-  margin: 4vh auto 16px;
 }

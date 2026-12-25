@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { langStore } from "@/lib/i18n-context";
-import { translate } from "@/lib/i18n";
+import { cookieLang, langStore } from "@/lib/i18n-context";
+import { DEFAULT_LANG, detectLang, translate } from "@/lib/i18n";
 
 export default function GlobalError({
   error,
@@ -11,7 +11,12 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const lang = useSyncExternalStore(langStore.subscribe, langStore.getSnapshot, langStore.getServerSnapshot);
+  // This page replaces the whole document, so it finds the language itself.
+  const lang = useSyncExternalStore(
+    langStore.subscribe,
+    () => cookieLang() ?? detectLang(null, navigator.languages.join(",")),
+    () => DEFAULT_LANG
+  );
   const t = (key: string) => translate(lang, key);
 
   return (

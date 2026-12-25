@@ -4,7 +4,7 @@ The contract every part of the app follows. Change it here first, then in code.
 
 ## Goals
 
-- A visitor opens the site, drops bank statements into a chat, confirms the result and sees analytics within minutes. No sign-up.
+- A visitor opens the site, drops bank statements into a chat, confirms the result and sees analytics within minutes. The demo needs no account.
 - The same code runs hosted (with AI limits) and self-hosted (no limits, own AI model).
 - Least code that does the job. Reuse the existing dashboard and its design. No billing, bank integrations, marketing pages or onboarding systems.
 
@@ -25,14 +25,14 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Identity (`src/lib/auth/`)
 
-- Accounts: Google sign-in, or email and password. There are no access keys. Google is offered only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; password reset by email only when `RESEND_API_KEY` and `EMAIL_FROM` are set, and the sign-in page never offers what the server cannot do.
-- One page, `/sign-in?next=<local path>`, signs in and signs up; `next` accepts only paths on this site. After it the visitor lands on `next`, by default `/`.
-- Guests: the demo works without an account. `POST /api/demo` is the only route that creates a user on its own (a guest, no email); one address can create at most 30 an hour. Page views never create anything. Everything that stores a visitor's own data, uses AI, or connects an assistant needs an account and otherwise answers 401 `{ "error": "sign_in_required" }`; the UI sends the visitor to `/sign-in` before that. A guest may read, change preferences, remove the demo and delete itself.
+- Accounts: Google sign-in, or email and password. There are no access keys. Google is offered only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; password reset by email only when `RESEND_API_KEY` and `EMAIL_FROM` are set (in production also `APP_URL`: the link is never built from request headers), and the sign-in page never offers what the server cannot do.
+- One page, `/sign-in?next=<local path>`, signs in and signs up; `next` accepts only paths on this site. `&mode=signin|signup` says which form opens: links to an action that needs an account ask for `signup`, "Sign in" links for `signin`; without it a guest gets sign-up and anyone else sign-in. After it the visitor lands on `next`, by default `/`.
+- Guests: the demo works without an account. `POST /api/demo` is the only route that creates a user on its own (a guest, no email); one address can create at most 30 an hour. Page views never create anything. Everything that stores a visitor's own data, uses AI, or connects an assistant needs an account and otherwise answers 401 `{ "error": "sign_in_required" }`; the UI sends the visitor to `/sign-in` before that, and on edit or delete of an existing row says so in a notice. A guest may read, change preferences, remove the demo and delete itself.
 - Signing up as a guest turns that same user into an account, so nothing is lost (this also rescues anonymous users from before accounts existed). Signing in to an existing account drops a guest that holds only demo data; when the guest holds real data, the visitor is asked first.
 - `getUserId()` (nullable, never creates, guests included), `requireAccountId()` (route handlers that need an account), `ensureGuestId()` (demo only).
-- Cookie: HttpOnly, SameSite=Lax, Secure in production, random 256-bit token, 1 year, stored hashed, new on every sign-in. Passwords: scrypt with a per-user salt, at least 10 characters. Changing or resetting a password signs out every other browser and revokes outstanding reset links.
-- An unverified email never proves ownership: Google sign-in does not silently join a password account whose email was not verified.
-- Sign-in attempts are limited per address and per email; answers do not reveal whether an email exists, except at sign-up, which has to say so.
+- Cookie: HttpOnly, SameSite=Lax, Secure in production, random 256-bit token, 1 year, stored hashed, new on every sign-in. Passwords: scrypt with a per-user salt, at least 10 characters. Changing or resetting a password signs out every other browser, revokes outstanding reset links, disconnects assistants and unlinks Google (Google sign-in with a confirmed email joins again by itself; a reset confirms it). Linking Google from Settings needs the current password.
+- An unverified email never proves ownership: Google sign-in does not silently join a password account whose email was not verified. Its owner signs in with the password, or uses the reset link; only where reset mail is not configured may the holder of that Google address delete the old account, data and all (never see it), and start an empty one, after a warning.
+- Sign-in attempts are limited per address, per email from one address and, more loosely, per email from all addresses (so a stranger cannot easily lock an owner out); answers do not reveal whether an email exists, except at sign-up, which has to say so.
 - State-changing routes return `requireSameOrigin(request)` when it is not null. JSON bodies are read through `src/lib/http/body.ts`, limited to 1 MB; file uploads and account import have their own limits.
 - Every state-changing route checks, in this order, the origin, a per-address rate limit (`limitWrites` or a stricter one in `src/lib/http/guard.ts` / `src/lib/ai/`), and only then reads a size-capped body. `src/security.test.ts` walks all route files and fails when a handler skips one of these. Routes for programs (OAuth token, registration, revocation, MCP) have no origin check and must never read cookies.
 - Requests that hold large bodies (file uploads, account import) take one of a few slots, per address and in total. New data is refused while the data volume has less than `MIN_FREE_DISK_MB` free (default 200, 0 = off).
@@ -99,7 +99,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 One registry, used by the built-in chat and by MCP, so both have the same abilities:
 
 ```ts
-interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write">; lang: "uk" | "en" }
+interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write">; lang: Lang }
 interface AgentTool<I> { name: string; description: string; scope: "read" | "write"; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
@@ -141,7 +141,11 @@ Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to t
 
 OAuth 2.1 (`src/lib/oauth/`) for ChatGPT, Claude, Claude Code and Codex: protected-resource and authorization-server metadata, dynamic client registration (public clients only; no client ID metadata documents, so the server never fetches a URL a visitor names), authorization code with S256 PKCE, `iss` in the response, exact redirect URIs (any port on loopback), resource indicator checked as the audience, one-minute single-use codes, one-hour access tokens, refresh rotation with reuse detection, revocation. Invalid authorization requests are explained on the consent page, never redirected. Personal tokens cover everything else.
 
-The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect host that is neither an assistant we know nor this computer, and preselects read only for it. Set `APP_URL` on a hosted server, so the issuer never follows request headers. `APP_URL` fixes the issuer and resource address; set it on a public instance.
+The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect address that is neither a documented assistant callback (exact host and path, `src/lib/oauth/assistants.ts`; `vscode.dev/redirect` only when `state` leads back to VS Code) nor this computer, and preselects read only for it. Set `APP_URL` on a hosted server, so the issuer never follows request headers. `APP_URL` fixes the issuer and resource address; set it on a public instance.
+
+## Languages (`src/lib/i18n*`)
+
+Ukrainian, English and Polish. A visitor gets, in order: their own choice (the `pfa-lang` cookie, set only by the switch), else the browser's `Accept-Language` in its order of preference, else English; English also stands in for a missing string. The root layout resolves it per request (`requestLang()`), so the first paint, `<html lang>`, titles and formats are right; pages with it are dynamic and never shared between visitors. A choice saved before the cookie (`localStorage`) is moved into it by a script that runs before the first paint. The number formatters' locale is global to the process, so every component that formats calls `useI18n()`, which sets it right before (tests check both). Server-made texts take the language from the request body (chat, reset email, export) or the stored token (MCP).
 
 ## Privacy
 
@@ -160,6 +164,6 @@ One Docker image (`Dockerfile`, Node 24, Next standalone output, data in `/data`
 
 ## Conventions
 
-- UI text only through `src/lib/i18n.ts`, Ukrainian and English; each feature has its own `src/lib/i18n/<feature>.ts` and `src/app/styles/<feature>.css`. Code, comments, docs and commits in English; Conventional Commits.
+- UI text only through `src/lib/i18n.ts`, in every language; each feature has its own `src/lib/i18n/<feature>.ts` (Ukrainian and English), `src/lib/i18n/pl/<feature>.ts` (Polish) and `src/app/styles/<feature>.css`. A test fails on a missing key or a differing `{placeholder}`. Code, comments, docs and commits in English; Conventional Commits.
 - Tests next to code as `*.test.ts` (vitest). All fixtures are synthetic.
 - No personal data of the author or any real person anywhere: code, tests, docs, history.

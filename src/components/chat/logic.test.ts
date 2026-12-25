@@ -2,11 +2,18 @@ import { describe, expect, it } from "vitest";
 import { translations } from "@/lib/i18n";
 import { agentTools } from "@/lib/agent/registry";
 import {
-  canRetryUpload, canSubmit, CHAT_ERRORS, chatError, DRAFT_ERRORS, draftPlaces, hasDetails, linkKind, needsNoAi, newId, noAiState, plainText, preview,
+  canRetryUpload, canSubmit, CHAT_ERRORS, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, hasDetails, linkKind, needsNoAi, newId, noAiState, plainText, preview,
   UPLOAD_ERRORS,
 } from "./logic";
 
 describe("chatError", () => {
+  it("names a session that ended in another tab, for messages and files alike", () => {
+    const body = JSON.stringify({ error: "sign_in_required" });
+    expect(chatError(new Error(body)).code).toBe("sign_in_required");
+    expect(codeFrom({ error: "sign_in_required" }, UPLOAD_ERRORS)).toBe("sign_in_required");
+    expect(codeFrom({ error: "sign_in_required" }, DRAFT_ERRORS)).toBe("sign_in_required");
+  });
+
   it("reads the code and the reset date of an HTTP error", () => {
     const error = Object.assign(new Error("x"), {
       responseBody: JSON.stringify({ error: "allowance_used", resetsAt: "2030-01-01T00:00:00.000Z" }),
@@ -91,7 +98,7 @@ describe("canSubmit", () => {
 });
 
 it("offers a retry only when it can help", () => {
-  expect(UPLOAD_ERRORS.filter(canRetryUpload)).toEqual(["timeout", "busy", "quota", "invalid", "rate_limited", "network", "internal"]);
+  expect(UPLOAD_ERRORS.filter(canRetryUpload)).toEqual(["timeout", "busy", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal"]);
 });
 
 it("offers details of calculations, not of import steps", () => {

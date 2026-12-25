@@ -225,7 +225,8 @@ const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant"
 
 /** UTF-8 with a BOM (Excel then reads Cyrillic); Ukrainian Excel expects ";" and a decimal comma. */
 export function* exportCsv(userId: string, lang: Lang): Generator<string> {
-  const separator = lang === "uk" ? ";" : ",";
+  // Excel in Ukraine and Poland expects semicolons and decimal commas.
+  const separator = lang === "en" ? "," : ";";
   const cell = (value: unknown) => textCell(value, separator);
   const accounts = realAccounts(userId);
   const rules = prepareRules(listCategoryRules(userId));
@@ -257,7 +258,7 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
         [
           row.date,
           cell(account.name),
-          lang === "uk" ? amount.replace(".", ",") : amount,
+          lang === "en" ? amount : amount.replace(".", ","),
           cell(account.currency),
           cell(translate(lang, `category.${category}`)),
           cell(row.merchant),

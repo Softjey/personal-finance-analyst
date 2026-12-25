@@ -7,7 +7,8 @@ import { getUserId } from "@/lib/auth";
 import { loadDemo } from "@/lib/demo/load";
 import { buildDraft, saveUploads } from "@/lib/import/service";
 import { alphaCsv } from "@/lib/import/service/test-statements";
-import { useTempDataDir } from "@/test-utils";
+import { createSession } from "@/lib/auth/session";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { MOCK_PARSER } from "./mock";
 import { CHAT_LIMITS, handleChat } from "./run";
 import { addUserMessage, CHAT_STORAGE, listChats } from "./store";
@@ -26,7 +27,7 @@ vi.mock("next/headers", () => ({
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => {
   temp = useTempDataDir();
-  cookie = undefined;
+  cookie = createSession(createAccountId());
   vi.stubEnv("AI_PROVIDER", "mock");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

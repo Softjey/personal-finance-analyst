@@ -1,5 +1,5 @@
-import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
-import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { limitByIp } from "@/lib/ai/rate-limit";
+import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { claimSlot, diskFull, diskLow } from "@/lib/http/guard";
 import { hasContent } from "@/lib/settings/account";
 import { importData, ImportError, MAX_IMPORT_BYTES, parseExport } from "@/lib/settings/import";
@@ -35,8 +35,9 @@ export async function POST(request: Request) {
   if (forbidden) return forbidden;
   const limited = limitByIp(request, "account-import", 10, 10 * 60 * 1000);
   if (limited) return limited;
-  const current = await getUserId();
-  if (current && hasContent(current)) return fail("not_empty", 409);
+  const userId = await requireAccountId();
+  if (userId instanceof Response) return userId;
+  if (hasContent(userId)) return fail("not_empty", 409);
   if (diskLow()) return diskFull();
   // One per address: a slow upload must not keep everybody else out.
   const release = claimSlot(request, "account-import", SLOTS);
@@ -46,9 +47,8 @@ export async function POST(request: Request) {
     const text = await readLimited(request);
     if (text === null) return fail("too_big", 413);
     const data = parseExport(text);
-    return Response.json({ ok: true, ...importData(await requireUserId(), data) });
+    return Response.json({ ok: true, ...importData(userId, data) });
   } catch (error) {
-    if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     if (error instanceof ImportError) return fail(error.code, STATUS[error.code]);
     return fail("failed", 500);
   } finally {

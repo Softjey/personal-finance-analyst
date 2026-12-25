@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { AccountKind } from "@/types/bank";
 import { getCategoryColor } from "@/lib/categories";
@@ -13,12 +13,14 @@ import {
 } from "@/lib/finance-context";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
-import { DemoButton } from "@/components/demo-button";
+import { DemoBanner } from "@/components/demo-button";
+import { StartScreen } from "@/components/start-screen";
+import { showsStart } from "@/lib/demo/start";
 import { AppFooter } from "@/components/settings/app-footer";
-import { KeyReminder } from "@/components/settings/key-reminder";
-import { RestoreDisclosure } from "@/components/settings/restore-form";
+import { GuestPrompt } from "@/components/settings/guest-prompt";
+import { AccountNav } from "@/components/auth/account-nav";
 
 const ICONS: Record<string, ReactNode> = {
   overview: (
@@ -77,7 +79,7 @@ const APP_NAV = [
 
 const NAV = [...DATA_NAV, ...APP_NAV];
 
-export function AppShell({ children, remindKey = false }: { children: ReactNode; remindKey?: boolean }) {
+export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
   const pathname = usePathname();
   const { t, lang, setLang, categoryName } = useI18n();
   const f = useFinance();
@@ -87,6 +89,8 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
   const hasData = f.allAccounts.length > 0;
   const showDashboard = onData && hasData;
   const onAccounts = current.key === "accounts";
+  const add = useSearchParams().get("add");
+  const start = showsStart({ onData, hasData, href: current.href, add });
 
   const modelToggles = (
     <>
@@ -171,7 +175,7 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
           Personal Finance Analyst
         </div>
 
-        <nav className="nav" aria-label="Sections">
+        <nav className="nav" aria-label={t("a11y.sections")}>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className={`nav-link ${item.href === current.href ? "active" : ""}`}>
               {ICONS[item.key]}
@@ -188,15 +192,8 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
         )}
 
         <div className="side-foot">
-          <div className="chips mobile-only">
-            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
-              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
-                {t(`nav.${item.key}`)}
-              </Link>
-            ))}
-          </div>
           {hasData && (
-            <label className="side-foot-row" title={t("side.baseCurrency.aria")}>
+            <label className="side-foot-row side-currency" title={t("side.baseCurrency.aria")}>
               <span className="sub">{t("side.baseCurrency")}</span>
               <span className="field">
                 <select value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
@@ -209,46 +206,36 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
               </span>
             </label>
           )}
-          <div className="side-foot-row">
+          <div className="side-foot-row side-lang">
             <span className="sub">{t("side.language")}</span>
             <div className="seg" role="group" aria-label={t("lang.switch")}>
               {LANGS.map((option) => (
-                <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+                <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
                   {LANG_LABELS[option]}
                 </button>
               ))}
             </div>
           </div>
+          {/* On a narrow screen the header wraps here: currency and language go beside the brand. */}
+          <span className="side-break" aria-hidden="true" />
+          <div className="chips mobile-only">
+            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
+              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
+                {t(`nav.${item.key}`)}
+              </Link>
+            ))}
+          </div>
+          <AccountNav />
         </div>
       </aside>
 
       <main className="main">
-        {remindKey && current.key !== "settings" && <KeyReminder />}
-        {onData && !hasData ? (
-          <>
-          <section className="empty-state">
-            <h1>{t("empty.title")}</h1>
-            <p>{t("empty.body")}</p>
-            <div className="chips empty-actions">
-              <Link href="/chat" className="btn primary">
-                {t("empty.upload")}
-              </Link>
-              <DemoButton method="POST" className="btn" label={t("empty.demo")} />
-            </div>
-            <RestoreDisclosure />
-          </section>
-            {/* Accounts and transactions can also be typed in by hand, so their forms stay reachable. */}
-            {(current.key === "accounts" || current.key === "transactions") && children}
-          </>
+        {f.isDemo && <DemoBanner />}
+        {remindGuest && current.key !== "settings" && <GuestPrompt compact />}
+        {start ? (
+          <StartScreen />
         ) : (
           <>
-        {f.isDemo && (
-          <div className="chips demo-banner">
-            <span className="sub">{t("demo.banner")}</span>
-            <DemoButton method="DELETE" className="chip accent" label={t("demo.remove")} />
-          </div>
-        )}
-
         <header className="page-head">
           <div>
             <h1>{t(`nav.${current.key}`)}</h1>
@@ -267,9 +254,9 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
         </header>
 
         {showDashboard && (<>
-        <section className="filter-bar" aria-label="Filters">
+        <section className="filter-bar" aria-label={t("a11y.filters")}>
           <div className="filter-grid">
-            <label className="field">
+            <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
               <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
                 {PERIOD_OPTIONS.map((option) => (
@@ -377,13 +364,13 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
         </section>
 
         {f.selectedAccount && f.selectedAccount.transactionCount === 0 && !onAccounts && (
-          <p className="sub">{t("acc.selectedNoHistory")}</p>
+          <p className="note">{t("acc.selectedNoHistory")}</p>
         )}
 
         {((f.convertedToBase && !onAccounts) || f.activeCategory) && (
           <div className="chips">
             {f.convertedToBase && !onAccounts && (
-              <span className="sub" style={{ flexBasis: "100%" }}>
+              <span className="note rate-note">
                 {t("filter.currency.tooltip", {
                   base: f.baseCurrency,
                   rates: Object.entries(f.ratesToBase)
@@ -408,7 +395,7 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
         <AppFooter />
       </main>
 
-      <nav className="mobile-nav" aria-label="Sections">
+      <nav className="mobile-nav" aria-label={t("a11y.sections")}>
         {/* Five fit on a phone; connect and settings are linked from the top. */}
         {NAV.filter((item) => item.href !== "/connect" && item.href !== "/settings").map((item) => (
           <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>

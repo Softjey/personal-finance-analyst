@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSession, createUser, resolveSession } from "@/lib/auth/session";
-import { useTempDataDir } from "@/test-utils";
+import { registerClient } from "@/lib/oauth/clients";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 
 /**
  * Routes called by programs, not by the app's pages: they are authorised by what the request carries
@@ -105,7 +106,7 @@ afterAll(() => {
 beforeEach(() => {
   limiterFull = false;
   cookieReads = 0;
-  userId = createUser();
+  userId = createAccountId();
   token = createSession(userId);
   jar.clear();
   jar.set("pfa_session", token);
@@ -151,6 +152,47 @@ describe("every route that changes data", () => {
       expect(cookieReads).toBe(0);
     }
   );
+
+  /**
+   * What a guest or a signed-out visitor may call. Every other route that changes data needs an
+   * account, so a new one is held to that without anyone remembering to list it.
+   */
+  const OPEN_TO_GUESTS = new Set([
+    "POST api/demo",
+    "DELETE api/demo",
+    "POST api/preferences",
+    "DELETE api/account",
+    "POST api/account/sign-out",
+    "POST api/auth/sign-up",
+    "POST api/auth/sign-in",
+    "POST api/auth/google",
+    "POST api/auth/reset",
+    "POST api/auth/reset/request",
+  ]);
+  const needsAccount = cookieRoutes.filter((handler) => !OPEN_TO_GUESTS.has(`${handler.method} ${handler.route}`));
+
+  /** The consent form says no to a bad request before it asks who is there, so it gets a good one. */
+  const consentForm = () =>
+    new URLSearchParams({
+      response_type: "code",
+      client_id: registerClient({ redirect_uris: ["http://localhost/callback"] }).client_id,
+      redirect_uri: "http://localhost/callback",
+      code_challenge: "a".repeat(43),
+      code_challenge_method: "S256",
+      decision: "allow",
+    }).toString();
+
+  it.each(needsAccount)("$method /$route answers 401 to a guest and to a signed-out visitor", async (handler) => {
+    const guest = createSession(createUser());
+    for (const session of [guest, null]) {
+      jar.clear();
+      if (session) jar.set("pfa_session", session);
+      const body = handler.route === "api/oauth/authorize" ? consentForm() : "{}";
+      const response = await call(handler, request(handler.route, handler.method, { origin: "http://localhost" }, body));
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "sign_in_required" });
+    }
+  });
 
   it("has no other way in, such as server actions", () => {
     const sources = (readdirSync(import.meta.dirname, { recursive: true }) as string[]).filter(

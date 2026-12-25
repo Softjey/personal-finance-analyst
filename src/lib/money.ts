@@ -25,3 +25,18 @@ export const parseMoney = (value: string): number | null => {
   const number = Number(text);
   return Math.abs(number) <= MAX_TYPED_AMOUNT ? number : null;
 };
+
+/**
+ * A period that reaches today ends at today's balance. Summing converted rows drifts from it by
+ * rounding (half a cent per row at most), which showed as two different totals on one screen.
+ * A bigger difference is not rounding and is left alone.
+ */
+export const settleClosing = (
+  period: { opening: number; closing: number; change: number },
+  current: number,
+  rows: number
+): { opening: number; closing: number; change: number } => {
+  if (Math.abs(period.closing - current) > rows * 0.005 + 0.01) return period;
+  const closing = Number(current.toFixed(2));
+  return { opening: Number((closing - period.change).toFixed(2)), closing, change: period.change };
+};

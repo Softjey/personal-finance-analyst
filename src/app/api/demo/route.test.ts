@@ -32,16 +32,17 @@ const request = (path: string, body?: unknown) =>
 const setCurrency = () => preferences(request("preferences", { displayCurrency: "EUR" }));
 const users = () => (openAppDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
 
-describe("anonymous users", () => {
-  it("are bounded per address across routes", async () => {
-    for (let index = 0; index < NEW_USERS_PER_HOUR; index += 1) expect((await setCurrency()).status).toBe(200);
+describe("guests", () => {
+  it("are created by the demo alone, a bounded number per address", async () => {
+    expect((await setCurrency()).status).toBe(401);
+    expect(users()).toBe(0);
+    for (let index = 0; index < NEW_USERS_PER_HOUR; index += 1) expect((await demo(request("demo"))).status).toBe(200);
     const refused = await demo(request("demo"));
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect((await setCurrency()).status).toBe(429);
     expect(users()).toBe(NEW_USERS_PER_HOUR);
     ip = "203.0.113.8";
-    expect((await setCurrency()).status).toBe(200);
+    expect((await demo(request("demo"))).status).toBe(200);
   });
 
   it("cannot hammer a route either, and the address is not stored", async () => {

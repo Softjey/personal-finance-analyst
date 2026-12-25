@@ -1,4 +1,4 @@
-/** Fixed-window counters in app.db, for uploads, access-key attempts, OAuth and the like. */
+/** Fixed-window counters in app.db, for uploads, sign-in attempts, OAuth and the like. */
 import { openAppDb, transaction } from "@/lib/db";
 import { clientIp, hashIp } from "./ip";
 

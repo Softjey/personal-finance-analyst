@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE } from "@/lib/auth";
-import { createSession, createUser, regenerateAccessKey, resolveSession } from "@/lib/auth/session";
+import { createSession, createUser } from "@/lib/auth/session";
 import { openAppDb } from "@/lib/db";
 import { createAccount } from "@/lib/dataset/store";
-import { useTempDataDir } from "@/test-utils";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { GET as exportRoute } from "./export/route";
 import { POST as importRoute } from "./import/route";
-import { POST as keyRoute } from "./key/route";
-import { POST as restoreRoute } from "./restore/route";
 import { DELETE as deleteRoute } from "./route";
 import { POST as signOutRoute } from "./sign-out/route";
 
@@ -39,69 +37,43 @@ const request = (body?: unknown, { origin = "http://app.test", ip = "203.0.113.7
     ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
   });
 
-/** A user with one real account and an access key. */
+/** An account with one real bank account. */
 const withData = () => {
-  const userId = createUser();
+  const userId = createAccountId();
   createAccount(userId, { name: "Test", currency: "EUR" });
-  return { userId, key: regenerateAccessKey(userId) };
+  return userId;
 };
 const users = () => (openAppDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
 
 describe("state-changing routes", () => {
   it("refuse other origins", async () => {
     const foreign = () => request({ confirm: "delete", key: "x" }, { origin: "http://evil.test" });
-    for (const route of [keyRoute, restoreRoute, signOutRoute, importRoute, deleteRoute]) {
+    for (const route of [signOutRoute, importRoute, deleteRoute]) {
       expect((await route(foreign())).status).toBe(403);
     }
     expect(users()).toBe(0);
   });
 });
 
-describe("restore", () => {
-  it("warns before leaving an account with data, then switches", async () => {
-    const mine = withData();
-    const other = withData();
-    session = createSession(mine.userId);
-    const old = session;
-
-    const warned = await restoreRoute(request({ key: other.key }));
-    expect(warned.status).toBe(409);
-    expect(await warned.json()).toEqual({ error: "confirm_switch", hasKey: true });
-    expect(session).toBe(old);
-
-    expect((await restoreRoute(request({ key: ` ${other.key}\n`, confirm: true }))).status).toBe(200);
-    expect(resolveSession(session)).toBe(other.userId);
-    expect(resolveSession(old)).toBeNull();
-  });
-
-  it("limits attempts per address", async () => {
-    for (let index = 0; index < 10; index += 1) expect((await restoreRoute(request({ key: "wrong" }))).status).toBe(404);
-    const { key } = withData();
-    const refused = await restoreRoute(request({ key }));
-    expect(refused.status).toBe(429);
-    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect((await restoreRoute(request({ key }, { ip: "203.0.113.8" }))).status).toBe(200);
-  });
-});
-
-describe("key, export, import and delete", () => {
-  it("serve one account from creation to nothing", async () => {
+describe("export, import and delete", () => {
+  it("serve one account from data to nothing", async () => {
     expect((await exportRoute(new Request("http://app.test/api/account/export"))).status).toBe(404);
 
-    const source = withData();
-    session = createSession(source.userId);
+    session = createSession(withData());
     const file = await (await exportRoute(new Request("http://app.test/api/account/export"))).text();
     expect((await importRoute(request(file))).status).toBe(409);
 
-    session = undefined;
-    expect((await importRoute(request("{}"))).status).toBe(400);
+    // A guest still exports and deletes, but loading data needs an account.
+    session = createSession(createUser());
+    expect((await exportRoute(new Request("http://app.test/api/account/export"))).status).toBe(200);
+    expect((await importRoute(request(file))).status).toBe(401);
+    expect((await deleteRoute(request({ confirm: "delete" }, { method: "DELETE" }))).status).toBe(200);
     expect(users()).toBe(1);
+
+    session = createSession(createAccountId());
+    expect((await importRoute(request("{}"))).status).toBe(400);
     const imported = await importRoute(request(file));
     expect(await imported.json()).toEqual({ ok: true, accounts: 1, transactions: 0 });
-
-    const created = await keyRoute(request());
-    expect(created.headers.get("cache-control")).toBe("no-store");
-    expect((await created.json()).key).toMatch(/^[\w-]{32}$/);
 
     expect((await deleteRoute(request({}, { method: "DELETE" }))).status).toBe(400);
     expect(users()).toBe(2);
@@ -111,6 +83,7 @@ describe("key, export, import and delete", () => {
   });
 
   it("refuses an oversized file without reading it all", async () => {
+    session = createSession(createAccountId());
     const huge = new Request("http://app.test/api/account/import", {
       method: "POST",
       headers: { host: "app.test", origin: "http://app.test", "content-length": String(60 * 1024 * 1024) },

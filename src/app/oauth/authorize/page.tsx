@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { redirect as goTo } from "next/navigation";
 import { Consent, type ConsentProps } from "@/components/mcp/consent";
-import { getUserId } from "@/lib/auth";
+import { accountOf, getUserId } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
-import { LanguageProvider } from "@/lib/i18n-context";
+import { callbackOf } from "@/lib/oauth/assistants";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { isKnownAssistant, isLoopback } from "@/lib/oauth/clients";
 import { baseUrl } from "@/lib/oauth/urls";
@@ -22,24 +23,28 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
   const { request } = parsed;
   const redirect = new URL(request.redirectUri);
   const userId = await getUserId();
-  const dataset = userId ? await getDataset(userId) : null;
+  const known = isKnownAssistant(redirect, request.state);
+  // Desktop VS Code gets its code through vscode.dev, which hands it back to the app.
+  const local = isLoopback(redirect) || (known && callbackOf(redirect) === "vscode");
+  // Only an account can approve. The whole request goes along, so signing in comes back to it.
+  if (!userId || !accountOf(userId).signedIn) {
+    goTo(`/sign-in?${new URLSearchParams({ next: `/oauth/authorize?${params}` })}`);
+  }
+  const dataset = await getDataset(userId);
   return {
     clientName: request.client.name,
     redirectHost: redirect.host,
-    loopback: isLoopback(redirect),
-    unknownSite: !isLoopback(redirect) && !isKnownAssistant(redirect),
+    loopback: local,
+    unknownSite: !local && !known,
     scopes: request.scopes,
     params: request.params,
-    data: !dataset ? "signed_out" : !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",
-    keyError: query.error === "key" || query.error === "limit" ? query.error : null,
+    data: !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",
   };
 };
 
 export default async function AuthorizePage({ searchParams }: { searchParams: Promise<Query> }) {
   const props = await consentProps(await searchParams);
   return (
-    <LanguageProvider>
-      <Consent {...props} />
-    </LanguageProvider>
+    <Consent {...props} />
   );
 }

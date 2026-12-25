@@ -6,7 +6,8 @@
 
 Drop them into a chat, check what the AI read, and see balances,
 spending by category, monthly trends, refunds, several currencies. Ask questions about your own money.
-No sign-up. Free and open source (MIT).
+Try the demo without an account. In English, Ukrainian and Polish: it follows your browser's language
+until you pick one. Free and open source (MIT).
 
 ![Overview page with demo data](docs/images/dashboard-en.jpg)
 
@@ -14,10 +15,11 @@ No sign-up. Free and open source (MIT).
 
 The link is at the top of the [repository page](https://github.com/Softjey/personal-finance-analyst).
 
-1. Open the site and go to **Chat**. Or press the demo button first to look around with made-up data.
-2. Drop in your statements: CSV, TSV, TXT, XLS, XLSX or PDF with selectable text.
-3. Check the result and confirm it. Nothing is saved as your data before that.
-4. In **Settings**, copy your access key. It is the only way back if you clear your cookies.
+1. Open the site and press the demo button to look around with made-up data. No account needed.
+2. Create an account (email and password, or Google) and go to **Chat**. It keeps your data, so you can
+   come back from any browser.
+3. Drop in your statements: CSV, TSV, TXT, XLS, XLSX or PDF with selectable text.
+4. Check the result and confirm it. Nothing is saved as your data before that.
 
 The hosted version has a weekly AI allowance. Everything else keeps working when it runs out, and you
 can connect your own assistant instead (see below).
@@ -42,7 +44,8 @@ npm run build
 npm start -- -H 127.0.0.1
 ```
 
-Open <http://localhost:3000>. There are no limits on your own copy. Without an AI model the app still
+Open <http://localhost:3000> and create an account on your copy (it stays on your computer). There are
+no limits on your own copy. Without an AI model the app still
 shows the demo and takes manual entries, but it cannot read a new bank format or chat.
 
 More: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) (settings, backups, updates, HTTPS) and
@@ -103,7 +106,8 @@ ChatGPT and Claude on the web can only reach a public `https` address, not `loca
 
 ## Privacy in brief
 
-- Each user has a separate database file on the server. No names, emails, passwords or trackers.
+- Each user has a separate database file on the server. An account is an email and
+  a password (kept only as a hash) or Google sign-in. No names, no trackers.
 - Statement files are deleted when you confirm or discard the import, at the latest after about 7 days.
 - The AI provider sees samples of unknown formats (numbers and most names masked), shop names for
   categories, and, when you chat, your messages and whatever data the answer needs, unmasked.
@@ -153,7 +157,7 @@ npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 Change `docs/ARCHITECTURE.md` first if you change how parts fit together. Interface text goes through
-`src/lib/i18n*`, in Ukrainian and English. Commit messages follow
+`src/lib/i18n*`, in Ukrainian, English and Polish. Commit messages follow
 [Conventional Commits](https://www.conventionalcommits.org).
 
 ## Licence

@@ -14,8 +14,9 @@
   --bad-soft: #fef3f2;
   --dark: #0f172a;
   --radius: 16px;
-  --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-num: "Space Grotesk", Inter, system-ui, sans-serif;
+  /* The families come from app/fonts.ts, one per alphabet. */
+  --font: var(--inter), var(--inter-ext), var(--inter-cyr), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-num: var(--manrope), var(--manrope-ext), var(--manrope-cyr), var(--font);
 }
 
 * {
@@ -49,6 +50,19 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+/* Headings and figures share one face. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-num);
+}
+
+/* One clear keyboard ring everywhere; parts with their own treatment override it. */
+:where(a, button, summary, input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .num {
@@ -155,6 +169,26 @@ p {
   padding: 0 6px;
 }
 
+/* Laptop height: closer spacing, so that the sections and "how we count" fit without scrolling. */
+@media (min-width: 901px) and (max-height: 940px) {
+  .sidebar {
+    padding-block: 18px 28px;
+    gap: 16px;
+  }
+
+  .sidebar .nav {
+    gap: 1px;
+  }
+
+  .sidebar .nav-link {
+    padding-block: 6px;
+  }
+
+  .sidebar .side-section {
+    gap: 6px;
+  }
+}
+
 .toggle-row {
   display: flex;
   align-items: flex-start;
@@ -192,6 +226,15 @@ p {
   padding: 0 6px;
 }
 
+/* The currency's label stays on one line and the list takes only what it needs. */
+.side-currency > .sub {
+  white-space: nowrap;
+}
+
+.side-currency .field {
+  min-width: 0;
+}
+
 .side-foot-row {
   display: flex;
   align-items: center;
@@ -219,7 +262,7 @@ p {
 .page-head h1 {
   font-family: var(--font-num);
   font-size: 32px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -885,26 +928,86 @@ tr.internal-row td {
   margin-top: 4px;
 }
 
-.empty-state {
-  max-width: 520px;
-  margin: 20vh auto;
+/* A failure goes under the buttons, not between them. */
+.demo-banner .chips .negative {
+  order: 1;
+  flex-basis: 100%;
+}
+
+/* Centred in whatever the page leaves between its top and the footer. */
+.start {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.start-card {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 32px;
   text-align: center;
 }
 
-.empty-state h1 {
-  font-size: 24px;
-  margin-bottom: 8px;
+.start-mark {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
 }
 
-.empty-actions {
+.start h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.start-lead {
+  max-width: 420px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  margin-top: 20px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
 }
 
-.empty-actions a.btn {
+.start-actions .btn,
+.demo-banner .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   text-decoration: none;
+}
+
+.start-actions .btn {
+  min-height: 44px;
+  padding-inline: 20px;
+}
+
+.start-link {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.start-signin {
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .btn.primary {
@@ -914,11 +1017,64 @@ tr.internal-row td {
 }
 
 .demo-banner {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 10px 8px 16px;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
 }
 
 .mobile-nav {
   display: none;
+}
+
+.side-break {
+  display: none;
+}
+
+/* Small print about the figures: one look, wherever it appears. */
+.note {
+  display: flex;
+  gap: 8px;
+  padding: 0 4px;
+  margin-block: -8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.note::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5.6'/%3E%3Cpath d='M7 6.4v3.2M7 4.3v.1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.rate-note {
+  flex-basis: 100%;
+  margin-block: 0;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* "Custom range" does not fit half a narrow screen. */
+@media (max-width: 1199px) {
+  .filter-grid .field.field-row {
+    grid-column: 1 / -1;
+  }
 }
 
 .mobile-only {
@@ -948,29 +1104,81 @@ tr.internal-row td {
     flex-wrap: nowrap;
   }
 
+  /* The header of a narrow screen, two short rows: brand, currency, language; then the links. */
   .sidebar {
     position: static;
     height: auto;
     flex: none;
-    padding: 14px 16px;
-    gap: 12px;
+    padding: 8px 16px;
+    gap: 6px 8px;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
 
-  /* Stacked, with room for "Personal Finance" on one line wherever the screen has it. */
   .brand {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    min-width: min(9em, calc(100vw - 236px));
+    flex: 1 1 130px;
+    min-width: 0;
+    gap: 8px;
     padding: 0;
-    font-size: 15px;
+    font-size: 13px;
     line-height: 1.25;
+  }
+
+  .side-foot {
+    display: contents;
+  }
+
+  /* The controls name themselves; the words stay for screen readers. */
+  .side-currency > .sub,
+  .side-lang > .sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .side-currency .field {
+    min-width: 0;
+    padding: 0 8px;
+  }
+
+  .side-currency select {
+    min-height: 42px;
+  }
+
+  .side-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -6px;
+  }
+
+  .account-sign-in {
+    margin-left: auto;
+  }
+
+  .sidebar .account-nav {
+    flex: 1 1 80px;
+    justify-content: flex-end;
+  }
+
+  /* One line, the address cut short; an error still gets its own. */
+  .sidebar .account-nav:not(:has(.negative)) {
+    flex-wrap: nowrap;
+  }
+
+  .sidebar .account-email {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .sidebar .account-nav .chip {
+    flex: none;
   }
 
   .sidebar .nav,
@@ -984,17 +1192,14 @@ tr.internal-row td {
 
   .chips.mobile-only {
     display: flex;
-    justify-content: flex-end;
+    gap: 6px;
   }
 
-  .side-foot {
-    margin-top: 0;
-    gap: 10px;
-  }
 
   .main {
     flex: 1 0 auto;
-    padding: 20px 16px 96px;
+    padding: 14px 16px 96px;
+    gap: 16px;
   }
 
   .page-head h1 {
@@ -1048,6 +1253,23 @@ tr.internal-row td {
 }
 
 @media (max-width: 600px) {
+  .page-head h1 {
+    font-size: 24px;
+  }
+
+  .filter-bar {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .filter-grid {
+    gap: 8px;
+  }
+
+  .note {
+    font-size: 12px;
+  }
+
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -1071,6 +1293,51 @@ tr.internal-row td {
 
   .controls .field {
     flex: 1 1 140px;
+  }
+
+  /* Both buttons side by side, so the banner stays two rows high. */
+  .demo-banner {
+    padding: 8px;
+    gap: 6px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .demo-banner .chips {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-self: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .demo-banner .btn {
+    padding-inline: 8px;
+    min-height: 44px;
+    line-height: 1.2;
+  }
+
+  .demo-banner .negative {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .start-card {
+    padding: 28px 18px;
+  }
+
+  .start h1 {
+    font-size: 24px;
+  }
+
+  .start-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .start-actions .btn {
+    width: 100%;
   }
 }
 
@@ -1104,6 +1371,18 @@ tr.internal-row td {
   overflow-y: auto;
   padding-right: 6px;
   overscroll-behavior: contain;
+}
+
+/* The list goes on below: its end fades out. */
+@media (min-width: 901px) {
+  .cat-scroll[data-more="true"] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  }
+
+  /* Never the row the keyboard is on. */
+  .cat-scroll button {
+    scroll-margin-bottom: 48px;
+  }
 }
 
 /* ---------- Category autocomplete ---------- */
@@ -1162,11 +1441,12 @@ tr.internal-row td {
 }
 
 .picker-chip button {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  font-size: 10px;
-  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
 }
 
 .picker-chip button:hover {
@@ -1248,6 +1528,19 @@ tr.internal-row td {
   }
 }
 
+/* Accounts only choose a period: the panel is as wide as what is in it. */
+@media (min-width: 901px) {
+  .filter-bar:not(:has(.filter-extra)) {
+    align-self: flex-start;
+  }
+
+  .filter-bar:not(:has(.filter-extra)) .filter-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 168px;
+  }
+}
+
 .filter-grid .field {
   min-width: 0;
   width: auto;
@@ -1290,6 +1583,42 @@ tr.internal-row td {
   flex: 1 1 320px;
 }
 
+/* A wide screen has room for the categories beside the four selects. A custom period adds two
+   date fields, so then the categories keep their own row. */
+@media (min-width: 1200px) {
+  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+
+  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) .filter-grid {
+    grid-template-columns: 1fr 1.35fr 1.35fr 0.95fr;
+  }
+
+  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) :is(.filter-extra, .picker, .picker-box) {
+    min-width: 0;
+    min-height: 51px;
+  }
+
+  .filter-extra .picker input {
+    min-width: 0;
+  }
+
+  /* The list may be wider than its box; it opens towards the middle of the page. With choices
+     made, the box takes a row of its own again, so that the choices sit side by side. */
+  .filter-bar:not(:has(input[type="date"], .picker-chip)) .filter-extra .picker-list {
+    left: auto;
+    min-width: max(100%, 280px);
+  }
+
+  /* Six controls: two even rows instead of five and a stray one. */
+  .filter-grid:has(input[type="date"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .detail-switch {
   display: flex;
   align-items: center;
@@ -1300,6 +1629,14 @@ tr.internal-row td {
 .filter-extra .picker-box {
   background: #f8f9fb;
   border-color: var(--line);
+}
+
+/* Keyboard users must see which filter or search box they are in. */
+.shell .field:not(.settings-input):focus-within,
+.search:focus-within,
+.mcp-consent .field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* ---------- Accounts tab ---------- */
@@ -1393,9 +1730,14 @@ tr.internal-row td {
   background: transparent;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 12px;
-  color: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink-2);
   flex: none;
+}
+
+.chev[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
 }
 
 .chev:hover {
@@ -1459,4 +1801,74 @@ tr.internal-row td {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+}
+
+/* ---------- Narrow screens: touch ---------- */
+/* Last in the file, so it wins over the desktop sizes above. */
+@media (max-width: 900px) {
+  /* Fingers need more room than a mouse. */
+  .btn,
+  a.chip,
+  button.chip,
+  .crumbs button,
+  .text-link,
+  .toggle-row,
+  details.menu > summary,
+  .seg button {
+    min-height: 44px;
+  }
+
+  .toggle-row {
+    align-items: center;
+  }
+
+  .toggle-row input {
+    margin: 0;
+  }
+
+  a.chip,
+  button.chip {
+    justify-content: center;
+  }
+
+  .chev {
+    width: 44px;
+    height: 44px;
+  }
+
+  .kids {
+    margin-left: 50px;
+  }
+
+  /* The whole box opens the list: the select fills it and the label sits on top. */
+  .filter-grid .field:has(select),
+  .catview-drill .field:has(select) {
+    position: relative;
+    padding: 0;
+  }
+
+  .filter-grid .field:has(select) > span,
+  .catview-drill .field:has(select) > span {
+    position: absolute;
+    top: 6px;
+    left: 10px;
+    pointer-events: none;
+  }
+
+  .filter-grid .field select,
+  .catview-drill .field select {
+    width: calc(100% - 6px);
+    min-height: 48px;
+    padding: 18px 6px 4px;
+  }
+
+  .cat-scroll {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .sidebar .seg {
+    padding: 1px;
+  }
 }

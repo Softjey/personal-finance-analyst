@@ -19,6 +19,15 @@ export const baseUrl = (headers: Headers, fallbackUrl = "http://localhost:3000")
 
 export const requestBaseUrl = (request: Request): string => baseUrl(request.headers, request.url);
 
+/** Whether assistants that run in a company's cloud can reach this address: https, not a local one. */
+export const isPublicUrl = (value: string): boolean => {
+  const { protocol, hostname } = new URL(value);
+  return (
+    protocol === "https:" &&
+    !/^(localhost|.+\.(localhost|local)|127\..+|10\..+|192\.168\..+|169\.254\..+|172\.(1[6-9]|2\d|3[01])\..+|\[.*\])$/.test(hostname)
+  );
+};
+
 export const resourceUrl = (base: string): string => `${base}${MCP_PATH}`;
 
 export const resourceMetadataUrl = (base: string): string => `${base}/.well-known/oauth-protected-resource${MCP_PATH}`;

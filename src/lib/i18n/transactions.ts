@@ -5,6 +5,7 @@ export const transactionsStrings: Strings = {
   uk: {
     "edit.addTransaction": "Додати операцію",
     "edit.addAccount": "Додати рахунок",
+    "edit.needsAccount": "Щоб змінювати чи видаляти, спочатку створи акаунт.",
     "edit.addPlanned": "Додати платіж",
     "edit.expense": "Витрата",
     "edit.income": "Надходження",
@@ -72,7 +73,6 @@ export const transactionsStrings: Strings = {
     "edit.deleteAccountTitle": "Видалити рахунок «{name}»?",
     "edit.deleteAccountBody": "Разом із ним зникнуть операції: {transactions}, заплановані платежі: {planned}.",
     "edit.deleteAccountConfirm": "Видалити рахунок і все в ньому",
-    "edit.noAccounts": "Ще немає рахунків. Додай перший вручну — наприклад, готівку.",
     "edit.planned.title": "Заплановані платежі",
     "edit.planned.hint": "Очікувані доходи й витрати. На огляді вони враховуються, коли ввімкнено «Враховувати заплановані».",
     "edit.planned.empty": "Нічого не заплановано.",
@@ -83,6 +83,7 @@ export const transactionsStrings: Strings = {
   },
   en: {
     "edit.addTransaction": "Add transaction",
+    "edit.needsAccount": "To change or delete anything, create an account first.",
     "edit.addAccount": "Add account",
     "edit.addPlanned": "Add payment",
     "edit.expense": "Expense",
@@ -151,7 +152,6 @@ export const transactionsStrings: Strings = {
     "edit.deleteAccountTitle": "Delete account “{name}”?",
     "edit.deleteAccountBody": "This also removes its transactions: {transactions}, planned payments: {planned}.",
     "edit.deleteAccountConfirm": "Delete the account and everything in it",
-    "edit.noAccounts": "No accounts yet. Add the first one by hand, for example your cash.",
     "edit.planned.title": "Planned payments",
     "edit.planned.hint": "Income and expenses you expect. The overview counts them when “Include planned” is on.",
     "edit.planned.empty": "Nothing planned.",

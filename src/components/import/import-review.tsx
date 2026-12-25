@@ -237,8 +237,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
             </>
           )}
           {ending.kind === "signed_out" && (
-            <Link href="/settings" className="btn primary">
-              {t("imp.signed_out.settings")}
+            <Link href="/sign-in?next=/chat" className="btn primary">
+              {t("auth.signIn")}
             </Link>
           )}
           {onDone && (
