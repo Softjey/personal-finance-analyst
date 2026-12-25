@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { rateLimit } from "@/lib/ai";
-import { getUserId, requireSameOrigin } from "@/lib/auth";
+import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { cleanName } from "@/lib/oauth/clients";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { createPersonalToken, revokeConnection } from "@/lib/oauth/tokens";
@@ -12,12 +12,12 @@ const Revoke = z.object({ id: z.string().min(1).max(100) });
 
 const error = (code: string, status: number) => Response.json({ error: code }, { status });
 
-/** Creates a personal token for the signed-in user. It never creates an account. */
+/** Creates a personal token for the signed-in account. */
 export async function POST(request: Request) {
   const refused = requireSameOrigin(request) ?? limitWrites(request);
   if (refused) return refused;
-  const userId = await getUserId();
-  if (!userId) return error("no_session", 401);
+  const userId = await requireAccountId();
+  if (userId instanceof Response) return userId;
   const raw = await readJson(request);
   if (raw === TOO_LARGE) return tooLarge();
   const body = NewToken.safeParse(raw);
@@ -41,8 +41,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const refused = requireSameOrigin(request) ?? limitWrites(request);
   if (refused) return refused;
-  const userId = await getUserId();
-  if (!userId) return error("no_session", 401);
+  const userId = await requireAccountId();
+  if (userId instanceof Response) return userId;
   const raw = await readJson(request);
   if (raw === TOO_LARGE) return tooLarge();
   const body = Revoke.safeParse(raw);

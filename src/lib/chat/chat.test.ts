@@ -13,7 +13,8 @@ import { loadDemo } from "@/lib/demo/load";
 import { getDataset } from "@/lib/dataset";
 import { getDraftSummary, listDrafts, saveUploads } from "@/lib/import/service";
 import { alphaCsv } from "@/lib/import/service/test-statements";
-import { useTempDataDir } from "@/test-utils";
+import { createSession } from "@/lib/auth/session";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { modelHistory, type StoredMessage } from "./history";
 import { CHAT_LIMITS, handleChat, type ChatOptions } from "./run";
 import { loadMessages } from "./store";
@@ -32,7 +33,7 @@ vi.mock("next/headers", () => ({
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => {
   temp = useTempDataDir();
-  cookie = undefined;
+  cookie = createSession(createAccountId());
   vi.stubEnv("AI_PROVIDER", "mock");
 });
 afterEach(() => {
@@ -221,7 +222,7 @@ describe("history", () => {
   it("keeps each user's chats to that user", async () => {
     await send("private words");
     expect((await (await listChatsRoute()).json()).chats).toHaveLength(1);
-    cookie = undefined;
+    cookie = createSession(createAccountId());
     expect((await (await listChatsRoute()).json()).chats).toEqual([]);
     expect((await getChat(new Request("http://app.test"), params("chat1"))).status).toBe(404);
     await send("someone else", { chatId: "chat2" });

@@ -1,5 +1,5 @@
 import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
-import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { ensureGuestId, getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
 import { loadDemo, removeDemo } from "@/lib/demo/load";
 import { diskFull, diskLow, limitWrites } from "@/lib/http/guard";
 
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (limited) return limited;
   if (diskLow()) return diskFull();
   try {
-    loadDemo(await requireUserId());
+    loadDemo(await ensureGuestId());
   } catch (error) {
     if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     throw error;

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { redirect as goTo } from "next/navigation";
 import { Consent, type ConsentProps } from "@/components/mcp/consent";
-import { getUserId } from "@/lib/auth";
+import { accountOf, getUserId } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
 import { LanguageProvider } from "@/lib/i18n-context";
 import { parseAuthorization } from "@/lib/oauth/authorize";
@@ -22,7 +23,11 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
   const { request } = parsed;
   const redirect = new URL(request.redirectUri);
   const userId = await getUserId();
-  const dataset = userId ? await getDataset(userId) : null;
+  // Only an account can approve. The whole request goes along, so signing in comes back to it.
+  if (!userId || !accountOf(userId).signedIn) {
+    goTo(`/sign-in?${new URLSearchParams({ next: `/oauth/authorize?${params}` })}`);
+  }
+  const dataset = await getDataset(userId);
   return {
     clientName: request.client.name,
     redirectHost: redirect.host,
@@ -30,8 +35,7 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
     unknownSite: !isLoopback(redirect) && !isKnownAssistant(redirect),
     scopes: request.scopes,
     params: request.params,
-    data: !dataset ? "signed_out" : !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",
-    keyError: query.error === "key" || query.error === "limit" ? query.error : null,
+    data: !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",
   };
 };
 

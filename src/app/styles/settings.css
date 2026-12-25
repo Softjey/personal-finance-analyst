@@ -17,16 +17,14 @@
   gap: 12px;
 }
 
-.settings .btn,
-.settings-disclosure .btn {
+.settings .btn {
   min-height: 40px;
   font-size: 13px;
   display: inline-flex;
   align-items: center;
 }
 
-.settings .btn:disabled,
-.settings-disclosure .btn:disabled {
+.settings .btn:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -71,19 +69,19 @@
   color: #fff;
 }
 
-.settings-disclosure {
-  margin-top: 20px;
-  text-align: left;
-}
-
-.settings-disclosure summary {
+.settings-details summary {
   cursor: pointer;
-  text-align: center;
   padding: 8px 0;
+  font-weight: 600;
 }
 
-.settings-disclosure .settings-form {
-  align-items: center;
+.settings-details .auth-password {
+  width: 100%;
+  max-width: 420px;
+}
+
+.settings-email {
+  overflow-wrap: anywhere;
 }
 
 .settings-reminder {
@@ -101,14 +99,6 @@
 .settings-reminder a {
   font-weight: 600;
   text-decoration: underline;
-}
-
-.settings-reminder button {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  min-width: 36px;
-  min-height: 36px;
 }
 
 .app-footer {

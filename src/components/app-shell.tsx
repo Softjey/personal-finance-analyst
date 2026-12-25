@@ -17,8 +17,8 @@ import { LANGS, LANG_LABELS } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DemoButton } from "@/components/demo-button";
 import { AppFooter } from "@/components/settings/app-footer";
-import { KeyReminder } from "@/components/settings/key-reminder";
-import { RestoreDisclosure } from "@/components/settings/restore-form";
+import { GuestPrompt } from "@/components/settings/guest-prompt";
+import { AccountNav } from "@/components/auth/account-nav";
 
 const ICONS: Record<string, ReactNode> = {
   overview: (
@@ -77,7 +77,7 @@ const APP_NAV = [
 
 const NAV = [...DATA_NAV, ...APP_NAV];
 
-export function AppShell({ children, remindKey = false }: { children: ReactNode; remindKey?: boolean }) {
+export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
   const pathname = usePathname();
   const { t, lang, setLang, categoryName } = useI18n();
   const f = useFinance();
@@ -219,11 +219,12 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
               ))}
             </div>
           </div>
+          <AccountNav />
         </div>
       </aside>
 
       <main className="main">
-        {remindKey && current.key !== "settings" && <KeyReminder />}
+        {remindGuest && current.key !== "settings" && <GuestPrompt compact />}
         {onData && !hasData ? (
           <>
           <section className="empty-state">
@@ -235,7 +236,6 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
               </Link>
               <DemoButton method="POST" className="btn" label={t("empty.demo")} />
             </div>
-            <RestoreDisclosure />
           </section>
             {/* Accounts and transactions can also be typed in by hand, so their forms stay reachable. */}
             {(current.key === "accounts" || current.key === "transactions") && children}

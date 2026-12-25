@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useTempDataDir } from "@/test-utils";
+import { createSession } from "@/lib/auth/session";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { runParser, SERVICE_LIMITS } from "@/lib/import/service";
 import { BETA_PARSER, betaCsv } from "@/lib/import/service/test-statements";
 import { getUserId } from "@/lib/auth";
@@ -24,7 +25,7 @@ vi.mock("next/headers", () => ({
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => {
   temp = useTempDataDir();
-  cookie = undefined;
+  cookie = createSession(createAccountId());
 });
 afterEach(() => temp.cleanup());
 
@@ -98,6 +99,7 @@ describe("import routes", () => {
     expect((await upload(huge)).status).toBe(413);
     expect(sent).toBeLessThan(SERVICE_LIMITS.requestBytes + 8 * 1024 * 1024);
     expect((await upload(request("uploads", "POST", "nonsense"))).status).toBe(400);
-    expect(cookie).toBeUndefined();
+    cookie = undefined;
+    expect((await upload(request("uploads", "POST", form(["a.csv", "x"])))).status).toBe(401);
   });
 });

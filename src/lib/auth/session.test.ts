@@ -5,8 +5,6 @@ import { requireSameOrigin } from "./origin";
 import {
   createSession,
   createUser,
-  findUserByAccessKey,
-  regenerateAccessKey,
   resolveSession,
   SESSION_TTL_MS,
 } from "./session";
@@ -24,19 +22,6 @@ describe("sessions", () => {
     expect(resolveSession("nope")).toBeNull();
     expect(resolveSession(undefined)).toBeNull();
     expect(JSON.stringify(openAppDb().prepare("SELECT * FROM sessions").all())).not.toContain(token);
-  });
-});
-
-describe("access key", () => {
-  it("restores the account and stops working once regenerated", () => {
-    const userId = createUser();
-    const first = regenerateAccessKey(userId);
-    expect(findUserByAccessKey(` ${first} `)).toBe(userId);
-    const second = regenerateAccessKey(userId);
-    expect(findUserByAccessKey(first)).toBeNull();
-    expect(findUserByAccessKey(second)).toBe(userId);
-    expect(findUserByAccessKey("")).toBeNull();
-    expect(JSON.stringify(openAppDb().prepare("SELECT * FROM users").all())).not.toContain(second);
   });
 });
 

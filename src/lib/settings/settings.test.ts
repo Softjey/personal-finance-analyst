@@ -3,8 +3,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { cleanupOAuth, registerClient } from "@/lib/oauth/clients";
-import { createCode, createPersonalToken, exchangeCode, refreshTokens, verifyBearer } from "@/lib/oauth/tokens";
+import { createCode, exchangeCode, refreshTokens, verifyBearer } from "@/lib/oauth/tokens";
 import { createSession, createUser, resolveSession } from "@/lib/auth/session";
+import { createReset } from "@/lib/auth/users";
 import { rateLimit } from "@/lib/ai/rate-limit";
 import { openAppDb, openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
@@ -12,7 +13,7 @@ import { LIMITS } from "@/lib/dataset/edit";
 import { createAccount, getSetting, insertPlanned, insertTransactions, saveCategoryRule, setSetting } from "@/lib/dataset/store";
 import { loadDemo } from "@/lib/demo/load";
 import { useTempDataDir } from "@/test-utils";
-import { eraseAccount, hasAccessKey, hasContent, replaceAccessKey } from "./account";
+import { eraseAccount, hasContent } from "./account";
 import { download, exportCsv, exportJson } from "./export";
 import { importData, parseExport } from "./import";
 import { inactiveAccountDays, maybeRemoveInactiveAccounts, removeInactiveAccounts } from "./retention";
@@ -61,10 +62,10 @@ const seed = (userId = createUser(), transactions = 2) => {
 describe("export and import", () => {
   it("moves everything to another account and nothing temporary or secret", async () => {
     const from = seed();
-    replaceAccessKey(from, createSession(from));
+    openAppDb().prepare("UPDATE users SET email = 'owner@example.test', password_hash = 'scrypt-secret' WHERE id = ?").run(from);
     loadDemo(from, "2026-03-01");
     const file = json(from);
-    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "access_key", "_hash", "numberSalt", "numberHash"]) {
+    for (const secret of ["UNDO-SECRET", "RAW-UPLOAD", "DRAFT-DATA", "isDemo", "owner@example.test", "scrypt-secret", "_hash", "numberSalt", "numberHash"]) {
       expect(file).not.toContain(secret);
     }
 
@@ -198,7 +199,7 @@ describe("delete everything", () => {
     const userId = seed();
     const other = seed();
     const token = createSession(userId);
-    replaceAccessKey(userId, token);
+    createReset(userId);
     rateLimit(`upload:${userId}`, 5, 60_000, { userId });
     openAppDb().prepare("INSERT INTO ai_usage (user_id, created_at) VALUES (?, ?)").run(userId, Date.now());
 
@@ -211,38 +212,6 @@ describe("delete everything", () => {
     expect(resolveSession(token)).toBeNull();
     expect(() => openUserDb(userId)).toThrow();
     expect(hasContent(other)).toBe(true);
-  });
-});
-
-describe("access key", () => {
-  it("signs out other devices when replaced, not when first created", () => {
-    const userId = createUser();
-    const here = createSession(userId);
-    const there = createSession(userId);
-    replaceAccessKey(userId, here);
-    expect(hasAccessKey(userId)).toBe(true);
-    expect(resolveSession(there)).toBe(userId);
-    replaceAccessKey(userId, here);
-    expect(resolveSession(there)).toBeNull();
-    expect(resolveSession(here)).toBe(userId);
-  });
-});
-
-describe("assistants and the access key", () => {
-  it("disconnects them when the key is replaced, not when it is first created", () => {
-    const userId = createUser();
-    const other = createUser();
-    const session = createSession(userId);
-    const token = () => createPersonalToken({ userId, scopes: ["read", "write"], lang: "en", label: "x" }).token;
-    const theirs = createPersonalToken({ userId: other, scopes: ["read"], lang: "en", label: "y" }).token;
-    const first = token();
-    replaceAccessKey(userId, session);
-    expect(verifyBearer(first, "r")).not.toBeNull();
-    const second = token();
-    replaceAccessKey(userId, session);
-    expect(verifyBearer(first, "r")).toBeNull();
-    expect(verifyBearer(second, "r")).toBeNull();
-    expect(verifyBearer(theirs, "r")).not.toBeNull();
   });
 });
 

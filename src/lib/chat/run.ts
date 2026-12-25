@@ -16,7 +16,7 @@ import {
 import { z } from "zod";
 import type { ToolContext } from "@/lib/agent/types";
 import { AllowanceError, aiConfig, clientIp, getAllowance, getMeteredModel, MIN_REQUEST, limitByIp, rateLimit, tooManyRequests } from "@/lib/ai";
-import { NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
+import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { diskLow } from "@/lib/http/guard";
 import { listUploads } from "@/lib/import/service";
 import { readBody } from "@/lib/oauth/http";
@@ -156,6 +156,8 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
   if (forbidden) return forbidden;
   const limited = limitByIp(request, "chat", CHAT_LIMITS.perIp.limit, CHAT_LIMITS.perIp.windowMs);
   if (limited) return limited;
+  const userId = await requireAccountId();
+  if (userId instanceof Response) return userId;
   // Read with a cap: the framework does not limit request bodies.
   const raw = await readBody(request, CHAT_LIMITS.bodyChars * 4).catch(() => "");
   if (raw === null || raw.length > CHAT_LIMITS.bodyChars) return fail("too_long", 413);
@@ -175,7 +177,6 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
 
   let release: (() => void) | null = null;
   try {
-    const userId = await requireUserId();
     const rate = rateLimit(`chat:${userId}`, CHAT_LIMITS.perUser.limit, CHAT_LIMITS.perUser.windowMs, { userId });
     if (!rate.ok) return tooManyRequests(rate.retryAfterMs);
     const ip = clientIp(request);
@@ -295,7 +296,6 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
     release = null;
     return createUIMessageStreamResponse({ stream: reportFailures(stream), consumeSseStream: consumeStream, headers: { "cache-control": "no-store" } });
   } catch (error) {
-    if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     logFailure(error);
     return fail("internal", 500);
   } finally {

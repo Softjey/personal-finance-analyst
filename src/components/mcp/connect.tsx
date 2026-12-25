@@ -6,7 +6,6 @@ import { useState, type FormEvent } from "react";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { Connection } from "@/lib/oauth/tokens";
-import { AccessKeyForm } from "./access-key-form";
 import { CopyBlock } from "./copy-block";
 
 const TABS = ["chatgpt", "claude", "claude-code", "codex", "other"] as const;
@@ -24,10 +23,9 @@ export interface ConnectProps {
   publicUrl: boolean;
   signedIn: boolean;
   connections: Connection[];
-  keyError: "key" | "limit" | null;
 }
 
-export function Connect({ url, publicUrl, signedIn, connections, keyError }: ConnectProps) {
+export function Connect({ url, publicUrl, signedIn, connections }: ConnectProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("chatgpt");
   const [token, setToken] = useState<{ id: string; token: string } | null>(null);
@@ -47,11 +45,10 @@ export function Connect({ url, publicUrl, signedIn, connections, keyError }: Con
           <h2>{t("mcp.signedout.title")}</h2>
           <p>{t("mcp.signedout.body")}</p>
           <p>
-            <Link href="/chat" className="btn primary">
-              {t("mcp.upload")}
+            <Link href="/sign-in?next=/connect" className="btn primary">
+              {t("auth.signIn")}
             </Link>
           </p>
-          <AccessKeyForm returnTo="/connect" error={keyError} />
         </section>
       )}
 

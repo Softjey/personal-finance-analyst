@@ -1,4 +1,4 @@
-/** Identity without request context: users, sessions and access keys in app.db. */
+/** Identity without request context: users and sessions in app.db. */
 import { createHash, randomBytes } from "node:crypto";
 import { deleteUserData, openAppDb } from "@/lib/db";
 
@@ -52,20 +52,9 @@ export const deleteSession = (token: string): void => {
   openAppDb().prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashSecret(token));
 };
 
-/** A new access key (shown once; only its hash is stored). The previous one stops working. */
-export const regenerateAccessKey = (userId: string): string => {
-  const key = createSecret(24);
-  openAppDb().prepare("UPDATE users SET access_key_hash = ? WHERE id = ?").run(hashSecret(key), userId);
-  return key;
-};
-
-export const findUserByAccessKey = (key: string): string | null => {
-  const trimmed = key.trim();
-  if (!trimmed) return null;
-  const row = openAppDb().prepare("SELECT id FROM users WHERE access_key_hash = ?").get(hashSecret(trimmed)) as
-    | { id: string }
-    | undefined;
-  return row?.id ?? null;
+/** Signs out every browser of the user, except the one holding `keep`. */
+export const deleteOtherSessions = (userId: string, keep = ""): void => {
+  openAppDb().prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").run(userId, hashSecret(keep));
 };
 
 /** Deletes the account: the database file and every app.db row of the user. */

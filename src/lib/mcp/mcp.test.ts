@@ -10,15 +10,14 @@ import { DELETE as deleteConnection, POST as createToken } from "@/app/api/conne
 import { POST as consent } from "@/app/api/oauth/authorize/route";
 import { POST as register } from "@/app/api/oauth/register/route";
 import { POST as revoke } from "@/app/api/oauth/revoke/route";
-import { POST as signIn } from "@/app/api/oauth/sign-in/route";
 import { POST as tokenEndpoint } from "@/app/api/oauth/token/route";
-import { createSession, createUser, regenerateAccessKey } from "@/lib/auth/session";
+import { createSession } from "@/lib/auth/session";
 import { openAppDb } from "@/lib/db";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { cleanName, cleanupOAuth, matchesRedirect, UNUSED_CLIENT_TTL_MS } from "@/lib/oauth/clients";
 import { ACCESS_TTL_MS, CODE_TTL_MS, listConnections, REFRESH_TTL_MS, verifyBearer } from "@/lib/oauth/tokens";
 import { preflight } from "@/lib/oauth/http";
-import { useTempDataDir } from "@/test-utils";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { handleMcp } from "./handler";
 
 const cookieJar = new Map<string, string>();
@@ -101,7 +100,7 @@ const post = (path: string, fields: Record<string, string>, headers: Record<stri
   });
 
 const signedIn = (): string => {
-  const userId = createUser();
+  const userId = createAccountId();
   cookieJar.set("pfa_session", createSession(userId));
   return userId;
 };
@@ -328,7 +327,7 @@ describe("consent", () => {
     const { url } = await startFlow();
     const users = () => (openAppDb().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
     const anonymous = await decide(url);
-    expect(anonymous.location.pathname).toBe("/oauth/authorize");
+    expect(anonymous.status).toBe(401);
     expect(users()).toBe(0);
     signedIn();
     expect((await decide(url, {}, { origin: "https://evil.test" })).status).toBe(403);
@@ -371,21 +370,6 @@ describe("consent", () => {
       const { location } = await decide(changed);
       expect(location.origin + location.pathname, name).toBe(`${BASE}/oauth/authorize`);
     }
-  });
-
-  it("signs in with an access key, returning only to our own pages", async () => {
-    const userId = createUser();
-    const key = regenerateAccessKey(userId);
-    const submit = (access_key: string, return_to: string) => signIn(post("/api/oauth/sign-in", { access_key, return_to }));
-    const wrong = await submit("nope", "/oauth/authorize?client_id=a");
-    expect(wrong.headers.get("location")).toBe("/oauth/authorize?client_id=a&error=key");
-    expect(cookieJar.size).toBe(0);
-    for (const evil of ["https://evil.test", "//evil.test", "/oauth/authorize/../../x"]) {
-      expect((await submit(key, evil)).headers.get("location")).toBe("/connect");
-    }
-    expect(cookieJar.size).toBe(1);
-    for (let attempt = 0; attempt < 120; attempt += 1) await submit("nope", "/connect");
-    expect((await submit(key, "/connect")).headers.get("location")).toBe("/connect?error=limit");
   });
 });
 
