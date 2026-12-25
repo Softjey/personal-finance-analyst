@@ -34,7 +34,7 @@ export function StartScreen() {
         {!signedIn && (
           <p className="sub start-signin">
             {t("empty.account")}{" "}
-            <Link href={signInHref("/")} className="start-link">
+            <Link href={signInHref("/", "signin")} className="start-link">
               {t("empty.signin")}
             </Link>
           </p>

@@ -9,7 +9,7 @@ import { LanguageProvider } from "@/lib/i18n-context";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Personal Finance Analyst", robots: { index: false } };
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; mode?: string }> }) {
   const query = await searchParams;
   const account = accountOf(await getUserId());
   return (
@@ -21,6 +21,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         error={typeof query.error === "string" ? query.error : null}
         signedIn={account.signedIn}
         isGuest={account.isGuest}
+        mode={query.mode === "signin" || query.mode === "signup" ? query.mode : null}
       />
     </LanguageProvider>
   );

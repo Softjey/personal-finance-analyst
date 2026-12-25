@@ -14,7 +14,7 @@ import { CopyBlock } from "./copy-block";
 /** The name the server has in assistants' settings and commands. */
 const SERVER = "personal-finance-analyst";
 const TITLE = "Personal Finance Analyst";
-const SIGN_IN = "/sign-in?next=/connect";
+const SIGN_IN = "/sign-in?next=/connect&mode=signup";
 
 const NAMES: Record<AssistantId, string> = {
   claude: "Claude",

@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n-context";
 export function SignInAgain() {
   const { t } = useI18n();
   return (
-    <a className="btn primary chat-linkbtn" href={signInHref(UPLOAD_PATH)} target="_blank" rel="noopener">
+    <a className="btn primary chat-linkbtn" href={signInHref(UPLOAD_PATH, "signin")} target="_blank" rel="noopener">
       {t("auth.signIn")}
     </a>
   );

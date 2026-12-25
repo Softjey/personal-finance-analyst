@@ -17,6 +17,8 @@ export interface SignInProps {
   error: string | null;
   signedIn: boolean;
   isGuest: boolean;
+  /** What the link asked to open on; null leaves it to the page. */
+  mode: "signin" | "signup" | null;
 }
 
 type Mode = "signin" | "signup" | "forgot";
@@ -37,7 +39,7 @@ export function SignIn(props: SignInProps) {
   const { t, lang, setLang } = useI18n();
   // Undefined until the page runs in the browser, which alone can see the part after "#".
   const token = useSyncExternalStore(subscribeHash, resetToken, () => undefined);
-  const [mode, setMode] = useState<Mode>(props.isGuest ? "signup" : "signin");
+  const [mode, setMode] = useState<Mode>(props.mode ?? (props.isGuest ? "signup" : "signin"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
