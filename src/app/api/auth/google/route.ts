@@ -3,11 +3,10 @@ import { cookieOptions, createSecret, getUserId, requireSameOrigin } from "@/lib
 import { authorizationUrl, GOOGLE_CALLBACK_PATH, googleConfig } from "@/lib/auth/google";
 import { limitAddress, limitEmail } from "@/lib/auth/limits";
 import { safeNext } from "@/lib/auth/next";
-import { PASSWORD_MAX, verifyPassword } from "@/lib/auth/password";
+import { BusyError, PASSWORD_MAX, verifyPassword } from "@/lib/auth/password";
 import { findUser } from "@/lib/auth/users";
 import { readBody } from "@/lib/http/body";
 import { requestBaseUrl } from "@/lib/oauth/urls";
-import { busy } from "../http";
 import { FLOW_COOKIE, FLOW_SECONDS, redirect, type Flow } from "./flow";
 
 /**
@@ -35,7 +34,8 @@ export async function POST(request: Request) {
       try {
         if (!(await verifyPassword(password, user.passwordHash))) return redirect("/settings?google=password");
       } catch (error) {
-        return busy(error);
+        if (error instanceof BusyError) return redirect("/settings?google=busy");
+        throw error;
       }
     }
     link = user.id;
