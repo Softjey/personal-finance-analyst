@@ -34,7 +34,7 @@ export const authPl: Dictionary = {
   "auth.back": "← Wróć do logowania",
   "auth.sent": "Jeśli konto z tym adresem istnieje, wysłaliśmy na niego link. Działa przez 30 minut. Sprawdź też folder ze spamem.",
   "auth.resetDone": "Hasło zmienione. Teraz zaloguj się nim.",
-  "auth.privacy": "Przechowujemy tylko e-mail, a hasło wyłącznie jako skrót (hash).",
+  "auth.privacy": "E-mail służy tylko do logowania. Hasło przechowujemy tak, że nikt nie może go odczytać.",
   "auth.privacy.link": "O prywatności",
   "auth.home": "← Wróć do aplikacji",
   "auth.guest.warning": "W tej przeglądarce są dane, których nie ma na koncie, na które się logujesz. Po zalogowaniu znikną na zawsze. Aby je zachować, najpierw pobierz kopię w ustawieniach.",
