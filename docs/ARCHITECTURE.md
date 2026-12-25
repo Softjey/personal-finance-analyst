@@ -16,7 +16,7 @@ Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), rechart
 
 `DATA_DIR` (default `./data`, git-ignored) holds:
 
-- `app.db`: users (id, created_at, access_key_hash), sessions (token hash), AI usage, rate-limit counters, OAuth clients/codes/tokens (hashes only). Never financial data.
+- `app.db`: users (id, created_at, email, password hash, Google id), sessions (token hash), AI usage, rate-limit counters, OAuth clients/codes/tokens (hashes only). Never financial data.
 - `users/<userId>.db`: ALL financial data and chats of one user. One file per user is the isolation boundary: `openUserDb(userId)` is the only way in, it validates the id format, and no query ever spans users. Deleting the account deletes the file (and `-wal`/`-shm`) and every `app.db` row of that user.
 
 Schema versions through `PRAGMA user_version` with ordered migrations (`migrations.ts`; append, never edit). `openUserDb` also refuses ids with no `users` row, so a deleted account cannot reappear. Handles are cached: never close one, and do not hold one across an `await`.
@@ -25,9 +25,14 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Identity (`src/lib/auth/`)
 
-- Anonymous by default. A user is created on the first WRITE (upload, chat message, demo load, manual transaction), never on a page view, so bots create nothing; one address can create at most 30 users an hour. HttpOnly, SameSite=Lax, Secure (in production) cookie with a random 256-bit token, 1 year, stored hashed.
-- Access key: a random secret (>=128 bits) shown on demand in Settings; it restores the account on another device or after cookies are cleared. Stored hashed, can be regenerated. No email, no password.
-- `getUserId()` (nullable, never creates) and `requireUserId()` (route handlers that write; creates the anonymous user). `startSession(userId)` / `endSession()` sign this browser in or out; `findUserByAccessKey`, `regenerateAccessKey` and `deleteUser` live in `session.ts`, free of request context.
+- Accounts: Google sign-in, or email and password. There are no access keys. Google is offered only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; password reset by email only when `RESEND_API_KEY` and `EMAIL_FROM` are set, and the sign-in page never offers what the server cannot do.
+- One page, `/sign-in?next=<local path>`, signs in and signs up; `next` accepts only paths on this site. After it the visitor lands on `next`, by default `/`.
+- Guests: the demo works without an account. `POST /api/demo` is the only route that creates a user on its own (a guest, no email); one address can create at most 30 an hour. Page views never create anything. Everything that stores a visitor's own data, uses AI, or connects an assistant needs an account and otherwise answers 401 `{ "error": "sign_in_required" }`; the UI sends the visitor to `/sign-in` before that. A guest may read, change preferences, remove the demo and delete itself.
+- Signing up as a guest turns that same user into an account, so nothing is lost (this also rescues anonymous users from before accounts existed). Signing in to an existing account drops a guest that holds only demo data; when the guest holds real data, the visitor is asked first.
+- `getUserId()` (nullable, never creates, guests included), `requireAccountId()` (route handlers that need an account), `ensureGuestId()` (demo only).
+- Cookie: HttpOnly, SameSite=Lax, Secure in production, random 256-bit token, 1 year, stored hashed, new on every sign-in. Passwords: scrypt with a per-user salt, at least 10 characters. Changing or resetting a password signs out every other browser and revokes outstanding reset links.
+- An unverified email never proves ownership: Google sign-in does not silently join a password account whose email was not verified.
+- Sign-in attempts are limited per address and per email; answers do not reveal whether an email exists, except at sign-up, which has to say so.
 - State-changing routes return `requireSameOrigin(request)` when it is not null. JSON bodies are read through `src/lib/http/body.ts`, limited to 1 MB; file uploads and account import have their own limits.
 - Every state-changing route checks, in this order, the origin, a per-address rate limit (`limitWrites` or a stricter one in `src/lib/http/guard.ts` / `src/lib/ai/`), and only then reads a size-capped body. `src/security.test.ts` walks all route files and fails when a handler skips one of these. Routes for programs (OAuth token, registration, revocation, MCP) have no origin check and must never read cookies.
 - Requests that hold large bodies (file uploads, account import) take one of a few slots, per address and in total. New data is refused while the data volume has less than `MIN_FREE_DISK_MB` free (default 200, 0 = off).
@@ -61,7 +66,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Demo (`src/lib/demo/`)
 
-A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else.
+A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else. While demo data is shown, one visible control on every page removes it in one step. With no data at all, pages show only the centred start block, without any “add” buttons.
 
 ## Sandbox (`src/lib/sandbox/`)
 
@@ -127,7 +132,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 - `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_BASE_URL`, `AI_EFFORT`: Anthropic, OpenAI, or any OpenAI-compatible server (Ollama and others). Anything a visitor triggers calls `getMeteredModel({ userId, ip })`, which reserves and settles around every model call, so every step of an agent loop counts. OpenAI is told not to store requests, and provider errors are stripped of the request before anyone can log them.
 - Weekly allowance per user (`AI_WEEKLY_TOKENS`, 0 = unlimited, the self-host default), counted in cost-weighted tokens (cost divided by the input price), a per-IP cap so that new anonymous accounts do not reset it, and a global USD cap per UTC day and month (`AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, 0 = none). A budget with a model of unknown price stops the server at start. IPs come only from a header the proxy overwrites, are stored as a keyed hash and are dropped after a week.
 - Allowance is reserved before a request and settled with real usage after it, so parallel requests cannot overspend. The chat and its indicator show AI as used up once the smallest useful request (`MIN_REQUEST`) no longer fits.
-- `rateLimit(key, limit, windowMs)` is the general limiter for uploads, access-key attempts and OAuth.
+- `rateLimit(key, limit, windowMs)` is the general limiter for uploads, sign-in attempts and OAuth.
 - When the allowance ends only AI stops; the UI offers MCP or the reset date. No key configured: the app works without AI and says so. Costs: `docs/COSTS.md`.
 
 ## MCP (`/api/mcp`)
@@ -144,7 +149,6 @@ A plain-language privacy page (`/privacy`) states what is stored, what goes to t
 
 Account tools (`/settings`, `src/lib/settings/`, `/api/account/*`):
 
-- Restoring by access key asks before leaving an account that has data; attempts are limited. Replacing a key signs out the other devices.
 - Export: everything as versioned JSON and transactions as CSV, streamed, including what later imports and undo need (`source_key`, `external_id`, original row values, transfer and refund links, import records). Without demo data, secrets, hashes, account-number salt and hashes, undo snapshots, uploads and drafts. The number hashes stay behind on purpose (with their salt they let the holder of the file test guesses), so after a move the first import asks once per numbered account which one it is. A new table or setting that holds user data must be added to `export.ts` and `import.ts`.
 - Import of that JSON: strictly validated, size-limited, all or nothing, and only into an account without data.
 - Delete everything at once. `INACTIVE_ACCOUNT_DAYS` (default 0 = never) removes unused accounts, triggered by visits and by the hourly housekeeping timer (`src/instrumentation.ts`), which also expires uploads, unfinished drafts and hashed IP addresses when nobody visits.
