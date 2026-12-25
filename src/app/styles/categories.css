@@ -148,3 +148,12 @@
     margin-left: 52px;
   }
 }
+
+/* "What changed": a long category name takes a second line instead of being cut. */
+.catview-movers .list-row .name {
+  white-space: normal;
+}
+
+.catview-movers .list-row .dot {
+  flex: none;
+}

@@ -1,6 +1,6 @@
 /** The questions of a draft, each answered in one click. */
 import type { ReactNode, Ref } from "react";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { DraftEdit, DraftPage, DraftRef, DraftSummary } from "@/lib/import/service";
 import { useI18n } from "@/lib/i18n-context";
 import { isolate } from "./logic";
@@ -12,7 +12,7 @@ export const hasAttention = (summary: DraftSummary): boolean =>
   summary.warnings.length + summary.fileWarnings.length > 0;
 
 const describe = (row: Pick<DraftRef, "date" | "amount" | "currency" | "description">): string =>
-  `${row.date} · ${formatMoney(row.amount, row.currency)} · ${isolate(row.description)}`;
+  `${formatDate(row.date)} · ${formatMoney(row.amount, row.currency)} · ${isolate(row.description)}`;
 
 function Question({ children, answers }: { children: ReactNode; answers: ReactNode }) {
   return (

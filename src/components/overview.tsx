@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { SHIFT_MONTHS } from "@/lib/analytics/windows";
+import { formatMoney, formatMonth, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, Sparkline } from "@/components/ui";
 
@@ -21,7 +22,30 @@ const StructureDonut = dynamic(() => import("@/components/charts").then((m) => m
 
 type ShareBase = "expense" | "income";
 
-const signed = (value: number, currency: string) => `${value >= 0 ? "+" : "−"}${formatMoney(Math.abs(value), currency)}`;
+const signed = (value: number, currency: string) =>
+  `${isZeroMoney(value) ? "" : value > 0 ? "+" : "−"}${formatMoney(Math.abs(value), currency)}`;
+/** Green for money gained, red for money lost, neither for zero. */
+const tone = (value: number) => (isZeroMoney(value) ? "" : value > 0 ? "positive" : "negative");
+
+/** Marks a scrolling list with `data-more` while something is hidden below, so CSS can fade its end. */
+function useMoreBelow() {
+  return useCallback((box: HTMLDivElement | null) => {
+    if (!box) return;
+    const measure = () => {
+      box.dataset.more = String(box.scrollHeight - box.clientHeight - box.scrollTop > 2);
+    };
+    const resized = new ResizeObserver(measure);
+    const changed = new MutationObserver(measure);
+    resized.observe(box);
+    changed.observe(box, { childList: true, subtree: true });
+    box.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+      box.removeEventListener("scroll", measure);
+    };
+  }, []);
+}
 
 export function Overview() {
   const { t, categoryName } = useI18n();
@@ -87,6 +111,7 @@ export function Overview() {
   const spentOfIncome = incomeTotal > 0 ? expenseTotal / incomeTotal : null;
   const maxGroup = Math.max(...tree.map((node) => node.total), 1);
   const movers = f.categoryMovers.slice(0, 5);
+  const listRef = useMoreBelow();
   const firstLabel = f.balanceHistory[0]?.label ?? "";
   const lastLabel = f.balanceHistory.at(-1)?.label ?? "";
 
@@ -119,8 +144,8 @@ export function Overview() {
           </div>
           <div className="hero-value">{formatMoney(f.totals.currentBalance, currency)}</div>
           <div className="chips">
-            <span className={`chip ${f.periodBalance.change >= 0 ? "good" : "bad"}`}>
-              {f.periodBalance.change >= 0 ? "▲" : "▼"} {signed(f.periodBalance.change, currency)}
+            <span className={`chip ${isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "good" : "bad"}`}>
+              {isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "▲" : "▼"} {signed(f.periodBalance.change, currency)}
             </span>
             {f.runwayMonths !== null && (
               <span className="chip" style={{ background: "rgba(255,255,255,0.08)", color: "#cbd5e1" }}>
@@ -151,7 +176,7 @@ export function Overview() {
           </article>
           <article className="card kpi">
             <div className="eyebrow">{t("stat.net")}</div>
-            <div className={`kpi-value ${f.avgMonthlyNet >= 0 ? "positive" : "negative"}`}>{signed(f.avgMonthlyNet, currency)}</div>
+            <div className={`kpi-value ${tone(f.avgMonthlyNet)}`}>{signed(f.avgMonthlyNet, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.net, true)}</span>
           </article>
           <article className="card kpi">
@@ -171,7 +196,7 @@ export function Overview() {
         <p className="sub" role="note">
           {f.partialMonths.length > 0 &&
             t("ov.coverage.partial", {
-              months: `${f.partialMonths.slice(0, 6).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
+              months: `${f.partialMonths.slice(0, 6).map(formatMonth).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
             })}
           {f.missingAccounts.length > 0 && ` ${t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}`}
           {f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
@@ -184,7 +209,7 @@ export function Overview() {
       <section className="card stats-strip" aria-label="Key stats">
         <div className="strip-cell">
           <div className="eyebrow">{t("stat.balanceChange")}</div>
-          <div className={`kpi-value ${f.periodBalance.change >= 0 ? "positive" : "negative"}`}>{signed(f.periodBalance.change, currency)}</div>
+          <div className={`kpi-value ${tone(f.periodBalance.change)}`}>{signed(f.periodBalance.change, currency)}</div>
           <span className="sub">
             {formatMoney(f.periodBalance.opening, currency)} → {formatMoney(f.periodBalance.closing, currency)}
           </span>
@@ -202,8 +227,8 @@ export function Overview() {
         </div>
         <div className="strip-cell">
           <div className="eyebrow">{t("stat.bestIncome")}</div>
-          <div className="kpi-value positive">{f.bestIncomeMonth ? formatMoney(f.bestIncomeMonth.income, currency) : "—"}</div>
-          <span className="sub">{f.bestIncomeMonth?.month ?? ""}</span>
+          <div className={`kpi-value ${tone(f.bestIncomeMonth?.income ?? 0)}`}>{f.bestIncomeMonth ? formatMoney(f.bestIncomeMonth.income, currency) : "—"}</div>
+          <span className="sub">{formatMonth(f.bestIncomeMonth?.month ?? "")}</span>
         </div>
         <div className="strip-cell" style={{ borderRight: 0 }}>
           <div className="eyebrow">{t("stat.topCategory")}</div>
@@ -242,7 +267,7 @@ export function Overview() {
                 {t("ov.movers.open")}
               </Link>
             </div>
-            {movers.length === 0 && <p className="sub">—</p>}
+            {movers.length === 0 && <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>}
             {movers.map((item) => {
               const color = getCategoryColor(item.category);
               const up = item.change > 0;
@@ -293,7 +318,7 @@ export function Overview() {
                 )}
               </div>
             </div>
-            <Link href="/categories" className="sub" style={{ color: "var(--accent)", fontWeight: 600 }}>
+            <Link href="/categories" className="sub text-link">
               {t("ov.structure.timeline")}
             </Link>
           </div>
@@ -361,7 +386,7 @@ export function Overview() {
               )}
             </div>
           </div>
-          <div className="cat-list cat-scroll">
+          <div className="cat-list cat-scroll" ref={listRef}>
             {tree.map((node, index) => {
               const color = getCategoryColor(node.group, index);
               const hasKids = node.kids.length > 0;

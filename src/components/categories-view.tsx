@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { SHIFT_MONTHS } from "@/lib/analytics/windows";
+import { formatDate, formatMoney, formatMonth, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
 
@@ -18,8 +19,6 @@ const loading = () => <ChartLoader />;
 const CategoryLines = dynamic(() => import("@/components/charts").then((m) => m.CategoryLines), { ssr: false, loading });
 
 const DEFAULT_ON = 6;
-/** Months of statements from which "nothing moved" means just that, not too little history (see categoryShifts). */
-const SHIFT_MONTHS = 4;
 
 interface KidSeries {
   category: string;
@@ -200,7 +199,7 @@ export function CategoriesView() {
           {hasData && series.length > 0 && (
             <div className="readout">
               <span>
-                <span className="eyebrow">{buckets[index]?.label}</span>
+                <span className="eyebrow">{formatMonth(buckets[index]?.label ?? "")}</span>
                 {partial && <span className="chip">{t("catview.partial")}</span>}
               </span>
               {readout.map((item) => (
@@ -373,7 +372,7 @@ export function CategoriesView() {
                       {transaction.merchant}
                     </span>
                     <span className="sub">
-                      {transaction.bookingDateISO} · {categoryName(transaction.category)} · {transaction.accountAlias}
+                      {formatDate(transaction.bookingDateISO)} · {categoryName(transaction.category)} · {transaction.accountAlias}
                     </span>
                   </span>
                   <span className="num negative" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
@@ -424,7 +423,12 @@ export function CategoriesView() {
                 <span className="catview-heat-name" />
                 {buckets.map((bucket) => (
                   <span key={bucket.key} className="sub" style={{ textAlign: "center", fontSize: 11 }}>
-                    {/^\d{4}-\d{2}$/.test(bucket.label) ? bucket.label.slice(2) : bucket.label}
+                    {/* Month over year: both fit a 36px column. */}
+                    {formatMonth(bucket.label).split(/\s/).map((part) => (
+                      <span key={part} style={{ display: "block" }}>
+                        {part}
+                      </span>
+                    ))}
                   </span>
                 ))}
                 {visible.map((row) => {
@@ -457,7 +461,7 @@ export function CategoriesView() {
           </div>
         </article>
 
-        <article className="card span-4">
+        <article className="card span-4 catview-movers">
           <div className="card-head">
             <div>
               <h2>{t("cat.movers")}</h2>
