@@ -3,11 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountForm } from "@/components/manual/account-form";
-import { Notices, send, useChange } from "@/components/manual/client";
+import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
 import { DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { useFinance, type FinanceModel } from "@/lib/finance-context";
 import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import type { AccountSummary, AccountType } from "@/types/bank";
 import { Sparkline } from "@/components/ui";
@@ -22,6 +22,7 @@ export function AccountsView() {
   const router = useRouter();
   const f = useFinance();
   const { change, busy } = useChange();
+  const accountOnly = useAccountOnly();
   // `?add=1` opens the form for the first account, reached from the start block or after the demo.
   const addAsked = useSearchParams().get("add") === "1";
   const empty = f.allAccounts.length === 0;
@@ -179,7 +180,7 @@ export function AccountsView() {
                         </div>
                         <div className="sub">
                           {t("acc.ops", { count: item.count })}
-                          {item.lastDate ? ` · ${t("acc.last", { date: item.lastDate })}` : ""}
+                          {item.lastDate ? ` · ${t("acc.last", { date: formatDate(item.lastDate) })}` : ""}
                         </div>
                       </>
                     ) : (
@@ -219,10 +220,10 @@ export function AccountsView() {
                           {t("acc.openTransactions")}
                         </button>
                       )}
-                      <button type="button" className="btn" aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "edit" })}>
+                      <button type="button" className="btn" aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "edit" }))}>
                         {t("edit.edit")}
                       </button>
-                      <button type="button" className="btn quiet-danger" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "delete" })}>
+                      <button type="button" className="btn quiet-danger" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "delete" }))}>
                         {t("edit.delete")}
                       </button>
                     </div>

@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { send, useChange } from "@/components/manual/client";
+import { send, useAccountOnly, useChange } from "@/components/manual/client";
 import { DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { TransactionForm } from "@/components/manual/transaction-form";
 import { CategoryChip } from "@/components/ui";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
 export function PlannedSection() {
   const { t } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
+  const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
   const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function PlannedSection() {
               <TransactionForm row={row} planned onClose={() => setEditing(null)} />
             ) : (
               <>
-                <span className="sub">{row.bookingDateISO}</span>
+                <span className="sub">{formatDate(row.bookingDateISO)}</span>
                 <span className="edit-name">
                   <strong>{row.merchant}</strong>
                   <span className="sub">{row.accountAlias}</span>
@@ -43,7 +44,7 @@ export function PlannedSection() {
                   {formatMoney(Math.abs(row.amount), row.currency)}
                 </span>
                 <span className="row-actions">
-                  <button type="button" className="icon-btn" aria-label={t("edit.editRow", { name: row.merchant })} title={t("edit.edit")} onClick={() => setEditing(row.id)}>
+                  <button type="button" className="icon-btn" aria-label={t("edit.editRow", { name: row.merchant })} title={t("edit.edit")} onClick={() => accountOnly(() => setEditing(row.id))}>
                     ✎
                   </button>
                   <button
@@ -52,7 +53,7 @@ export function PlannedSection() {
                     disabled={busy}
                     aria-label={t("edit.deleteRow", { name: row.merchant })}
                     title={t("edit.delete")}
-                    onClick={() => void change(() => send("DELETE", `/api/planned/${row.id}`), () => t("edit.plannedDeleted"))}
+                    onClick={() => accountOnly(() => void change(() => send("DELETE", `/api/planned/${row.id}`), () => t("edit.plannedDeleted")))}
                   >
                     ✕
                   </button>

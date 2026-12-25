@@ -1,14 +1,14 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { Notices, send, useChange } from "@/components/manual/client";
+import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { TransactionForm } from "@/components/manual/transaction-form";
 import { getCategoryColor } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { withAlpha } from "@/components/ui";
@@ -26,6 +26,7 @@ const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [string
 export function TransactionsView() {
   const { t, categoryName } = useI18n();
   const { change, busy } = useChange();
+  const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
   const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
@@ -195,19 +196,19 @@ export function TransactionsView() {
         {selected.length > 0 && (
           <div className="bulk-bar">
             <strong>{t("edit.selected", { count: selected.length })}</strong>
-            <select className="plain-select" value="" disabled={busy} aria-label={t("edit.bulkCategory")} onChange={(event) => void bulk({ category: event.target.value })}>
+            <select className="plain-select" value="" disabled={busy} aria-label={t("edit.bulkCategory")} onChange={(event) => accountOnly(() => void bulk({ category: event.target.value }))}>
               <option value="" disabled>
                 {t("edit.bulkCategory")}
               </option>
               <CategoryOptions />
             </select>
-            <button type="button" className="btn" disabled={busy} onClick={() => void bulk({ internal: true })}>
+            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: true }))}>
               {t("edit.markInternal")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => void bulk({ internal: false })}>
+            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: false }))}>
               {t("edit.unmarkInternal")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => void remove(selected)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void remove(selected))}>
               {t("edit.delete")}
             </button>
             <button type="button" className="btn" onClick={() => setPicked(new Set())}>
@@ -249,7 +250,7 @@ export function TransactionsView() {
                           <input type="checkbox" aria-label={t("edit.select", { name: transaction.merchant })} checked={picked.has(transaction.id)} onChange={() => toggle(transaction.id)} />
                         )}
                       </td>
-                      <td className="date-col">{transaction.bookingDateISO}</td>
+                      <td className="date-col">{formatDate(transaction.bookingDateISO)}</td>
                       <td className="name-col">
                         <div className="tx-name">
                           {transaction.isPlanned && <span className="chip">{t("badge.planned")}</span>} {transaction.merchant}
@@ -263,7 +264,7 @@ export function TransactionsView() {
                           aria-label={t("edit.categoryOf", { name: transaction.merchant })}
                           value={source.category}
                           disabled={locked}
-                          onChange={(event) => void changeCategory(source, event.target.value)}
+                          onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
                         >
                           <CategoryOptions />
                         </select>
@@ -285,7 +286,7 @@ export function TransactionsView() {
                               aria-label={t("edit.editRow", { name: transaction.merchant })}
                               aria-expanded={editing === transaction.id}
                               title={t("edit.edit")}
-                              onClick={() => setEditing(editing === transaction.id ? null : transaction.id)}
+                              onClick={() => accountOnly(() => setEditing(editing === transaction.id ? null : transaction.id))}
                             >
                               ✎
                             </button>
@@ -295,7 +296,7 @@ export function TransactionsView() {
                               disabled={busy}
                               aria-label={t("edit.deleteRow", { name: transaction.merchant })}
                               title={t("edit.delete")}
-                              onClick={() => void remove([transaction.id])}
+                              onClick={() => accountOnly(() => void remove([transaction.id]))}
                             >
                               ✕
                             </button>
