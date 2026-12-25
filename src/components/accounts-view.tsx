@@ -13,6 +13,9 @@ import { Sparkline } from "@/components/ui";
 
 type Group = AccountType;
 
+// What is left of adding and subtracting cents counts as zero: no sign, no colour.
+const isZero = (value: number) => Math.abs(value) < 0.005;
+
 export function AccountsView() {
   const { t } = useI18n();
   const router = useRouter();
@@ -124,7 +127,8 @@ export function AccountsView() {
                         : isSavings
                           ? t("tag.savings")
                           : t(`kind.${account.kind}`);
-                const positive = item.net >= 0;
+                const money = (value: number) => formatMoney(isZero(value) ? 0 : value, account.currency);
+                const signed = (sign: string, value: number) => `${isZero(value) ? "" : sign}${money(value)}`;
                 return (
                   <article key={account.id} className="card acc-card">
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
@@ -151,25 +155,25 @@ export function AccountsView() {
                         <div className="acc-stats">
                           <div>
                             <div className="eyebrow">{t("acc.income")}</div>
-                            <div className="num positive" style={{ fontWeight: 600 }}>
-                              {formatMoney(item.income, account.currency)}
+                            <div className={`num ${isZero(item.income) ? "" : "positive"}`} style={{ fontWeight: 600 }}>
+                              {money(item.income)}
                             </div>
                           </div>
                           <div>
                             <div className="eyebrow">{t("acc.expense")}</div>
-                            <div className="num negative" style={{ fontWeight: 600 }}>
-                              {formatMoney(item.expense, account.currency)}
+                            <div className={`num ${isZero(item.expense) ? "" : "negative"}`} style={{ fontWeight: 600 }}>
+                              {money(item.expense)}
                             </div>
                           </div>
                           <div>
                             <div className="eyebrow">{t("acc.net")}</div>
-                            <div className={`num ${positive ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
-                              {formatMoney(item.net, account.currency)}
+                            <div className={`num ${isZero(item.net) ? "" : item.net > 0 ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
+                              {money(item.net)}
                             </div>
                           </div>
                         </div>
                         <div className="sub">
-                          {t("acc.internal", { in: formatMoney(item.internalIn, account.currency), out: formatMoney(item.internalOut, account.currency) })}
+                          {t("acc.internal", { in: signed("+", item.internalIn), out: signed("−", item.internalOut) })}
                         </div>
                         <div className="sub">
                           {t("acc.ops", { count: item.count })}
@@ -216,7 +220,7 @@ export function AccountsView() {
                       <button type="button" className="btn" aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "edit" })}>
                         {t("edit.edit")}
                       </button>
-                      <button type="button" className="btn" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "delete" })}>
+                      <button type="button" className="btn quiet-danger" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => setActive({ id: account.id, action: "delete" })}>
                         {t("edit.delete")}
                       </button>
                     </div>
