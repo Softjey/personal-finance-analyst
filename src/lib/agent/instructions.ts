@@ -1,12 +1,21 @@
 /** Guidance shared by the built-in chat and external agents. Byte-stable within a day, for prompt caching. */
 import { categoryStrings } from "@/lib/i18n/categories";
+import { categoryPl } from "@/lib/i18n/pl/categories";
+import type { Dictionary } from "@/lib/i18n/types";
 import type { ToolContext } from "./types";
 
 /** Tools speak in English category and group ids; this is how the person knows them. */
-const UKRAINIAN_NAMES = Object.entries(categoryStrings.uk)
-  .filter(([key]) => key.startsWith("category."))
-  .map(([key, name]) => `${key.slice("category.".length)} = ${name}`)
-  .join("; ");
+const namesOf = (dictionary: Dictionary): string =>
+  Object.entries(dictionary)
+    .filter(([key]) => key.startsWith("category."))
+    .map(([key, name]) => `${key.slice("category.".length)} = ${name}`)
+    .join("; ");
+
+const LANGUAGES: Record<ToolContext["lang"], { name: string; categories: string | null }> = {
+  uk: { name: "Ukrainian", categories: namesOf(categoryStrings.uk) },
+  en: { name: "English", categories: null },
+  pl: { name: "Polish (address the person informally, as \"Ty\", in gender-neutral wording)", categories: namesOf(categoryPl) },
+};
 
 export const agentInstructions = ({
   lang,
@@ -21,11 +30,9 @@ export const agentInstructions = ({
   [
     "You help a person understand their own money, using their imported bank statements.",
     `Today is ${today}. The statements may end earlier: check the period every result states.`,
-    lang === "uk"
-      ? "Reply in Ukrainian unless the user writes in another language. Use plain words."
-      : "Reply in English unless the user writes in another language. Use plain words.",
-    ...(lang === "uk"
-      ? [`- Tools take and return English category names. When you write to the person, use these names instead: ${UKRAINIAN_NAMES}.`]
+    `Reply in ${LANGUAGES[lang].name} unless the user writes in another language. Use plain words.`,
+    ...(LANGUAGES[lang].categories
+      ? [`- Tools take and return English category names. When you write to the person, use these names instead: ${LANGUAGES[lang].categories}.`]
       : []),
     "- Get every figure from the tools. Never estimate, recall or invent numbers; use run_analysis for calculations the other tools do not cover.",
     "- Say how each number was obtained: period, currency, what is included. Keep facts from the data apart from your assumptions.",

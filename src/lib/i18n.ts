@@ -5,33 +5,62 @@ import { categoryViewStrings } from "./i18n/category-view";
 import { chatStrings } from "./i18n/chat";
 import { coreStrings } from "./i18n/core";
 import { importStrings } from "./i18n/import";
+import { langStrings } from "./i18n/lang";
 import { mcpStrings } from "./i18n/mcp";
+import { aiPl } from "./i18n/pl/ai";
+import { authPl } from "./i18n/pl/auth";
+import { categoryPl } from "./i18n/pl/categories";
+import { categoryViewPl } from "./i18n/pl/category-view";
+import { chatPl } from "./i18n/pl/chat";
+import { corePl } from "./i18n/pl/core";
+import { importPl } from "./i18n/pl/import";
+import { langPl } from "./i18n/pl/lang";
+import { mcpPl } from "./i18n/pl/mcp";
+import { settingsPl } from "./i18n/pl/settings";
+import { transactionsPl } from "./i18n/pl/transactions";
 import { settingsStrings } from "./i18n/settings";
 import { transactionsStrings } from "./i18n/transactions";
-import type { Lang, Strings } from "./i18n/types";
+import { DEFAULT_LANG } from "./i18n/detect";
+import type { Dictionary, Lang, Strings } from "./i18n/types";
 
+export { DEFAULT_LANG, detectLang, isLang, LANGS, toLang } from "./i18n/detect";
 export type { Lang } from "./i18n/types";
-
-export const LANGS: readonly Lang[] = ["uk", "en"] as const;
 
 export const LANG_LABELS: Record<Lang, string> = {
   uk: "UA",
   en: "EN",
+  pl: "PL",
 };
+
+const LANG_NAMES: Record<Lang, string> = {
+  uk: "Українська",
+  en: "English",
+  pl: "Polski",
+};
+
+/** What a button of the language switch needs beside its short label, for screen readers. */
+export const langButtonProps = (option: Lang, current: Lang) => ({
+  "aria-pressed": option === current,
+  "aria-label": `${LANG_LABELS[option]} — ${LANG_NAMES[option]}`,
+  title: LANG_NAMES[option],
+  lang: option,
+});
 
 /** Intl locale used for number/currency/percent formatting per language. */
 export const LANG_LOCALE: Record<Lang, string> = {
   uk: "uk-UA",
   en: "en-US",
+  pl: "pl-PL",
 };
 
-export const DEFAULT_LANG: Lang = "uk";
+const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings];
 
-const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, aiStrings, authStrings, categoryViewStrings];
+const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl];
 
-export const translations: Strings = {
+export const translations: Record<Lang, Dictionary> = {
   uk: Object.assign({}, ...modules.map((module) => module.uk)),
   en: Object.assign({}, ...modules.map((module) => module.en)),
+  pl: Object.assign({}, ...polish),
 };
 
 export type TranslateParams = Record<string, string | number>;

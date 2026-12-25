@@ -1,3 +1,4 @@
+import { LANGS } from "@/lib/i18n/detect";
 import { z } from "zod";
 import { rateLimit } from "@/lib/ai";
 import { requireAccountId, requireSameOrigin } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { createPersonalToken, revokeConnection } from "@/lib/oauth/tokens";
 import { OAuthError } from "@/lib/oauth/types";
 import { limitWrites } from "@/lib/http/guard";
 
-const NewToken = z.object({ label: z.string().max(200), write: z.boolean(), lang: z.enum(["uk", "en"]) });
+const NewToken = z.object({ label: z.string().max(200), write: z.boolean(), lang: z.enum(LANGS) });
 const Revoke = z.object({ id: z.string().min(1).max(100) });
 
 const error = (code: string, status: number) => Response.json({ error: code }, { status });

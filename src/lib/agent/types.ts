@@ -1,3 +1,4 @@
+import type { Lang } from "@/lib/i18n/types";
 import type { z } from "zod";
 
 export interface ToolContext {
@@ -5,7 +6,7 @@ export interface ToolContext {
   userId: string;
   source: "chat" | "mcp";
   scopes: ReadonlySet<"read" | "write">;
-  lang: "uk" | "en";
+  lang: Lang;
 }
 
 export interface AgentTool<I> {

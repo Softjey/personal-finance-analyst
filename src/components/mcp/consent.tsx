@@ -1,6 +1,6 @@
 "use client";
 
-import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { AuthorizationProblem } from "@/lib/oauth/authorize";
 import type { Scope } from "@/lib/oauth/types";
@@ -25,7 +25,7 @@ export function Consent(props: ConsentProps) {
     <main className="mcp-consent">
       <div className="seg" role="group" aria-label={t("lang.switch")}>
         {LANGS.map((option) => (
-          <button key={option} type="button" className={lang === option ? "on" : ""} aria-pressed={lang === option} onClick={() => setLang(option)}>
+          <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
             {LANG_LABELS[option]}
           </button>
         ))}

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { PrivacyView, type PrivacyProps } from "@/components/settings/privacy-view";
 import { aiConfig } from "@/lib/ai/config";
-import { LanguageProvider } from "@/lib/i18n-context";
+import { translate } from "@/lib/i18n";
+import { requestLang } from "@/lib/i18n/server";
 import { inactiveAccountDays } from "@/lib/settings/retention";
 
 // The provider and retention come from the server's environment, not the build's.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Privacy · Personal Finance Analyst" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: `${translate(await requestLang(), "privacy.title")} · Personal Finance Analyst` };
+}
 
 const hostOf = (url: string): string | null => {
   try {
@@ -25,8 +28,6 @@ const aiInUse = (): PrivacyProps["ai"] => {
 
 export default function PrivacyPage() {
   return (
-    <LanguageProvider>
-      <PrivacyView ai={aiInUse()} retentionDays={inactiveAccountDays()} />
-    </LanguageProvider>
+    <PrivacyView ai={aiInUse()} retentionDays={inactiveAccountDays()} />
   );
 }
