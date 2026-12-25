@@ -6,6 +6,7 @@ import "./styles/chat.css";
 import "./styles/mcp.css";
 import "./styles/settings.css";
 import "./styles/transactions.css";
+import "./styles/categories.css";
 
 export const metadata: Metadata = {
   title: "Personal Finance Analyst",

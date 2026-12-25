@@ -1,0 +1,150 @@
+/* Categories page: legend rows, heat map scroller, touch sizes. */
+
+.catview-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.catview-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.catview-legend .trow-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.catview-legend .trow input {
+  flex: none;
+}
+
+.catview-kids {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: 34px;
+}
+
+/* The narrow side column: the amount goes under the name. */
+@media (min-width: 1181px) and (max-width: 1500px) {
+  /* Room for the longest word of a category name on one line. */
+  .catview-legend .trow {
+    gap: 4px;
+  }
+
+  .catview-legend .chev {
+    width: 20px;
+  }
+
+  .catview-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 4px 0;
+  }
+
+  .catview-kids {
+    margin-left: 14px;
+  }
+}
+
+.readout .catview-neutral {
+  color: var(--muted);
+}
+
+.catview-heat {
+  --heat-name: 160px;
+  position: relative;
+}
+
+.catview-heat-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  background: var(--surface);
+  /* Covers the grid gap, so cells do not show through beside the names. */
+  box-shadow: 4px 0 0 var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* A fade on an edge that hides more months. */
+.catview-heat::before,
+.catview-heat::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 24px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.catview-heat::before {
+  left: calc(var(--heat-name) + 4px);
+  background: linear-gradient(to right, var(--surface), transparent);
+}
+
+.catview-heat::after {
+  right: 0;
+  background: linear-gradient(to left, var(--surface), transparent);
+}
+
+.catview-heat[data-clip-left="true"]::before,
+.catview-heat[data-clip-right="true"]::after {
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .catview-heat {
+    --heat-name: 120px;
+  }
+}
+
+@media (max-width: 900px) {
+  .catview-legend .chips .btn,
+  .catview-drill .btn,
+  .catview-quarters .chip,
+  .catview-legend .trow,
+  .catview-pick {
+    min-height: 44px;
+  }
+
+  .catview-legend .chips .btn,
+  .catview-quarters .chip {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .catview-legend .chev {
+    width: 44px;
+    height: 44px;
+  }
+
+  .catview-legend .trow input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .catview-kids {
+    margin-left: 52px;
+  }
+}

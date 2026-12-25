@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatPercent } from "@/lib/format";
@@ -18,6 +18,8 @@ const loading = () => <ChartLoader />;
 const CategoryLines = dynamic(() => import("@/components/charts").then((m) => m.CategoryLines), { ssr: false, loading });
 
 const DEFAULT_ON = 6;
+/** Months of statements from which "nothing moved" means just that, not too little history (see categoryShifts). */
+const SHIFT_MONTHS = 4;
 
 interface KidSeries {
   category: string;
@@ -30,6 +32,41 @@ interface GroupSeries {
   values: number[];
   total: number;
   kids: KidSeries[];
+}
+
+/**
+ * Keeps a sideways scroller at its right end, where the newest months are, until the user scrolls away.
+ * Also reports which edges have content hidden behind them.
+ */
+function useScrollToEnd(content: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const [clipped, setClipped] = useState({ left: false, right: false });
+
+  const measure = () => {
+    const box = ref.current;
+    if (!box) return;
+    const rest = box.scrollWidth - box.clientWidth - box.scrollLeft;
+    atEnd.current = rest < 2;
+    const next = { left: box.scrollLeft > 1, right: rest >= 2 };
+    setClipped((old) => (old.left === next.left && old.right === next.right ? old : next));
+  };
+
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    atEnd.current = true;
+    const follow = () => {
+      if (atEnd.current) box.scrollLeft = box.scrollWidth;
+      measure();
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(box);
+    follow();
+    return () => observer.disconnect();
+  }, [content]);
+
+  return { ref, clipped, onScroll: measure };
 }
 
 export function CategoriesView() {
@@ -92,6 +129,8 @@ export function CategoriesView() {
 
   const series = visible.map((row) => ({ category: categoryName(row.label), color: row.color, values: row.values, dashed: row.dashed }));
   const hasData = buckets.length > 0 && groups.length > 0;
+  const partial = f.partialMonths.includes(buckets[index]?.key ?? "");
+  const { ref: heatRef, clipped: heatClipped, onScroll: onHeatScroll } = useScrollToEnd(buckets.map((bucket) => bucket.key).join());
 
   const readout = visible
     .map((row) => {
@@ -160,13 +199,16 @@ export function CategoriesView() {
 
           {hasData && series.length > 0 && (
             <div className="readout">
-              <span className="eyebrow">{buckets[index]?.label}</span>
+              <span>
+                <span className="eyebrow">{buckets[index]?.label}</span>
+                {partial && <span className="chip">{t("catview.partial")}</span>}
+              </span>
               {readout.map((item) => (
                 <span key={item.name}>
                   <Dot color={item.color} />
                   {categoryName(item.name)} <b className="num">{formatMoney(item.value, currency)}</b>
                   {index > 0 && (
-                    <span className={item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
+                    <span className={partial ? "catview-neutral" : item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
                       {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
                       {formatMoney(Math.abs(item.delta), currency)}
                     </span>
@@ -177,7 +219,7 @@ export function CategoriesView() {
           )}
         </article>
 
-        <article className="card span-3" style={{ padding: "20px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
+        <article className="card span-3 catview-legend" style={{ padding: "20px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 6px" }}>
             <h2>{t("cat.legend")}</h2>
             <span className="sub">{t("cat.of", { on: enabledGroups.size, all: groups.length })}</span>
@@ -210,26 +252,30 @@ export function CategoriesView() {
                     >
                       {isOpen ? "▾" : "▸"}
                     </button>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => setChosen(flip(enabledGroups, group.group))}
-                      style={{ accentColor: color }}
-                      aria-label={categoryName(group.group)}
-                    />
-                    <span className="trow-name" style={{ opacity: on ? 1 : 0.55 }}>
-                      {categoryName(group.group)}
-                    </span>
-                    <span className="num" style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>
-                      {formatMoney(group.total, currency)}
-                    </span>
+                    <label className="catview-pick" title={categoryName(group.group)}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => setChosen(flip(enabledGroups, group.group))}
+                        style={{ accentColor: color }}
+                        aria-label={categoryName(group.group)}
+                      />
+                      <span className="catview-text">
+                        <span className="trow-name" style={{ opacity: on ? 1 : 0.55 }}>
+                          {categoryName(group.group)}
+                        </span>
+                        <span className="num" style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>
+                          {formatMoney(group.total, currency)}
+                        </span>
+                      </span>
+                    </label>
                   </div>
                   {isOpen && (
-                    <div style={{ marginLeft: 34, display: "flex", flexDirection: "column", gap: 1 }}>
+                    <div className="catview-kids">
                       {group.kids.map((kid) => {
                         const kidOn = on && !kidOff.has(kid.category);
                         return (
-                          <label key={kid.category} className="trow" style={{ cursor: "pointer" }}>
+                          <label key={kid.category} className="trow catview-pick" title={categoryName(kid.category)}>
                             <input
                               type="checkbox"
                               checked={kidOn}
@@ -239,11 +285,13 @@ export function CategoriesView() {
                               }}
                               style={{ accentColor: getCategoryColor(kid.category) }}
                             />
-                            <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
-                              {categoryName(kid.category)}
-                            </span>
-                            <span className="num" style={{ fontSize: 12, color: "var(--muted)" }}>
-                              {formatMoney(kid.total, currency)}
+                            <span className="catview-text">
+                              <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
+                                {categoryName(kid.category)}
+                              </span>
+                              <span className="num" style={{ fontSize: 12, color: "var(--muted)" }}>
+                                {formatMoney(kid.total, currency)}
+                              </span>
                             </span>
                           </label>
                         );
@@ -264,7 +312,7 @@ export function CategoriesView() {
               <h2>{t("cat.drill")}</h2>
               <div className="sub">{formatMoney(drill.total, currency)}</div>
             </div>
-            <div className="controls">
+            <div className="controls catview-drill">
               <label className="field">
                 <span>{t("cat.drill.pick")}</span>
                 <select value={drillGroup} onChange={(event) => setDrillChoice(event.target.value)}>
@@ -364,45 +412,47 @@ export function CategoriesView() {
               <div className="sub">{t("cat.heat.sub")}</div>
             </div>
           </div>
-          <div className="heat">
-            <div
-              className="heat-grid"
-              style={{
-                gridTemplateColumns: `160px repeat(${Math.max(buckets.length, 1)}, minmax(0, 1fr))`,
-                minWidth: 160 + buckets.length * 36,
-              }}
-            >
-              <span />
-              {buckets.map((bucket) => (
-                <span key={bucket.key} className="sub" style={{ textAlign: "center", fontSize: 11 }}>
-                  {/^\d{4}-\d{2}$/.test(bucket.label) ? bucket.label.slice(2) : bucket.label}
-                </span>
-              ))}
-              {visible.map((row) => {
-                const peak = Math.max(...row.values, 0.01);
-                return [
-                  <span key={`${row.key}-name`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 500 }}>
-                    <Dot color={row.color} />
-                    {categoryName(row.label)}
-                  </span>,
-                  ...row.values.map((value, position) => {
-                    const strength = value / peak;
-                    return (
-                      <span
-                        key={`${row.key}-${position}`}
-                        className="heat-cell"
-                        title={formatMoney(value, currency)}
-                        style={{
-                          background: withAlpha("#0f766e", 0.06 + strength * 0.82),
-                          color: strength > 0.55 ? "#fff" : "var(--ink)",
-                        }}
-                      >
-                        {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value > 0 ? Math.round(value) : "·"}
-                      </span>
-                    );
-                  }),
-                ];
-              })}
+          <div className="catview-heat" data-clip-left={heatClipped.left} data-clip-right={heatClipped.right}>
+            <div className="heat" ref={heatRef} onScroll={onHeatScroll}>
+              <div
+                className="heat-grid"
+                style={{
+                  gridTemplateColumns: `var(--heat-name) repeat(${Math.max(buckets.length, 1)}, minmax(0, 1fr))`,
+                  minWidth: `calc(var(--heat-name) + ${buckets.length * 36}px)`,
+                }}
+              >
+                <span className="catview-heat-name" />
+                {buckets.map((bucket) => (
+                  <span key={bucket.key} className="sub" style={{ textAlign: "center", fontSize: 11 }}>
+                    {/^\d{4}-\d{2}$/.test(bucket.label) ? bucket.label.slice(2) : bucket.label}
+                  </span>
+                ))}
+                {visible.map((row) => {
+                  const peak = Math.max(...row.values, 0.01);
+                  return [
+                    <span key={`${row.key}-name`} className="catview-heat-name">
+                      <Dot color={row.color} />
+                      {categoryName(row.label)}
+                    </span>,
+                    ...row.values.map((value, position) => {
+                      const strength = value / peak;
+                      return (
+                        <span
+                          key={`${row.key}-${position}`}
+                          className="heat-cell"
+                          title={formatMoney(value, currency)}
+                          style={{
+                            // At most 0.8, so the dark figure stays readable on the darkest cell.
+                            background: withAlpha("#0f766e", 0.06 + strength * 0.74),
+                          }}
+                        >
+                          {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value > 0 ? Math.round(value) : "·"}
+                        </span>
+                      );
+                    }),
+                  ];
+                })}
+              </div>
             </div>
           </div>
         </article>
@@ -414,7 +464,9 @@ export function CategoriesView() {
               <div className="sub">{t("cat.movers.sub")}</div>
             </div>
           </div>
-          {f.categoryMovers.length === 0 && <p className="sub">—</p>}
+          {f.categoryMovers.length === 0 && (
+            <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>
+          )}
           {f.categoryMovers.slice(0, 7).map((item) => (
             <div key={item.category} className="list-row">
               <span className="name">
@@ -439,7 +491,7 @@ export function CategoriesView() {
                 {f.quarterComparison.perMonth && ` · ${t("quarter.per_month")}`}
               </div>
             </div>
-            <div className="chips">
+            <div className="chips catview-quarters">
               {f.quarterlyData.map((quarter) => (
                 <button
                   key={quarter.key}
