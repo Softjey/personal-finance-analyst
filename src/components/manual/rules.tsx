@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { send, useChange } from "@/components/manual/client";
+import { send, useAccountOnly, useChange } from "@/components/manual/client";
 import { CategoryChip } from "@/components/ui";
 import type { CategoryRule } from "@/lib/dataset/store";
 import { useFinance } from "@/lib/finance-context";
@@ -11,6 +11,7 @@ export function RulesSection() {
   const { t } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
+  const accountOnly = useAccountOnly();
   const [open, setOpen] = useState(false);
   const [rules, setRules] = useState<CategoryRule[]>([]);
   // Every change re-reads the dataset, so this also reloads the list after one.
@@ -45,7 +46,7 @@ export function RulesSection() {
               disabled={busy}
               aria-label={t("edit.rules.delete", { pattern: rule.pattern })}
               title={t("edit.delete")}
-              onClick={() => void change(() => send("DELETE", `/api/rules/${rule.id}`), () => t("edit.ruleDeleted"))}
+              onClick={() => accountOnly(() => void change(() => send("DELETE", `/api/rules/${rule.id}`), () => t("edit.ruleDeleted")))}
             >
               ✕
             </button>

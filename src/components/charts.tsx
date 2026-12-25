@@ -22,7 +22,7 @@ import {
   type PieSectorShapeProps,
 } from "recharts";
 import { getCategoryColor } from "@/lib/categories";
-import { formatMoney, formatMoneyCompact, formatPercent } from "@/lib/format";
+import { formatMoney, formatMoneyCompact, formatMonth, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
 interface BalancePoint {
@@ -96,7 +96,7 @@ const MoneyTooltip = ({
 
   return (
     <div className="chart-tooltip">
-      {label !== undefined && <p className="chart-tooltip-title">{label}</p>}
+      {label !== undefined && <p className="chart-tooltip-title">{formatMonth(String(label))}</p>}
       {payload.map((entry, index) => {
         const numeric = asNumber(entry.value);
         return (
@@ -149,10 +149,11 @@ export function CashflowChart({ data, currency }: { data: CashflowPoint[]; curre
     <ResponsiveContainer>
       <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" />
-        <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+        <XAxis dataKey="label" tickFormatter={formatMonth} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
         <Tooltip content={<MoneyTooltip currency={currency} />} cursor={{ fill: "rgba(15,118,110,0.06)" }} />
-        <Legend />
+        {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
+        <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
         <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={46} />
         <Bar dataKey="expense" name={t("chart.expense")} fill="#f97066" radius={[4, 4, 0, 0]} maxBarSize={46} />
         <Line type="monotone" dataKey="net" name={t("chart.net")} stroke="#0f172a" strokeWidth={2} dot={{ r: 3 }} />
@@ -462,7 +463,7 @@ export function CategoryLines({
         }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
-        <XAxis dataKey="label" minTickGap={20} tick={{ fontSize: 12 }} />
+        <XAxis dataKey="label" minTickGap={20} tickFormatter={formatMonth} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
         <Tooltip content={<MoneyTooltip currency={currency} />} />
         {selectedIndex !== null && labels[selectedIndex] !== undefined && (

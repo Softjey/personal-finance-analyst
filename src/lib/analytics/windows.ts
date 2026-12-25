@@ -42,6 +42,9 @@ const spending = (window: Coverage, rows: BankTransaction[]): Map<string, number
   return groups;
 };
 
+/** Months of statements from which "nothing moved" means just that, not too little history. */
+export const SHIFT_MONTHS = 4;
+
 /** Monthly spending by group over the last three months of data against the three before them. */
 export const categoryShifts = (data: Data): { category: string; last: number; change: number }[] => {
   if (!data.coverage) return [];

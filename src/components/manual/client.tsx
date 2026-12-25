@@ -3,6 +3,7 @@
 /** Calling the edit routes, and the one-line notice with Undo that follows a change. */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useAccount } from "@/lib/account-context";
 import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -71,7 +72,7 @@ export function useChange() {
       setBusy(false);
       if (!result.ok) {
         if (result.error === "sign_in_required") {
-          window.location.assign(signInHref(window.location.pathname + window.location.search));
+          window.location.assign(signInHref(window.location.pathname + window.location.search, "signin"));
           return false;
         }
         const keys: Record<string, string> = {
@@ -99,6 +100,24 @@ export function useChange() {
   );
 
   return { change, busy };
+}
+
+/**
+ * Wraps what changes stored entries. Without an account the server refuses it, so say that at once,
+ * not after the form is filled in.
+ */
+export function useAccountOnly(): (act: () => void) => void {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { signedIn } = useAccount();
+  return (act) => {
+    if (signedIn) return act();
+    const back = window.location.pathname + window.location.search;
+    showNotice({
+      text: t("edit.needsAccount"),
+      actions: [{ label: t("account.guest.button"), run: () => router.push(signInHref(back, "signup")) }],
+    });
+  };
 }
 
 export function Notices() {

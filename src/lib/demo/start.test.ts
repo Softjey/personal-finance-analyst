@@ -4,8 +4,9 @@ import { accountHref, ADD_ACCOUNT_PATH, showsStart, signInHref, UPLOAD_PATH } fr
 describe("account links", () => {
   it("send a visitor without an account through sign-in and back", () => {
     expect(accountHref(true, UPLOAD_PATH)).toBe("/chat");
-    expect(accountHref(false, UPLOAD_PATH)).toBe("/sign-in?next=%2Fchat");
-    expect(accountHref(false, ADD_ACCOUNT_PATH)).toBe("/sign-in?next=%2Faccounts%3Fadd%3D1");
+    expect(accountHref(false, UPLOAD_PATH)).toBe("/sign-in?next=%2Fchat&mode=signup");
+    expect(accountHref(false, ADD_ACCOUNT_PATH)).toBe("/sign-in?next=%2Faccounts%3Fadd%3D1&mode=signup");
+    expect(signInHref("/", "signin")).toBe("/sign-in?next=%2F&mode=signin");
     expect(new URL(signInHref(ADD_ACCOUNT_PATH), "http://app.test").searchParams.get("next")).toBe(ADD_ACCOUNT_PATH);
   });
 });

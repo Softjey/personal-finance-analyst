@@ -192,15 +192,8 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         )}
 
         <div className="side-foot">
-          <div className="chips mobile-only">
-            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
-              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
-                {t(`nav.${item.key}`)}
-              </Link>
-            ))}
-          </div>
           {hasData && (
-            <label className="side-foot-row" title={t("side.baseCurrency.aria")}>
+            <label className="side-foot-row side-currency" title={t("side.baseCurrency.aria")}>
               <span className="sub">{t("side.baseCurrency")}</span>
               <span className="field">
                 <select value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
@@ -213,7 +206,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </span>
             </label>
           )}
-          <div className="side-foot-row">
+          <div className="side-foot-row side-lang">
             <span className="sub">{t("side.language")}</span>
             <div className="seg" role="group" aria-label={t("lang.switch")}>
               {LANGS.map((option) => (
@@ -222,6 +215,15 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
                 </button>
               ))}
             </div>
+          </div>
+          {/* On a narrow screen the header wraps here: currency and language go beside the brand. */}
+          <span className="side-break" aria-hidden="true" />
+          <div className="chips mobile-only">
+            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
+              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
+                {t(`nav.${item.key}`)}
+              </Link>
+            ))}
           </div>
           <AccountNav />
         </div>
@@ -254,7 +256,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         {showDashboard && (<>
         <section className="filter-bar" aria-label="Filters">
           <div className="filter-grid">
-            <label className="field">
+            <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
               <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
                 {PERIOD_OPTIONS.map((option) => (
@@ -368,7 +370,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         {((f.convertedToBase && !onAccounts) || f.activeCategory) && (
           <div className="chips">
             {f.convertedToBase && !onAccounts && (
-              <span className="sub" style={{ flexBasis: "100%" }}>
+              <span className="sub rate-note">
                 {t("filter.currency.tooltip", {
                   base: f.baseCurrency,
                   rates: Object.entries(f.ratesToBase)

@@ -36,12 +36,12 @@ const chat = (draft?: string) => () => ChatPage({ searchParams: Promise.resolve(
 const accounts = (add?: string) => () => AccountsPage({ searchParams: Promise.resolve({ add }) });
 
 describe("pages where work starts", () => {
-  it("send a signed-out visitor and a guest to sign in first, with the way back", async () => {
+  it("send a signed-out visitor and a guest to create an account first, with the way back", async () => {
     for (const session of ["none", "guest"]) {
       if (session === "guest") signInAs(null);
-      expect(await sentTo(chat())).toBe("/sign-in?next=%2Fchat");
+      expect(await sentTo(chat())).toBe("/sign-in?next=%2Fchat&mode=signup");
       expect(await sentTo(chat("abc"))).toMatch(/^\/sign-in\?next=%2Fchat/);
-      expect(await sentTo(accounts("1"))).toBe("/sign-in?next=%2Faccounts%3Fadd%3D1");
+      expect(await sentTo(accounts("1"))).toBe("/sign-in?next=%2Faccounts%3Fadd%3D1&mode=signup");
       // Looking at accounts (demo, or the start block) needs no account.
       expect(await sentTo(accounts())).toBeNull();
     }

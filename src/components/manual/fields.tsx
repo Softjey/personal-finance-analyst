@@ -49,11 +49,11 @@ export const today = (): string => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 };
 
-/** What an "add" button does: opens its form, or first signs in a visitor who could not save it. */
+/** What an "add" button does: opens its form, or first gets an account for a visitor who could not save it. */
 export function useAddEntry(open: () => void, back: string): () => void {
   const router = useRouter();
   const { signedIn } = useAccount();
-  return signedIn ? open : () => router.push(signInHref(back));
+  return signedIn ? open : () => router.push(signInHref(back, "signup"));
 }
 
 /** Shown instead of a form while demo data is loaded: own entries never mix with it. */

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { errorKey, reloadHome, send } from "@/components/settings/api";
 import { useAccount } from "@/lib/account-context";
+import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
 /** The account line of the sidebar, which is also the header on a phone. */
@@ -16,7 +17,7 @@ export function AccountNav() {
 
   if (!email) {
     return (
-      <Link href={`/sign-in?${new URLSearchParams({ next: pathname })}`} className="btn primary account-sign-in">
+      <Link href={signInHref(pathname, "signin")} className="btn primary account-sign-in">
         {t("auth.signIn")}
       </Link>
     );

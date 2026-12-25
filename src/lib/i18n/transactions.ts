@@ -5,6 +5,7 @@ export const transactionsStrings: Strings = {
   uk: {
     "edit.addTransaction": "Додати операцію",
     "edit.addAccount": "Додати рахунок",
+    "edit.needsAccount": "Щоб змінювати чи видаляти, спочатку створи акаунт.",
     "edit.addPlanned": "Додати платіж",
     "edit.expense": "Витрата",
     "edit.income": "Надходження",
@@ -82,6 +83,7 @@ export const transactionsStrings: Strings = {
   },
   en: {
     "edit.addTransaction": "Add transaction",
+    "edit.needsAccount": "To change or delete anything, create an account first.",
     "edit.addAccount": "Add account",
     "edit.addPlanned": "Add payment",
     "edit.expense": "Expense",
