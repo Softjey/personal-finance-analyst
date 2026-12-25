@@ -298,6 +298,9 @@
   font-size: 13px;
   color: var(--good);
 }
+.mcp-done.failed {
+  color: var(--bad);
+}
 .mcp-done:empty {
   display: none;
 }
@@ -393,7 +396,15 @@
     grid-template-columns: 1fr;
   }
   .mcp .mcp-hero {
-    padding: 22px 18px;
+    padding: 20px 18px;
+    gap: 16px;
+  }
+  /* One example is enough on a phone: the buttons must not sit screens away. */
+  .mcp-hero li + li {
+    display: none;
+  }
+  .mcp .mcp-hero li {
+    margin-right: 0;
   }
   .mcp .mcp-grid {
     grid-template-columns: 1fr;

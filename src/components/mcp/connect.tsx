@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFinance } from "@/lib/finance-context";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -41,6 +41,12 @@ export const installLink = (assistant: "claude" | "cursor" | "vscode", url: stri
   }
   return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER, type: "http", url }))}`;
 };
+
+/** What to paste into a terminal. `codex mcp add` starts the sign-in itself; Claude Code does not. */
+export const cliCommand = (assistant: "claude-code" | "codex", url: string): string =>
+  assistant === "codex"
+    ? `codex mcp add ${SERVER} --url ${url}`
+    : `claude mcp add --scope user --transport http ${SERVER} ${url}\nclaude mcp login ${SERVER}`;
 
 export interface ConnectProps {
   url: string;
@@ -209,17 +215,14 @@ function Action({ assistant, url, quiet }: { assistant: AssistantId; url: string
   }
   if (assistant === "chatgpt") return <ChatGpt url={url} button={button} />;
 
-  const add =
-    assistant === "claude-code"
-      ? `claude mcp add --scope user --transport http ${SERVER} ${url}`
-      : `codex mcp add ${SERVER} --url ${url}`;
-  const login = `${assistant === "claude-code" ? "claude" : "codex"} mcp login ${SERVER}`;
+  const codex = assistant === "codex";
+  const login = `${codex ? "codex" : "claude"} mcp login ${SERVER}`;
   return (
     <>
-      <CopyBlock text={`${add}\n${login}`} label={name} action={t("mcp.action.copyCommand")} quiet={quiet} />
+      <CopyBlock text={cliCommand(assistant, url)} label={name} action={t("mcp.action.copyCommand")} quiet={quiet} />
       <p className="sub">{t("mcp.action.command")}</p>
       <More label={t("mcp.more.cli")} name={name}>
-        <p>{t("mcp.manual.nobrowser")}</p>
+        <p>{t(codex ? "mcp.manual.nobrowser.codex" : "mcp.manual.nobrowser")}</p>
         <CopyBlock text={`${login} --no-browser`} />
         <p className="sub">{t("mcp.manual.token")}</p>
       </More>
@@ -230,7 +233,7 @@ function Action({ assistant, url, quiet }: { assistant: AssistantId; url: string
 /** ChatGPT has no install link, so the button does the two things a link could: copy and open. */
 function ChatGpt({ url, button }: { url: string; button: string }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <>
       <a
@@ -239,8 +242,9 @@ function ChatGpt({ url, button }: { url: string; button: string }) {
         target="_blank"
         rel="noreferrer"
         onClick={() => {
-          // Without a clipboard (plain http) the address is still under "Address and conditions".
-          navigator.clipboard?.writeText(url).then(
+          // The click still opens ChatGPT when copying fails; the address then appears below.
+          if (!navigator.clipboard) return setCopied(false);
+          navigator.clipboard.writeText(url).then(
             () => setCopied(true),
             () => setCopied(false)
           );
@@ -248,9 +252,10 @@ function ChatGpt({ url, button }: { url: string; button: string }) {
       >
         {t("mcp.action.chatgpt")}
       </a>
-      <p className="mcp-done" role="status">
-        {copied ? t("mcp.chatgpt.copied") : ""}
+      <p className={copied === false ? "mcp-done failed" : "mcp-done"} role="status">
+        {copied === null ? "" : t(copied ? "mcp.chatgpt.copied" : "mcp.chatgpt.failed")}
       </p>
+      {copied === false && <CopyBlock text={url} label={t("mcp.url")} />}
       <ol>
         <li>{t("mcp.chatgpt.1")}</li>
         <li>{t("mcp.chatgpt.2")}</li>
@@ -284,6 +289,7 @@ function Connections({ connections }: { connections: Connection[] }) {
   const [cancelled, setCancelled] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
   const date = (time: number) => new Date(time).toLocaleDateString(LANG_LOCALE[lang]);
 
   const revoke = async (id: string) => {
@@ -297,6 +303,8 @@ function Connections({ connections }: { connections: Connection[] }) {
       });
       if (!response.ok) return setFailed(true);
       setConfirming(null);
+      // The pressed button disappears with its row; keep the keyboard's place in the list.
+      title.current?.focus();
       router.refresh();
     } catch {
       setFailed(true);
@@ -307,7 +315,7 @@ function Connections({ connections }: { connections: Connection[] }) {
 
   return (
     <section className="card" aria-labelledby="mcp-list">
-      <h2 id="mcp-list">{t("mcp.list.title")}</h2>
+      <h2 id="mcp-list" ref={title} tabIndex={-1}>{t("mcp.list.title")}</h2>
       <ul className="mcp-list">
         {connections.map((item) => (
           <li key={item.id}>

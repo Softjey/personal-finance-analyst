@@ -25,7 +25,7 @@ export function Consent(props: ConsentProps) {
     <main className="mcp-consent">
       <div className="seg" role="group" aria-label={t("lang.switch")}>
         {LANGS.map((option) => (
-          <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+          <button key={option} type="button" className={lang === option ? "on" : ""} aria-pressed={lang === option} onClick={() => setLang(option)}>
             {LANG_LABELS[option]}
           </button>
         ))}
