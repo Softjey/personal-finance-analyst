@@ -14,8 +14,9 @@
   --bad-soft: #fef3f2;
   --dark: #0f172a;
   --radius: 16px;
-  --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-num: "Space Grotesk", Inter, system-ui, sans-serif;
+  /* The families come from app/fonts.ts, one per alphabet. */
+  --font: var(--inter), var(--inter-ext), var(--inter-cyr), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-num: var(--manrope), var(--manrope-ext), var(--manrope-cyr), var(--font);
 }
 
 * {

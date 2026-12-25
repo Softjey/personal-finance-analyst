@@ -8,6 +8,7 @@ import "./styles/settings.css";
 import "./styles/transactions.css";
 import "./styles/categories.css";
 import "./styles/lang.css";
+import { fontVariables } from "./fonts";
 import { LangSync } from "@/components/lang-sync";
 import { translate } from "@/lib/i18n";
 import { LanguageProvider } from "@/lib/i18n-context";
@@ -27,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = await requestLang();
   return (
     // The language switch updates the attribute itself, ahead of the next server render.
-    <html lang={lang} suppressHydrationWarning>
+    <html lang={lang} className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: carryOverChoice }} />
       </head>
