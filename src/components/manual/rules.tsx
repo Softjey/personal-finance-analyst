@@ -6,6 +6,7 @@ import { CategoryChip } from "@/components/ui";
 import type { CategoryRule } from "@/lib/dataset/store";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
+import { CloseIcon } from "@/components/icons";
 
 export function RulesSection() {
   const { t } = useI18n();
@@ -48,7 +49,7 @@ export function RulesSection() {
               title={t("edit.delete")}
               onClick={() => accountOnly(() => void change(() => send("DELETE", `/api/rules/${rule.id}`), () => t("edit.ruleDeleted")))}
             >
-              ✕
+              <CloseIcon />
             </button>
           </li>
         ))}

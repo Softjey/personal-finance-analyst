@@ -8,6 +8,7 @@ import { CategoryChip } from "@/components/ui";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { CloseIcon, EditIcon } from "@/components/icons";
 
 export function PlannedSection() {
   const { t } = useI18n();
@@ -45,7 +46,7 @@ export function PlannedSection() {
                 </span>
                 <span className="row-actions">
                   <button type="button" className="icon-btn" aria-label={t("edit.editRow", { name: row.merchant })} title={t("edit.edit")} onClick={() => accountOnly(() => setEditing(row.id))}>
-                    ✎
+                    <EditIcon />
                   </button>
                   <button
                     type="button"
@@ -55,7 +56,7 @@ export function PlannedSection() {
                     title={t("edit.delete")}
                     onClick={() => accountOnly(() => void change(() => send("DELETE", `/api/planned/${row.id}`), () => t("edit.plannedDeleted")))}
                   >
-                    ✕
+                    <CloseIcon />
                   </button>
                 </span>
               </>

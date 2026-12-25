@@ -9,6 +9,7 @@ import { SHIFT_MONTHS } from "@/lib/analytics/windows";
 import { formatDate, formatMoney, formatMonth, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
+import { ChevronIcon } from "@/components/icons";
 
 const ChartLoader = () => {
   const { t } = useI18n();
@@ -249,7 +250,7 @@ export function CategoriesView() {
                       aria-expanded={isOpen}
                       onClick={() => setOpen(flip(open, group.group))}
                     >
-                      {isOpen ? "▾" : "▸"}
+                      <ChevronIcon />
                     </button>
                     <label className="catview-pick" title={categoryName(group.group)}>
                       <input

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAccount } from "@/lib/account-context";
 import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
+import { CloseIcon } from "@/components/icons";
 
 export interface Result {
   ok: boolean;
@@ -172,7 +173,7 @@ export function Notices() {
             </button>
           ))}
           <button type="button" className="icon-btn" aria-label={t("edit.close")} onClick={() => showNotice(null)}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
       )}

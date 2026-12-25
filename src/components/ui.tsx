@@ -1,18 +1,11 @@
 "use client";
 
 import { getCategoryColor } from "@/lib/categories";
+import { chipStyle } from "@/lib/color";
 import { formatSignedPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
-/** `#rrggbb` + alpha → rgba string (used for tinted chips and heat cells). */
-export const withAlpha = (hex: string, alpha: number): string => {
-  const value = hex.replace("#", "");
-  const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value;
-  const r = Number.parseInt(full.slice(0, 2), 16);
-  const g = Number.parseInt(full.slice(2, 4), 16);
-  const b = Number.parseInt(full.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-};
+export { withAlpha } from "@/lib/color";
 
 export function TrendBadge({ delta, invert = false }: { delta: number | null | undefined; invert?: boolean }) {
   useI18n();
@@ -34,7 +27,7 @@ export function CategoryChip({ category, suffix }: { category: string; suffix?: 
   const { categoryName } = useI18n();
   const color = getCategoryColor(category);
   return (
-    <span className="cat-chip" style={{ background: withAlpha(color, 0.12), color }}>
+    <span className="cat-chip" style={chipStyle(color)}>
       {categoryName(category)}
       {suffix ?? ""}
     </span>
