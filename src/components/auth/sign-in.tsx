@@ -50,6 +50,8 @@ export function SignIn(props: SignInProps) {
   const [guestData, setGuestData] = useState<"password" | "google" | null>(props.error === "guest_data" ? "google" : null);
 
   const view = token ? "reset" : mode;
+  // Sent here by an assistant asking for access: say why, or the page comes out of nowhere.
+  const connecting = props.next.startsWith("/oauth/authorize?");
   const leaving = props.signedIn && token === "";
   useEffect(() => {
     if (leaving) window.location.replace(props.next);
@@ -123,10 +125,21 @@ export function SignIn(props: SignInProps) {
         </div>
       </div>
 
+      <div className="auth-brand">
+        <span className="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 14V9M9 14V4M15 14v-6" />
+          </svg>
+        </span>
+        Personal Finance Analyst
+      </div>
+
       <section className="card auth-card">
         <div>
           <h1>{t(`auth.title.${view}`)}</h1>
-          <p className="sub">{t(`auth.lead.${view}`)}</p>
+          <p className="sub">
+            {t(connecting && view !== "forgot" && view !== "reset" ? "auth.lead.connect" : `auth.lead.${view}`)}
+          </p>
         </div>
 
         {notice && (
@@ -161,7 +174,7 @@ export function SignIn(props: SignInProps) {
           </div>
         )}
 
-        {props.google && (view === "signin" || view === "signup") && (
+        {props.google && !taken && (view === "signin" || view === "signup") && (
           <>
             {googleForm(null, t("auth.google"), "btn auth-google")}
             <div className="auth-or">{t("auth.or")}</div>
