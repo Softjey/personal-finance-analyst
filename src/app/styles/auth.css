@@ -20,6 +20,16 @@
   font-size: 13px;
 }
 
+.auth-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-num);
+  font-size: 18px;
+  font-weight: 600;
+}
+
 .auth-card {
   display: flex;
   flex-direction: column;

@@ -119,12 +119,19 @@ describe("sign in", () => {
     expect(jar.size).toBe(0);
   });
 
-  it("limits attempts per email, from any address", async () => {
+  it("does not let a stranger's wrong passwords lock the owner out", async () => {
     await account();
-    for (let index = 0; index < 10; index += 1) await login("ann@example.test", "wrong password!", {}, `203.0.113.${index}`);
-    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.99"))).toEqual([429, "rate_limited"]);
-    expect(jar.size).toBe(0);
+    for (let index = 0; index < 11; index += 1) await login("ann@example.test", "wrong password!", {}, "203.0.113.1");
+    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.1"))).toEqual([429, "rate_limited"]);
+    expect((await login("ann@example.test", PASSWORD, {}, "203.0.113.2")).status).toBe(200);
   });
+
+  it("still limits attempts per email, from all addresses together", async () => {
+    await account();
+    for (let index = 0; index < 100; index += 1) await login("ann@example.test", "wrong password!", {}, `203.0.113.${index}`);
+    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.200"))).toEqual([429, "rate_limited"]);
+    expect(jar.size).toBe(0);
+  }, 60_000);
 
   it("limits attempts per address, whatever the email", async () => {
     for (let index = 0; index < 30; index += 1) await login(`a${index}@example.test`);
@@ -192,6 +199,14 @@ describe("change password", () => {
     expect((await login("ann@example.test", NEXT)).status).toBe(200);
   });
 
+  it("unlinks a Google account that whoever knew the old password may have added", async () => {
+    await register();
+    const userId = currentUser()!;
+    openAppDb().prepare("UPDATE users SET google_sub = 'intruder' WHERE id = ?").run(userId);
+    expect((await change({ current: PASSWORD, password: NEXT })).status).toBe(200);
+    expect(findUser(userId)?.googleSub).toBeNull();
+  });
+
   it("sets the first password of an account without one, keeping assistants", async () => {
     const userId = guest();
     openAppDb().prepare("UPDATE users SET email = 'g@example.test', google_sub = 's' WHERE id = ?").run(userId);
@@ -199,6 +214,7 @@ describe("change password", () => {
     expect((await change({ password: NEXT })).status).toBe(200);
     expect(findByEmail("g@example.test")?.passwordHash).toMatch(/^scrypt\$/);
     expect(verifyBearer(token, "r")).not.toBeNull();
+    expect(findByEmail("g@example.test")?.googleSub).toBe("s");
   });
 
   it("limits guesses of the current password", async () => {

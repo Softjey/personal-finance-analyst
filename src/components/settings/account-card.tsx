@@ -13,7 +13,7 @@ export interface AccountInfo {
   googleLinked: boolean;
 }
 
-export type GoogleResult = "linked" | "taken" | "password" | "limit";
+export type GoogleResult = "linked" | "taken" | "password" | "limit" | "busy";
 
 export function AccountCard({ account, google, result }: { account: AccountInfo; google: boolean; result: GoogleResult | null }) {
   const { t } = useI18n();

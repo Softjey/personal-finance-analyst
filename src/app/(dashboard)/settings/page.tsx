@@ -4,7 +4,7 @@ import { getUserId } from "@/lib/auth";
 import { googleConfig } from "@/lib/auth/google";
 import { findUser } from "@/lib/auth/users";
 
-const RESULTS: readonly string[] = ["linked", "taken", "password", "limit"];
+const RESULTS: readonly string[] = ["linked", "taken", "password", "limit", "busy"];
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const userId = await getUserId();

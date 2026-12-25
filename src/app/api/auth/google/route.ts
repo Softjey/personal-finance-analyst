@@ -3,16 +3,15 @@ import { cookieOptions, createSecret, getUserId, requireSameOrigin } from "@/lib
 import { authorizationUrl, GOOGLE_CALLBACK_PATH, googleConfig } from "@/lib/auth/google";
 import { limitAddress, limitEmail } from "@/lib/auth/limits";
 import { safeNext } from "@/lib/auth/next";
-import { PASSWORD_MAX, verifyPassword } from "@/lib/auth/password";
+import { BusyError, PASSWORD_MAX, verifyPassword } from "@/lib/auth/password";
 import { findUser } from "@/lib/auth/users";
 import { readBody } from "@/lib/http/body";
 import { requestBaseUrl } from "@/lib/oauth/urls";
-import { busy } from "../http";
 import { FLOW_COOKIE, FLOW_SECONDS, redirect, type Flow } from "./flow";
 
 /**
  * Leaves for Google. A form post, not a link, so that no other site can start it for a visitor.
- * Fields: `next`, `discard`, and to link Google to the signed-in account `link` with its `password`.
+ * Fields: `next`, `discard`, `replace`, and to link Google to the signed-in account `link` with its `password`.
  */
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
@@ -35,7 +34,8 @@ export async function POST(request: Request) {
       try {
         if (!(await verifyPassword(password, user.passwordHash))) return redirect("/settings?google=password");
       } catch (error) {
-        return busy(error);
+        if (error instanceof BusyError) return redirect("/settings?google=busy");
+        throw error;
       }
     }
     link = user.id;
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     next: safeNext(form.get("next")),
     link,
     discard: form.get("discard") === "1",
+    replace: form.get("replace") === "1",
   };
   (await cookies()).set(FLOW_COOKIE, Buffer.from(JSON.stringify(flow)).toString("base64url"), cookieOptions(FLOW_SECONDS));
   const redirectUri = `${requestBaseUrl(request)}${GOOGLE_CALLBACK_PATH}`;

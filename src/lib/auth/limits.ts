@@ -18,3 +18,16 @@ export const limitEmail = (email: string, purpose: string, limit: number, window
   const result = rateLimit(`${purpose}:${hashIp(email)}`, limit, windowMs);
   return result.ok ? null : tooManyRequests(result.retryAfterMs);
 };
+
+/** Attempts on one email from all addresses together: what a guesser with many addresses gets. */
+export const EMAIL_ATTEMPTS_ANY_ADDRESS = 100;
+
+/**
+ * Sign-in attempts on one account. Counted per address and email, so that a stranger who keeps
+ * typing wrong passwords does not lock the owner out; a higher cap counts all addresses together.
+ */
+export const limitSignIn = (request: Request, email: string): Response | null => {
+  const ip = clientIp(request);
+  if (!ip) return limitEmail(email, "sign-in-email", 10);
+  return limitEmail(`${ip} ${email}`, "sign-in-email", 10) ?? limitEmail(email, "sign-in-any", EMAIL_ATTEMPTS_ANY_ADDRESS);
+};

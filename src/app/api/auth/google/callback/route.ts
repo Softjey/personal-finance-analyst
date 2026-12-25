@@ -3,9 +3,11 @@ import { getUserId, signInTo, startSession } from "@/lib/auth";
 import { exchangeCode, GOOGLE_CALLBACK_PATH, googleConfig, type GoogleIdentity } from "@/lib/auth/google";
 import { limitAddress } from "@/lib/auth/limits";
 import { safeNext } from "@/lib/auth/next";
+import { resetAvailable } from "@/lib/auth/reset-email";
 import { deleteOtherSessions } from "@/lib/auth/session";
 import { createAccountUser, findByEmail, findByGoogle, findUser, linkGoogle } from "@/lib/auth/users";
 import { diskLow } from "@/lib/http/guard";
+import { eraseAccount } from "@/lib/settings/account";
 import { requestBaseUrl } from "@/lib/oauth/urls";
 import { FLOW_COOKIE, redirect, type Flow } from "../flow";
 
@@ -33,7 +35,14 @@ const signIn = async (identity: GoogleIdentity, flow: Flow, next: string): Promi
   if (!user) {
     user = findByEmail(identity.email);
     // Whoever signed up with this address never proved it was theirs: do not join them silently.
-    if (user && !user.emailVerified) return failed("google_email_taken", next);
+    if (user && !user.emailVerified) {
+      // A reset link keeps the data, so it is the way when mail works. Without it, Google's proof of
+      // the address would leave its owner locked out for good: they may start over. Nothing of the
+      // old account is shown to them, as it may be a stranger's who mistyped their own address.
+      if (!flow.replace || resetAvailable() || diskLow()) return failed("google_email_taken", next);
+      eraseAccount(user.id);
+      user = null;
+    }
   }
   if (user) {
     if ((await signInTo(user.id, flow.discard)) !== "ok") return failed("guest_data", next);
