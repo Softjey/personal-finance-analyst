@@ -17,6 +17,9 @@ type TypeFilter = "all" | "expense" | "income" | "internal";
 
 const PAGE = 100;
 
+// What is left of adding cents counts as zero: no sign, no colour.
+const isZero = (value: number) => Math.abs(value) < 0.005;
+
 // What an entry typed without a name is called; "always" for it would catch every such entry.
 const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [strings["edit.expense"], strings["edit.income"]]));
 
@@ -168,14 +171,16 @@ export function TransactionsView() {
         </article>
         <article className="card span-3" style={{ padding: "18px 20px" }}>
           <div className="eyebrow">{t("tx.sum.income")}</div>
-          <div className="kpi-value positive" style={{ marginTop: 6 }}>
-            +{formatMoney(sums.income, currency)}
+          <div className={`kpi-value ${isZero(sums.income) ? "" : "positive"}`} style={{ marginTop: 6 }}>
+            {isZero(sums.income) ? "" : "+"}
+            {formatMoney(sums.income, currency)}
           </div>
         </article>
         <article className="card span-3" style={{ padding: "18px 20px" }}>
           <div className="eyebrow">{t("tx.sum.expense")}</div>
-          <div className="kpi-value negative" style={{ marginTop: 6 }}>
-            −{formatMoney(Math.abs(sums.expense), currency)}
+          <div className={`kpi-value ${isZero(sums.expense) ? "" : "negative"}`} style={{ marginTop: 6 }}>
+            {isZero(sums.expense) ? "" : "−"}
+            {formatMoney(Math.abs(sums.expense), currency)}
           </div>
         </article>
         <article className="card span-3" style={{ padding: "18px 20px" }}>
