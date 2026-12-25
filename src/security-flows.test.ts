@@ -18,7 +18,7 @@ import { ALPHA_PARSER, alphaCsv } from "@/lib/import/service/test-statements";
 import { handleMcp } from "@/lib/mcp/handler";
 import { createPersonalToken } from "@/lib/oauth/tokens";
 import { download, exportJson } from "@/lib/settings/export";
-import { useTempDataDir } from "@/test-utils";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -48,7 +48,7 @@ const ALPHA = alphaCsv([{ date: "2026-01-02", title: "LIDL TESTOWA", amount: -54
 
 /** A user with demo data, a chat, an upload and a draft, and the ids of each. */
 const person = async (chatId: string) => {
-  const userId = createUser();
+  const userId = createAccountId();
   const account = createAccount(userId, { name: "Main", currency: "EUR" });
   insertTransactions(userId, [{ accountId: account, date: "2026-01-03", description: "LIDL", amount: -5, category: "Groceries" }]);
   const [upload] = await saveUploads(userId, [{ name: "a.csv", bytes: new TextEncoder().encode(ALPHA) }]);
@@ -152,7 +152,7 @@ describe("deleting the account while work is running", () => {
 
   it("leaves no file behind a chat answer", async () => {
     vi.stubEnv("AI_PROVIDER", "mock");
-    const userId = createUser();
+    const userId = createAccountId();
     loadDemo(userId);
     jar.set("pfa_session", createSession(userId));
     const response = await handleChat(

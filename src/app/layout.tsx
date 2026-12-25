@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./styles/auth.css";
 import "./styles/import.css";
 import "./styles/chat.css";
 import "./styles/mcp.css";

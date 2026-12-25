@@ -1,0 +1,234 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { send } from "@/components/settings/api";
+import { PASSWORD_MIN } from "@/lib/auth/rules";
+import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n-context";
+import { PasswordInput } from "./password-input";
+
+export interface SignInProps {
+  next: string;
+  /** What the server can do; nothing else is offered. */
+  google: boolean;
+  reset: boolean;
+  /** From a failed Google round trip. */
+  error: string | null;
+  signedIn: boolean;
+  isGuest: boolean;
+}
+
+type Mode = "signin" | "signup" | "forgot";
+
+const subscribeHash = (listener: () => void) => {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+};
+const resetToken = () => (window.location.hash.startsWith("#reset=") ? window.location.hash.slice(7) : "");
+
+const ERRORS = [
+  "invalid_email", "weak_password", "email_taken", "wrong_credentials", "invalid_token",
+  "already_signed_in", "rate_limited", "busy", "limit", "google_failed", "google_email_taken",
+];
+const errorText = (code: string) => `auth.error.${ERRORS.includes(code) ? code : "unknown"}`;
+
+export function SignIn(props: SignInProps) {
+  const { t, lang, setLang } = useI18n();
+  // Undefined until the page runs in the browser, which alone can see the part after "#".
+  const token = useSyncExternalStore(subscribeHash, resetToken, () => undefined);
+  const [mode, setMode] = useState<Mode>(props.isGuest ? "signup" : "signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(props.error && props.error !== "guest_data" ? props.error : null);
+  const [notice, setNotice] = useState<"sent" | "resetDone" | null>(null);
+  const [guestData, setGuestData] = useState<"password" | "google" | null>(props.error === "guest_data" ? "google" : null);
+
+  const view = token ? "reset" : mode;
+  const leaving = props.signedIn && token === "";
+  useEffect(() => {
+    if (leaving) window.location.replace(props.next);
+  }, [leaving, props.next]);
+
+  const change = (to: Mode) => {
+    setMode(to);
+    setError(null);
+    setNotice(null);
+    setGuestData(null);
+    setPassword("");
+  };
+
+  const submit = async (discardGuest = false) => {
+    const needsEmail = view !== "reset";
+    if (needsEmail && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError("invalid_email");
+    if ((view === "signup" || view === "reset") && password.length < PASSWORD_MIN) return setError("weak_password");
+    if (view === "signin" && !password) return setError("wrong_credentials");
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const request = {
+      signin: ["/api/auth/sign-in", { email, password, discardGuest }],
+      signup: ["/api/auth/sign-up", { email, password }],
+      forgot: ["/api/auth/reset/request", { email, lang }],
+      reset: ["/api/auth/reset", { token, password }],
+    }[view] as [string, object];
+    const { status, body } = await send(request[0], "POST", request[1]);
+    if (status === 200 && (view === "signin" || view === "signup")) return window.location.assign(props.next);
+    setBusy(false);
+    if (status === 200) {
+      if (view === "reset") {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+        change("signin");
+        setNotice("resetDone");
+      } else setNotice("sent");
+    } else if (body.error === "confirm_guest_data") setGuestData("password");
+    else setError(status === 429 ? "rate_limited" : String(body.error));
+  };
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submit();
+  };
+
+  const googleForm = (discard: boolean, label: string, className: string) => (
+    <form method="post" action="/api/auth/google">
+      <input type="hidden" name="next" value={props.next} />
+      {discard && <input type="hidden" name="discard" value="1" />}
+      <button type="submit" className={className}>
+        {!discard && <GoogleMark />}
+        {label}
+      </button>
+    </form>
+  );
+
+  if (leaving) return null;
+
+  return (
+    <main className="auth">
+      <div className="auth-top">
+        <Link href="/">{t("auth.home")}</Link>
+        <div className="seg" role="group" aria-label={t("lang.switch")}>
+          {LANGS.map((option) => (
+            <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+              {LANG_LABELS[option]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section className="card auth-card">
+        <div>
+          <h1>{t(`auth.title.${view}`)}</h1>
+          <p className="sub">{t(`auth.lead.${view}`)}</p>
+        </div>
+
+        {notice && (
+          <p className="auth-notice" role="status">
+            {t(`auth.${notice}`)}
+          </p>
+        )}
+
+        {guestData && (
+          <div className="auth-warning" role="alert">
+            <p>{t("auth.guest.warning")}</p>
+            {guestData === "google" && props.google ? (
+              googleForm(true, t("auth.guest.google"), "btn auth-danger")
+            ) : (
+              <button type="button" className="btn auth-danger" disabled={busy} onClick={() => void submit(true)}>
+                {t("auth.guest.confirm")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {props.google && (view === "signin" || view === "signup") && (
+          <>
+            {googleForm(false, t("auth.google"), "btn auth-google")}
+            <div className="auth-or">{t("auth.or")}</div>
+          </>
+        )}
+
+        <form className="auth-form" noValidate onSubmit={onSubmit}>
+          {view !== "reset" && (
+            <label className="field">
+              <span>{t("auth.email")}</span>
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                inputMode="email"
+                required
+                maxLength={254}
+                value={email}
+                aria-invalid={error === "invalid_email" || undefined}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+          )}
+          {view !== "forgot" && (
+            <PasswordInput
+              key={view}
+              label={t(view === "reset" ? "auth.password.new" : "auth.password")}
+              value={password}
+              onChange={setPassword}
+              autoComplete={view === "signin" ? "current-password" : "new-password"}
+              describedBy={view === "signin" ? undefined : "password-hint"}
+              invalid={error === "weak_password"}
+            />
+          )}
+          {(view === "signup" || view === "reset") && (
+            <p className="sub" id="password-hint">
+              {t("auth.password.hint", { min: PASSWORD_MIN })}
+              {view === "signup" && !props.reset && ` ${t("auth.noRecovery")}`}
+            </p>
+          )}
+          {error && (
+            <p className="negative" role="alert">
+              {t(errorText(error), { min: PASSWORD_MIN })}
+            </p>
+          )}
+          <button type="submit" className="btn primary" disabled={busy || token === undefined}>
+            {t(busy ? "auth.busyText" : `auth.submit.${view}`)}
+          </button>
+        </form>
+
+        <div className="auth-links">
+          {view === "signin" && props.reset && (
+            <button type="button" onClick={() => change("forgot")}>
+              {t("auth.forgot")}
+            </button>
+          )}
+          {(view === "signin" || view === "signup") && (
+            <button type="button" onClick={() => change(view === "signin" ? "signup" : "signin")}>
+              {t(view === "signin" ? "auth.switch.signup" : "auth.switch.signin")}
+            </button>
+          )}
+          {view === "forgot" && (
+            <button type="button" onClick={() => change("signin")}>
+              {t("auth.back")}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <p className="sub auth-privacy">
+        {t("auth.privacy")} <Link href="/privacy">{t("auth.privacy.link")}</Link>
+      </p>
+    </main>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.800a10.1 10.1 0 0 1-4.4 6.600v5.500h7.100c4.200-3.800 6.500-9.500 6.500-16.100z" />
+      <path fill="#34A853" d="M24 46c5.9 0 10.900-2 14.5-5.400l-7.1-5.500c-2 1.300-4.500 2.100-7.4 2.100-5.7 0-10.500-3.800-12.300-9H4.4v5.700A22 22 0 0 0 24 46z" />
+      <path fill="#FBBC05" d="M11.700 28.200a13.2 13.2 0 0 1 0-8.4v-5.7H4.4a22 22 0 0 0 0 19.8z" />
+      <path fill="#EA4335" d="M24 10.800c3.2 0 6.1 1.1 8.4 3.3l6.300-6.300C34.900 4.200 29.900 2 24 2A22 22 0 0 0 4.400 14.100l7.300 5.700c1.8-5.2 6.600-9 12.300-9z" />
+    </svg>
+  );
+}

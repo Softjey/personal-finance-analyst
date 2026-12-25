@@ -97,6 +97,23 @@ export const APP_MIGRATIONS: readonly string[] = [
     fetched_at INTEGER NOT NULL
   );
   `,
+  // Accounts (email and password or Google) replace access keys. A user without an email is a guest.
+  // `access_key_hash` stays, unused: released schema is never rewritten.
+  `
+  ALTER TABLE users ADD COLUMN email TEXT;
+  ALTER TABLE users ADD COLUMN password_hash TEXT;
+  ALTER TABLE users ADD COLUMN google_sub TEXT;
+  -- Proven ownership of the address: by Google or by a password reset link.
+  ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0;
+  CREATE UNIQUE INDEX users_email ON users(email COLLATE NOCASE);
+  CREATE UNIQUE INDEX users_google ON users(google_sub);
+  CREATE TABLE password_resets (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX password_resets_user ON password_resets(user_id);
+  `,
 ];
 
 /** users/<userId>.db: all financial data and chats of one user. */

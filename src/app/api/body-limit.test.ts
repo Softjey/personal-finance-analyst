@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSession, createUser } from "@/lib/auth/session";
+import { createSession } from "@/lib/auth/session";
 import { JSON_BODY_BYTES } from "@/lib/http/body";
-import { useTempDataDir } from "@/test-utils";
+import { createAccountId, useTempDataDir } from "@/test-utils";
 import { DELETE as deleteAccount } from "./account/route";
-import { POST as restore } from "./account/restore/route";
+import { POST as changePassword } from "./auth/password/route";
+import { POST as resetPassword } from "./auth/reset/route";
+import { POST as signIn } from "./auth/sign-in/route";
+import { POST as signUp } from "./auth/sign-up/route";
 import { POST as addAccount } from "./accounts/route";
 import { POST as chat } from "./chat/route";
 import { DELETE as revoke, POST as createToken } from "./connections/route";
@@ -22,7 +25,7 @@ vi.mock("next/headers", () => ({
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => {
   temp = useTempDataDir();
-  cookie = createSession(createUser());
+  cookie = createSession(createAccountId());
 });
 afterEach(() => temp.cleanup());
 
@@ -47,7 +50,10 @@ describe("JSON bodies over the shared limit", () => {
   it.each(
     Object.entries({
       "delete account": deleteAccount,
-      restore,
+      "sign up": signUp,
+      "sign in": signIn,
+      "change password": changePassword,
+      "reset password": resetPassword,
       accounts: addAccount,
       chat,
       "new token": createToken,

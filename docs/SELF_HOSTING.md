@@ -13,12 +13,24 @@ optional; the ones you are most likely to need:
 | `DATA_DIR` | Where the data lives. Default `./data`. Docker always uses the `data` volume |
 | `APP_URL` | The address people type, e.g. `https://balance.example.com`. Needed behind a proxy and for MCP |
 | `COOKIE_SECURE` | `0` to sign in over plain `http`. Docker Compose sets `0` for you: set `1` once you serve `https` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Password reset by email. In production it also needs `APP_URL` |
 | `INACTIVE_ACCOUNT_DAYS` | Delete accounts unused this long. `0` (default) = never |
 | `MIN_FREE_DISK_MB` | Refuse new data when the disk has less free. Default `200`, `0` = off |
 | `RATES_OFFLINE` | `1` = never fetch exchange rates, use the bundled ones |
 
 Limits (`AI_WEEKLY_TOKENS`, `AI_*_BUDGET_USD`) are off by default. Turn them on if other people use
 your key, see [DEPLOY.md](DEPLOY.md#variables).
+
+## Accounts
+
+Everything except the demo needs an account, also on your own copy. Email and password works with no
+settings at all. Google sign-in and password reset by email are optional and only offered when
+configured: see [DEPLOY.md](DEPLOY.md#google-sign-in-optional). Without email reset a forgotten
+password cannot be recovered.
+
+If you used the app before accounts existed, your data is still there: open the site in the same
+browser and create an account. Access keys no longer work.
 
 ## Docker
 

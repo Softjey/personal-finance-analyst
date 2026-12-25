@@ -1,4 +1,4 @@
-import { getUserId, requireSameOrigin } from "@/lib/auth";
+import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { authorizationRedirect, parseAuthorization } from "@/lib/oauth/authorize";
 import { oauthErrorResponse, readForm } from "@/lib/oauth/http";
 import { createCode } from "@/lib/oauth/tokens";
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
     if (form.get("decision") !== "allow") {
       return redirect(authorizationRedirect(authorization, base, { error: "access_denied" }));
     }
-    const userId = await getUserId();
-    if (!userId) return redirect(`/oauth/authorize?${new URLSearchParams(authorization.params)}`);
+    const userId = await requireAccountId();
+    if (userId instanceof Response) return userId;
     // Never more than the app asked for.
     const write = form.get("access") === "write" && authorization.scopes.includes("write");
     const code = createCode({

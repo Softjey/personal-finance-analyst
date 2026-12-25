@@ -1,7 +1,6 @@
 /** Shared by the import routes: who is asking, and errors as stable codes. */
 import { ZodError } from "zod";
-import { tooManyRequests } from "@/lib/ai/rate-limit";
-import { getUserId, NewUserLimitError, requireSameOrigin } from "@/lib/auth";
+import { getUserId, requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { readJson, TOO_LARGE } from "@/lib/http/body";
 import { limitWrites } from "@/lib/http/guard";
 import { ImportError, type ImportErrorCode } from "@/lib/import/service";
@@ -29,17 +28,21 @@ export const respond = async (work: () => Promise<unknown>): Promise<Response> =
   } catch (error) {
     if (error instanceof ImportError) return fail(error.code, error.details);
     if (error instanceof ZodError) return fail("invalid");
-    if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);
     console.error("import route failed:", error instanceof Error ? error.name : "unknown");
     return Response.json({ error: "internal" }, { status: 500 });
   }
 };
 
-/** For routes over existing data: the same-origin check (when writing) and the session user. */
+/**
+ * For routes over existing data. Writing needs the same origin and an account; reading works for
+ * guests too, with the session user.
+ */
 export const withUser = async (request: Request, work: (userId: string) => Promise<unknown>): Promise<Response> => {
   if (request.method !== "GET") {
     const refused = requireSameOrigin(request) ?? limitWrites(request);
     if (refused) return refused;
+    const account = await requireAccountId();
+    return account instanceof Response ? account : respond(() => work(account));
   }
   const userId = await getUserId();
   // No session (expired, signed out, cleared cookies) is not the same as a missing draft.

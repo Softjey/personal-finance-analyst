@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSession, createUser, deleteUser, regenerateAccessKey } from "@/lib/auth/session";
+import { createSession, createUser, deleteUser } from "@/lib/auth/session";
+import { createReset } from "@/lib/auth/users";
 import { createAccount, insertTransactions, saveCategoryRule, setSetting } from "@/lib/dataset/store";
 import { useTempDataDir } from "@/test-utils";
 import { openAppDb, openUserDb } from "./index";
@@ -53,7 +54,7 @@ describe("account deletion", () => {
     setSetting(userId, "k", 1);
     saveCategoryRule(userId, "shop", "Shopping");
     createSession(userId);
-    regenerateAccessKey(userId);
+    createReset(userId);
     const app = openAppDb();
     app.prepare("INSERT INTO ai_usage (user_id, created_at) VALUES (?, 1)").run(userId);
     app.prepare("INSERT INTO rate_limits (key, user_id, count, expires_at) VALUES ('k', ?, 1, 1)").run(userId);
@@ -61,7 +62,7 @@ describe("account deletion", () => {
     deleteUser(userId);
 
     expect(readdirSync(path.join(temp.dir, "users")).filter((file) => file.startsWith(userId))).toEqual([]);
-    for (const table of ["sessions", "ai_usage", "rate_limits", "oauth_tokens", "oauth_codes"]) {
+    for (const table of ["sessions", "ai_usage", "rate_limits", "oauth_tokens", "oauth_codes", "password_resets"]) {
       expect(app.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(userId)).toEqual({ n: 0 });
     }
     expect(app.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(userId)).toEqual({ n: 0 });
