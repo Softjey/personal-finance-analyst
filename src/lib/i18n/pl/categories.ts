@@ -50,7 +50,7 @@ export const categoryPl: Dictionary = {
   "category.Taxes & Admin": "Podatki i sprawy urzędowe",
   "category.Health & Wellness": "Zdrowie i pielęgnacja",
   "category.Leisure": "Czas wolny",
-  "category.Transfers to People": "Przelewy do ludzi",
+  "category.Transfers to People": "Przelewy do osób",
   "category.Banking": "Bank",
   "category.Other": "Inne",
   "kind.Personal": "Prywatny",

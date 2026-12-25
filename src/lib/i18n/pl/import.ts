@@ -47,7 +47,6 @@ export const importPl: Dictionary = {
   "imp.close": "Zamknij",
   "imp.gone": "Tego importu już nie ma: został anulowany albo wygasł. Dodaj pliki ponownie.",
   "imp.signed_out": "Sesja w tej przeglądarce wygasła, więc nie można otworzyć importu. Zaloguj się ponownie albo dodaj pliki jeszcze raz.",
-  "imp.signed_out.settings": "Otwórz ustawienia",
   "imp.undone": "Ten import cofnięto: jego transakcje zostały usunięte.",
   "imp.loadFailed": "Nie udało się otworzyć importu.",
   "imp.loadFailed.stale": "Nie udało się odświeżyć danych: to, co widzisz, może być nieaktualne.",

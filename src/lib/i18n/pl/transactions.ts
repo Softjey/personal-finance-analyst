@@ -65,7 +65,7 @@ export const transactionsPl: Dictionary = {
   "edit.balanceOn": "Saldo na dzień",
   "edit.debtAmount": "Kwota długu",
   "edit.debtDirection": "Kto komu jest winien",
-  "edit.owesMe": "Ktoś mi winien",
+  "edit.owesMe": "Ktoś jest mi winien",
   "edit.iOwe": "Mój dług",
   "edit.deleteAccountTitle": "Usunąć rachunek „{name}”?",
   "edit.deleteAccountBody": "Razem z nim znikną transakcje: {transactions}, zaplanowane płatności: {planned}.",

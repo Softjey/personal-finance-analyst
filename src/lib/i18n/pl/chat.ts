@@ -9,7 +9,7 @@ export const chatPl: Dictionary = {
   "chat.drop.formats": "CSV, TSV, TXT, Excel (XLS, XLSX) lub PDF z tekstem (nie skan). Możesz dodać kilka plików, każdy do 10 MB.",
   "chat.drop.overlay": "Upuść, aby dodać pliki",
   "chat.instructions.label": "Coś wziąć pod uwagę? (nieobowiązkowe)",
-  "chat.instructions.example": "Na przykład: „Drugi plik to konto mojej firmy, a przelewy na kartę Oli to czynsz”",
+  "chat.instructions.example": "Na przykład: „Drugi plik to rachunek mojej firmy, a przelewy na kartę Oli to czynsz”",
   "chat.privacy.note": "AI widzi próbkę pliku w nowym formacie (numery rachunków i kart oraz większość imion są ukryte; kwoty, daty i nazwy sklepów nie) oraz nazwy sprzedawców i odbiorców. Podczas importu w czacie i w rozmowie widzi bez ukrywania Twoje wiadomości, nazwy i salda rachunków oraz transakcje, w tym imiona ludzi.",
   "chat.privacy.link": "O prywatności",
   "chat.demo.label": "Nie masz wyciągu pod ręką? Demo nie wymaga konta.",
