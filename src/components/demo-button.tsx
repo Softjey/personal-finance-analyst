@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useSignedIn } from "@/components/signed-in";
+import { useAccount } from "@/lib/account-context";
 import { accountHref, UPLOAD_PATH } from "@/lib/demo/start";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
@@ -50,7 +50,7 @@ export function DemoButton({ method, label, className, after = "/" }: { method: 
 /** On every page while demo data is shown: says so, removes it, or moves on to real statements. */
 export function DemoBanner() {
   const { t } = useI18n();
-  const signedIn = useSignedIn();
+  const { signedIn } = useAccount();
   const pathname = usePathname();
   return (
     <aside className="demo-banner">

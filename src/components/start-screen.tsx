@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { DemoButton } from "@/components/demo-button";
 import { Notices } from "@/components/manual/client";
-import { useSignedIn } from "@/components/signed-in";
+import { useAccount } from "@/lib/account-context";
 import { accountHref, ADD_ACCOUNT_PATH, signInHref, UPLOAD_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
 /** All a data page shows while there is no data: how to get some. */
 export function StartScreen() {
   const { t } = useI18n();
-  const signedIn = useSignedIn();
+  const { signedIn } = useAccount();
   return (
     <div className="start">
       <section className="card start-card">
