@@ -1,7 +1,7 @@
 import { LANGS } from "@/lib/i18n/detect";
 import { z } from "zod";
 import { rateLimit } from "@/lib/ai";
-import { requireAccountId, requireSameOrigin } from "@/lib/auth";
+import { getUserId, requireAccountId, requireSameOrigin, signInRequired } from "@/lib/auth";
 import { cleanName } from "@/lib/oauth/clients";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { createPersonalToken, revokeConnection } from "@/lib/oauth/tokens";
@@ -38,12 +38,12 @@ export async function POST(request: Request) {
   }
 }
 
-/** Revokes one connection or token of the signed-in user. */
+/** Revokes one connection or token. Guests too: some connected an assistant before accounts existed. */
 export async function DELETE(request: Request) {
   const refused = requireSameOrigin(request) ?? limitWrites(request);
   if (refused) return refused;
-  const userId = await requireAccountId();
-  if (userId instanceof Response) return userId;
+  const userId = await getUserId();
+  if (!userId) return signInRequired();
   const raw = await readJson(request);
   if (raw === TOO_LARGE) return tooLarge();
   const body = Revoke.safeParse(raw);

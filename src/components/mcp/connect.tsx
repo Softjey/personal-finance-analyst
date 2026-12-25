@@ -107,7 +107,8 @@ export function Connect({ url, publicUrl, signedIn, connections }: ConnectProps)
         </section>
       ))}
 
-      {signedIn && connections.length > 0 && <Connections connections={connections} />}
+      {/* Also for a guest: whatever was connected before accounts existed can still be disconnected. */}
+      {connections.length > 0 && <Connections connections={connections} />}
       {signedIn && <Developers url={url} connections={connections} />}
     </div>
   );
