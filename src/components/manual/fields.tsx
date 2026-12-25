@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoButton } from "@/components/demo-button";
+import { useAccount } from "@/lib/account-context";
 import { CATEGORY_COLORS, groupOf } from "@/lib/categories";
-import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
+import { ADD_ACCOUNT_PATH, signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 import type { TransactionCategory } from "@/types/bank";
 
@@ -46,6 +48,13 @@ export const today = (): string => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 };
+
+/** What an "add" button does: opens its form, or first signs in a visitor who could not save it. */
+export function useAddEntry(open: () => void, back: string): () => void {
+  const router = useRouter();
+  const { signedIn } = useAccount();
+  return signedIn ? open : () => router.push(signInHref(back));
+}
 
 /** Shown instead of a form while demo data is loaded: own entries never mix with it. */
 export function DemoNotice({ onClose }: { onClose: () => void }) {
