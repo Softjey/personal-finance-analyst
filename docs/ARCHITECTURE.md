@@ -4,7 +4,7 @@ The contract every part of the app follows. Change it here first, then in code.
 
 ## Goals
 
-- A visitor opens the site, drops bank statements into a chat, confirms the result and sees analytics within minutes. No sign-up.
+- A visitor opens the site, drops bank statements into a chat, confirms the result and sees analytics within minutes. The demo needs no account.
 - The same code runs hosted (with AI limits) and self-hosted (no limits, own AI model).
 - Least code that does the job. Reuse the existing dashboard and its design. No billing, bank integrations, marketing pages or onboarding systems.
 
