@@ -99,7 +99,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 One registry, used by the built-in chat and by MCP, so both have the same abilities:
 
 ```ts
-interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write">; lang: "uk" | "en" }
+interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write">; lang: Lang }
 interface AgentTool<I> { name: string; description: string; scope: "read" | "write"; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
@@ -143,6 +143,10 @@ OAuth 2.1 (`src/lib/oauth/`) for ChatGPT, Claude, Claude Code and Codex: protect
 
 The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect address that is neither a documented assistant callback (exact host and path, `src/lib/oauth/assistants.ts`; `vscode.dev/redirect` only when `state` leads back to VS Code) nor this computer, and preselects read only for it. Set `APP_URL` on a hosted server, so the issuer never follows request headers. `APP_URL` fixes the issuer and resource address; set it on a public instance.
 
+## Languages (`src/lib/i18n*`)
+
+Ukrainian, English and Polish. A visitor gets, in order: their own choice (the `pfa-lang` cookie, set only by the switch), else the browser's `Accept-Language` in its order of preference, else English; English also stands in for a missing string. The root layout resolves it per request (`requestLang()`), so the first paint, `<html lang>`, titles and formats are right; pages with it are dynamic and never shared between visitors. A choice saved before the cookie (`localStorage`) is moved into it by a script that runs before the first paint. The number formatters' locale is global to the process, so every component that formats calls `useI18n()`, which sets it right before (tests check both). Server-made texts take the language from the request body (chat, reset email, export) or the stored token (MCP).
+
 ## Privacy
 
 A plain-language privacy page (`/privacy`) states what is stored, what goes to the AI provider and when; keep it true when that changes. Never log financial data, prompts, file contents, tokens or keys.
@@ -160,6 +164,6 @@ One Docker image (`Dockerfile`, Node 24, Next standalone output, data in `/data`
 
 ## Conventions
 
-- UI text only through `src/lib/i18n.ts`, Ukrainian and English; each feature has its own `src/lib/i18n/<feature>.ts` and `src/app/styles/<feature>.css`. Code, comments, docs and commits in English; Conventional Commits.
+- UI text only through `src/lib/i18n.ts`, in every language; each feature has its own `src/lib/i18n/<feature>.ts` (Ukrainian and English), `src/lib/i18n/pl/<feature>.ts` (Polish) and `src/app/styles/<feature>.css`. A test fails on a missing key or a differing `{placeholder}`. Code, comments, docs and commits in English; Conventional Commits.
 - Tests next to code as `*.test.ts` (vitest). All fixtures are synthetic.
 - No personal data of the author or any real person anywhere: code, tests, docs, history.
