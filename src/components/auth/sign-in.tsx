@@ -29,7 +29,7 @@ const resetToken = () => (window.location.hash.startsWith("#reset=") ? window.lo
 
 const ERRORS = [
   "invalid_email", "weak_password", "email_taken", "wrong_credentials", "invalid_token",
-  "already_signed_in", "rate_limited", "busy", "limit", "google_failed", "google_email_taken",
+  "already_signed_in", "rate_limited", "busy", "limit", "google_failed",
 ];
 const errorText = (code: string) => `auth.error.${ERRORS.includes(code) ? code : "unknown"}`;
 
@@ -41,7 +41,11 @@ export function SignIn(props: SignInProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(props.error && props.error !== "guest_data" ? props.error : null);
+  const [error, setError] = useState<string | null>(
+    props.error && props.error !== "guest_data" && props.error !== "google_email_taken" ? props.error : null
+  );
+  // Somebody registered this Google address without confirming it: say what the owner can do.
+  const [taken, setTaken] = useState(props.error === "google_email_taken");
   const [notice, setNotice] = useState<"sent" | "resetDone" | null>(null);
   const [guestData, setGuestData] = useState<"password" | "google" | null>(props.error === "guest_data" ? "google" : null);
 
@@ -56,6 +60,7 @@ export function SignIn(props: SignInProps) {
     setError(null);
     setNotice(null);
     setGuestData(null);
+    setTaken(false);
     setPassword("");
   };
 
@@ -92,12 +97,12 @@ export function SignIn(props: SignInProps) {
     void submit();
   };
 
-  const googleForm = (discard: boolean, label: string, className: string) => (
+  const googleForm = (agreed: "discard" | "replace" | null, label: string, className: string) => (
     <form method="post" action="/api/auth/google">
       <input type="hidden" name="next" value={props.next} />
-      {discard && <input type="hidden" name="discard" value="1" />}
+      {agreed && <input type="hidden" name={agreed} value="1" />}
       <button type="submit" className={className}>
-        {!discard && <GoogleMark />}
+        {!agreed && <GoogleMark />}
         {label}
       </button>
     </form>
@@ -130,11 +135,24 @@ export function SignIn(props: SignInProps) {
           </p>
         )}
 
+        {taken && (
+          <div className="auth-warning" role="alert">
+            <p>{t("auth.taken.what")}</p>
+            <p>{t(props.reset ? "auth.taken.reset" : "auth.taken.password")}</p>
+            {!props.reset && props.google && (
+              <>
+                <p>{t("auth.taken.replace")}</p>
+                {googleForm("replace", t("auth.taken.replaceButton"), "btn auth-danger")}
+              </>
+            )}
+          </div>
+        )}
+
         {guestData && (
           <div className="auth-warning" role="alert">
             <p>{t("auth.guest.warning")}</p>
             {guestData === "google" && props.google ? (
-              googleForm(true, t("auth.guest.google"), "btn auth-danger")
+              googleForm("discard", t("auth.guest.google"), "btn auth-danger")
             ) : (
               <button type="button" className="btn auth-danger" disabled={busy} onClick={() => void submit(true)}>
                 {t("auth.guest.confirm")}
@@ -145,7 +163,7 @@ export function SignIn(props: SignInProps) {
 
         {props.google && (view === "signin" || view === "signup") && (
           <>
-            {googleForm(false, t("auth.google"), "btn auth-google")}
+            {googleForm(null, t("auth.google"), "btn auth-google")}
             <div className="auth-or">{t("auth.or")}</div>
           </>
         )}
@@ -188,7 +206,7 @@ export function SignIn(props: SignInProps) {
           )}
           {error && (
             <p className="negative" role="alert">
-              {t(errorText(error), { min: PASSWORD_MIN })}
+              {t(error === "email_taken" && props.google ? "auth.error.email_taken_google" : errorText(error), { min: PASSWORD_MIN })}
             </p>
           )}
           <button type="submit" className="btn primary" disabled={busy || token === undefined}>

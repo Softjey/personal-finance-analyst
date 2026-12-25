@@ -11,7 +11,7 @@ import { FLOW_COOKIE, FLOW_SECONDS, redirect, type Flow } from "./flow";
 
 /**
  * Leaves for Google. A form post, not a link, so that no other site can start it for a visitor.
- * Fields: `next`, `discard`, and to link Google to the signed-in account `link` with its `password`.
+ * Fields: `next`, `discard`, `replace`, and to link Google to the signed-in account `link` with its `password`.
  */
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     next: safeNext(form.get("next")),
     link,
     discard: form.get("discard") === "1",
+    replace: form.get("replace") === "1",
   };
   (await cookies()).set(FLOW_COOKIE, Buffer.from(JSON.stringify(flow)).toString("base64url"), cookieOptions(FLOW_SECONDS));
   const redirectUri = `${requestBaseUrl(request)}${GOOGLE_CALLBACK_PATH}`;

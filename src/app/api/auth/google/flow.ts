@@ -11,6 +11,8 @@ export interface Flow {
   link: string | null;
   /** The visitor agreed that signing in removes the data this browser holds as a guest. */
   discard: boolean;
+  /** The visitor agreed to delete the unconfirmed account that holds their Google address. */
+  replace: boolean;
 }
 
 export const redirect = (location: string): Response =>

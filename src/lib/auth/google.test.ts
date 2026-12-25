@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as callback } from "@/app/api/auth/google/callback/route";
 import { POST as start } from "@/app/api/auth/google/route";
 import { createAccount } from "@/lib/dataset/store";
+import { getDataset } from "@/lib/dataset";
 import { loadDemo } from "@/lib/demo/load";
 import { openAppDb } from "@/lib/db";
 import { useTempDataDir } from "@/test-utils";
 import { readIdToken, googleConfig } from "./google";
-import { hashPassword } from "./password";
-import { createSession, createUser } from "./session";
+import { hashPassword, PARALLEL_HASHES, QUEUED_HASHES } from "./password";
+import { createSession, createUser, resolveSession } from "./session";
 import { currentUser, jar, ORIGIN, SESSION_COOKIE } from "./test-env";
 import { createAccountUser, findByEmail, findUser } from "./users";
 
@@ -175,6 +176,35 @@ describe("coming back", () => {
     expect(findUser(squatter)?.googleSub).toBeNull();
   });
 
+  it("lets the owner of the address start over, without seeing the old account", async () => {
+    const squatter = createAccountUser(null, { email: "ann@example.test", passwordHash: "x" });
+    const session = createSession(squatter);
+    createAccount(squatter, { name: "Not yours", currency: "EUR" });
+    const guest = createUser();
+    jar.set(SESSION_COOKIE, createSession(guest));
+
+    expect(await roundTrip({ replace: "1" })).toBe("/");
+    expect(findUser(squatter)).toBeNull();
+    expect(resolveSession(session)).toBeNull();
+    expect(currentUser()).toBe(guest);
+    expect(findUser(guest)).toMatchObject({ email: "ann@example.test", emailVerified: true, passwordHash: null });
+    expect((await getDataset(guest)).accounts).toEqual([]);
+  });
+
+  it("keeps the old account when a reset link can do the job", async () => {
+    vi.stubEnv("RESEND_API_KEY", "key");
+    vi.stubEnv("EMAIL_FROM", "a@example.test");
+    const squatter = createAccountUser(null, { email: "ann@example.test", passwordHash: "x" });
+    expect(await roundTrip({ replace: "1" })).toBe(failed("google_email_taken"));
+    expect(findUser(squatter)).not.toBeNull();
+  });
+
+  it("never deletes a confirmed account, whatever the form says", async () => {
+    const owner = createAccountUser(null, { email: "ann@example.test", passwordHash: "x", emailVerified: true });
+    await roundTrip({ replace: "1" });
+    expect(currentUser()).toBe(owner);
+  });
+
   it("joins an account whose email is verified", async () => {
     const owner = createAccountUser(null, { email: "ann@example.test", emailVerified: true });
     await roundTrip();
@@ -219,6 +249,13 @@ describe("linking Google to an account", () => {
     expect(await roundTrip({ link: "1", password: PASSWORD })).toBe("/settings?google=linked");
     expect(findUser(userId)).toMatchObject({ googleSub: "google-1", email: "me@example.test", emailVerified: false });
   });
+
+  it("says the server is busy on the page, not as raw JSON", async () => {
+    await signedIn();
+    const many = Array.from({ length: PARALLEL_HASHES + QUEUED_HASHES }, () => hashPassword(PASSWORD).catch(() => ""));
+    expect((await leave({ link: "1", password: PASSWORD })).location).toBe("/settings?google=busy");
+    await Promise.all(many);
+  }, 60_000);
 
   it("does not take a Google account another user has", async () => {
     createAccountUser(null, { email: "other@example.test", googleSub: "google-1" });
