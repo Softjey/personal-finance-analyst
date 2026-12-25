@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { send, useChange } from "@/components/manual/client";
-import { DemoNotice } from "@/components/manual/fields";
+import { DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { TransactionForm } from "@/components/manual/transaction-form";
 import { CategoryChip } from "@/components/ui";
 import { useFinance } from "@/lib/finance-context";
@@ -14,6 +14,7 @@ export function PlannedSection() {
   const f = useFinance();
   const { change, busy } = useChange();
   const [adding, setAdding] = useState(false);
+  const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
   const rows = f.allTransactions.filter((row) => row.isPlanned);
 
@@ -62,7 +63,7 @@ export function PlannedSection() {
         ))}
       </ul>
       {!adding ? (
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <button type="button" className="btn" onClick={add}>
           {t("edit.addPlanned")}
         </button>
       ) : f.isDemo ? (

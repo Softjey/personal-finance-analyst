@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { Notices, send, useChange } from "@/components/manual/client";
-import { CategoryOptions, DemoNotice } from "@/components/manual/fields";
+import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { TransactionForm } from "@/components/manual/transaction-form";
@@ -24,6 +24,7 @@ export function TransactionsView() {
   const { t, categoryName } = useI18n();
   const { change, busy } = useChange();
   const [adding, setAdding] = useState(false);
+  const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
@@ -109,7 +110,7 @@ export function TransactionsView() {
 
   const addSection = !adding ? (
     <div>
-      <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+      <button type="button" className="btn primary" onClick={add}>
         + {t("edit.addTransaction")}
       </button>
     </div>

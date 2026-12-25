@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AccountForm } from "@/components/manual/account-form";
 import { Notices, send, useChange } from "@/components/manual/client";
-import { DemoNotice } from "@/components/manual/fields";
+import { DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { useFinance, type FinanceModel } from "@/lib/finance-context";
+import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import type { AccountSummary, AccountType } from "@/types/bank";
@@ -22,6 +23,7 @@ export function AccountsView() {
   const addAsked = useSearchParams().get("add") === "1";
   const empty = f.allAccounts.length === 0;
   const [adding, setAdding] = useState(addAsked && empty);
+  const add = useAddEntry(() => setAdding(true), ADD_ACCOUNT_PATH);
   // Once an account exists the address is plain again. No navigation: only the query goes.
   useEffect(() => {
     if (addAsked && !empty) window.history.replaceState(null, "", "/accounts");
@@ -76,7 +78,7 @@ export function AccountsView() {
     <>
       {!adding ? (
         <div>
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+          <button type="button" className="btn primary" onClick={add}>
             + {t("edit.addAccount")}
           </button>
         </div>
