@@ -13,22 +13,42 @@ const SYMBOL_CURRENCIES = new Set(["PLN", "EUR", "USD", "GBP"]);
 const currencyDisplay = (currency: string): "narrowSymbol" | "code" =>
   SYMBOL_CURRENCIES.has(currency) ? "narrowSymbol" : "code";
 
-export const formatMoney = (value: number, currency: string): string =>
+// One minus sign everywhere (the locale data gives a hyphen), and none on what rounds to zero.
+// For the screen only: exports and agent tools format their own numbers.
+const money = (value: number, currency: string, options: Intl.NumberFormatOptions): string =>
   new Intl.NumberFormat(activeLocale, {
     style: "currency",
     currency,
     currencyDisplay: currencyDisplay(currency),
-    maximumFractionDigits: 2,
-  }).format(value);
+    signDisplay: "negative",
+    ...options,
+  })
+    .formatToParts(value)
+    .map((part) => (part.type === "minusSign" ? "−" : part.value))
+    .join("");
+
+export const formatMoney = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 2 });
 
 export const formatMoneyCompact = (value: number, currency: string): string =>
-  new Intl.NumberFormat(activeLocale, {
-    style: "currency",
-    currency,
-    currencyDisplay: currencyDisplay(currency),
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+  money(value, currency, { notation: "compact", maximumFractionDigits: 1 });
+
+/** Whether an amount shows as 0,00: it then gets no sign and no colour. */
+export const isZeroMoney = (value: number): boolean => Math.abs(value) < 0.005;
+
+/** `yyyy-MM-dd` as people write it: 15.06.2026, Jun 15, 2026. Anything else comes back unchanged. */
+export const formatDate = (iso: string): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const month = activeLocale === "uk-UA" ? "2-digit" : "short";
+  return new Intl.DateTimeFormat(activeLocale, { day: "2-digit", month, year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+};
+
+/** `yyyy-MM` as "черв. 2026", "Jun 2026". Anything else comes back unchanged. */
+export const formatMonth = (key: string): string => {
+  if (!/^\d{4}-\d{2}$/.test(key)) return key;
+  return new Intl.DateTimeFormat(activeLocale, { month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${key}-01T00:00:00Z`))
+    .replace(/\s*р\.$/, "");
+};
 
 export const formatNumber = (value: number): string =>
   new Intl.NumberFormat(activeLocale, {
