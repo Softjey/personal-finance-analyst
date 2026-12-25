@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { createSecret, hashSecret } from "@/lib/auth/session";
 import { openAppDb, transaction, type Database } from "@/lib/db";
+import { assistantOf, type AssistantId } from "./assistants";
 import { OAuthError, parseScopes, toLang, type Scope, type TokenLang } from "./types";
 
 export const CODE_TTL_MS = 60 * 1000;
@@ -295,6 +296,8 @@ export interface Connection {
   kind: "app" | "token";
   /** The app's self-chosen name, or the label the user gave the token. */
   name: string;
+  /** The assistant it came from, when we can tell. Personal tokens have none. */
+  assistant: AssistantId | null;
   write: boolean;
   createdAt: number;
   lastUsedAt: number | null;
@@ -303,17 +306,18 @@ export interface Connection {
 export const listConnections = (userId: string, now = Date.now()): Connection[] => {
   const rows = openAppDb()
     .prepare(
-      "SELECT t.grant_id, t.kind, t.scopes, t.label, t.created_at, t.last_used_at, t.used_at, c.name " +
+      "SELECT t.grant_id, t.kind, t.scopes, t.label, t.created_at, t.last_used_at, t.used_at, c.name, c.redirect_uris " +
         "FROM oauth_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id " +
         "WHERE t.user_id = ? AND (t.expires_at IS NULL OR t.expires_at > ?) ORDER BY t.created_at"
     )
-    .all(userId, now) as unknown as (TokenRow & { name: string | null })[];
+    .all(userId, now) as unknown as (TokenRow & { name: string | null; redirect_uris: string | null })[];
   const byGrant = new Map<string, Connection>();
   for (const row of rows) {
     const found = byGrant.get(row.grant_id) ?? {
       id: row.grant_id,
       kind: row.kind === "personal" ? ("token" as const) : ("app" as const),
       name: (row.kind === "personal" ? row.label : row.name) ?? "",
+      assistant: row.kind === "personal" ? null : assistantOf(row.name ?? "", JSON.parse(row.redirect_uris ?? "[]") as string[]),
       write: false,
       createdAt: row.created_at,
       lastUsedAt: null,
