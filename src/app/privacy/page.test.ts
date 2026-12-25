@@ -2,9 +2,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n";
+import { LanguageProvider } from "@/lib/i18n-context";
 import PrivacyPage from "./page";
 
-const text = () => renderToStaticMarkup(createElement(PrivacyPage));
+// eslint-disable-next-line react/no-children-prop -- createElement's types want it among the props
+const text = () => renderToStaticMarkup(createElement(LanguageProvider, { initial: "uk", children: createElement(PrivacyPage) }));
 const sentence = (days: number) => translate("uk", "privacy.delete.retention", { days });
 
 describe("/privacy", () => {

@@ -1,3 +1,4 @@
+import { LANGS } from "@/lib/i18n/detect";
 import { z } from "zod";
 import { requireSameOrigin } from "@/lib/auth";
 import { limitAddress, limitEmail } from "@/lib/auth/limits";
@@ -7,7 +8,7 @@ import { createReset, findByEmail } from "@/lib/auth/users";
 import { requestBaseUrl } from "@/lib/oauth/urls";
 import { fail, ok, readAuthBody } from "../../http";
 
-const Body = z.object({ email, lang: z.enum(["uk", "en"]) });
+const Body = z.object({ email, lang: z.enum(LANGS) });
 
 /** Mails a reset link. The answer is the same whether or not the email has an account. */
 export async function POST(request: Request) {

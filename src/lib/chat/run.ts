@@ -1,4 +1,5 @@
 /** One turn of the chat: checks, history, the agent loop and saving what it produced. */
+import { LANGS } from "@/lib/i18n/detect";
 import { createHash, randomUUID } from "node:crypto";
 import {
   consumeStream,
@@ -59,7 +60,7 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const chatRequestSchema = z.object({
   chatId: id,
-  lang: z.enum(["uk", "en"]),
+  lang: z.enum(LANGS),
   message: z.object({
     id,
     role: z.literal("user"),

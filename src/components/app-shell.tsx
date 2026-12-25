@@ -13,7 +13,7 @@ import {
 } from "@/lib/finance-context";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DemoBanner } from "@/components/demo-button";
 import { StartScreen } from "@/components/start-screen";
@@ -175,7 +175,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
           Personal Finance Analyst
         </div>
 
-        <nav className="nav" aria-label="Sections">
+        <nav className="nav" aria-label={t("a11y.sections")}>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className={`nav-link ${item.href === current.href ? "active" : ""}`}>
               {ICONS[item.key]}
@@ -210,7 +210,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             <span className="sub">{t("side.language")}</span>
             <div className="seg" role="group" aria-label={t("lang.switch")}>
               {LANGS.map((option) => (
-                <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+                <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
                   {LANG_LABELS[option]}
                 </button>
               ))}
@@ -254,7 +254,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         </header>
 
         {showDashboard && (<>
-        <section className="filter-bar" aria-label="Filters">
+        <section className="filter-bar" aria-label={t("a11y.filters")}>
           <div className="filter-grid">
             <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
@@ -395,7 +395,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         <AppFooter />
       </main>
 
-      <nav className="mobile-nav" aria-label="Sections">
+      <nav className="mobile-nav" aria-label={t("a11y.sections")}>
         {/* Five fit on a phone; connect and settings are linked from the top. */}
         {NAV.filter((item) => item.href !== "/connect" && item.href !== "/settings").map((item) => (
           <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>

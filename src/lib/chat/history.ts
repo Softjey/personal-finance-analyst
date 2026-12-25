@@ -2,6 +2,7 @@
  * Stored turns as the messages sent to the model. They are replayed as they were, so that provider
  * caches hit and thinking blocks stay valid.
  */
+import type { Lang } from "@/lib/i18n/types";
 import type { ModelMessage, UIMessage } from "ai";
 
 export interface StoredMessage {
@@ -10,7 +11,7 @@ export interface StoredMessage {
   /** What the model is sent. */
   model: ModelMessage[];
   /** First user message: the language the system prompt was written in. */
-  lang?: "uk" | "en";
+  lang?: Lang;
   /** Answers: hash of the system prompt, tools and model they were made with. */
   prefix?: string;
 }

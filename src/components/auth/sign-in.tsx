@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { send } from "@/components/settings/api";
 import { PASSWORD_MIN } from "@/lib/auth/rules";
-import { LANGS, LANG_LABELS } from "@/lib/i18n";
+import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { PasswordInput } from "./password-input";
 
@@ -120,7 +120,7 @@ export function SignIn(props: SignInProps) {
         <Link href="/">{t("auth.home")}</Link>
         <div className="seg" role="group" aria-label={t("lang.switch")}>
           {LANGS.map((option) => (
-            <button key={option} type="button" className={lang === option ? "on" : ""} onClick={() => setLang(option)}>
+            <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
               {LANG_LABELS[option]}
             </button>
           ))}

@@ -4,7 +4,7 @@
  * about spending.
  */
 import type { Model } from "@/lib/ai/model";
-import { categoryStrings } from "@/lib/i18n/categories";
+import { translations, type Lang } from "@/lib/i18n";
 
 type V4 = Extract<Model, { specificationVersion: "v4" }>;
 type Options = Parameters<V4["doGenerate"]>[0];
@@ -49,7 +49,8 @@ const textOf = (message: Options["prompt"][number]): string =>
 
 const plan = (prompt: Options["prompt"]): Step => {
   const start = prompt.findLastIndex((message) => message.role === "user");
-  const uk = /Reply in Ukrainian/.test(textOf(prompt[0]));
+  const system = textOf(prompt[0]);
+  const lang: Lang = /Reply in Ukrainian/.test(system) ? "uk" : /Reply in Polish/.test(system) ? "pl" : "en";
   const results: Result[] = prompt.slice(start + 1).flatMap((message) =>
     message.role === "tool"
       ? message.content.flatMap((part) =>
@@ -61,10 +62,10 @@ const plan = (prompt: Options["prompt"]): Step => {
   );
   const last = (name: string) => results.findLast((result) => result.name === name);
   const uploads = /upload ids: ([\w, -]+)/.exec(textOf(prompt[start]))?.[1].split(", ");
-  return uploads ? importStep(uploads, results, last, uk) : questionStep(last, uk);
+  return uploads ? importStep(uploads, results, last, lang) : questionStep(last, lang);
 };
 
-const importStep = (uploads: string[], results: Result[], last: (name: string) => Result | undefined, uk: boolean): Step => {
+const importStep = (uploads: string[], results: Result[], last: (name: string) => Result | undefined, lang: Lang): Step => {
   const listed = last("list_import_files");
   if (!listed) return { call: "list_import_files", input: {} };
   const files = (listed.value?.files ?? []) as { id: string; parsed: boolean; knownRecipe: boolean }[];
@@ -74,7 +75,11 @@ const importStep = (uploads: string[], results: Result[], last: (name: string) =
   if (runs.length < unread.length) return { call: "run_import_parser", input: { uploadId: unread[runs.length].id, code: MOCK_PARSER } };
   const usable = attached.filter((file) => file.parsed || file.knownRecipe || runs[unread.indexOf(file)]?.value?.ok).map((file) => file.id);
   const failed = {
-    say: uk ? "Не вдалося прочитати ці файли. Спробуй виписку у форматі CSV." : "I could not read these files. Try a CSV statement.",
+    say: {
+      uk: "Не вдалося прочитати ці файли. Спробуй виписку у форматі CSV.",
+      en: "I could not read these files. Try a CSV statement.",
+      pl: "Nie udało się odczytać tych plików. Spróbuj wyciągu w formacie CSV.",
+    }[lang],
   };
   if (usable.length === 0) return failed;
   const draft = last("build_import_draft");
@@ -90,28 +95,34 @@ const importStep = (uploads: string[], results: Result[], last: (name: string) =
   }
   const counts = draft.value?.counts as { rows: number };
   return {
-    say: uk
-      ? `Виписки прочитано: операцій — ${counts.rows}. Перевір чернетку й підтвердь її: поки що нічого не збережено.`
-      : `I read your statements: ${counts.rows} transactions. Check the draft and confirm it; nothing is saved yet.`,
+    say: {
+      uk: `Виписки прочитано: операцій — ${counts.rows}. Перевір чернетку й підтвердь її: поки що нічого не збережено.`,
+      en: `I read your statements: ${counts.rows} transactions. Check the draft and confirm it; nothing is saved yet.`,
+      pl: `Wyciągi odczytane, transakcji: ${counts.rows}. Sprawdź wersję roboczą i ją potwierdź: na razie nic nie jest zapisane.`,
+    }[lang],
   };
 };
 
-const questionStep = (last: (name: string) => Result | undefined, uk: boolean): Step => {
+const questionStep = (last: (name: string) => Result | undefined, lang: Lang): Step => {
   if (!last("get_overview")) return { call: "get_overview", input: {} };
   if (!last("get_overview")!.value) {
-    return { say: uk ? "Даних ще немає: додай виписку." : "There is no data yet: add a statement first." };
+    return {
+      say: { uk: "Даних ще немає: додай виписку.", en: "There is no data yet: add a statement first.", pl: "Nie ma jeszcze danych: dodaj wyciąg." }[lang],
+    };
   }
   const summary = last("summarize");
   if (!summary) return { call: "summarize", input: { groupBy: "category", limit: 3 } };
   const basis = summary.value?.basis as { currency?: string } | undefined;
   const categories = summary.value?.by_category as { items: { name: string; total: number }[] } | undefined;
   const top = (categories?.items ?? [])
-    .map((item) => `${(uk && categoryStrings.uk[`category.${item.name}`]) || item.name}: ${item.total}`)
+    .map((item) => `${translations[lang][`category.${item.name}`] || item.name}: ${item.total}`)
     .join("; ");
   return {
-    say: uk
-      ? `Найбільші категорії витрат (${basis?.currency ?? ""}): ${top}.`
-      : `Your largest spending categories (${basis?.currency ?? ""}): ${top}.`,
+    say: {
+      uk: `Найбільші категорії витрат (${basis?.currency ?? ""}): ${top}.`,
+      en: `Your largest spending categories (${basis?.currency ?? ""}): ${top}.`,
+      pl: `Największe kategorie wydatków (${basis?.currency ?? ""}): ${top}.`,
+    }[lang],
   };
 };
 

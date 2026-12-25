@@ -15,6 +15,7 @@ export const withAlpha = (hex: string, alpha: number): string => {
 };
 
 export function TrendBadge({ delta, invert = false }: { delta: number | null | undefined; invert?: boolean }) {
+  useI18n();
   if (delta === null || delta === undefined || !Number.isFinite(delta)) {
     return <span className="trend">—</span>;
   }

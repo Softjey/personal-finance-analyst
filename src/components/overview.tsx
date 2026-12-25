@@ -206,7 +206,7 @@ export function Overview() {
       )}
 
       {/* ALL OTHER KEY STATS */}
-      <section className="card stats-strip" aria-label="Key stats">
+      <section className="card stats-strip" aria-label={t("a11y.stats")}>
         <div className="strip-cell">
           <div className="eyebrow">{t("stat.balanceChange")}</div>
           <div className={`kpi-value ${tone(f.periodBalance.change)}`}>{signed(f.periodBalance.change, currency)}</div>

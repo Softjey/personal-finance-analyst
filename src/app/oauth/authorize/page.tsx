@@ -4,7 +4,6 @@ import { redirect as goTo } from "next/navigation";
 import { Consent, type ConsentProps } from "@/components/mcp/consent";
 import { accountOf, getUserId } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
-import { LanguageProvider } from "@/lib/i18n-context";
 import { callbackOf } from "@/lib/oauth/assistants";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { isKnownAssistant, isLoopback } from "@/lib/oauth/clients";
@@ -46,8 +45,6 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
 export default async function AuthorizePage({ searchParams }: { searchParams: Promise<Query> }) {
   const props = await consentProps(await searchParams);
   return (
-    <LanguageProvider>
-      <Consent {...props} />
-    </LanguageProvider>
+    <Consent {...props} />
   );
 }

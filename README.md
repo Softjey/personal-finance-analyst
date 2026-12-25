@@ -6,7 +6,8 @@
 
 Drop them into a chat, check what the AI read, and see balances,
 spending by category, monthly trends, refunds, several currencies. Ask questions about your own money.
-Try the demo without an account. Free and open source (MIT).
+Try the demo without an account. In English, Ukrainian and Polish: it follows your browser's language
+until you pick one. Free and open source (MIT).
 
 ![Overview page with demo data](docs/images/dashboard-en.jpg)
 
@@ -156,7 +157,7 @@ npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 Change `docs/ARCHITECTURE.md` first if you change how parts fit together. Interface text goes through
-`src/lib/i18n*`, in Ukrainian and English. Commit messages follow
+`src/lib/i18n*`, in Ukrainian, English and Polish. Commit messages follow
 [Conventional Commits](https://www.conventionalcommits.org).
 
 ## Licence

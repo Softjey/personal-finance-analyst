@@ -2,24 +2,18 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { setFormatLocale } from "@/lib/format";
-import {
-  DEFAULT_LANG,
-  LANG_LOCALE,
-  LANGS,
-  translate,
-  translations,
-  type Lang,
-  type TranslateParams,
-} from "@/lib/i18n";
+import { DEFAULT_LANG, isLang, LANG_LOCALE, toLang, translate, translations, type Lang, type TranslateParams } from "@/lib/i18n";
+import { LANG_COOKIE } from "@/lib/i18n/detect";
 
-const STORAGE_KEY = "pfa-lang";
-
-const isLang = (value: string | null): value is Lang => value !== null && (LANGS as readonly string[]).includes(value);
-
-// Persisted-language store backed by localStorage. Using an external store (rather than an
-// effect that calls setState) keeps the server snapshot at DEFAULT_LANG to match SSR, then
-// re-renders with the saved value on the client without cascading renders.
+// The choice lives in a cookie, which the server reads too. It is also kept in localStorage, whose
+// "storage" event tells the other open tabs. `chosen` covers browsers that refuse the cookie.
 const listeners = new Set<() => void>();
+let chosen: Lang | null = null;
+
+export const cookieLang = (): Lang | null => {
+  const value = document.cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([^;]*)`))?.[1];
+  return isLang(value) ? value : null;
+};
 
 export const langStore = {
   subscribe(listener: () => void): () => void {
@@ -30,15 +24,19 @@ export const langStore = {
       window.removeEventListener("storage", listener);
     };
   },
+  /** The language of the page, for code outside React: a choice made here, or what the server detected. */
   getSnapshot(): Lang {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return isLang(stored) ? stored : DEFAULT_LANG;
-  },
-  getServerSnapshot(): Lang {
-    return DEFAULT_LANG;
+    return cookieLang() ?? chosen ?? toLang(document.documentElement.lang);
   },
   set(next: Lang): void {
-    window.localStorage.setItem(STORAGE_KEY, next);
+    chosen = next;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${LANG_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    try {
+      window.localStorage.setItem(LANG_COOKIE, next);
+    } catch {
+      // Storage switched off: the cookie is enough.
+    }
     listeners.forEach((listener) => listener());
   },
 };
@@ -53,8 +51,13 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const lang = useSyncExternalStore(langStore.subscribe, langStore.getSnapshot, langStore.getServerSnapshot);
+/** `initial` is what the server rendered with, so hydration matches it. */
+export function LanguageProvider({ initial = DEFAULT_LANG, children }: { initial?: Lang; children: React.ReactNode }) {
+  const lang = useSyncExternalStore(
+    langStore.subscribe,
+    () => cookieLang() ?? chosen ?? initial,
+    () => initial
+  );
 
   // Keep number/currency formatting and <html lang> in sync with the active language.
   useEffect(() => {
@@ -85,5 +88,9 @@ export function useI18n(): I18nContextValue {
   if (!context) {
     throw new Error("useI18n must be used within a LanguageProvider");
   }
+  // The formatters' locale is one per process. A server renders many visitors at once and may pause
+  // between components, so every component that formats sets it again, right before it does: nothing
+  // else runs between this call and the end of the component.
+  setFormatLocale(LANG_LOCALE[context.lang]);
   return context;
 }
