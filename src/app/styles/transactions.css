@@ -56,7 +56,9 @@
   border-radius: 8px;
   min-width: 36px;
   min-height: 36px;
-  color: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink-2);
   cursor: pointer;
 }
 

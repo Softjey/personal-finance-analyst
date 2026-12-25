@@ -9,6 +9,7 @@ import { SHIFT_MONTHS } from "@/lib/analytics/windows";
 import { formatMoney, formatMonth, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, Sparkline } from "@/components/ui";
+import { ChevronIcon } from "@/components/icons";
 
 const ChartLoader = () => {
   const { t } = useI18n();
@@ -156,10 +157,10 @@ export function Overview() {
           <div className="chart-box short" style={{ height: 110 }}>
             <CapitalChart data={f.balanceHistory} currency={currency} />
           </div>
-          <div className="sub" style={{ color: "#98a2b3", display: "flex", justifyContent: "space-between" }}>
-            <span>{firstLabel}</span>
-            <span>{t("hero.hover")}</span>
-            <span>{lastLabel}</span>
+          <div className="sub" style={{ color: "#98a2b3", display: "flex", justifyContent: "space-between", gap: 10 }}>
+            <span style={{ whiteSpace: "nowrap" }}>{firstLabel}</span>
+            <span style={{ textAlign: "center" }}>{t("hero.hover")}</span>
+            <span style={{ whiteSpace: "nowrap" }}>{lastLabel}</span>
           </div>
         </div>
 
@@ -193,7 +194,7 @@ export function Overview() {
       </section>
 
       {(f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
-        <p className="sub" role="note">
+        <p className="note" role="note">
           {f.partialMonths.length > 0 &&
             t("ov.coverage.partial", {
               months: `${f.partialMonths.slice(0, 6).map(formatMonth).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
@@ -403,7 +404,7 @@ export function Overview() {
                       aria-expanded={isOpen}
                       onClick={() => toggleExpanded(node.group)}
                     >
-                      {isOpen ? "▾" : "▸"}
+                      <ChevronIcon />
                     </button>
                     <button
                       type="button"

@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { ACCEPT, canRetryUpload, MAX_FILES } from "./logic";
 import { SignInAgain } from "./sign-in-again";
 import { addFiles, removeFile, retryFile, useChatStore, type FileItem } from "./store";
+import { CloseIcon } from "@/components/icons";
 
 /** A button that opens the system file picker. */
 export function PickFiles({ className, label, children }: { className: string; label?: string; children: React.ReactNode }) {
@@ -63,7 +64,7 @@ export function FileTray({ noAi = false }: { noAi?: boolean }) {
               </button>
             )}
             <button type="button" className="btn chat-icon" aria-label={t("chat.files.remove", { name: file.name })} onClick={() => removeFile(file.key)}>
-              ✕
+              <CloseIcon />
             </button>
           </li>
         ))}

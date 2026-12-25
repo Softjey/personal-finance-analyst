@@ -11,7 +11,8 @@ import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { withAlpha } from "@/components/ui";
+import { chipStyle } from "@/lib/color";
+import { CloseIcon, EditIcon } from "@/components/icons";
 
 type TypeFilter = "all" | "expense" | "income" | "internal";
 
@@ -260,7 +261,7 @@ export function TransactionsView() {
                       <td className="cat-col">
                         <select
                           className="cat-select"
-                          style={{ background: withAlpha(color, 0.12), color }}
+                          style={chipStyle(color)}
                           aria-label={t("edit.categoryOf", { name: transaction.merchant })}
                           value={source.category}
                           disabled={locked}
@@ -288,7 +289,7 @@ export function TransactionsView() {
                               title={t("edit.edit")}
                               onClick={() => accountOnly(() => setEditing(editing === transaction.id ? null : transaction.id))}
                             >
-                              ✎
+                              <EditIcon />
                             </button>
                             <button
                               type="button"
@@ -298,7 +299,7 @@ export function TransactionsView() {
                               title={t("edit.delete")}
                               onClick={() => accountOnly(() => void remove([transaction.id]))}
                             >
-                              ✕
+                              <CloseIcon />
                             </button>
                           </span>
                         )}

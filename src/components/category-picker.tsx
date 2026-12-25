@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getCategoryColor } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
+import { CloseIcon } from "@/components/icons";
 
 interface CategoryPickerProps {
   /** Groups with the categories inside them; either a whole group or a single category can be excluded. */
@@ -60,7 +61,7 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
                 onToggle(category);
               }}
             >
-              ✕
+              <CloseIcon size={12} />
             </button>
           </span>
         ))}

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
 import { focusComposer } from "./focus";
 import { deleteChat, newChat, openChat } from "./store";
+import { CloseIcon } from "@/components/icons";
 
 interface ChatSummary {
   id: string;
@@ -88,7 +89,7 @@ export function ChatList({ currentId, version }: { currentId: string; version: n
                         {title}
                       </button>
                       <button type="button" className="btn chat-icon" aria-label={t("chat.list.delete", { title })} autoFocus={kept === chat.id} onClick={() => setAsking(chat.id)}>
-                        ✕
+                        <CloseIcon />
                       </button>
                     </Fragment>
                   )}

@@ -364,13 +364,13 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         </section>
 
         {f.selectedAccount && f.selectedAccount.transactionCount === 0 && !onAccounts && (
-          <p className="sub">{t("acc.selectedNoHistory")}</p>
+          <p className="note">{t("acc.selectedNoHistory")}</p>
         )}
 
         {((f.convertedToBase && !onAccounts) || f.activeCategory) && (
           <div className="chips">
             {f.convertedToBase && !onAccounts && (
-              <span className="sub rate-note">
+              <span className="note rate-note">
                 {t("filter.currency.tooltip", {
                   base: f.baseCurrency,
                   rates: Object.entries(f.ratesToBase)
