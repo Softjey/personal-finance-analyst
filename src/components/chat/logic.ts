@@ -7,21 +7,21 @@ export const ACCEPT = ".csv,.tsv,.txt,.xls,.xlsx,.pdf";
 export const UPLOAD_ERRORS = [
   "unsupported_type", "too_big", "encrypted", "scanned_pdf", "empty", "too_many_rows", "too_many_pages",
   "zip_bomb", "corrupt", "timeout", "busy", "quota", "too_large", "invalid", "rate_limited", "forbidden_origin",
-  "network", "internal",
+  "network", "sign_in_required", "internal",
 ] as const;
 
 /** Failures that the same file can get past later; for the others "Retry" would only repeat the answer. */
 export const canRetryUpload = (error: (typeof UPLOAD_ERRORS)[number] | undefined): boolean =>
-  ["busy", "timeout", "quota", "invalid", "rate_limited", "network", "internal"].includes(error ?? "");
+  ["busy", "timeout", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal"].includes(error ?? "");
 
 export const DRAFT_ERRORS = [
   "not_found", "needs_parser", "busy", "invalid", "too_large", "too_many_drafts", "not_a_draft", "unresolved",
-  "forbidden", "rate_limited", "forbidden_origin", "network", "internal",
+  "forbidden", "rate_limited", "forbidden_origin", "network", "sign_in_required", "internal",
 ] as const;
 
 export const CHAT_ERRORS = [
   "ai_off", "allowance_used", "budget_used", "rate_limited", "too_long", "busy", "chat_deleted", "forbidden_origin", "network",
-  "internal",
+  "sign_in_required", "internal",
 ] as const;
 
 export type ChatErrorCode = (typeof CHAT_ERRORS)[number];

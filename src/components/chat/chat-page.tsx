@@ -15,6 +15,7 @@ import { FileTray, PickFiles } from "./files";
 import { canSubmit, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, MAX_TEXT_CHARS, needsNoAi, noAiState, plainText } from "./logic";
 import { Message } from "./messages";
 import { addFiles, clearFiles, discardDraft, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
+import { SignInAgain } from "./sign-in-again";
 import { useFollow } from "./use-follow";
 import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
@@ -220,6 +221,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
           {t(`chat.draft.error.${draftError}`)}
         </p>
       )}
+      {draftError === "sign_in_required" && <SignInAgain />}
     </>
   );
 
@@ -278,6 +280,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       {failure && !noAi && (
         <div className="chat-notice row" role="alert">
           <span>{t(`chat.error.${failure.code}`)}</span>
+          {failure.code === "sign_in_required" && <SignInAgain />}
           {failure.code === "too_long" || failure.code === "chat_deleted" ? (
             <button type="button" className="btn" onClick={newChat}>
               {t("chat.list.new")}

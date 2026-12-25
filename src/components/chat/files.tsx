@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useI18n } from "@/lib/i18n-context";
 import { ACCEPT, canRetryUpload, MAX_FILES } from "./logic";
+import { SignInAgain } from "./sign-in-again";
 import { addFiles, removeFile, retryFile, useChatStore, type FileItem } from "./store";
 
 /** A button that opens the system file picker. */
@@ -67,6 +68,7 @@ export function FileTray({ noAi = false }: { noAi?: boolean }) {
           </li>
         ))}
       </ul>
+      {files.some((file) => file.error === "sign_in_required") && <SignInAgain />}
       {overflow && (
         <p className="sub negative" role="alert">
           {t("chat.files.too_many", { count: MAX_FILES })}
