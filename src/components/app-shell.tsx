@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { AccountKind } from "@/types/bank";
 import { getCategoryColor } from "@/lib/categories";
@@ -15,10 +15,11 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
-import { DemoButton } from "@/components/demo-button";
+import { DemoBanner } from "@/components/demo-button";
+import { StartScreen } from "@/components/start-screen";
+import { showsStart } from "@/lib/demo/start";
 import { AppFooter } from "@/components/settings/app-footer";
 import { KeyReminder } from "@/components/settings/key-reminder";
-import { RestoreDisclosure } from "@/components/settings/restore-form";
 
 const ICONS: Record<string, ReactNode> = {
   overview: (
@@ -87,6 +88,8 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
   const hasData = f.allAccounts.length > 0;
   const showDashboard = onData && hasData;
   const onAccounts = current.key === "accounts";
+  const add = useSearchParams().get("add");
+  const start = showsStart({ onData, hasData, href: current.href, add });
 
   const modelToggles = (
     <>
@@ -223,32 +226,12 @@ export function AppShell({ children, remindKey = false }: { children: ReactNode;
       </aside>
 
       <main className="main">
+        {f.isDemo && <DemoBanner />}
         {remindKey && current.key !== "settings" && <KeyReminder />}
-        {onData && !hasData ? (
-          <>
-          <section className="empty-state">
-            <h1>{t("empty.title")}</h1>
-            <p>{t("empty.body")}</p>
-            <div className="chips empty-actions">
-              <Link href="/chat" className="btn primary">
-                {t("empty.upload")}
-              </Link>
-              <DemoButton method="POST" className="btn" label={t("empty.demo")} />
-            </div>
-            <RestoreDisclosure />
-          </section>
-            {/* Accounts and transactions can also be typed in by hand, so their forms stay reachable. */}
-            {(current.key === "accounts" || current.key === "transactions") && children}
-          </>
+        {start ? (
+          <StartScreen />
         ) : (
           <>
-        {f.isDemo && (
-          <div className="chips demo-banner">
-            <span className="sub">{t("demo.banner")}</span>
-            <DemoButton method="DELETE" className="chip accent" label={t("demo.remove")} />
-          </div>
-        )}
-
         <header className="page-head">
           <div>
             <h1>{t(`nav.${current.key}`)}</h1>

@@ -12,7 +12,7 @@ import type { AccountSummary, AccountType } from "@/types/bank";
 const TYPES: AccountType[] = ["bank", "cash", "investment", "debt", "deposit"];
 const KINDS = ["Personal", "Business", "Unknown"] as const;
 
-export function AccountForm({ account, onClose }: { account?: AccountSummary; onClose: () => void }) {
+export function AccountForm({ account, onClose, onSaved = onClose }: { account?: AccountSummary; onClose: () => void; onSaved?: () => void }) {
   const { t } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
@@ -48,7 +48,7 @@ export function AccountForm({ account, onClose }: { account?: AccountSummary; on
       () => (account ? send("PATCH", `/api/accounts/${account.id}`, body) : send("POST", "/api/accounts", body)),
       () => t("edit.saved")
     );
-    if (done) onClose();
+    if (done) onSaved();
   };
 
   return (

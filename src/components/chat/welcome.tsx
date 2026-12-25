@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { DemoButton } from "@/components/demo-button";
+import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
 import { FileTray, PickFiles } from "./files";
 import { canSubmit, MAX_TEXT_CHARS } from "./logic";
@@ -22,6 +23,8 @@ export function Welcome({
 }) {
   const { t } = useI18n();
   const { files, text } = useChatStore();
+  // The demo never goes next to real data, and while it is shown the banner above covers it.
+  const empty = useFinance().allAccounts.length === 0;
   const uploading = files.some((file) => file.status === "waiting" || file.status === "uploading");
   const uploads = files.flatMap((file) => (file.upload ? [file.upload] : []));
   const ready = uploads.length > 0 && canSubmit(text, uploads, blocked);
@@ -60,10 +63,12 @@ export function Welcome({
         </p>
       </section>
 
-      <div className="chips chat-demo">
-        <span className="sub">{t("chat.demo.label")}</span>
-        <DemoButton method="POST" className="btn" label={t("chat.demo.button")} />
-      </div>
+      {empty && (
+        <div className="chips chat-demo">
+          <span className="sub">{t("chat.demo.label")}</span>
+          <DemoButton method="POST" className="btn" label={t("chat.demo.button")} />
+        </div>
+      )}
 
       <details className="card chat-help">
         <summary>{t("chat.help.title")}</summary>

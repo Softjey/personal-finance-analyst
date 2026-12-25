@@ -3,6 +3,7 @@
 /** Calling the edit routes, and the one-line notice with Undo that follows a change. */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
 export interface Result {
@@ -69,6 +70,10 @@ export function useChange() {
       const result = await run();
       setBusy(false);
       if (!result.ok) {
+        if (result.error === "sign_in_required") {
+          window.location.assign(signInHref(window.location.pathname + window.location.search));
+          return false;
+        }
         const keys: Record<string, string> = {
           demo_data: "edit.demoBody",
           not_found: "edit.gone",

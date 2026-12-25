@@ -20,17 +20,10 @@ const PAGE = 100;
 // What an entry typed without a name is called; "always" for it would catch every such entry.
 const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [strings["edit.expense"], strings["edit.income"]]));
 
-// The dashboard remounts when the first account appears; the add form must stay open through that.
-let addOpen = false;
-
 export function TransactionsView() {
   const { t, categoryName } = useI18n();
   const { change, busy } = useChange();
-  const [adding, setOpen] = useState(addOpen);
-  const setAdding = (next: boolean) => {
-    addOpen = next;
-    setOpen(next);
-  };
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
@@ -127,16 +120,6 @@ export function TransactionsView() {
       <TransactionForm onClose={() => setAdding(false)} />
     </section>
   );
-
-  // Without any account there is nothing to list yet, only a way to start by hand.
-  if (f.allAccounts.length === 0) {
-    return (
-      <>
-        {addSection}
-        <Notices />
-      </>
-    );
-  }
 
   return (
     <>

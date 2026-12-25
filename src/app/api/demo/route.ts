@@ -2,6 +2,7 @@ import { limitByIp, tooManyRequests } from "@/lib/ai/rate-limit";
 import { getUserId, NewUserLimitError, requireSameOrigin, requireUserId } from "@/lib/auth";
 import { loadDemo, removeDemo } from "@/lib/demo/load";
 import { diskFull, diskLow, limitWrites } from "@/lib/http/guard";
+import { hasRealAccounts } from "@/lib/settings/account";
 
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
@@ -10,6 +11,9 @@ export async function POST(request: Request) {
   if (limited) return limited;
   if (diskLow()) return diskFull();
   try {
+    // Made-up money never goes next to the visitor's own.
+    const known = await getUserId();
+    if (known && hasRealAccounts(known)) return Response.json({ error: "has_data" }, { status: 409 });
     loadDemo(await requireUserId());
   } catch (error) {
     if (error instanceof NewUserLimitError) return tooManyRequests(error.retryAfterMs);

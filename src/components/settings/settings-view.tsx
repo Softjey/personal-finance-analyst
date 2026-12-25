@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { DemoSettings } from "@/components/demo-button";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
 import { RestoreForm } from "./restore-form";
@@ -20,6 +21,7 @@ export function SettingsView({ hasAccount, hasKey }: SettingsProps) {
       </Card>
       {hasAccount && <Export />}
       <Import />
+      <DemoSettings />
       {hasAccount && <SignOut hasKey={hasKey} />}
       {hasAccount && <DeleteAll />}
     </div>

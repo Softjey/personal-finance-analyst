@@ -6,16 +6,26 @@ export const coreStrings: Strings = {
     "nav.connect": "Підключення",
     "nav.settings": "Налаштування",
     "empty.upload": "Завантажити виписки",
-    "empty.demo": "Подивитися демо",
+    "empty.demo": "Подивитися на демо-даних",
     "empty.demo.error": "Не вдалося. Спробуй ще раз.",
-    "demo.banner": "Це демо-дані: вигадані рахунки й операції.",
-    "demo.remove": "Прибрати демо",
+    "demo.banner": "Зараз показані демо-дані",
+    "demo.remove": "Прибрати демо-дані",
+    "empty.demo.loading": "Відкриваємо демо…",
+    "empty.demo.note": "Для демо обліковий запис не потрібен.",
+    "empty.manual": "або додай рахунок вручну",
+    "empty.account": "Уже є обліковий запис?",
+    "empty.signin": "Увійти",
+    "demo.removing": "Прибираємо…",
+    "demo.remove.error": "Не вдалося прибрати демо. Спробуй ще раз.",
+    "demo.upload": "Завантажити мої виписки",
+    "demo.settings.title": "Демо-дані",
+    "demo.settings.body": "Зараз тут вигадані рахунки й операції. Їх можна прибрати, твої власні дані це не зачепить.",
     // App / topbar
     "lang.switch": "Мова інтерфейсу",
 
     // Empty state
     "empty.title": "Покажемо, куди йдуть гроші",
-    "empty.body": "Завантаж виписки з банку (CSV, Excel або PDF) — або спершу подивись на демо-даних. Реєстрація не потрібна.",
+    "empty.body": "Завантаж виписки з банку (CSV, Excel або PDF) і побач, скільки ти заробляєш, скільки витрачаєш і на що.",
 
     // Global error
     "error.title": "Сталася помилка",
@@ -212,16 +222,26 @@ export const coreStrings: Strings = {
     "nav.connect": "Connect",
     "nav.settings": "Settings",
     "empty.upload": "Upload statements",
-    "empty.demo": "Try demo data",
+    "empty.demo": "Look around with demo data",
     "empty.demo.error": "That did not work. Please try again.",
-    "demo.banner": "This is demo data: made-up accounts and transactions.",
-    "demo.remove": "Remove demo",
+    "demo.banner": "You are looking at demo data",
+    "demo.remove": "Remove demo data",
+    "empty.demo.loading": "Opening the demo…",
+    "empty.demo.note": "The demo needs no account.",
+    "empty.manual": "or add an account by hand",
+    "empty.account": "Already have an account?",
+    "empty.signin": "Sign in",
+    "demo.removing": "Removing…",
+    "demo.remove.error": "The demo could not be removed. Please try again.",
+    "demo.upload": "Upload my statements",
+    "demo.settings.title": "Demo data",
+    "demo.settings.body": "What you see here are made-up accounts and transactions. Removing them does not touch your own data.",
     // App / topbar
     "lang.switch": "Interface language",
 
     // Empty state
     "empty.title": "See where your money goes",
-    "empty.body": "Upload your bank statements (CSV, Excel or PDF), or look around with demo data first. No sign-up needed.",
+    "empty.body": "Upload your bank statements (CSV, Excel or PDF) and see what you earn, what you spend and on what.",
 
     // Global error
     "error.title": "Something went wrong",

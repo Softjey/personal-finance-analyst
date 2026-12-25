@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { DemoButton } from "@/components/demo-button";
 import { CATEGORY_COLORS, groupOf } from "@/lib/categories";
+import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 import type { TransactionCategory } from "@/types/bank";
 
@@ -54,7 +55,7 @@ export function DemoNotice({ onClose }: { onClose: () => void }) {
       <strong>{t("edit.demoTitle")}</strong>
       <p className="sub">{t("edit.demoBody")}</p>
       <div className="chips">
-        <DemoButton method="DELETE" className="btn primary" label={t("demo.remove")} />
+        <DemoButton method="DELETE" after={ADD_ACCOUNT_PATH} className="btn primary" label={t("demo.remove")} />
         <button type="button" className="btn" onClick={onClose}>
           {t("edit.cancel")}
         </button>
