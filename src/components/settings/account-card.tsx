@@ -29,8 +29,8 @@ export function AccountCard({ account, google, result }: { account: AccountInfo;
     <section className="card">
       <h2>{t("account.title")}</h2>
       <p className="settings-email">{t("account.signedIn", { email: account.email })}</p>
-      {result && (
-        <p role="status" className={result === "linked" ? "" : "negative"}>
+      {result && result !== "linked" && (
+        <p role="alert" className="negative">
           {t(`account.google.result.${result}`)}
         </p>
       )}
