@@ -72,7 +72,9 @@ INACTIVE_ACCOUNT_DAYS=400
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `APP_URL` | yes | The public address, without a trailing slash. MCP sign-in depends on it |
+| `APP_URL` | yes | The public address, without a trailing slash. MCP, Google sign-in and reset links depend on it |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | [Sign in with Google](#google-sign-in-optional) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | [Password reset by email](#password-reset-by-email-optional) |
 | `AI_*` model | for AI | Provider, model, key and thinking effort |
 | `AI_WEEKLY_TOKENS` | yes | One user's weekly allowance. `0` = unlimited |
 | `AI_IP_WEEKLY_TOKENS` | no | The same for all accounts behind one address. Default: 3 times one user's |
@@ -87,6 +89,38 @@ server refuses to start.
 Do **not** set `PORT` (Railway does), `COOKIE_SECURE` or `TRUSTED_IP_HEADER`: on Railway the app trusts
 `X-Real-IP`, which Railway's edge sets. `RAILWAY_RUN_UID` is not needed: the container takes ownership
 of the volume and then drops to an unprivileged user.
+
+## Google sign-in (optional)
+
+Without it people sign up with email and password, and no Google button is shown.
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project (or pick one).
+2. Open **APIs & Services → OAuth consent screen** (also called **Google Auth Platform**). Fill in the
+   app name, a support email and your contact email. Choose **External**. The app only asks for
+   `openid` and `email`, which are not sensitive, so no verification review is needed for them.
+3. Under **Audience**, publish the app. While it is in testing, only the test users you list can sign in.
+4. Open **Clients** (or **Credentials → Create credentials → OAuth client ID**) and choose the
+   application type **Web application**.
+5. Under **Authorised redirect URIs** add exactly your `APP_URL` followed by
+   `/api/auth/google/callback`, for example
+   `https://your-app.up.railway.app/api/auth/google/callback`. For local use add
+   `http://localhost:3000/api/auth/google/callback` too.
+6. Copy the client ID and client secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and redeploy.
+7. Check: `/sign-in` shows "Continue with Google" and signing in brings you back to the site.
+
+After changing the domain, add the new redirect URI to the same client.
+
+## Password reset by email (optional)
+
+Without it the sign-up page says that a password cannot be recovered. Mail goes through
+[Resend](https://resend.com).
+
+1. Create a Resend account and [verify a domain](https://resend.com/docs/dashboard/domains/introduction)
+   you own (the DNS records it shows you).
+2. Create an API key with permission to send.
+3. Set `RESEND_API_KEY`, `EMAIL_FROM` (an address on the verified domain, such as
+   `Finance <no-reply@example.com>`) and `APP_URL`, then redeploy.
+4. Check: "Forgot your password?" on `/sign-in` sends a link that works once and for 30 minutes.
 
 ## Check after the first deploy
 
@@ -108,16 +142,16 @@ curl -s $SITE/api/health
 curl -s $SITE/.well-known/oauth-authorization-server
 ```
 
-3. **A forged `X-Real-IP` is not trusted.** Eleven wrong access keys, each pretending to be another
-   address. The output must end in `429`. If all eleven are `404`, either the header is taken from the
-   visitor or the per-address limit is off: do not open the site until that is fixed. (This blocks key
+3. **A forged `X-Real-IP` is not trusted.** 31 wrong sign-ins, each pretending to be another
+   address. The output must end in `429`. If all 31 are `401`, either the header is taken from the
+   visitor or the per-address limit is off: do not open the site until that is fixed. (This blocks
    sign-in from your own address for 15 minutes.)
 
 ```bash
-for i in $(seq 1 11); do curl -s -o /dev/null -w '%{http_code} ' -X POST $SITE/api/account/restore -H "Origin: $SITE" -H 'content-type: application/json' -H "X-Real-IP: 203.0.113.$i" -d '{"key":"wrong"}'; done; echo
+for i in $(seq 1 31); do curl -s -o /dev/null -w '%{http_code} ' -X POST $SITE/api/auth/sign-in -H "Origin: $SITE" -H 'content-type: application/json' -H "X-Real-IP: 203.0.113.$((i % 250))" -d "{\"email\":\"check$i@example.com\",\"password\":\"wrong\"}"; done; echo
 ```
 
-4. In the browser: load the demo, then in a private window upload a made-up CSV, confirm it and ask one
+4. In the browser: load the demo, then create a test account, upload a made-up CSV, confirm it and ask one
    question in the chat (this costs a little). Then delete that account in Settings.
 5. Redeploy and check that the demo data is still there: the volume is mounted.
 6. Logs show no "per-IP AI cap is off" warning, and `$SITE/privacy` states that unused accounts are
