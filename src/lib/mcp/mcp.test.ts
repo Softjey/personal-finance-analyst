@@ -11,11 +11,11 @@ import { POST as consent } from "@/app/api/oauth/authorize/route";
 import { POST as register } from "@/app/api/oauth/register/route";
 import { POST as revoke } from "@/app/api/oauth/revoke/route";
 import { POST as tokenEndpoint } from "@/app/api/oauth/token/route";
-import { createSession } from "@/lib/auth/session";
+import { createSession, createUser } from "@/lib/auth/session";
 import { openAppDb } from "@/lib/db";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { cleanName, cleanupOAuth, matchesRedirect, UNUSED_CLIENT_TTL_MS } from "@/lib/oauth/clients";
-import { ACCESS_TTL_MS, CODE_TTL_MS, listConnections, REFRESH_TTL_MS, verifyBearer } from "@/lib/oauth/tokens";
+import { ACCESS_TTL_MS, CODE_TTL_MS, createPersonalToken, listConnections, REFRESH_TTL_MS, verifyBearer } from "@/lib/oauth/tokens";
 import { preflight } from "@/lib/oauth/http";
 import { createAccountId, useTempDataDir } from "@/test-utils";
 import { handleMcp } from "./handler";
@@ -474,6 +474,22 @@ describe("personal tokens", () => {
     expect((await rpc(token)).status).toBe(200);
     cookieJar.set("pfa_session", createSession(owner));
     await deleteConnection(request("DELETE", { id }));
+    expect((await rpc(token)).status).toBe(401);
+  });
+
+  it("can still be disconnected by someone from before accounts, who is now a guest", async () => {
+    const guest = createUser();
+    const { token } = createPersonalToken({ userId: guest, scopes: ["read"], lang: "en", label: "Old laptop" });
+    const [{ id }] = listConnections(guest);
+
+    expect((await deleteConnection(request("DELETE", { id }))).status).toBe(401);
+    cookieJar.set("pfa_session", createSession(createUser()));
+    await deleteConnection(request("DELETE", { id }));
+    expect((await rpc(token)).status).toBe(200);
+
+    cookieJar.set("pfa_session", createSession(guest));
+    expect((await createToken(request("POST", { label: "New", write: false, lang: "en" }))).status).toBe(401);
+    expect((await deleteConnection(request("DELETE", { id }))).status).toBe(200);
     expect((await rpc(token)).status).toBe(401);
   });
 

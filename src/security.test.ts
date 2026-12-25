@@ -163,6 +163,7 @@ describe("every route that changes data", () => {
     "POST api/preferences",
     "DELETE api/account",
     "POST api/account/sign-out",
+    "DELETE api/connections",
     "POST api/auth/sign-up",
     "POST api/auth/sign-in",
     "POST api/auth/google",
