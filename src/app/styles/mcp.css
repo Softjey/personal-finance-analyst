@@ -413,15 +413,36 @@
 
 /* On a phone the first button must be on the first screen. */
 @media (max-width: 600px) {
+  .stack.mcp {
+    gap: 12px;
+  }
+
   .mcp .card.mcp-hero {
-    padding: 14px 16px;
+    padding: 12px 14px;
+    gap: 10px;
   }
 
   .mcp-hero h2 {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .mcp-hero p {
-    font-size: 14px;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .mcp-hero li {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .mcp .mcp-privacy {
+    margin: -4px 2px 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .mcp .card.mcp-assistant {
+    padding: 14px;
   }
 }
