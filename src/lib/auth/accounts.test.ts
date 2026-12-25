@@ -119,12 +119,19 @@ describe("sign in", () => {
     expect(jar.size).toBe(0);
   });
 
-  it("limits attempts per email, from any address", async () => {
+  it("does not let a stranger's wrong passwords lock the owner out", async () => {
     await account();
-    for (let index = 0; index < 10; index += 1) await login("ann@example.test", "wrong password!", {}, `203.0.113.${index}`);
-    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.99"))).toEqual([429, "rate_limited"]);
-    expect(jar.size).toBe(0);
+    for (let index = 0; index < 11; index += 1) await login("ann@example.test", "wrong password!", {}, "203.0.113.1");
+    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.1"))).toEqual([429, "rate_limited"]);
+    expect((await login("ann@example.test", PASSWORD, {}, "203.0.113.2")).status).toBe(200);
   });
+
+  it("still limits attempts per email, from all addresses together", async () => {
+    await account();
+    for (let index = 0; index < 100; index += 1) await login("ann@example.test", "wrong password!", {}, `203.0.113.${index}`);
+    expect(await answer(login("ann@example.test", PASSWORD, {}, "203.0.113.200"))).toEqual([429, "rate_limited"]);
+    expect(jar.size).toBe(0);
+  }, 60_000);
 
   it("limits attempts per address, whatever the email", async () => {
     for (let index = 0; index < 30; index += 1) await login(`a${index}@example.test`);

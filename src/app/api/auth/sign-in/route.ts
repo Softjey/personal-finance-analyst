@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireSameOrigin, signInTo } from "@/lib/auth";
-import { limitAddress, limitEmail } from "@/lib/auth/limits";
+import { limitAddress, limitSignIn } from "@/lib/auth/limits";
 import { PASSWORD_MAX, verifyPassword } from "@/lib/auth/password";
 import { email } from "@/lib/auth/schemas";
 import { findByEmail } from "@/lib/auth/users";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (refused) return refused;
   const body = await readAuthBody(request, Body, { email: "invalid_email" });
   if (body instanceof Response) return body;
-  const limited = limitEmail(body.email, "sign-in-email", 10);
+  const limited = limitSignIn(request, body.email);
   if (limited) return limited;
   try {
     const user = findByEmail(body.email);
