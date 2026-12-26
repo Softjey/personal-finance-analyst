@@ -10,3 +10,6 @@ next-env.d.ts
 
 # user data (DATA_DIR default)
 /data/
+
+# eval results and caches
+/evals/results/

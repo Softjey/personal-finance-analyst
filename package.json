@@ -19,7 +19,9 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "node evals/run.ts",
+    "test:evals": "vitest run -c evals/vitest.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.127",
