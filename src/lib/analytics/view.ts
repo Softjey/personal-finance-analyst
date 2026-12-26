@@ -1,5 +1,6 @@
 /** One filtered view of a dataset: what the dashboard would show with the same filters. */
-import { CATEGORY_GROUPS, CATEGORY_COLORS, rowGroup } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
+import { createCatalog } from "@/lib/personal/catalog";
 import type { CatalogData } from "@/lib/personal/types";
 import { round2, rateBetween } from "@/lib/currencies";
 import type { AccountKind, AccountSummary, BankDataset, BankTransaction } from "@/types/bank";
@@ -12,6 +13,7 @@ import {
   isoDay,
   modelRowsOf,
   netRefunds,
+  scopeCurrency,
   scopedAccounts,
   scopedRows,
   visibleAccounts,
@@ -94,13 +96,10 @@ export const findAccount = (accounts: AccountSummary[], wanted: string): Account
   return found;
 };
 
-const BUILT_IN_NAMES: readonly string[] = [...new Set([...Object.keys(CATEGORY_COLORS), ...Object.values(CATEGORY_GROUPS)])];
-
 /** The id of a category or group given by id or by the person's own name; a misspelt one must not silently filter nothing. */
 export const categoryId = (wanted: string, catalog?: CatalogData): string => {
-  const known = catalog
-    ? [...catalog.groups, ...catalog.categories.filter((category) => !category.removed)]
-    : BUILT_IN_NAMES.map((id) => ({ id, name: null }));
+  const data = catalog ?? createCatalog();
+  const known = [...data.groups, ...data.categories.filter((category) => !category.removed)];
   const lower = wanted.toLowerCase();
   const found =
     known.find((item) => item.name?.toLowerCase() === lower) ?? known.find((item) => item.id.toLowerCase() === lower);
@@ -141,12 +140,12 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const shown = visibleAccounts(dataset.accounts, toggles);
   const base = filters.currency ?? dataset.displayCurrency;
   const scope: ScopeFilter = {
-    account: filters.account ? findAccount(shown, filters.account) : null,
+    accounts: filters.account ? [findAccount(shown, filters.account)] : null,
     kind: filters.accountKind ?? "all",
     currency: filters.accountCurrency ?? "all",
   };
   const accounts = scopedAccounts(shown, scope);
-  const currency = scope.account?.currency ?? (scope.currency !== "all" ? scope.currency : base);
+  const currency = scopeCurrency(scope) ?? base;
 
   const model = modelRowsOf(dataset.transactions, dataset.accounts, toggles.investments);
   const all = visibleRows(model, shown, dataset.accounts);
@@ -171,7 +170,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const expense = Math.abs(analyzed.reduce((total, row) => (row.amount < 0 ? total + row.amount : total), 0));
   const stats = periodStats(accounts, dataset.transactions, range, analyzed);
   // A selected account or currency is already in its own currency; the all-currencies view converts.
-  const restate = !scope.account && scope.currency === "all";
+  const restate = scopeCurrency(scope) === null;
   const balance = accounts.reduce(
     (total, account) => total + (restate ? convert(dataset, account.currentBalance, account.currency, base) : account.currentBalance),
     0

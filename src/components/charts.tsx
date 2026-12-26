@@ -6,7 +6,6 @@ import {
   Area,
   AreaChart,
   Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Legend,
@@ -15,14 +14,11 @@ import {
   PieChart,
   ReferenceLine,
   ResponsiveContainer,
-  Sector,
   Tooltip,
   XAxis,
   YAxis,
-  type PieSectorShapeProps,
 } from "recharts";
-import { useCatalog } from "@/lib/catalog-context";
-import { formatMoney, formatMoneyCompact, formatMonth, formatPercent } from "@/lib/format";
+import { formatMoney, formatMoneyCompact } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
 interface BalancePoint {
@@ -31,36 +27,14 @@ interface BalancePoint {
 }
 
 interface CashflowPoint {
-  label: string;
+  key: string;
+  /** What the axis says, and the full name for the tooltip. */
+  tick: string;
+  title: string;
+  partial: boolean;
   income: number;
   expense: number;
   net: number;
-}
-
-interface CategoryPoint {
-  category: string;
-  value: number;
-  share: number;
-}
-
-interface MerchantPoint {
-  merchant: string;
-  value: number;
-}
-
-interface TrendPoint {
-  label: string;
-  value: number;
-}
-
-interface CumulativePoint {
-  label: string;
-  cumulative: number;
-}
-
-interface WeekdayPoint {
-  weekday: string;
-  value: number;
 }
 
 interface TooltipEntry {
@@ -91,12 +65,13 @@ const MoneyTooltip = ({
   label,
   payload,
   currency,
-}: TooltipProps & { currency: string }) => {
+  titleOf,
+}: TooltipProps & { currency: string; titleOf: (key: string) => string }) => {
   if (!active || !payload?.length) return null;
 
   return (
     <div className="chart-tooltip">
-      {label !== undefined && <p className="chart-tooltip-title">{formatMonth(String(label))}</p>}
+      {label !== undefined && <p className="chart-tooltip-title">{titleOf(String(label))}</p>}
       {payload.map((entry, index) => {
         const numeric = asNumber(entry.value);
         return (
@@ -113,225 +88,58 @@ const MoneyTooltip = ({
 
 const moneyAxis = (currency: string) => (value: number) => formatMoneyCompact(value, currency);
 
-export function BalanceChart({ data, currency }: { data: BalancePoint[]; currency: string }) {
-  const { t } = useI18n();
-  return (
-    <ResponsiveContainer>
-      <AreaChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-        <defs>
-          <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0f766e" stopOpacity={0.28} />
-            <stop offset="100%" stopColor="#0f766e" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" />
-        <XAxis dataKey="label" minTickGap={28} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} />
-        <ReferenceLine y={0} stroke="#cbd5e1" />
-        <Area
-          type="monotone"
-          dataKey="balance"
-          name={t("chart.balance")}
-          stroke="#0f766e"
-          strokeWidth={2}
-          fill="url(#balanceFill)"
-          dot={false}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function CashflowChart({ data, currency }: { data: CashflowPoint[]; currency: string }) {
-  const { t } = useI18n();
-  return (
-    <ResponsiveContainer>
-      <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" />
-        <XAxis dataKey="label" tickFormatter={formatMonth} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} cursor={{ fill: "rgba(15,118,110,0.06)" }} />
-        {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
-        <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
-        <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={46} />
-        <Bar dataKey="expense" name={t("chart.expense")} fill="#f97066" radius={[4, 4, 0, 0]} maxBarSize={46} />
-        <Line type="monotone" dataKey="net" name={t("chart.net")} stroke="#0f172a" strokeWidth={2} dot={{ r: 3 }} />
-      </ComposedChart>
-    </ResponsiveContainer>
-  );
-}
-
-const CategoryTooltip = ({ active, payload, currency }: TooltipProps & { currency: string }) => {
-  const { t } = useI18n();
-  if (!active || !payload?.length) return null;
-  const point = payload[0]?.payload as CategoryPoint | undefined;
-  if (!point) return null;
-
-  return (
-    <div className="chart-tooltip">
-      <p className="chart-tooltip-title">{point.category}</p>
-      <p className="chart-tooltip-row">
-        <span className="chart-tooltip-value">{formatMoney(point.value, currency)}</span>
-      </p>
-      <p className="chart-tooltip-muted">{t("chart.ofExpenses", { percent: formatPercent(point.share) })}</p>
-    </div>
-  );
+/** Clicking anywhere over a bucket reports it: the bars alone are too thin to hit on a phone. */
+const clicked = (keys: string[], onSelect: (key: string) => void) => (state: { activeTooltipIndex?: unknown }) => {
+  const key = keys[Number(state?.activeTooltipIndex ?? NaN)];
+  if (key !== undefined) onSelect(key);
 };
 
-export function CategoryDonut({
+export function CashflowChart({
   data,
   currency,
-  activeCategory,
-  onSelectAction,
+  selected,
+  onSelect,
 }: {
-  data: CategoryPoint[];
+  data: CashflowPoint[];
   currency: string;
-  activeCategory: string | null;
-  onSelectAction?: (category: string) => void;
-}) {
-  const catalog = useCatalog();
-  const renderSector = (props: PieSectorShapeProps) => {
-    const category = (props.payload as { category?: string } | undefined)?.category ?? "";
-    const dimmed = activeCategory !== null && activeCategory !== category;
-    return (
-      <Sector
-        {...props}
-        fill={catalog.color(category, props.index ?? 0)}
-        fillOpacity={dimmed ? 0.25 : 1}
-        style={{ cursor: onSelectAction ? "pointer" : "default", outline: "none" }}
-      />
-    );
-  };
-
-  return (
-    <ResponsiveContainer>
-      <PieChart>
-        <Tooltip content={<CategoryTooltip currency={currency} />} />
-        <Pie
-          data={data}
-          dataKey="value"
-          nameKey="category"
-          innerRadius="58%"
-          outerRadius="86%"
-          paddingAngle={1.5}
-          stroke="#ffffff"
-          strokeWidth={2}
-          shape={renderSector}
-          isAnimationActive={false}
-          onClick={(entry: unknown) => {
-            const category = (entry as { category?: string })?.category;
-            if (category && onSelectAction) onSelectAction(category);
-          }}
-        />
-      </PieChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function MerchantChart({
-  data,
-  currency,
-  onSelectAction,
-}: {
-  data: MerchantPoint[];
-  currency: string;
-  onSelectAction?: (merchant: string) => void;
+  selected: string | null;
+  onSelect: (key: string) => void;
 }) {
   const { t } = useI18n();
+  const points = new Map(data.map((point) => [point.key, point]));
+  // Days of a month are thin on a phone: the bars close up and the line loses its dots.
+  const dense = data.length > 14;
+  // A partly covered bucket is paler; with one picked out, the others step back.
+  const bars = () =>
+    data.map((point) => (
+      <Cell key={point.key} fillOpacity={(selected && selected !== point.key ? 0.3 : 1) * (point.partial ? 0.6 : 1)} />
+    ));
   return (
     <ResponsiveContainer>
-      <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, left: 12, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" horizontal={false} />
-        <XAxis type="number" tickFormatter={moneyAxis(currency)} tick={{ fontSize: 12 }} />
-        <YAxis type="category" dataKey="merchant" width={180} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} cursor={{ fill: "rgba(124,58,237,0.06)" }} />
-        <Bar
-          dataKey="value"
-          name={t("chart.amount")}
-          fill="#7c3aed"
-          radius={[0, 4, 4, 0]}
-          onClick={(entry: unknown) => {
-            const merchant = (entry as { merchant?: string })?.merchant;
-            if (merchant && onSelectAction) onSelectAction(merchant);
-          }}
-          style={{ cursor: onSelectAction ? "pointer" : "default" }}
-        />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function SpendTrendChart({ data, currency }: { data: TrendPoint[]; currency: string }) {
-  const { t } = useI18n();
-  return (
-    <ResponsiveContainer>
-      <AreaChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-        <defs>
-          <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#b91c1c" stopOpacity={0.25} />
-            <stop offset="100%" stopColor="#b91c1c" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" />
-        <XAxis dataKey="label" minTickGap={20} tick={{ fontSize: 12 }} />
+      <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }} barGap={dense ? 0 : 2} barCategoryGap={dense ? "8%" : "10%"} onClick={clicked(data.map((point) => point.key), onSelect)}>
+        <CartesianGrid stroke="#eef0f3" vertical={false} />
+        <XAxis dataKey="key" tickFormatter={(key: string) => points.get(key)?.tick ?? key} minTickGap={12} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} />
-        <Area
-          type="monotone"
-          dataKey="value"
-          name={t("chart.expense")}
-          stroke="#b91c1c"
-          strokeWidth={2}
-          fill="url(#spendFill)"
-          dot={false}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function CumulativeChart({ data, currency }: { data: CumulativePoint[]; currency: string }) {
-  const { t } = useI18n();
-  return (
-    <ResponsiveContainer>
-      <AreaChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-        <defs>
-          <linearGradient id="cumulativeFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0369a1" stopOpacity={0.25} />
-            <stop offset="100%" stopColor="#0369a1" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" />
-        <XAxis dataKey="label" minTickGap={28} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} />
+        <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => points.get(key)?.title ?? key} />} cursor={{ fill: "rgba(15,118,110,0.06)" }} />
+        {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
+        <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
         <ReferenceLine y={0} stroke="#cbd5e1" />
-        <Area
-          type="monotone"
-          dataKey="cumulative"
-          name={t("chart.cumulative")}
-          stroke="#0369a1"
-          strokeWidth={2}
-          fill="url(#cumulativeFill)"
-          dot={false}
+        <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+          {bars()}
+        </Bar>
+        <Bar dataKey="expense" name={t("chart.expense")} fill="#f97066" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+          {bars()}
+        </Bar>
+        <Line
+          type="linear"
+          dataKey="net"
+          name={t("chart.net")}
+          stroke="#0f172a"
+          strokeWidth={dense ? 1.5 : 2}
+          dot={dense ? false : { r: 3 }}
+          isAnimationActive={false}
         />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function WeekdayChart({ data, currency }: { data: WeekdayPoint[]; currency: string }) {
-  const { t } = useI18n();
-  return (
-    <ResponsiveContainer>
-      <BarChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
-        <XAxis dataKey="weekday" tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} cursor={{ fill: "rgba(2,132,199,0.06)" }} />
-        <Bar dataKey="value" name={t("chart.expense")} fill="#0891b2" radius={[4, 4, 0, 0]} maxBarSize={48} />
-      </BarChart>
+      </ComposedChart>
     </ResponsiveContainer>
   );
 }
@@ -409,7 +217,7 @@ export function CapitalChart({ data, currency }: { data: BalancePoint[]; currenc
         <YAxis hide domain={["dataMin", "dataMax"]} />
         <Tooltip content={<DarkTooltip currency={currency} />} cursor={{ stroke: "#ffffff", strokeOpacity: 0.35, strokeDasharray: "3 3" }} />
         <Area
-          type="monotone"
+          type="linear"
           dataKey="balance"
           stroke="#34d399"
           strokeWidth={2.5}
@@ -434,12 +242,17 @@ export interface CategoryLineSeries {
 /** One line per enabled category over the chosen buckets; clicking a bucket reports its index. */
 export function CategoryLines({
   labels,
+  ticks,
+  titles,
   series,
   currency,
   selectedIndex,
   onSelectIndex,
 }: {
+  /** The bucket keys, and what the axis and the tooltip call each. */
   labels: string[];
+  ticks: string[];
+  titles: string[];
   series: CategoryLineSeries[];
   currency: string;
   selectedIndex: number | null;
@@ -464,22 +277,22 @@ export function CategoryLines({
         }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
-        <XAxis dataKey="label" minTickGap={20} tickFormatter={formatMonth} tick={{ fontSize: 12 }} />
+        <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} />} />
+        <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
         {selectedIndex !== null && labels[selectedIndex] !== undefined && (
           <ReferenceLine x={labels[selectedIndex]} stroke="#0f766e" strokeDasharray="4 4" />
         )}
         {series.map((item) => (
           <Line
             key={item.category}
-            type="monotone"
+            type="linear"
             dataKey={item.category}
             name={item.category}
             stroke={item.color}
             strokeWidth={item.dashed ? 2 : 2.6}
             strokeDasharray={item.dashed ? "5 3" : undefined}
-            dot={{ r: 2.5 }}
+            dot={labels.length <= 40 ? { r: 2.5 } : false}
             activeDot={{ r: 5 }}
             isAnimationActive={false}
           />

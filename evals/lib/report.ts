@@ -1,0 +1,87 @@
+/** The text of a run's report and of a comparison. Held-out cases appear only in totals. */
+import { bootstrap, compareScores, mean, type Interval } from "./stats.ts";
+import type { Line, Split } from "./results.ts";
+
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const interval = ({ mean: m, low, high, n }: Interval) => `${percent(m)}  [${percent(low)}, ${percent(high)}]  n=${n}`;
+
+/** One number per case: the mean over its repetitions. */
+export const byCase = (lines: Line[], value: (line: Line) => number = (line) => line.grade.score): Map<string, number> => {
+  const groups = new Map<string, number[]>();
+  for (const line of lines) groups.set(line.id, [...(groups.get(line.id) ?? []), value(line)]);
+  return new Map([...groups].map(([id, values]) => [id, mean(values)]));
+};
+
+const scoreOf = (lines: Line[]) => bootstrap([...byCase(lines).values()]);
+const passOf = (lines: Line[]) => bootstrap([...byCase(lines, (line) => (line.grade.pass ? 1 : 0)).values()]);
+const areaOf = (line: Line) => `${line.suite}/${line.area}`;
+const total = (lines: Line[], value: (line: Line) => number) => lines.reduce((sum, line) => sum + value(line), 0);
+const tokens = (line: Line) => line.usage.input + line.usage.output + line.usage.cacheRead + line.usage.cacheWrite;
+
+const costs = (lines: Line[]) => ({
+  "tokens / run": mean(lines.map(tokens)),
+  "output tokens / run": mean(lines.map((line) => line.usage.output)),
+  "seconds / run": mean(lines.map((line) => line.ms / 1000)),
+  "tool calls / run": mean(lines.map((line) => line.calls)),
+});
+
+export const formatReport = (label: string, lines: Line[]): string => {
+  const out = [`# ${label}`, "", `${lines.length} runs, ${byCase(lines).size} cases. Score is 0-100%, with a 95% interval over cases.`, ""];
+  for (const suite of [...new Set(lines.map((line) => line.suite))]) {
+    const inSuite = lines.filter((line) => line.suite === suite);
+    out.push(`## ${suite}`, "", `score   ${interval(scoreOf(inSuite))}`, `passed  ${interval(passOf(inSuite))}`);
+    for (const split of ["dev", "heldout"] as Split[]) {
+      const part = inSuite.filter((line) => line.split === split);
+      if (part.length) out.push(`${split === "dev" ? "dev     " : "heldout "}${interval(scoreOf(part))}`);
+    }
+    const judged = inSuite.filter((line) => line.judge !== undefined);
+    if (judged.length) out.push(`wording ${percent(mean(judged.map((line) => line.judge!)))} (model judge, ${judged.length} runs)`);
+    out.push("", "| area | score | 95% | cases |", "|---|---|---|---|");
+    for (const area of [...new Set(inSuite.map(areaOf))].sort()) {
+      const s = scoreOf(inSuite.filter((line) => areaOf(line) === area));
+      out.push(`| ${area} | ${percent(s.mean)} | ${percent(s.low)} - ${percent(s.high)} | ${s.n} |`);
+    }
+    // What failed, for the cases developers may look at.
+    const failed = new Map<string, number>();
+    for (const line of inSuite.filter((l) => l.split === "dev")) {
+      for (const check of line.grade.checks) if (check.score < 0.999) failed.set(check.name, (failed.get(check.name) ?? 0) + 1);
+    }
+    if (failed.size) out.push("", `Failed checks (dev): ${[...failed].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join(", ")}`);
+    const worst = [...byCase(inSuite.filter((l) => l.split === "dev"))].filter(([, s]) => s < 0.999).sort((a, b) => a[1] - b[1]).slice(0, 15);
+    if (worst.length) out.push("", `Weakest dev cases: ${worst.map(([id, s]) => `${id} ${Math.round(s * 100)}%`).join(", ")}`);
+    out.push("");
+  }
+  out.push("## Cost", "");
+  for (const [name, value] of Object.entries(costs(lines))) out.push(`${name}: ${Math.round(value).toLocaleString("en-US")}`);
+  out.push(`total tokens: ${total(lines, tokens).toLocaleString("en-US")}`);
+  const usd = total(lines, (line) => line.costUsd ?? 0);
+  if (usd) out.push(`API-price equivalent: $${usd.toFixed(2)} (on a subscription nothing is billed per run)`);
+  out.push(`attempts repeated after outages: ${total(lines, (line) => line.infraRetries)}`, "");
+  return out.join("\n");
+};
+
+export const formatComparison = (beforeLabel: string, before: Line[], afterLabel: string, after: Line[]): string => {
+  const shared = new Set([...byCase(before).keys()].filter((id) => byCase(after).has(id)));
+  const a = before.filter((line) => shared.has(line.id));
+  const b = after.filter((line) => shared.has(line.id));
+  const out = [`# ${afterLabel} against ${beforeLabel}`, "", `${shared.size} cases in both, compared case by case.`, ""];
+  const row = (name: string, keep: (line: Line) => boolean) => {
+    const x = a.filter(keep);
+    const y = b.filter(keep);
+    if (!x.length) return;
+    const d = compareScores(byCase(x), byCase(y));
+    const points = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}`;
+    out.push(`| ${name} | ${percent(scoreOf(x).mean)} | ${percent(scoreOf(y).mean)} | ${points(d.mean)} [${points(d.low)}, ${points(d.high)}] | ${d.n} | **${d.verdict}** |`);
+  };
+  out.push("| | before | after | difference in points, 95% | cases | verdict |", "|---|---|---|---|---|---|");
+  for (const suite of [...new Set(a.map((line) => line.suite))]) {
+    row(`${suite} total`, (line) => line.suite === suite);
+    row(`${suite} dev`, (line) => line.suite === suite && line.split === "dev");
+    row(`${suite} heldout`, (line) => line.suite === suite && line.split === "heldout");
+    for (const area of [...new Set(a.filter((l) => l.suite === suite).map(areaOf))].sort()) row(area, (line) => areaOf(line) === area);
+  }
+  out.push("", "Verdicts need at least 10 shared cases. With many areas, one can differ by chance: trust the totals first.", "", "| cost per run | before | after |", "|---|---|---|");
+  const [x, y] = [costs(a), costs(b)];
+  for (const name of Object.keys(x) as (keyof typeof x)[]) out.push(`| ${name} | ${Math.round(x[name]).toLocaleString("en-US")} | ${Math.round(y[name]).toLocaleString("en-US")} |`);
+  return `${out.join("\n")}\n`;
+};

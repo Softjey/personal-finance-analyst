@@ -4,9 +4,11 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCatalog } from "@/lib/catalog-context";
+import { StepControl, useStep } from "@/components/step-control";
+import { bucketsOf, spendSeries } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
 import { SHIFT_MONTHS } from "@/lib/analytics/windows";
-import { formatDate, formatMoney, formatMonth, formatPercent } from "@/lib/format";
+import { formatBucket, formatDate, formatMoney, formatPercent, formatTick } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -75,7 +77,15 @@ export function CategoriesView() {
   const f = useFinance();
   const router = useRouter();
   const currency = f.effectiveCurrency;
-  const { buckets, categories } = f.categoryTrend;
+  const control = useStep("categories", f.chartSpan);
+  const { step } = control;
+  const buckets = useMemo(() => (f.chartSpan ? bucketsOf(f.chartSpan, step, f.partialMonths) : []), [f.chartSpan, step, f.partialMonths]);
+  const categories = useMemo(
+    () => spendSeries(f.spendingTransactions, buckets, step).map((item) => ({ ...item, group: catalog.groupOf(item.category) })),
+    [f.spendingTransactions, buckets, step]
+  );
+  const ticks = buckets.map((bucket) => `${formatTick(bucket, step)}${bucket.partial ? "*" : ""}`);
+  const titles = buckets.map((bucket) => `${formatBucket(bucket, step)}${bucket.partial ? ` (${t("step.partial")})` : ""}`);
 
   // Groups with their categories; a group without real children is a single line.
   const groups = useMemo<GroupSeries[]>(() => {
@@ -97,11 +107,15 @@ export function CategoriesView() {
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [kidOff, setKidOff] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<{ key: string } | null>(null);
   const [drillChoice, setDrillChoice] = useState<string | null>(null);
 
   const enabledGroups = useMemo(() => chosen ?? new Set(groups.slice(0, DEFAULT_ON).map((item) => item.group)), [chosen, groups]);
-  const index = selected !== null && selected < buckets.length ? selected : buckets.length - 1;
+  const picked = buckets.findIndex((bucket) => bucket.key === selected?.key);
+  // Until one is picked, the newest step with spending: by day the very last one is often empty.
+  const latest = buckets.findLastIndex((_, position) => categories.some((item) => item.values[position] > 0));
+  const index = picked >= 0 ? picked : latest >= 0 ? latest : buckets.length - 1;
+  const select = (position: number) => buckets[position] && setSelected({ key: buckets[position].key });
 
   const flip = (set: Set<string>, value: string) => {
     const next = new Set(set);
@@ -130,7 +144,7 @@ export function CategoriesView() {
 
   const series = visible.map((row) => ({ category: categoryName(row.label), color: row.color, values: row.values, dashed: row.dashed }));
   const hasData = buckets.length > 0 && groups.length > 0;
-  const partial = f.partialMonths.includes(buckets[index]?.key ?? "");
+  const partial = buckets[index]?.partial ?? false;
   const { ref: heatRef, clipped: heatClipped, onScroll: onHeatScroll } = useScrollToEnd(buckets.map((bucket) => bucket.key).join());
 
   const readout = visible
@@ -143,7 +157,7 @@ export function CategoriesView() {
 
   // Drill-down card: the biggest transactions and merchants inside one group (respects period/filters).
   const drillGroup =
-    [drillChoice, f.activeCategory ? catalog.groupOf(f.activeCategory) : null].find((name) => name && groups.some((item) => item.group === name)) ??
+    groups.find((item) => item.group === drillChoice)?.group ??
     groups[0]?.group ??
     null;
 
@@ -180,6 +194,7 @@ export function CategoriesView() {
               <h2>{t("cat.chart")}</h2>
               <div className="sub">{t("cat.chart.hint")}</div>
             </div>
+            <StepControl {...control} />
           </div>
 
           {series.length === 0 || !hasData ? (
@@ -189,11 +204,13 @@ export function CategoriesView() {
           ) : (
             <div className="chart-box tall">
               <CategoryLines
-                labels={buckets.map((bucket) => bucket.label)}
+                labels={buckets.map((bucket) => bucket.key)}
+                ticks={ticks}
+                titles={titles}
                 series={series}
                 currency={currency}
                 selectedIndex={index}
-                onSelectIndex={setSelected}
+                onSelectIndex={select}
               />
             </div>
           )}
@@ -201,8 +218,8 @@ export function CategoriesView() {
           {hasData && series.length > 0 && (
             <div className="readout">
               <span>
-                <span className="eyebrow">{formatMonth(buckets[index]?.label ?? "")}</span>
-                {partial && <span className="chip">{t("catview.partial")}</span>}
+                <span className="eyebrow">{buckets[index] && formatBucket(buckets[index], step)}</span>
+                {partial && <span className="chip">{t("step.partial")}</span>}
               </span>
               {readout.map((item) => (
                 <span key={item.name}>
@@ -216,8 +233,22 @@ export function CategoriesView() {
                   )}
                 </span>
               ))}
+              {buckets[index] && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    router.push(
+                      f.jumpTo("/transactions", { period: "custom", from: buckets[index].from, to: buckets[index].to })
+                    )
+                  }
+                >
+                  {t("chart.showTx")}
+                </button>
+              )}
             </div>
           )}
+          {buckets.some((bucket) => bucket.partial) && <p className="sub">{t("step.partialNote")}</p>}
         </article>
 
         <article className="card span-3 catview-legend" style={{ padding: "20px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -328,8 +359,8 @@ export function CategoriesView() {
                 type="button"
                 className="btn"
                 onClick={() => {
-                  f.setActiveCategory(drillGroup);
-                  router.push("/transactions");
+                  const names = [...new Set(f.spendingTransactions.map((row) => row.category as string))].filter((name) => catalog.groupOf(name) === drillGroup);
+                  router.push(f.jumpTo("/transactions", { categories: { mode: "only", names }, search: "" }));
                 }}
               >
                 {t("cat.drill.all")}
@@ -423,15 +454,24 @@ export function CategoriesView() {
                 }}
               >
                 <span className="catview-heat-name" />
-                {buckets.map((bucket) => (
-                  <span key={bucket.key} className="sub" style={{ textAlign: "center", fontSize: 11 }}>
-                    {/* Month over year: both fit a 36px column. */}
-                    {formatMonth(bucket.label).split(/\s/).map((part) => (
-                      <span key={part} style={{ display: "block" }}>
+                {buckets.map((bucket, position) => (
+                  <button
+                    key={bucket.key}
+                    type="button"
+                    className="sub heat-head"
+                    style={{ textAlign: "center", fontSize: 11 }}
+                    aria-pressed={position === index}
+                    aria-label={titles[position]}
+                    title={titles[position]}
+                    onClick={() => select(position)}
+                  >
+                    {/* Two short lines, so they fit a 36px column. */}
+                    {ticks[position].split(/\s/).map((part, line) => (
+                      <span key={line} style={{ display: "block" }}>
                         {part}
                       </span>
                     ))}
-                  </span>
+                  </button>
                 ))}
                 {visible.map((row) => {
                   const peak = Math.max(...row.values, 0.01);
@@ -446,7 +486,7 @@ export function CategoriesView() {
                         <span
                           key={`${row.key}-${position}`}
                           className="heat-cell"
-                          title={formatMoney(value, currency)}
+                          title={`${titles[position]}: ${formatMoney(value, currency)}`}
                           style={{
                             // At most 0.8, so the dark figure stays readable on the darkest cell.
                             background: withAlpha("#0f766e", 0.06 + strength * 0.74),

@@ -14,7 +14,6 @@ import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
 
-export const CATEGORIES = Object.keys(CATEGORY_COLORS) as [TransactionCategory, ...TransactionCategory[]];
 
 // Built in or the person's own: checked against their catalog when applied.
 const category = z.string().min(1).max(64);

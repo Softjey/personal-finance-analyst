@@ -11,3 +11,4 @@ docs
 next-env.d.ts
 .DS_Store
 compose.yaml
+evals

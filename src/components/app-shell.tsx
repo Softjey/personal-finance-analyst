@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import type { AccountKind } from "@/types/bank";
-import { useCatalog } from "@/lib/catalog-context";
-import { CategoryPicker } from "@/components/category-picker";
+import { AccountFilter, CategoryFilterMenu, FilterChips } from "@/components/filter-bar-menus";
 import {
   PERIOD_OPTIONS,
   useFinance,
@@ -81,8 +79,7 @@ const NAV = [...DATA_NAV, ...APP_NAV];
 
 export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
   const pathname = usePathname();
-  const { t, lang, setLang, categoryName } = useI18n();
-  const catalog = useCatalog();
+  const { t, lang, setLang } = useI18n();
   const f = useFinance();
 
   const current = NAV.find((item) => item.href === pathname) ?? NAV[0];
@@ -295,24 +292,14 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
             {!onAccounts && (
               <>
-            <label className="field">
-              <span>{t("filter.account")}</span>
-              <select value={f.selectedAccountId} onChange={(event) => f.setSelectedAccountId(event.target.value)}>
-                <option value="all">{t("filter.account.all")}</option>
-                {f.accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.accountAlias} ({account.currency})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <AccountFilter />
 
             <label className="field">
               <span>{t("filter.kind")}</span>
               <select
-                value={f.selectedAccount ? f.selectedAccount.kind : f.selectedKind}
-                disabled={Boolean(f.selectedAccount)}
-                onChange={(event) => f.setSelectedKind(event.target.value as "all" | AccountKind)}
+                value={f.selectedAccount ? f.selectedAccount.kind : f.selectedAccounts ? "all" : f.selectedKind}
+                disabled={Boolean(f.selectedAccounts)}
+                onChange={(event) => f.setSelectedKind(event.target.value)}
               >
                 <option value="all">{t("filter.kind.all")}</option>
                 {f.kindOptions.map((kind) => (
@@ -326,11 +313,11 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             <label className="field">
               <span>{t("filter.currency")}</span>
               <select
-                value={f.selectedAccount ? f.selectedAccount.currency : f.selectedCurrency}
-                disabled={Boolean(f.selectedAccount)}
+                value={f.selectedAccount ? f.selectedAccount.currency : f.selectedAccounts ? "all" : f.selectedCurrency}
+                disabled={Boolean(f.selectedAccounts)}
                 onChange={(event) => f.setSelectedCurrency(event.target.value)}
               >
-                {f.currencyOptions.length > 1 && <option value="all">{t("filter.currency.all")}</option>}
+                {(f.currencyOptions.length > 1 || f.selectedAccounts) && <option value="all">{t("filter.currency.all")}</option>}
                 {f.currencyOptions.map((currency) => (
                   <option key={currency} value={currency}>
                     {currency}
@@ -339,6 +326,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </select>
             </label>
 
+            {f.availableCategories.length > 0 && <CategoryFilterMenu />}
               </>
             )}
 
@@ -350,42 +338,24 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             </details>
 
           </div>
-          {!onAccounts && (
-            <div className="filter-extra">
-              {f.availableCategories.length > 0 && (
-                <CategoryPicker
-                  groups={f.categoryOptions}
-                  selected={f.excludedCategories}
-                  onToggle={f.toggleExcludedCategory}
-                  onClear={() => f.setExcludedCategories(new Set())}
-                />
-              )}
-            </div>
-          )}
         </section>
 
         {f.selectedAccount && f.selectedAccount.transactionCount === 0 && !onAccounts && (
           <p className="note">{t("acc.selectedNoHistory")}</p>
         )}
 
-        {((f.convertedToBase && !onAccounts) || f.activeCategory) && (
+        <FilterChips page={current.key} />
+
+        {f.convertedToBase && !onAccounts && (
           <div className="chips">
-            {f.convertedToBase && !onAccounts && (
-              <span className="note rate-note">
-                {t("filter.currency.tooltip", {
-                  base: f.baseCurrency,
-                  rates: Object.entries(f.ratesToBase)
-                    .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
-                    .join(", "),
-                })}
-              </span>
-            )}
-            {f.activeCategory && (
-              <button type="button" className="chip accent" onClick={() => f.setActiveCategory(null)}>
-                <span className="dot" style={{ background: catalog.color(f.activeCategory) }} />
-                {t("chip.activeCategory", { category: categoryName(f.activeCategory) })}
-              </button>
-            )}
+          <p className="note rate-note">
+            {t("filter.currency.tooltip", {
+              base: f.baseCurrency,
+              rates: Object.entries(f.ratesToBase)
+                .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
+                .join(", "),
+            })}
+          </p>
           </div>
         )}
         </>)}

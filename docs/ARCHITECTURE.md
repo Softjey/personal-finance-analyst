@@ -35,6 +35,13 @@ The product must let a person answer any question about their money without us b
 
 **Evaluation (`evals/`).** Two frameworks with one runner, comparing versions of tools and prompts on the same synthetic data: analytics (questions with computed true answers) and import (statements of many banks with exact expected accounts, rows, transfers, duplicates and categories). Code checks grade; a model grades only wording. Results are stored per version with score, cost, time and number of calls, and a comparison states whether a difference exceeds the noise. No change of tools or prompts is accepted because it "looks better".
 
+## Filters and time steps
+
+- `lib/filters.ts`: `Filters` and its URL form (`filterQuery`, `parseFilters`). Accounts and categories are a `Choice`: only these names, or all except them. `lib/use-filters.ts` keeps the URL and the state together, so views can be bookmarked and Back works; `jump(page, patch)` builds a link with a filter applied.
+- A chart click changes only its own card. Leaving for the list is an explicit "Show these transactions" link.
+- `lib/analytics/steps.ts`: day, week (from Monday), month, quarter; `autoStep` picks one for the span and a page may remember another (`components/step-control.tsx`). Flows are zero in a quiet bucket, balances carry over; a bucket the data covers only partly is marked `partial`. Sums per step equal the totals.
+- `lib/category-info.ts` is the one place the filter and charts take a category's name, group and colour from.
+
 ## Storage and isolation (`src/lib/db/`)
 
 `DATA_DIR` (default `./data`, git-ignored) holds:

@@ -3,12 +3,15 @@
  * netting, exclusions and tax withholding. The dashboard (`finance-context.tsx`) and the agent tools
  * both call these, so their figures cannot drift apart.
  */
-import { endOfMonth, endOfQuarter, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths, subQuarters, subYears } from "date-fns";
+import { endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
 import { rowGroup, TAX_CATEGORIES } from "@/lib/categories";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 
 export const PERIOD_OPTIONS = [
   { id: "all" },
+  { id: "this-week" },
+  { id: "last-week" },
+  { id: "30d" },
   { id: "this-month" },
   { id: "last-month" },
   { id: "this-quarter" },
@@ -28,6 +31,9 @@ export interface DateRange {
   end: string | null;
 }
 
+/** Weeks run from Monday to Sunday. */
+const MONDAY = { weekStartsOn: 1 } as const;
+
 export const isoDay = (date: Date): string => format(date, "yyyy-MM-dd");
 
 /**
@@ -40,6 +46,13 @@ export const computeRange = (period: PeriodId, anchorISO: string, customFrom: st
 
   const anchor = parseISO(anchorISO);
   switch (period) {
+    case "this-week":
+    case "last-week": {
+      const day = period === "this-week" ? anchor : subWeeks(anchor, 1);
+      return { start: isoDay(startOfWeek(day, MONDAY)), end: isoDay(endOfWeek(day, MONDAY)) };
+    }
+    case "30d":
+      return { start: isoDay(subDays(anchor, 29)), end: null };
     case "this-month":
       return { start: isoDay(startOfMonth(anchor)), end: isoDay(endOfMonth(anchor)) };
     case "last-month": {
@@ -111,13 +124,14 @@ export const visibleRows = (modelRows: BankTransaction[], shown: AccountSummary[
 };
 
 export interface ScopeFilter {
-  account: AccountSummary | null;
+  /** The accounts picked by name (an empty list is none of them); null means all, narrowed by `kind` and `currency`. */
+  accounts: AccountSummary[] | null;
   kind: "all" | AccountKind;
   currency: string;
 }
 
 export const scopedAccounts = (accounts: AccountSummary[], scope: ScopeFilter): AccountSummary[] => {
-  if (scope.account) return [scope.account];
+  if (scope.accounts) return scope.accounts;
   return accounts.filter((account) => {
     if (scope.kind !== "all" && account.kind !== scope.kind) return false;
     if (scope.currency !== "all" && account.currency !== scope.currency) return false;
@@ -131,20 +145,32 @@ const toBaseRow = (row: BankTransaction, base: string, baseRateToPivot: number):
     ? row
     : { ...row, amount: row.amountPivot / baseRateToPivot, balanceAfter: row.balanceAfterPivot / baseRateToPivot, currency: base };
 
-/** A single selected account or currency stays in its own currency; otherwise rows are restated in the base one. */
+/**
+ * The currency the scope is shown in as it is: that of the picked accounts when they share one, or the
+ * picked currency. Null when rows of several currencies have to be restated in the base one.
+ */
+export const scopeCurrency = (scope: ScopeFilter): string | null => {
+  if (scope.accounts) {
+    const [first] = scope.accounts;
+    return first && scope.accounts.every((account) => account.currency === first.currency) ? first.currency : null;
+  }
+  return scope.currency === "all" ? null : scope.currency;
+};
+
+/** Picked accounts or one currency stay in their own currency; otherwise rows are restated in the base one. */
 export const scopedRows = (
   rows: BankTransaction[],
   scope: ScopeFilter,
   baseCurrency: string,
   ratesToPivot: Record<string, number>
 ): BankTransaction[] => {
-  if (scope.account) return rows.filter((row) => row.accountId === scope.account!.id);
+  const picked = scope.accounts && new Set(scope.accounts.map((account) => account.id));
   const filtered = rows.filter((row) => {
+    if (picked) return picked.has(row.accountId);
     if (scope.kind !== "all" && row.accountKind !== scope.kind) return false;
-    if (scope.currency !== "all" && row.currency !== scope.currency) return false;
-    return true;
+    return scope.currency === "all" || row.currency === scope.currency;
   });
-  if (scope.currency !== "all") return filtered;
+  if (scopeCurrency(scope)) return filtered;
   const baseRateToPivot = ratesToPivot[baseCurrency] ?? 1;
   return filtered.map((row) => toBaseRow(row, baseCurrency, baseRateToPivot));
 };
