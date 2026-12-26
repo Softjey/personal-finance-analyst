@@ -16,7 +16,7 @@ export function PlannedSection({ open = false }: { open?: boolean }) {
   const { change, busy } = useChange();
   const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
-  const add = useAddEntry(() => setAdding(true), "/transactions");
+  const add = useAddEntry(() => setAdding(true), "/recurring");
   const [editing, setEditing] = useState<string | null>(null);
   const rows = f.allTransactions.filter((row) => row.isPlanned);
 
