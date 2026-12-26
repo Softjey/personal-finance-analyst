@@ -93,16 +93,24 @@ describe("one user with another's ids", () => {
     expect((await patchRows(web("/x", "PATCH", { ids: [victim.transaction], internal: true }))).status).toBe(404);
     expect((await deleteRows(web("/x", "DELETE", { ids: [victim.transaction] }))).status).toBe(404);
 
-    const { token } = createPersonalToken({ userId: attacker.userId, scopes: ["read", "write"], lang: "en", label: "t" });
+    const { token } = createPersonalToken({ userId: attacker.userId, scopes: ["read", "write", "full"], lang: "en", label: "t" });
+    const theirs = { ids: [victim.transaction] };
     for (const [name, args] of [
       ["get_import_draft", { draftId: victim.draft }],
       ["list_import_files", { uploadId: victim.upload }],
       ["build_import_draft", { uploadIds: [victim.upload] }],
-      ["set_categories", { ids: [victim.transaction], category: "Groceries" }],
-      ["mark_internal_transfers", { ids: [victim.transaction], internal: true }],
+      ["finish_import", { action: "confirm", id: victim.draft }],
+      ["finish_import", { action: "discard", id: victim.draft }],
+      ["query", { queries: [`SELECT * FROM transactions WHERE id = '${victim.transaction}'`] }],
+      ["save_transactions", { update: [{ select: theirs, set: { internal: true } }] }],
+      ["save_transactions", { update: [{ select: { sql: `SELECT '${victim.transaction}'` }, set: { merchant: "x" } }] }],
+      ["save_transactions", { create: [{ accountId: victim.account, date: "2026-01-04", amount: -1, description: "x" }] }],
+      ["save", { accounts: [{ id: victim.account, name: "mine" }] }],
+      ["delete", { transactions: theirs }],
+      ["delete", { accounts: [victim.account] }],
     ] as const) {
       const result = await mcp(token, name, args);
-      expect(result.content[0].text, name).not.toContain("LIDL");
+      expect(result.content[0].text, name).not.toContain("TESTOWA");
     }
     expect(dump(victim.userId)).toBe(before);
   });
@@ -117,11 +125,12 @@ describe("read-only access", () => {
       list_uncategorized_merchants: { draftId: owner.draft },
       get_import_draft: { draftId: owner.draft },
       run_analysis: { code: "function analyze(data) { data.transactions.length = 0; return 1; }" },
+      query: { queries: ["DELETE FROM transactions", "UPDATE accounts SET name = 'x'", "DROP TABLE changes"] },
     };
     for (const tool of toolsFor(ctx)) await runTool(ctx, tool.name, inputs[tool.name] ?? {});
 
     const { token } = createPersonalToken({ userId: owner.userId, scopes: ["read"], lang: "en", label: "t" });
-    const writers = agentTools.filter((tool) => tool.scope === "write");
+    const writers = agentTools.filter((tool) => tool.scope !== "read");
     expect(writers.length).toBeGreaterThan(5);
     for (const tool of writers) {
       await expect(runTool(ctx, tool.name, {})).rejects.toThrow("forbidden");
