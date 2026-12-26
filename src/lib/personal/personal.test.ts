@@ -279,7 +279,6 @@ describe("migration", () => {
       t4: ["Shopping", false],
     });
     expect(listCategoryRules(old).map((item) => item.pattern)).toEqual(["kiosk", "blue", "lagoon"]);
-    expect(openUserDb(old).prepare("SELECT name FROM sqlite_master WHERE name = 'category_rules'").get()).toBeUndefined();
   });
 });
 

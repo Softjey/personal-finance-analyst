@@ -303,8 +303,9 @@ export const USER_MIGRATIONS: readonly string[] = [
     json_object('text', json_array(pattern), 'anywhere', json('true')),
     json_object('category', category), 'migrated', created_at, created_at
   FROM category_rules;
-  DROP TABLE category_rules;
-  -- A pending undo of the last manual change may refer to the dropped table.
+  -- The old table stays, no longer read or written: without it the previous version, put back after a
+  -- failed update, could not open this database.
+  -- A pending undo of the last manual change refers to the old table.
   DELETE FROM settings WHERE key = 'undo';
   `,
   // Change history (undo for 30 days), and destructive steps of the chat waiting for the person.
