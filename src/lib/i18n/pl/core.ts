@@ -222,7 +222,7 @@ export const corePl: Dictionary = {
   "regular.stopped": "chyba anulowane: ostatnio {date}",
   "regular.priceUp": "cena wzrosła: {from} → {to} od {month}",
   "regular.priceDown": "cena spadła: {from} → {to} od {month}",
-  "regular.hide": "Nie jest stała",
+  "regular.hide": "Ukryj",
   "regular.unhide": "Przywróć",
   "regular.hiddenTitle": "Ukryte",
   "regular.stoppedTitle": "Chyba już nieopłacane",
