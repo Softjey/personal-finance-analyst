@@ -61,9 +61,9 @@ const rule = (conditions: Parameters<typeof createRules>[1][number]["conditions"
 describe("rules on the owner's kind of cases", () => {
   it("reads a landlord's surname or a company name as rent, although the bank sees a transfer", async () => {
     const id = add(-2000, "Przelew wychodzący", { counterparty: "Jan Przykładowy" });
-    const other = add(-2000, "Przelew EXAMPLE ESTATE sp. z o.o.");
+    const other = add(-2000, "Przelew EXAMPLE HOMES sp. z o.o.");
     rule({ counterparty: ["przykladowy"] }, { category: "Housing" });
-    rule({ description: ["example estate"] }, { category: "Housing" });
+    rule({ description: ["example homes"] }, { category: "Housing" });
     expect((await row(id)).category).toBe("Housing");
     expect((await row(other)).category).toBe("Housing");
     expect((await row(id)).categoryGroup).toBe("Housing");

@@ -1,4 +1,8 @@
 /** The draft's rows: search, filters, pages, and the changes a row can get. */
+import { useAccountOnly } from "@/components/manual/client";
+import { RuleDialog } from "@/components/personal/rule-dialog";
+import type { RuleDraft } from "@/components/personal/rule-editor";
+import { shopConditions } from "@/lib/personal/pattern";
 import { useEffect, useState } from "react";
 import { CategoryOptions, Field, MIN_DATE } from "@/components/manual/fields";
 import { useCatalog } from "@/lib/catalog-context";
@@ -22,6 +26,10 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
   // The category just chosen for this row, to offer it for the whole merchant.
   const [chosen, setChosen] = useState<TransactionCategory | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const [rule, setRule] = useState<RuleDraft | null>(null);
+  const accountOnly = useAccountOnly();
+  const makeRule = (category: string) =>
+    accountOnly(() => setRule({ conditions: row.merchant === "—" ? { text: [row.description.slice(0, 200)] } : shopConditions(row.merchant), actions: { category } }));
   const color = catalog.color(row.category);
   const name = row.merchant === "—" ? row.description : row.merchant;
   const skipped = row.include === false;
@@ -56,7 +64,7 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
             onEdit({ type: "row", id: row.id, category });
           }}
         >
-          <CategoryOptions />
+          <CategoryOptions current={row.category} />
         </select>
         {flags.map((flag) => (
           <span key={flag} className="chip">
@@ -87,6 +95,15 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
         </button>
       )}
 
+      {rule && (
+        <RuleDialog
+          initial={rule}
+          onClose={() => setRule(null)}
+          // The rows of this import that the rule was made from take its category at once.
+          onSaved={({ actions }) => actions.category && onEdit({ type: "merchant", merchant: row.merchantId, category: actions.category })}
+        />
+      )}
+
       {expanded && (
         <div
           className="imp-row-panel"
@@ -109,6 +126,9 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
               onClick={() => onEdit({ type: "merchant", merchant: row.merchantId, category: row.category, rule: true })}
             >
               {t("imp.row.applyAll.short")}
+            </button>
+            <button type="button" className="btn" onClick={() => makeRule(row.category)}>
+              {t("rules.always")}
             </button>
           </div>
           <form

@@ -129,7 +129,7 @@ export function TransactionForm({
         <Field label={t("th.category")}>
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
             {!row && <option value="">—</option>}
-            <CategoryOptions />
+            <CategoryOptions current={row?.category} />
           </select>
         </Field>
         <Field label={t("th.date")}>

@@ -6,7 +6,11 @@ import { Notices, send, showNotice, useAccountOnly, useChange, type Result } fro
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
+import { RuleDialog } from "@/components/personal/rule-dialog";
+import type { RuleDraft } from "@/components/personal/rule-editor";
+import { Why } from "@/components/personal/why";
 import { TransactionForm } from "@/components/manual/transaction-form";
+import { shopConditions } from "@/lib/personal/pattern";
 import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -36,6 +40,7 @@ export function TransactionsView() {
   const router = useRouter();
   const [asked, setAsked] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [rule, setRule] = useState<RuleDraft | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
   const currency = f.effectiveCurrency;
@@ -89,21 +94,24 @@ export function TransactionsView() {
       return next;
     });
 
+  /** "Always for this shop": the rule is shown with what it would change before it is saved. */
+  const makeRule = (merchant: string, category: string) =>
+    accountOnly(() => setRule({ conditions: shopConditions(merchant), actions: { category } }));
+  // Not for a row without a name, nor for one named after its old category.
+  const named = (row: { merchant: string; category: string }) => !UNNAMED.has(row.merchant) && row.merchant !== categoryName(row.category);
+
   const changeCategory = (row: { id: string; merchant: string; category: string }, category: string) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: [row.id], category }),
       () => t("edit.category", { category: categoryName(category) }),
-      // Nor for one named after its old category.
-      UNNAMED.has(row.merchant) || row.merchant === categoryName(row.category) ? [] : [
-        {
-          label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
-          run: () =>
-            void change(
-              () => send("PATCH", "/api/transactions", { ids: [row.id], category, rememberMerchant: true }),
-              () => t("edit.ruleSaved", { merchant: row.merchant, category: categoryName(category) })
-            ),
-        },
-      ]
+      named(row)
+        ? [
+            {
+              label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
+              run: () => makeRule(row.merchant, category),
+            },
+          ]
+        : []
     );
 
   const bulk = (body: { category: string } | { internal: boolean }) =>
@@ -359,6 +367,14 @@ export function TransactionsView() {
                               requestAnimationFrame(() => document.getElementById(`edit-${transaction.id}`)?.focus());
                             }}
                           />
+                          <div className="rule-from-row">
+                            <Why id={transaction.id} />
+                            {named(transaction) && (
+                              <button type="button" className="btn" onClick={() => makeRule(transaction.merchant, source.category)}>
+                                {t("edit.always", { merchant: transaction.merchant.slice(0, 30) })}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )}
@@ -380,6 +396,7 @@ export function TransactionsView() {
 
       <PlannedSection />
       <RulesSection />
+      {rule && <RuleDialog initial={rule} onClose={() => setRule(null)} />}
       <Notices />
     </>
   );
