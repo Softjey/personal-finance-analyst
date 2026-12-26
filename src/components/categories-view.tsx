@@ -82,7 +82,7 @@ export function CategoriesView() {
   const buckets = useMemo(() => (f.chartSpan ? bucketsOf(f.chartSpan, step, f.partialMonths) : []), [f.chartSpan, step, f.partialMonths]);
   const categories = useMemo(
     () => spendSeries(f.spendingTransactions, buckets, step).map((item) => ({ ...item, group: catalog.groupOf(item.category) })),
-    [f.spendingTransactions, buckets, step]
+    [f.spendingTransactions, buckets, step, catalog]
   );
   const ticks = buckets.map((bucket) => `${formatTick(bucket, step)}${bucket.partial ? "*" : ""}`);
   const titles = buckets.map((bucket) => `${formatBucket(bucket, step)}${bucket.partial ? ` (${t("step.partial")})` : ""}`);

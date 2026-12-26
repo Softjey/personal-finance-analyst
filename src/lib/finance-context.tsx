@@ -615,7 +615,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         )
       ),
     }));
-  }, [stats, spendingTransactions, chartSpan]);
+  }, [stats, spendingTransactions, chartSpan, groupOf]);
 
   const setAccountFilter = (accounts: Choice) => update({ accounts });
   /** Buttons that lead to another page: replace, so Back does not return to a half-made view. */

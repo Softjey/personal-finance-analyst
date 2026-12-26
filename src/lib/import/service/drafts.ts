@@ -1,7 +1,6 @@
 /** Creating, reading and editing drafts. Nothing here writes to accounts or transactions. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { CATEGORY_COLORS } from "@/lib/categories";
 import { rulePattern } from "@/lib/personal/pattern";
 import { loadCatalog } from "@/lib/personal/store";
 import { openUserDb, transaction } from "@/lib/db";
