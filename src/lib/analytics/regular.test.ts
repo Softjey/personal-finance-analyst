@@ -37,6 +37,30 @@ describe("regularPayments", () => {
     expect(report.active[0].section).toBe("home");
   });
 
+  it("keeps a subscription whose price jumped by more than a third as one, with the change", () => {
+    const rows = [...Array.from({ length: 9 }, () => 43), 60, 60, 60].map((amount, index) =>
+      row(`2026-${String(index + 1).padStart(2, "0")}-05`, "Netflix", -amount)
+    );
+    const result = regularPayments(rows, [], [], "2026-12-26");
+    expect(result.stopped).toEqual([]);
+    expect(result.active).toHaveLength(1);
+    expect(result.active[0]).toMatchObject({ amount: 60, priceChange: { from: 43, to: 60, since: "2026-10-05" } });
+  });
+
+  it("does not take equal amounts a year apart at a busy shop for a yearly payment", () => {
+    const shop = Array.from({ length: 80 }, (_, index) => {
+      const date = new Date(Date.UTC(2025, 0, 3 + index * 9)).toISOString().slice(0, 10);
+      // Every amount differs, but for one repeat about a year later.
+      return row(date, "Grocer", index === 41 ? -23 : -(20 + index * 3), { category: "Groceries" });
+    });
+    expect(regularPayments(shop, [], [], "2026-12-26").active.map((item) => item.cadence)).not.toContain("yearly");
+  });
+
+  it("states a yearly payment as exactly its amount per year", () => {
+    const rows = [row("2025-03-15", "Insurer", -1225), row("2026-03-16", "Insurer", -1225)];
+    expect(regularPayments(rows, [], [], "2026-12-26").active[0].perYear).toBe(1225);
+  });
+
   it("does not call a swinging bill a price change", () => {
     const bills = monthly("Power", [80, 62, 75, 57, 69, 52]);
     expect(regularPayments(bills, [], [], "2026-12-26").active[0].priceChange).toBeNull();

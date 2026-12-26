@@ -41,6 +41,7 @@ describe("bank guides", () => {
     expect(likelyCountry(["en"], "pl")).toBe("PL");
     expect(likelyCountry(["en-US", "pl-PL", "uk"], "en")).toBe("PL");
     expect(likelyCountry([], "en")).toBeNull();
+    expect(likelyCountry(["en-US", "en"], "uk")).toBe("UA");
     expect(countryOrder("PL")[0]).toBe("PL");
     expect(countryOrder("PL")).toHaveLength(COUNTRIES.length);
   });

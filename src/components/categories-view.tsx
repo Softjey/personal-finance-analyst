@@ -7,7 +7,7 @@ import { useCatalog } from "@/lib/catalog-context";
 import { StepControl, useStep } from "@/components/step-control";
 import { bucketsOf, spendSeries } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
-import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths } from "@/lib/format";
+import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths, formatShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -230,7 +230,8 @@ export function CategoriesView() {
                 <span key={item.name}>
                   <Dot color={item.color} />
                   {categoryName(item.name)} <b className="num">{formatMoney(item.value, currency)}</b>
-                  {index > 0 && (
+                  {/* "No change" next to the value would read as a second, unexplained amount. */}
+                  {index > 0 && Math.abs(item.delta) >= 0.005 && (
                     <span className={partial ? "catview-neutral" : item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
                       {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
                       {formatMoney(Math.abs(item.delta), currency)}
@@ -503,7 +504,7 @@ export function CategoriesView() {
                             background: withAlpha("#0f766e", 0.06 + strength * 0.74),
                           }}
                         >
-                          {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value > 0 ? Math.round(value) : "·"}
+                          {value > 0 ? formatShort(value) : "·"}
                         </span>
                       );
                     }),

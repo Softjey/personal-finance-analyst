@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { groupOf } from "@/lib/categories";
 import { generateDemo } from "@/lib/demo/generate";
 import type { AccountSummary, AccountType, BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
-import { computeRange } from "./dashboard";
+import { computeRange, scopedRows } from "./dashboard";
 import { explainMonth } from "./month";
 import { findRecurring } from "./recurring";
 import { buildView } from "./view";
@@ -253,5 +253,17 @@ describe("the demo", () => {
     const result = view(data, { currency: "EUR" });
     expect(perMonth(result, "Housing")).toBe(950);
     expect(shiftOf(result, "Housing")).toBeUndefined();
+  });
+});
+
+describe("restating rows in another currency", () => {
+  it("adds up to the converted balance however many rows there are", () => {
+    // EUR per unit; the stored pivot amounts are rounded to the cent, row by row.
+    const rates = { EUR: 1, USD: 0.935, PLN: 0.2255 };
+    const rows = Array.from({ length: 500 }, (_, id) => ({
+      id: String(id), accountId: "a", currency: "USD", amount: -25.5, amountPivot: -23.84, balanceAfter: 0, balanceAfterPivot: 0,
+    })) as unknown as BankTransaction[];
+    const total = scopedRows(rows, { accounts: null, kind: "all", currency: "all" }, "PLN", rates).reduce((all, row) => all + row.amount, 0);
+    expect(total).toBeCloseTo((-25.5 * 500 * 0.935) / 0.2255, 2);
   });
 });

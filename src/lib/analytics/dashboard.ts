@@ -5,6 +5,7 @@
  */
 import { addDays, endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
 import { rowGroup, TAX_CATEGORIES } from "@/lib/categories";
+import { rateBetween } from "@/lib/currencies";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 
 export const PERIOD_OPTIONS = [
@@ -147,10 +148,12 @@ export const scopedAccounts = (accounts: AccountSummary[], scope: ScopeFilter): 
 };
 
 /** In the "all currencies" view we restate every row in the base currency so totals are comparable. */
-const toBaseRow = (row: BankTransaction, base: string, baseRateToPivot: number): BankTransaction =>
-  row.currency === base
-    ? row
-    : { ...row, amount: row.amountPivot / baseRateToPivot, balanceAfter: row.balanceAfterPivot / baseRateToPivot, currency: base };
+const toBaseRow = (row: BankTransaction, base: string, ratesToPivot: Record<string, number>): BankTransaction => {
+  if (row.currency === base) return row;
+  // Not from the pivot amounts: those are rounded per row, so their sum drifts from the converted balance.
+  const rate = rateBetween(row.currency, base, ratesToPivot);
+  return { ...row, amount: row.amount * rate, balanceAfter: row.balanceAfter * rate, currency: base };
+};
 
 /**
  * The currency the scope is shown in as it is: that of the picked accounts when they share one, or the
@@ -178,8 +181,7 @@ export const scopedRows = (
     return scope.currency === "all" || row.currency === scope.currency;
   });
   if (scopeCurrency(scope)) return filtered;
-  const baseRateToPivot = ratesToPivot[baseCurrency] ?? 1;
-  return filtered.map((row) => toBaseRow(row, baseCurrency, baseRateToPivot));
+  return filtered.map((row) => toBaseRow(row, baseCurrency, ratesToPivot));
 };
 
 /**

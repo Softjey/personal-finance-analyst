@@ -1777,15 +1777,10 @@ tr.internal-row td {
 }
 .recharts-wrapper :focus:not(:focus-visible) { outline: none; }
 @media (max-width: 900px) {
-  /* The demo note takes one row, and it already offers to add statements. */
-  .demo-banner { flex-wrap: nowrap; justify-content: space-between; }
-  .demo-banner strong { font-size: 12.5px; text-align: left; }
-  .demo-banner .chips { flex: none; flex-wrap: nowrap; }
-  .demo-banner .chips button.btn { display: none; }
-  .main:has(.demo-banner) .page-head .way-action { display: none; }
-}
-@media (max-width: 900px) {
-  .demo-banner strong { flex: 1 1 auto; min-width: 0; }
-  .demo-banner .chips { flex: 0 1 62%; }
+  /* The note, then both ways out of the demo side by side; the banner already offers to add statements. */
+  .demo-banner { flex-wrap: wrap; }
+  .demo-banner strong { flex: 1 1 100%; font-size: 12.5px; text-align: left; }
+  .demo-banner .chips { flex: 1 1 100%; }
   .demo-banner .chips .btn { flex: 1; width: auto; min-width: 0; white-space: normal; text-align: center; }
+  .main:has(.demo-banner) .page-head .way-action { display: none; }
 }

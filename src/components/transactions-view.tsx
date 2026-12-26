@@ -101,13 +101,14 @@ export function TransactionsView() {
     let income = 0;
     let expense = 0;
     let internal = 0;
-    base.forEach((transaction) => {
+    // Sorting shows only the rows still without a category, so the totals are theirs.
+    (sorting ? unsorted : base).forEach((transaction) => {
       if (transaction.isInternalTransfer) internal += Math.abs(transaction.amount);
       else if (transaction.amount > 0) income += transaction.amount;
       else expense += transaction.amount;
     });
     return { income, expense, internal };
-  }, [base]);
+  }, [base, unsorted, sorting]);
 
   const tabs: { id: TypeFilter; label: string }[] = [
     { id: "all", label: t("tx.tab.all") },

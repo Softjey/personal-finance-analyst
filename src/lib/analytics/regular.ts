@@ -21,6 +21,7 @@ const SAME_PAYMENT_DAYS = 7;
 const FORECAST_STALE_DAYS = 62;
 
 const DAYS = { weekly: 7, biweekly: 14, monthly: 30, quarterly: 91, yearly: 365 } as const;
+const PER_YEAR = { weekly: 365.25 / 7, biweekly: 365.25 / 14, monthly: 12, quarterly: 4, yearly: 1 } as const;
 
 export interface RegularPayment {
   /** What "not a regular payment" remembers. */
@@ -111,7 +112,8 @@ export const regularPayments = (rows: BankTransaction[], planned: BankTransactio
       section,
       cadence: item.cadence,
       amount: item.amount,
-      perYear: round2(item.perMonth * 12),
+      // From the amount, not the rounded monthly share: a yearly 1 225 is 1 225 a year.
+      perYear: round2(item.amount * PER_YEAR[item.cadence]),
       last: item.last,
       next: active ? upcoming(item.next, days, today) : null,
       fresh: daysBetween(ends.get(lastRow.accountId) ?? until, today) - 1 <= FORECAST_STALE_DAYS,

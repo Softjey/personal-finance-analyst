@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createUser } from "@/lib/auth/session";
 import { getDataset } from "@/lib/dataset";
 import { createAccount, insertTransactions } from "@/lib/dataset/store";
@@ -9,9 +9,15 @@ import { LanguageProvider } from "@/lib/i18n-context";
 import { useTempDataDir } from "@/test-utils";
 import type { BankDataset } from "@/types/bank";
 
+const address = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.query), usePathname: () => "/" }));
+
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => void (temp = useTempDataDir()));
-afterEach(() => temp.cleanup());
+afterEach(() => {
+  address.query = "";
+  temp.cleanup();
+});
 
 /** The model as the dashboard first shows it (default toggles). */
 const modelOf = (dataset: BankDataset): FinanceModel => {
@@ -63,5 +69,18 @@ describe("runway", () => {
     const accountId = createAccount(userId, { name: "Main", currency: "EUR" });
     insertTransactions(userId, [{ accountId, date: "2026-01-05", description: "x", amount: -5, category: "Shopping" }]);
     expect(modelOf(await getDataset(userId)).runwayMonths).toBe(0);
+  });
+
+  it("is not told from the spending of only some categories", async () => {
+    const userId = createUser();
+    const accountId = createAccount(userId, { name: "Main", currency: "EUR", balance: 1000 });
+    insertTransactions(userId, [
+      { accountId, date: "2026-01-05", description: "rent", amount: -500, category: "Housing" },
+      { accountId, date: "2026-01-06", description: "food", amount: -10, category: "Groceries" },
+    ]);
+    const dataset = await getDataset(userId);
+    expect(modelOf(dataset).runwayMonths).not.toBeNull();
+    address.query = "only=Groceries";
+    expect(modelOf(dataset).runwayMonths).toBeNull();
   });
 });

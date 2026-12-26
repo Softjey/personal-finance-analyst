@@ -37,8 +37,11 @@ export const findRecurring = (view: Pick<View, "analyzed" | "coverage">) => {
     const regular = gaps.filter((gap) => gap >= cadence.min && gap <= cadence.max).length / gaps.length;
     const amounts = sorted.map((row) => Math.abs(row.amount));
     const typical = median(amounts);
-    const steady = amounts.filter((amount) => Math.abs(amount - typical) <= typical * 0.35).length / amounts.length;
-    if (regular < 0.7 || steady < 0.7) return null;
+    const near = (amount: number, around: number) => Math.abs(amount - around) <= around * 0.35;
+    const steady = amounts.filter((amount) => near(amount, typical)).length / amounts.length;
+    // A price that stepped up and stayed is far from the median but still close to the payment before it.
+    const stepped = amounts.slice(1).filter((amount, index) => near(amount, amounts[index])).length / (amounts.length - 1);
+    if (regular < 0.7 || (steady < 0.7 && stepped < 0.9)) return null;
     const last = sorted.at(-1)!;
     // The latest payments, so a changed price or rent shows as it is now.
     const current = median(amounts.slice(-3));
@@ -73,10 +76,10 @@ export const findRecurring = (view: Pick<View, "analyzed" | "coverage">) => {
       if (list) list.push(row);
       else byAmount.set(amount, [row]);
     }
-    for (const same of byAmount.values()) {
-      const item = describe(key, same);
-      if (item) found.push(item);
-    }
+    const parts = [...byAmount.values()].flatMap((same) => describe(key, same) ?? []);
+    // Two equal amounts a year apart happen by chance at any shop used often; a yearly bill is not one of many.
+    const explained = sum(parts.map((item) => item.count)) >= rows.length / 2;
+    found.push(...parts.filter((item) => item.cadence !== "yearly" || explained));
   }
   return found.sort((a, b) => b.perMonth - a.perMonth);
 };

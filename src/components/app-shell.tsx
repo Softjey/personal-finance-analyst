@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AccountFilter, CategoryFilterMenu, FilterChips } from "@/components/filter-bar-menus";
 import {
   PERIOD_OPTIONS,
@@ -10,7 +10,7 @@ import {
   type PeriodId,
 } from "@/lib/finance-context";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
-import { formatMoney, formatNumber, formatDate, formatMonth } from "@/lib/format";
+import { formatNumber, formatDate, formatMonth, formatMoney, formatRate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -117,6 +117,14 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const setSheet = (open: boolean) => setSheetOn(open ? pathname : null);
   const start = showsStart({ onData, hasData, href: current.href, add });
 
+  // Escape closes the sheet wherever the focus is, also still on the button that opened it.
+  useEffect(() => {
+    if (!sheet) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setSheetOn(null);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [sheet]);
+
   const modelToggles = (
     <>
           {f.hasInvestmentAccounts && (
@@ -179,7 +187,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
           {t("filter.currency.tooltip", {
             base: f.baseCurrency,
             rates: Object.entries(f.ratesToBase)
-              .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
+              .map(([currency, rate]) => `1 ${currency} ≈ ${formatRate(rate, f.baseCurrency)}`)
               .join(", "),
           })}
         </p>
@@ -354,16 +362,18 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </>
             )}
 
-            <button type="button" className="btn filters-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-              {chosen ? t("filters.buttonCount", { count: chosen }) : t("filters.button")}
-            </button>
+            {/* The accounts page filters by period only, unless money switches apply: no empty sheet. */}
+            {(!onAccounts || hasToggles) && (
+              <button type="button" className="btn filters-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+                {chosen ? t("filters.buttonCount", { count: chosen }) : t("filters.button")}
+              </button>
+            )}
 
             {/* One row on a desktop; a sheet from the bottom of a phone. */}
             <div
               className={`filter-more ${sheet ? "open" : ""}`}
               role="group"
               aria-label={t("filters.button")}
-              onKeyDown={(event) => event.key === "Escape" && setSheet(false)}
             >
               {!onAccounts && (
                 <>
