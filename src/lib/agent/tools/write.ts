@@ -44,8 +44,6 @@ import {
   ownAccountPatchSchema,
   PERSONAL_LIMITS,
   reorderRules,
-  ruleInputSchema,
-  rulePatchSchema,
   updateCategories,
   updateGroups,
   updateMemory,
@@ -235,22 +233,55 @@ const saveTransactions = tool({
 
 const many = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS).optional();
 
+// The shape a model needs; the personal model checks every value when it stores a rule. Its own
+// schemas would put long date and length patterns into the tool list twice.
+const texts = z.array(z.string()).optional();
+const text = z.string().optional();
+const conditions = z
+  .strictObject({
+    text: texts.describe("Any of these in merchant, description or counterparty."),
+    merchant: texts,
+    description: texts,
+    counterparty: texts,
+    counterpartyAccount: texts.describe("Account digits."),
+    accountId: text,
+    currency: text,
+    direction: z.enum(["in", "out"]).optional(),
+    amountMin: z.number().optional(),
+    amountMax: z.number().optional(),
+    dateFrom: text.describe("yyyy-MM-dd"),
+    dateTo: text,
+    wholeWords: z.boolean().optional(),
+    anywhere: z.boolean().optional(),
+  })
+  .describe("All given ones must match.");
+const actions = z.strictObject({
+  category: text,
+  merchant: text.describe("Clean name to show."),
+  transferAccountId: text.describe("A transfer to or from this account."),
+  notTransfer: z.boolean().optional(),
+  exclude: z.boolean().optional().describe("Leave out of analytics."),
+  note: text,
+});
+const newRule = z.strictObject({ conditions, actions, enabled: z.boolean().optional() });
+const changedRule = z.strictObject({ id, conditions: conditions.optional(), actions: actions.optional(), enabled: z.boolean().optional() });
+
 const plannedItem = plannedFields.extend({ category: categoryRef.optional() });
 
 const saveInput = z.strictObject({
   accounts: z
-    .array(z.union([accountPatch.extend({ id }), newAccount]))
+    .array(z.union([accountPatch.extend({ id }), newAccount.extend({ type: newAccount.shape.type.default("bank") })]))
     .max(100)
     .optional()
-    .describe("With id: change. Without: a new one (name, currency, type)."),
+    .describe("With id: change. Without: a new one (name, currency)."),
   planned: many(z.union([plannedItem.partial().extend({ id }), plannedItem.extend({ clearDemo: z.boolean().optional() })])).describe(
     "Expected future payments, amount in the account currency."
   ),
   rules: z
-    .strictObject({ create: many(ruleInputSchema), update: many(rulePatchSchema), order: idList.optional().describe("These first.") })
+    .strictObject({ create: many(newRule), update: many(changedRule), order: idList.optional().describe("These first.") })
     .optional()
     .describe(
-      "Apply to past and future rows; the first match wins. Conditions: text, merchant, counterparty, account, amount, dates. Actions: category, clean merchant name, transfer to an account, not a transfer, leave out."
+      "Apply to past and future rows; the first match wins."
     ),
   categories: z.strictObject({ create: many(categoryInputSchema), update: many(categoryPatchSchema) }).optional(),
   groups: z.strictObject({ create: many(groupInputSchema), update: many(groupPatchSchema) }).optional().describe("Groups of categories."),

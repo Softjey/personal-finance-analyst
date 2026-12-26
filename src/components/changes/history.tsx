@@ -141,7 +141,6 @@ export function ChangeHistory() {
       {changes && changes.length > 0 && (
         <Sure label={t("changes.clear")} question={t("changes.clearQuestion")} disabled={busy} onYes={() => void act("/api/changes", "DELETE")} />
       )}
-      <h3>{t("changes.deleteAll")}</h3>
       <Sure label={t("changes.deleteAll")} question={t("changes.deleteAllQuestion")} danger disabled={busy} onYes={() => void removeAll()} />
     </section>
   );
