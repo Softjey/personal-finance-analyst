@@ -173,6 +173,14 @@ describe("limits", () => {
     expect(await one("SELECT 1")).toEqual([[1]]);
   }, 30_000);
 
+  it("refuses a result row that would take gigabytes", async () => {
+    const wide = `SELECT ${Array(350).fill("printf('%.*c', 999999, 'x')").join(",")}`;
+    const [columns] = (await query([wide])).results;
+    expect(columns.error).toMatch(/memory/);
+    const [long] = (await query(["SELECT printf('%.*c', 999999, 'x')"])).results;
+    expect(long.error).toMatch(/memory/);
+  });
+
   it("rejects too many queries at once", async () => {
     await expect(query(Array.from({ length: QUERY_LIMITS.queries + 1 }, () => "SELECT 1"))).rejects.toThrow();
     await expect(query([])).rejects.toThrow();

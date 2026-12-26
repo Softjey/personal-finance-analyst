@@ -6,7 +6,7 @@ import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
 import { createAccount, insertTransactions } from "@/lib/dataset/store";
 import { openUserDb } from "@/lib/db";
-import { clearHistory, HISTORY_DAYS, listChanges, pruneHistory, undoChange } from "@/lib/history";
+import { clearHistory, HISTORY_DAYS, HISTORY_LIMITS, listChanges, pruneHistory, undoChange } from "@/lib/history";
 import { findUploadLink, createUploadLink, takeUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
 import { scopesOf, type Scope } from "@/lib/oauth/types";
 import { useTempDataDir } from "@/test-utils";
@@ -243,5 +243,23 @@ describe("imports and upload links", () => {
       ok: false,
       error: "confirm_in_app",
     });
+  });
+});
+
+describe("saving an import when the history is full", () => {
+  it("saves nothing instead of saving and then answering that it failed", async () => {
+    const userId = createUser();
+    const ctx = context(userId);
+    const draft = await call(ctx, "add_import_transactions", {
+      statement: "may",
+      batch: 0,
+      accounts: [{ ref: "a", currency: "EUR", name: "Bank" }],
+      transactions: [{ accountRef: "a", date: "2026-05-02", amount: -5, currency: "EUR", description: "Bakery" }],
+    });
+    const insert = openUserDb(userId).prepare("INSERT INTO changes (id, created_at, source, action, counts, data) VALUES (?, ?, 'mcp', 'save', '{}', x'00')");
+    for (let at = 0; at < HISTORY_LIMITS.changes; at++) insert.run(`c${at}`, Date.now());
+
+    expect(await call(ctx, "finish_import", { action: "confirm", id: draft.draftId })).toMatchObject({ ok: false, error: "history_full" });
+    expect(openUserDb(userId).prepare("SELECT COUNT(*) AS n FROM transactions").get()).toEqual({ n: 0 });
   });
 });

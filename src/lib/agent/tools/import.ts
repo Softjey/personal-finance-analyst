@@ -26,7 +26,7 @@ import {
   uploadSample,
   type DraftSummary,
 } from "@/lib/import/service";
-import { noteImport, recordChange } from "@/lib/history";
+import { assertHistoryRoom, noteImport, recordChange } from "@/lib/history";
 import { createUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
 import { diskLow } from "@/lib/http/guard";
 import type { AgentTool, ToolContext } from "../types";
@@ -165,6 +165,7 @@ const finishImport = define({
       };
     }
     if (dry_run) return { ok: true, dry_run: true, ...compact(summary) };
+    assertHistoryRoom(userId);
     const record = await commitDraft(userId, target, summary.revision);
     const changeId = noteImport(userId, source, target, record.added);
     return { ok: true, change_id: changeId, importId: target, added: record.added, skipped: record.skipped, accounts: record.accounts };
