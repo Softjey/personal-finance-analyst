@@ -141,7 +141,9 @@ export function Overview() {
   // One month is that month, not an average "per month".
   const oneMonth =
     monthOfPeriod(f.period) ?? (f.period === "this-month" || f.period === "last-month" ? f.range.start!.slice(0, 7) : null);
-  const label = (key: string, single: string) => (oneMonth ? t(single, { month: formatMonthLong(oneMonth) }) : t(key));
+  // A few days of data are not "per month" either: the figures are the money of those days.
+  const label = (key: string, single: string, days: string) =>
+    oneMonth ? t(single, { month: formatMonthLong(oneMonth) }) : f.shortDays !== null ? t(days, { count: f.shortDays }) : t(key);
 
   // A period that is over shows the capital it ended with, as its chart does.
   const past = Boolean(f.range.end && f.range.end < isoDay(new Date()));
@@ -216,17 +218,17 @@ export function Overview() {
 
         <div className="kpi-grid span-7">
           <article className="card kpi">
-            <div className="eyebrow">{label("stat.income", "stat.incomeIn")}</div>
+            <div className="eyebrow">{label("stat.income", "stat.incomeIn", "stat.incomeDays")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlyIncome, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.income)}</span>
           </article>
           <article className="card kpi">
-            <div className="eyebrow">{label("stat.expense", "stat.expenseIn")}</div>
+            <div className="eyebrow">{label("stat.expense", "stat.expenseIn", "stat.expenseDays")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlySpend, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.expense)}</span>
           </article>
           <article className="card kpi">
-            <div className="eyebrow">{label("stat.net", "stat.netIn")}</div>
+            <div className="eyebrow">{label("stat.net", "stat.netIn", "stat.netDays")}</div>
             <div className={`kpi-value ${tone(f.avgMonthlyNet)}`}>{signed(f.avgMonthlyNet, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.net, true)}</span>
           </article>
@@ -351,7 +353,7 @@ export function Overview() {
               ) : (
                 <>
                   <div className="eyebrow" style={{ fontSize: 10 }}>
-                    {base === "income" ? t("ov.structure.spentOfIncome") : label("ov.structure.total", "stat.expenseIn")}
+                    {base === "income" ? t("ov.structure.spentOfIncome") : label("ov.structure.total", "stat.expenseIn", "stat.expenseDays")}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
                     {base === "income"
