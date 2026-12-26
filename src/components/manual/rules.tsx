@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n-context";
 export function RulesSection() {
   const { t } = useI18n();
   return (
-    <section className="card edit-section">
+    <section className="card personal-link">
       <Link href="/rules" className="btn">
         {t("rules.link")} →
       </Link>

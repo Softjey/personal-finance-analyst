@@ -12,6 +12,7 @@ export const personalPl: Dictionary = {
   "rules.on": "Włącz regułę: {rule}",
   "rules.up": "Wyżej: {rule}",
   "rules.down": "Niżej: {rule}",
+  "rules.quote": "„{value}”",
   "rules.and": "i",
   "rules.or": "lub",
   "rules.if.text": "w tekście jest {value}",

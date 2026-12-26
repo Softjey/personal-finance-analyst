@@ -196,7 +196,7 @@ export function RuleEditor({
 
       <h3>{t("rules.editor.then")}</h3>
       <div className="edit-grid">
-        <Field label={t("rules.editor.what")}>
+        <Field label={t("rules.editor.what")} wide>
           <select value={outcome} onChange={(event) => setOutcome(event.target.value as Outcome)}>
             <option value="category">{t("rules.editor.setCategory")}</option>
             <option value="transfer">{t("rules.editor.transfer")}</option>

@@ -9,7 +9,7 @@ export interface Names {
   account: (id: string) => string;
 }
 
-const quoted = (values: readonly string[], t: Names["t"]): string => values.map((value) => `“${value}”`).join(` ${t("rules.or")} `);
+const quoted = (values: readonly string[], t: Names["t"]): string => values.map((value) => t("rules.quote", { value })).join(` ${t("rules.or")} `);
 
 export const describeConditions = (conditions: RuleConditions, { t, account }: Names): string => {
   const parts: string[] = [];
