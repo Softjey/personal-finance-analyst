@@ -69,7 +69,8 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
         )}
       </section>
 
-      {section("privacy.mcp.title", "privacy.mcp.body")}
+      {section("privacy.mcp.title", "privacy.mcp.body", "privacy.mcp.full")}
+      {section("privacy.history.title", "privacy.history.body")}
       {section("privacy.access.title", "privacy.access.users", "privacy.access.operator")}
 
       <section className="card">
