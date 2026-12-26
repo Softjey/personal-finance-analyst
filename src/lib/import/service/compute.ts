@@ -251,6 +251,12 @@ const markTransfers = (
     }
   }
 
+  // Own money that went nowhere we can see: ask, so it does not silently count as spending or income.
+  for (const id of result.unmatched) {
+    const row = incoming.get(id);
+    if (row) row.transferCandidates ??= [];
+  }
+
   // The user's answers win.
   const unlink = (row: ComputedRow): void => {
     const partner = row.pairId ? incoming.get(row.pairId) : undefined;
