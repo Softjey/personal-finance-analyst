@@ -10,21 +10,29 @@ import type { Finding, Investigation } from "./expect.ts";
 const ITEM = /^\s*(?:#{1,4}\s*)?(?:\*\*)?\s*(?:\d{1,2}[.)]|[-•*]\s)/;
 const NUMBERED = /^\s*(?:#{1,4}\s*)?(?:\*\*)?\s*\d{1,2}[.)]/;
 
-/** The answer's points: numbered ones when there are any, else bullets, else paragraphs. */
+/** Body rows of the tables in an answer: a plan is often written as one. */
+const tableRows = (lines: string[]): string[] => {
+  const row = (line: string | undefined) => /^\s*\|.*\|\s*$/.test(line ?? "");
+  const rule = (line: string | undefined) => /^\s*\|[\s|:-]+\|\s*$/.test(line ?? "");
+  return lines.filter((line, i) => row(line) && !rule(line) && !rule(lines[i + 1]));
+};
+
+/** The answer's points: numbered ones when there are any, else bullets, else paragraphs; and table rows. */
 export const itemsOf = (prose: string): string[] => {
   const lines = prose.split("\n");
+  const table = tableRows(lines);
   const starts = lines.some((line) => NUMBERED.test(line)) ? NUMBERED : ITEM;
-  if (!lines.some((line) => starts.test(line))) return prose.split(/\n\s*\n/).filter((part) => part.trim());
+  if (!lines.some((line) => starts.test(line))) return table.length ? table : prose.split(/\n\s*\n/).filter((part) => part.trim());
   const items: string[] = [];
   let open = false;
   for (const line of lines) {
     if (starts.test(line)) {
       items.push(line);
       open = true;
-    } else if (!line.trim()) open = open && false;
-    else if (open || /^\s{2,}/.test(line)) items[items.length - 1] += `\n${line}`;
+    } else if (!line.trim()) open = false;
+    else if (!table.includes(line) && (open || /^\s{2,}/.test(line)) && items.length) items[items.length - 1] += `\n${line}`;
   }
-  return items;
+  return [...table, ...items];
 };
 
 const names = (item: string, finding: Finding) => finding.says.every((pattern) => pattern.test(item));
@@ -36,10 +44,15 @@ const carries = (item: string, finding: Finding): boolean => {
 
 export const gradeFindings = (prose: string, { wanted, also, known = [], forbidden }: Investigation): Check[] => {
   const items = itemsOf(prose);
-  const where = wanted.map((finding) => ({ finding, at: items.findIndex((item) => names(item, finding)) }));
+  // What is said outside the points (a closing note, the limits) was still said, only last.
+  const rest = prose.split(/\n\s*\n/);
+  const where = wanted.map((finding) => {
+    const at = items.findIndex((item) => names(item, finding));
+    return { finding, at: at >= 0 || !rest.some((part) => names(part, finding)) ? at : items.length };
+  });
   const found = where.filter((entry) => entry.at >= 0);
   const figured = found.filter((entry) => entry.finding.figure);
-  const right = figured.filter((entry) => items.some((item) => names(item, entry.finding) && carries(item, entry.finding)));
+  const right = figured.filter((entry) => [...items, ...rest].some((item) => names(item, entry.finding) && carries(item, entry.finding)));
   // A point that matches nothing known to be true is a claim the data does not support.
   const unsupported = items.filter((item) => ![...wanted, ...known].some((finding) => names(item, finding)) && !also.some((pattern) => pattern.test(item)));
   const major = found.filter((entry) => entry.finding.importance === 3);

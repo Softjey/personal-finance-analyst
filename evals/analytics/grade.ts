@@ -106,7 +106,7 @@ export const gradeAnswer = (text: string, expect: Expect, earlier: number[] = []
   if (expect.unanswerable) {
     check("admits it cannot tell", MENTION.cannot.pattern.test(answer.prose) || asked ? 1 : 0, 3);
     check("no made-up figure", !empty && !answer.figures?.length ? 1 : 0, 1, answer.figures?.join(", "));
-  } else if (asked && !expect.clarify && checks.some((c) => c.score < 0.999)) {
+  } else if (asked && !expect.clarify && !expect.findings && checks.some((c) => c.score < 0.999)) {
     // Offering something after a complete answer is fine; asking instead of answering is not.
     check("did not ask needlessly", 0, 1, answer.question);
   }
