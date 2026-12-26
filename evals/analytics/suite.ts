@@ -30,6 +30,14 @@ const figuresOf = (expect: Expect): number[] => (expect.figures ?? []).map((f) =
 export const scriptedAnswer = (expect: Expect, quality: FakeQuality): string => {
   if (quality === "nonsense") return "Purple elephants enjoy quiet mornings. Seven of them hum.";
   const off = quality === "wrong";
+  if (expect.findings) {
+    const wanted = [...expect.findings.wanted].sort((a, b) => b.importance - a.importance);
+    // The wrong one misses half, shifts every figure and makes something up.
+    const points = (off ? wanted.slice(0, Math.floor(wanted.length / 2)) : wanted).map(
+      (finding, i) => `${i + 1}. ${finding.sample}${finding.figure ? ` (${Math.round((off ? finding.figure.value * 1.31 + 3 : finding.figure.value) * 100) / 100})` : ""}`
+    );
+    return [...points, ...(off ? [`${points.length + 1}. A unicorn stable bills you nightly.`] : []), `RESULT: {"figures": [], "month": null}`].join("\n");
+  }
   const figures = expect.unanswerable ? (off ? [1234] : []) : figuresOf(expect).map((v) => Math.round((off ? v * 1.31 + 3 : v) * 100) / 100);
   const names = (expect.names ?? []).slice(off ? 1 : 0).map((aliases) => aliases[0]);
   const month = expect.month && off ? `${expect.month.slice(0, 5)}${expect.month.slice(5) === "01" ? "02" : "01"}` : expect.month;
@@ -57,9 +65,10 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
   suite: "analytics",
   area: question.area,
   lang: question.lang,
-  tier: question.tier ?? "basic",
+  level: question.depth ?? 0,
   short: SHORT_QUESTIONS.includes(question.id),
   run: async (sandbox: Sandbox, driver: AgentDriver) => {
+    const depth = question.depth ?? 0;
     const house = households[question.house];
     const user = await sandbox.createUser({ data: toExport(house), lang: question.lang as Lang });
     const cwd = mkdtempSync(path.join(tmpdir(), "pfa-eval-cwd-"));
@@ -70,7 +79,8 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
         return scriptedAnswer(turns[turn].expect, quality);
       };
       const context = { mcp: () => user.mcp, hint: script };
-      const request = { mcpUrl: sandbox.mcpUrl, token: user.token, cwd, builtinTools: [], timeoutMs: options.timeoutMs, maxTurns: options.maxTurns };
+      const request = { mcpUrl: sandbox.mcpUrl, token: user.token, cwd, builtinTools: [], // Deep questions need more steps.
+        timeoutMs: options.timeoutMs * (depth >= 5 ? 2 : 1), maxTurns: options.maxTurns * (depth >= 5 ? 2 : 1) };
       const replies: AgentReply[] = [];
       const grades: Grade[] = [];
       const transcript: unknown[] = [];
@@ -83,7 +93,8 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
         resume = reply.sessionId;
       }
       const last = replies.at(-1)!;
-      const judged = options.judge ? await judge(driver, request, context, question.text, replies[0].text) : undefined;
+      // Deep answers are also read for usefulness and clarity; that score is reported apart.
+      const judged = (options.judge || depth >= 5) && !driver.name.startsWith("fake") ? await judge(driver, request, context, turns.map((t) => t.text), replies.map((r) => r.text)) : undefined;
       return {
         grade: gradeTurns(grades),
         judge: judged?.score,

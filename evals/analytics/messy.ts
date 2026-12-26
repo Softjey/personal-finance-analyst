@@ -185,7 +185,7 @@ const build = (home: Home): { house: Household; facts: Facts } => {
     for (let i = 0; i < (now ? 2 : random.int(7, 9)); i += 1) card(month, d(random.int(1, 27)), -between(45, 230), random.pick(w.chains), "Groceries", { payee: "supermarkets" });
     for (let i = 0; i < (now ? 2 : random.int(5, 7)); i += 1) card(month, d(random.int(1, 27)), -between(18, 75), w.local, "Groceries", { payee: "local", stored: { category: "Other Expense" } });
     for (let i = 0; i < (now ? 1 : random.int(3, 4)); i += 1) card(month, d(random.int(1, 27)), -between(55, 190), random.pick(w.restaurants), "Dining");
-    for (let i = 0; i < (now ? 2 : random.int(4, 8)); i += 1) card(month, d(random.int(1, 27)), -between(14, 29), w.coffee, "Coffee & Bakery", { payee: "coffee" });
+    for (let i = 0; i < (now ? 2 : in26 ? random.int(7, 9) : random.int(3, 5)); i += 1) card(month, d(random.int(1, 27)), -between(14, 29), w.coffee, "Coffee & Bakery", { payee: "coffee" });
     if (random.chance(0.7)) card(month, d(random.int(1, 27)), -between(25, 140), w.pharmacy, "Healthcare");
     for (let i = 0; i < (now ? 1 : random.int(1, 3)); i += 1) {
       const gateway = random.pick(["PAYU*ALLEGRO", "ALLEGRO SP Z O O", "PAYU S.A. ALLEGRO.PL", "BLIK ALLEGRO"]);

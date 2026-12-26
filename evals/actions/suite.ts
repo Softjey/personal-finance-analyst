@@ -34,7 +34,7 @@ const caseOf = (item: ActionCase, options: ActionOptions): EvalCase => ({
   lang: item.lang,
   short: SHORT_ACTIONS.includes(item.id),
   run: async (sandbox: Sandbox, driver: AgentDriver) => {
-    const user = await sandbox.createUser({ data: toExport(messy[item.home].house), lang: item.lang });
+    const user = await sandbox.createUser({ data: toExport(messy[item.home].house), lang: item.lang, access: "full" });
     const cwd = mkdtempSync(path.join(tmpdir(), "pfa-eval-cwd-"));
     try {
       const before = await readState(user);

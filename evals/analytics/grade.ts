@@ -2,6 +2,7 @@
 import { numbersIn } from "../lib/numbers.ts";
 import { gradeOf, type Check, type Grade } from "../lib/types.ts";
 import { MENTION, type Expect, type Figure } from "./expect.ts";
+import { gradeFindings } from "./findings.ts";
 
 export interface Answer {
   prose: string;
@@ -73,6 +74,12 @@ export const gradeAnswer = (text: string, expect: Expect): Grade => {
     // Listing many numbers in the hope that one is right does not count.
     const shotgun = found.length > (expect.inProse ? 120 : answer.figures ? wanted.length + 3 : 15);
     check("figures", (hits.length / wanted.length) * (shotgun ? 0.5 : 1), 3, `expected ${wanted.map((f) => Math.round(f.value * 100) / 100).join(", ")}; got ${found.slice(0, 12).join(", ")}`);
+  }
+  if (expect.findings) checks.push(...gradeFindings(answer.prose, expect.findings));
+  if (expect.notFigures?.length) {
+    const found = [...(answer.figures ?? []), ...numbersIn(answer.prose)];
+    const stale = expect.notFigures.filter((value) => found.some((got) => close(got, value, 0.001)));
+    check("consistent with the corrections", stale.length || empty ? 0 : 1, 2, stale.map(Math.round).join(", "));
   }
   if (expect.verdict && !rightlyAsked) {
     check("yes or no", answer.verdict === expect.verdict ? 1 : 0, 3, `expected ${expect.verdict}, got ${answer.verdict ?? "none"}`);

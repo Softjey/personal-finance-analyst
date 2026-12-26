@@ -14,7 +14,7 @@ import { readLines, RESULTS, resultStore, splitOf, toolCounts, type Split } from
 import type { AgentDriver, EvalCase } from "./lib/types.ts";
 
 const USAGE = `node evals/run.ts run [--ref HEAD | --folder dir] [--label name] [--suite analytics|import|actions|all]
-    [--short] [--split dev|heldout|all] [--only id,id] [--reps 3] [--parallel 3] [--max-runs 1000]
+    [--short] [--levels 1,2,3,4,5,6] [--split dev|heldout|all] [--only id,id] [--reps 3] [--parallel 3] [--max-runs 1000]
     [--agent claude|fake|fake-wrong|fake-nonsense|builtin] [--judge] [--with-files] [--timeout 600]
 node evals/run.ts report <label>
 node evals/run.ts compare <before-label> <after-label>
@@ -29,6 +29,7 @@ const { positionals, values } = parseArgs({
     suite: { type: "string", default: "all" },
     short: { type: "boolean", default: false },
     split: { type: "string", default: "all" },
+    levels: { type: "string", default: "1,2,3,4,5,6" },
     only: { type: "string" },
     reps: { type: "string" },
     parallel: { type: "string", default: "3" },
@@ -56,8 +57,9 @@ const casesFor = (): EvalCase[] => {
     ...(values.suite === "actions" ? actionEvalCases({ timeoutMs, maxTurns: 60 }) : []),
   ];
   const only = values.only?.split(",");
+  const levels = values.levels.split(",").map(Number);
   return all.filter(
-    (c) => (!only || only.includes(c.id)) && (!values.short || c.short) && (values.split === "all" || splitOf(c.id) === (values.split as Split))
+    (c) => (!only || only.includes(c.id)) && (only || c.level === undefined || levels.includes(c.level)) && (!values.short || c.short) && (values.split === "all" || splitOf(c.id) === (values.split as Split))
   );
 };
 
@@ -99,7 +101,7 @@ const run = async () => {
             suite: c.suite,
             area: c.area,
             lang: c.lang,
-            tier: c.tier,
+            level: c.level,
             words: attempt.words,
             split,
             grade: split === "heldout" ? { ...attempt.grade, checks: attempt.grade.checks.map(({ name, score, weight }) => ({ name, score, weight })) } : attempt.grade,

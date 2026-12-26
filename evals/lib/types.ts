@@ -118,8 +118,8 @@ export interface EvalCase {
   /** Score is also reported per area. */
   area: string;
   lang: Lang;
-  /** The hard tier is reported apart. */
-  tier?: "basic" | "hard";
+  /** Depth of an analytics question, 1 (look-up) to 6 (long conversation); 0 is the old direct set. */
+  level?: number;
   /** Part of the quick run. */
   short: boolean;
   run: (sandbox: Sandbox, driver: AgentDriver) => Promise<Attempt>;

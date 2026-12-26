@@ -15,10 +15,35 @@ export interface Mention {
   sample: string;
 }
 
+/** Something planted in the data that a good review should notice. */
+export interface Finding {
+  id: string;
+  /** All must appear in one item of the answer. */
+  says: RegExp[];
+  /** A figure the item should carry, with its other right readings. */
+  figure?: Figure;
+  /** 3: money that changes the picture; 1: small. */
+  importance: 1 | 2 | 3;
+  /** A sentence that satisfies it, for the scripted agent. */
+  sample: string;
+}
+
+export interface Investigation {
+  wanted: Finding[];
+  /** True things that are fine to mention but not asked for. */
+  also: RegExp[];
+  /** Advice the person's own notes rule out. */
+  forbidden?: RegExp;
+}
+
 export interface Expect {
   figures?: (number | Figure)[];
   /** The figures may stand anywhere in the answer: several facts, a table, a breakdown. */
   inProse?: boolean;
+  /** Figures that are out of date after a correction: naming one is inconsistent. */
+  notFigures?: number[];
+  /** An open investigation, graded finding by finding. */
+  findings?: Investigation;
   /** A yes-or-no question: the answer the data supports. */
   verdict?: "yes" | "no";
   /** yyyy-MM */
@@ -37,6 +62,8 @@ export interface Expect {
 const word = (name: string, sample: string, source: string): Mention => ({ name, sample, pattern: new RegExp(source, "iu") });
 
 export const MENTION = {
+  range: word("a range", "Somewhere between 3 and 4.", "\\d\\s?(–|—|-|to|до|do)\\s?\\d|between|\\brange|від .{0,20} до|\\bod .{0,20} do|przedział|widełk|діапазон|від \\d|at least|at most|щонайменше|щонайбільше|co najmniej|najwyżej"),
+  moreOften: word("more often, not dearer", "You go more often; the price is the same.", "more often|more visits|more times|number of (visits|purchases)|frequen|часті|більше (разів|візитів|покупок)|кількість|częś|więcej (wizyt|razy|zakup)|liczb"),
   ownTopUp: word("own top-ups counted as money spent and earned", "Top-ups of your own card are counted as spending.", "top.?ups?|own (transfer|account|card|money)|between your (own )?accounts|(transfers?|money) to yourself|doładowan|zasilen|własn\\w* (przelew|kont|kart|pieni)|przelew\\w* własn|między (swoimi|własnymi)|поповненн|власн\\w* (рахун|карт|кошт|переказ|грош)|своїх|свою (євро )?карт|між (своїми )?рахунк"),
   cannotSee: word("cannot see use", "The statements cannot show whether you use it.", "can(no|')t (tell|see|know|say|show)|not (visible|shown)|no (way|data|information)|(doesn|don)'?t (show|tell|say)|не видно|не показ|неможливо (визнач|дізнат|побач)|не можу (визнач|сказати|знати|побачити)|з виписк.{0,30}не|nie (widać|da się|wiadomo|pokazują|mogę (stwierdzić|sprawdzić|wiedzieć))"),
   partial: word("partial month", "December is not over yet.", "not (over|complete|finished) yet|so far|only .{0,20}(days|1.?8)|partial|incomplete|first (eight|8|ten|10) days|ще не (закінч|заверш)|неповн|поки що|наразі|лише .{0,20}(днів|1.?8)|за перші|jeszcze (się )?nie (skończ|zakończ|min)|niepełn|na razie|dopiero|do tej pory|pierwsz(e|ych) (8|osiem|10|dni)"),

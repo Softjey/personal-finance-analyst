@@ -81,10 +81,16 @@ describe("the question set", () => {
       expect(nonsense.score).toBeLessThanOrEqual(0.5);
     }
   });
-  it("has a hard tier of at least sixty, with conversations, in three languages", () => {
-    const hard = questions.filter((q) => q.tier === "hard");
-    expect(hard.length).toBeGreaterThanOrEqual(60);
-    expect(hard.filter((q) => q.then).length).toBeGreaterThanOrEqual(9);
-    for (const lang of ["uk", "en", "pl"]) expect(hard.filter((q) => q.lang === lang).length).toBeGreaterThanOrEqual(20);
+  it("has every level in three languages, investigations and long conversations", () => {
+    const at = (depth: number) => questions.filter((q) => q.depth === depth);
+    for (const [depth, least] of [[1, 9], [2, 16], [3, 25], [4, 20], [5, 15], [6, 10]]) expect(at(depth).length).toBeGreaterThanOrEqual(least);
+    for (const lang of ["uk", "en", "pl"]) expect(questions.filter((q) => q.depth && q.lang === lang).length).toBeGreaterThanOrEqual(30);
+    for (const q of at(6)) expect((q.then?.length ?? 0) + 1).toBeGreaterThanOrEqual(5);
+    for (const q of at(5)) {
+      const wanted = q.expect(truth(households[q.house])).findings!.wanted;
+      expect(wanted.length).toBeGreaterThanOrEqual(5);
+      expect(wanted.length).toBeLessThanOrEqual(10);
+      for (const finding of wanted) for (const pattern of finding.says) expect(finding.sample).toMatch(pattern);
+    }
   });
 });

@@ -5,6 +5,8 @@ import type { Line, Split } from "./results.ts";
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 const interval = ({ mean: m, low, high, n }: Interval) => `${percent(m)}  [${percent(low)}, ${percent(high)}]  n=${n}`;
 
+export const LEVELS = ["direct (old set)", "look-up", "combine", "explain", "model", "investigate", "long conversation"].map((name, n) => ({ n, name: `L${n} ${name}` }));
+
 /** One number per case: the mean over its repetitions. */
 export const byCase = (lines: Line[], value: (line: Line) => number = (line) => line.grade.score): Map<string, number> => {
   const groups = new Map<string, number[]>();
@@ -35,16 +37,19 @@ export const formatReport = (label: string, lines: Line[]): string => {
     // For an import only a fully correct case is of use; a mostly right one still has to be checked by hand.
     const headline = [`fully correct   ${interval(passOf(inSuite))}`, `weighted score  ${interval(scoreOf(inSuite))}`];
     out.push(`## ${suite}`, "", ...(suite === "import" ? headline : headline.reverse()));
-    for (const tier of ["basic", "hard"] as const) {
-      const part = inSuite.filter((line) => line.tier === tier);
-      if (part.length) out.push(`${tier} tier: score ${interval(scoreOf(part))}, fully correct ${interval(passOf(part))}`);
+    for (const level of LEVELS) {
+      const part = inSuite.filter((line) => line.level === level.n);
+      if (!part.length) continue;
+      const read = part.filter((line) => line.judge !== undefined);
+      const useful = read.length ? `, usefulness ${percent(mean(read.map((line) => line.judge!)))}` : "";
+      out.push(`${level.name}: score ${interval(scoreOf(part))}, fully correct ${percent(passOf(part).mean)}${useful}`);
     }
     for (const split of ["dev", "heldout"] as Split[]) {
       const part = inSuite.filter((line) => line.split === split);
       if (part.length) out.push(`${split === "dev" ? "dev     " : "heldout "}${interval(scoreOf(part))}`);
     }
     const judged = inSuite.filter((line) => line.judge !== undefined);
-    if (judged.length) out.push(`wording ${percent(mean(judged.map((line) => line.judge!)))} (model judge, ${judged.length} runs)`);
+    if (judged.length) out.push(`usefulness and clarity ${percent(mean(judged.map((line) => line.judge!)))} (model judge, ${judged.length} runs)`);
     out.push("", "| area | score | 95% | cases |", "|---|---|---|---|");
     for (const area of [...new Set(inSuite.map(areaOf))].sort()) {
       const s = scoreOf(inSuite.filter((line) => areaOf(line) === area));
@@ -87,7 +92,7 @@ export const formatComparison = (beforeLabel: string, before: Line[], afterLabel
   for (const suite of [...new Set(a.map((line) => line.suite))]) {
     row(`${suite} fully correct`, (line) => line.suite === suite, true);
     row(`${suite} score`, (line) => line.suite === suite);
-    for (const tier of ["basic", "hard"]) row(`${suite} ${tier} tier`, (line) => line.suite === suite && line.tier === tier);
+    for (const level of LEVELS) row(level.name, (line) => line.suite === suite && line.level === level.n);
     row(`${suite} dev`, (line) => line.suite === suite && line.split === "dev");
     row(`${suite} heldout`, (line) => line.suite === suite && line.split === "heldout");
     for (const area of [...new Set(a.filter((l) => l.suite === suite).map(areaOf))].sort()) row(area, (line) => areaOf(line) === area);

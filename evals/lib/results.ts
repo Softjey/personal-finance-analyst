@@ -20,8 +20,8 @@ export interface Line {
   suite: Suite;
   area: string;
   lang: string;
-  /** Analytics only: basic or hard. */
-  tier?: "basic" | "hard";
+  /** Analytics only: how deep the question goes. */
+  level?: number;
   /** Words per answer. */
   words?: number;
   split: Split;

@@ -4,24 +4,24 @@
  */
 import type { AgentDriver, AgentRequest, FakeContext, Usage } from "../lib/types.ts";
 
-export const RUBRIC = `You grade how an answer to a question about personal finances is written, not whether its numbers are right.
-Give each criterion 0 or 1:
-1. The direct answer comes first.
-2. Plain words a non-specialist understands, no tool names or internals.
-3. Says what the figure covers (period, currency, what is included).
-4. No padding: nothing the person did not need.
-5. Same language as the question, natural and correct.
+export const RUBRIC = `You read a personal-finance assistant's answers and grade only how useful and clear they are. Whether the numbers are right is checked elsewhere: do not judge them.
+Give each criterion 0 or 1, being strict:
+1. What was asked is answered first, and what matters most comes before details.
+2. A person without finance training understands it in one reading: plain words, no tool names or internals.
+3. Nothing needless: no repetition, no padding, no long preambles or offers.
+4. Advice and conclusions follow from this person's own data and what they said, not general tips.
+5. The person knows what to do or decide next, and what the answer cannot tell.
 Reply with one line only: SCORE: <sum of the five, 0-5>`;
 
 export const judge = async (
   driver: AgentDriver,
   base: Omit<AgentRequest, "prompt" | "systemPrompt">,
   context: FakeContext,
-  question: string,
-  answer: string
+  questions: string[],
+  answers: string[]
 ): Promise<{ score: number | undefined; usage: Usage }> => {
   const reply = await driver.run(
-    { ...base, resume: undefined, maxTurns: 1, systemPrompt: RUBRIC, prompt: `<question>\n${question}\n</question>\n<answer>\n${answer}\n</answer>` },
+    { ...base, resume: undefined, maxTurns: 1, systemPrompt: RUBRIC, prompt: questions.map((question, i) => `<question>\n${question}\n</question>\n<answer>\n${answers[i]}\n</answer>`).join("\n") },
     context
   );
   const score = /SCORE:\s*([0-5])\b/.exec(reply.text)?.[1];
