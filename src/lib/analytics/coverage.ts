@@ -225,7 +225,7 @@ export interface PeriodStats {
   shortDays: number | null;
   /** Every month of the covered time and of the counted rows, quiet ones included. */
   months: MonthPoint[];
-  /** Fractional number of months behind the averages, at least 1. */
+  /** Months behind the averages: the comparable ones, else a fraction from the days of data (at least 1). */
   averageMonths: number;
   /** The counted rows that belong to that time: the only ones monthly figures are made of. */
   averaged: BankTransaction[];
@@ -264,7 +264,7 @@ export const periodStats = (
   const holes = statements ? silences(datesOf(real), 45, 3, 1) : [];
   const data = statements ? accountData(accounts, history) : [];
 
-  const averaged = statements
+  const overDays = statements
     ? counted.filter(
         (row) =>
           row.bookingDateISO >= statements.from &&
@@ -276,7 +276,7 @@ export const periodStats = (
     ? daysBetween(coverage.from, coverage.to) - sum(holes.map((hole) => overlapDays(hole, coverage)))
     : 0;
   // Without statements the entries are all there is, so every calendar month they span counts.
-  const averageMonths = statements
+  const overMonths = statements
     ? Math.max(coveredDays / (365.25 / 12), 1)
     : Math.max(rowDates.length ? monthsBetween(rowDates[0].slice(0, 7), rowDates.at(-1)!.slice(0, 7)).length : 0, 1);
 
@@ -313,10 +313,6 @@ export const periodStats = (
     const status = statusOf(month);
     return { ...(totals.get(month) ?? { month, income: 0, expense: 0, net: 0 }), status, complete: status === "complete" };
   });
-  const monthly = monthlyTotals(averaged);
-  const averagedIncome = sum(monthly.map((item) => item.income));
-  const averagedExpense = sum(monthly.map((item) => item.expense));
-
   const left = new Map<string, string>();
   const important = statements ? importantAccounts(data, counted, range) : [];
   /** Whether a month can stand beside another one. */
@@ -345,6 +341,14 @@ export const periodStats = (
     return reached;
   };
   const comparableMonths = (rowDates.length || statements ? [...keys].sort() : []).filter(comparable);
+
+  // Whole months are what a monthly payment is made in; days of data are the last resort.
+  const whole = comparableMonths.length >= MIN_COMPARABLE ? new Set(comparableMonths) : null;
+  const averaged = whole ? counted.filter((row) => whole.has(row.monthKey)) : overDays;
+  const averageMonths = whole ? whole.size : overMonths;
+  const monthly = monthlyTotals(averaged);
+  const averagedIncome = sum(monthly.map((item) => item.income));
+  const averagedExpense = sum(monthly.map((item) => item.expense));
 
   return {
     comparableMonths,

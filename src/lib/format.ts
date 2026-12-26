@@ -50,6 +50,13 @@ export const formatMonth = (key: string): string => {
     .replace(/\s*р\.$/, "");
 };
 
+/** "Sep 2026 – Nov 2026" for months in a row, else each of them. `months` are yyyy-MM, oldest first. */
+export const formatMonths = (months: string[]): string => {
+  const index = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
+  const inARow = months.length > 2 && index(months.at(-1)!) - index(months[0]) === months.length - 1;
+  return inARow ? `${formatMonth(months[0])} – ${formatMonth(months.at(-1)!)}` : months.map(formatMonth).join(", ");
+};
+
 export const formatNumber = (value: number): string =>
   new Intl.NumberFormat(activeLocale, {
     maximumFractionDigits: 2,

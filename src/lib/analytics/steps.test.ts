@@ -116,11 +116,11 @@ describe("the step that fits", () => {
     }
   });
 
-  it("new periods are weeks and thirty days, anchored to the newest data", () => {
+  it("new periods are weeks and thirty days, as of today", () => {
     // 2026-01-01 is a Thursday.
     expect(computeRange("this-week", "2026-01-01", "", "")).toEqual({ start: "2025-12-29", end: "2026-01-04" });
     expect(computeRange("last-week", "2026-01-01", "", "")).toEqual({ start: "2025-12-22", end: "2025-12-28" });
-    expect(computeRange("30d", "2024-03-01", "", "")).toEqual({ start: "2024-02-01", end: null });
+    expect(computeRange("30d", "2024-03-01", "", "")).toEqual({ start: "2024-02-01", end: "2024-03-01" });
   });
 });
 

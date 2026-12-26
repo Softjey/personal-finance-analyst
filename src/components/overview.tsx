@@ -7,8 +7,7 @@ import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
 import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
-import { SHIFT_MONTHS } from "@/lib/analytics/windows";
-import { formatMoney, formatMonth, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
+import { formatMoney, formatMonth, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, Sparkline } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -60,6 +59,8 @@ export function Overview() {
   // Monthly average over the months the statements really cover in the selected period (fractional).
   const months = f.averageMonths;
   const monthly = (name: string): string => formatMoney(f.monthlySpendOf(name), currency);
+  // Monthly figures are made of whole months when there are enough of them.
+  const whole = f.comparableMonths.length >= 2;
   const periodTotal = (value: number, sign = false): string =>
     months > 1 ? t("ov.structure.periodTotal", { amount: sign ? signed(value, currency) : formatMoney(value, currency), count: formatNumber(Number(months.toFixed(1))) }) : "";
   // Hovering a row (group or sub-category) shows its details in the donut center, like hovering a slice.
@@ -200,14 +201,16 @@ export function Overview() {
         </div>
       </section>
 
-      {(f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
+      {(whole || f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
         <p className="note" role="note">
-          {f.partialMonths.length > 0 &&
+          {whole && t("ov.average", { count: f.comparableMonths.length, months: formatMonths(f.comparableMonths) })}
+          {f.leftOut.map((item) => ` ${t("ov.leftOut", { month: formatMonth(item.after.slice(0, 7)), account: item.account })}`)}
+          {!whole && f.partialMonths.length > 0 &&
             t("ov.coverage.partial", {
               months: `${f.partialMonths.slice(0, 6).map(formatMonth).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
             })}
           {f.missingAccounts.length > 0 && ` ${t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}`}
-          {f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
+          {!whole && f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
           {f.shortDays !== null && ` ${t("ov.coverage.short", { count: f.shortDays })}`}
           {f.leftOutRefunds > 0 && ` ${t("ov.coverage.refunds", { amount: formatMoney(f.leftOutRefunds, currency) })}`}
         </p>
@@ -259,13 +262,17 @@ export function Overview() {
             <div className="card-head">
               <div>
                 <h2>{t("ov.movers")}</h2>
-                <div className="sub">{t("ov.movers.sub")}</div>
+                {f.comparedMonths && (
+                  <div className="sub">
+                    {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
+                  </div>
+                )}
               </div>
               <Link href="/categories" className="chip accent">
                 {t("ov.movers.open")}
               </Link>
             </div>
-            {movers.length === 0 && <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>}
+            {movers.length === 0 && <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>}
             {movers.map((item) => {
               const color = getCategoryColor(item.category);
               const up = item.change > 0;

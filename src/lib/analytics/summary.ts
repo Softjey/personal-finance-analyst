@@ -2,6 +2,7 @@
 import { addDays, addYears, parseISO } from "date-fns";
 import { groupOf } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
+import { merchantName } from "@/lib/merchant";
 import type { BankDataset, BankTransaction } from "@/types/bank";
 import { daysBetween, isoDay } from "./dashboard";
 import { mean, median, sum } from "./stats";
@@ -10,7 +11,7 @@ import { basisOf, buildView, convert, type View, type ViewFilters } from "./view
 export type Direction = "expense" | "income";
 export type GroupBy = "none" | "month" | "category" | "group" | "merchant" | "account";
 
-export const merchantOf = (row: BankTransaction): string => row.merchant.trim() || "Unknown merchant";
+export const merchantOf = (row: BankTransaction): string => merchantName(row) || "Unknown merchant";
 /** Statement text is untrusted; keep it short and in data fields only. */
 export const clip = (text: string, max = 80): string => (text.length > max ? `${text.slice(0, max)}…` : text);
 
