@@ -134,6 +134,10 @@ export const importStrings: Strings = {
     "imp.history.no": "Залишити",
     "imp.history.done": "Імпорт скасовано.",
     "imp.history.failed": "Не вдалося скасувати. Спробуй ще раз.",
+    "imp.sorter.count": "Операцій: {count}",
+    "imp.sorter.category": "Категорія для «{name}»",
+    "imp.sorter.other": "Інша категорія…",
+    "imp.sorter.more": "Показати ще ({count})",
   },
   en: {
     "imp.loading": "Reading the import…",
@@ -268,5 +272,9 @@ export const importStrings: Strings = {
     "imp.history.no": "Keep",
     "imp.history.done": "Import undone.",
     "imp.history.failed": "Could not undo. Try again.",
+    "imp.sorter.count": "Transactions: {count}",
+    "imp.sorter.category": "Category for “{name}”",
+    "imp.sorter.other": "Other category…",
+    "imp.sorter.more": "Show more ({count})",
   },
 };

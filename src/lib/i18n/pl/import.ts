@@ -133,4 +133,8 @@ export const importPl: Dictionary = {
   "imp.history.no": "Zostaw",
   "imp.history.done": "Import cofnięty.",
   "imp.history.failed": "Nie udało się cofnąć. Spróbuj jeszcze raz.",
+  "imp.sorter.count": "Transakcje: {count}",
+  "imp.sorter.category": "Kategoria dla „{name}”",
+  "imp.sorter.other": "Inna kategoria…",
+  "imp.sorter.more": "Pokaż więcej ({count})",
 };
