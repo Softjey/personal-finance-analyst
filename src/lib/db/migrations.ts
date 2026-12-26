@@ -114,6 +114,15 @@ export const APP_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX password_resets_user ON password_resets(user_id);
   `,
+  // Short-lived, single-use links that let an assistant (or the person it asks) upload statement files.
+  `
+  CREATE TABLE upload_links (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX upload_links_user ON upload_links(user_id);
+  `,
 ];
 
 /** users/<userId>.db: all financial data and chats of one user. */
@@ -234,5 +243,26 @@ export const USER_MIGRATIONS: readonly string[] = [
     created_at INTEGER NOT NULL
   );
   CREATE INDEX messages_chat ON messages(chat_id, created_at);
+  `,
+  // Change history (undo for 30 days), and destructive steps of the chat waiting for the person.
+  `
+  CREATE TABLE changes (
+    id TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    action TEXT NOT NULL,
+    counts TEXT NOT NULL,
+    -- gzip of JSON [table, key, before, after][]; only the changed columns of an updated row.
+    data BLOB NOT NULL,
+    undone_at INTEGER,
+    -- The change this one took back.
+    undoes TEXT
+  );
+  CREATE TABLE pending_actions (
+    id TEXT PRIMARY KEY,
+    tool TEXT NOT NULL,
+    input TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
   `,
 ];
