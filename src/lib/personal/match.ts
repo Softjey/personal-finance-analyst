@@ -141,12 +141,10 @@ export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
             const bucket = map.get(haystack.substr(at, length));
             if (!bucket) continue;
             for (const [needle, position] of bucket) {
-              if (seen[position] === stamp || needle.length < length || !haystack.startsWith(needle, at)) continue;
+              if (seen[position] === stamp || !haystack.startsWith(needle, at)) continue;
               seen[position] = stamp;
               candidates.push(position);
             }
-            // At the last character both lengths give the same slice.
-            if (at === haystack.length - 1) break;
           }
         }
       }

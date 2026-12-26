@@ -52,6 +52,9 @@ export const CATEGORY_COLORS: Record<BuiltInCategory, string> = {
 export const groupOf = (category: string): string =>
   (CATEGORY_GROUPS as Record<string, string | undefined>)[category] ?? category;
 
+/** The group of a row's category, as this person arranged it (the dataset sets it). */
+export const rowGroup = (row: { category: string; categoryGroup?: string }): string => row.categoryGroup ?? groupOf(row.category);
+
 /** Which group each expense category rolls up into. Income / transfer categories are not grouped. */
 export const CATEGORY_GROUPS: Partial<Record<BuiltInCategory, CategoryGroup>> = {
   Housing: "Housing",
