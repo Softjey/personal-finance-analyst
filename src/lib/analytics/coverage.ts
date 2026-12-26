@@ -9,6 +9,9 @@
  *   ones) to the newest export, clipped to the period, less the stretches no bank account has data for.
  *   Money dated elsewhere is counted in totals but not in averages.
  * - A month is partial when the span or one of its accounts does not reach over it.
+ * - Monthly averages and every "what changed" figure are made of comparable months: whole months that
+ *   are over, inside the period, with data from each account that matters. Money dated elsewhere is
+ *   counted in totals only. With fewer than two such months, averages fall back to money over days.
  */
 import { addDays, addMonths, endOfMonth, parseISO } from "date-fns";
 import type { AccountSummary, BankTransaction } from "@/types/bank";
@@ -44,6 +47,9 @@ export interface AccountData {
   slack: number;
   /** Long silences inside the data of a much used account. */
   holes: Coverage[];
+  /** Months with rows, and the usual days from one row to the next. */
+  activeMonths: Set<string>;
+  gap: number;
 }
 
 /** A statement may start or end this many days inside a month and still cover it. */
@@ -52,6 +58,12 @@ const MIN_ROWS = 3;
 /** Under this many covered days there is not one month to average. */
 const MIN_MONTH_DAYS = 28;
 const MIN_SLACK_DAYS = 7;
+/** An account with this share of the monthly spending or income has to reach over a month compared. */
+const IMPORTANT_SHARE = 0.2;
+/** An account used this often has a month without any row only when a statement is missing. */
+const REGULAR_GAP_DAYS = 10;
+/** Fewer comparable months than this say nothing about a usual month. */
+const MIN_COMPARABLE = 2;
 /** Without a known balance, an account silent this long before the newest data is taken as closed. */
 const CLOSED_AFTER_DAYS = 92;
 
@@ -132,6 +144,8 @@ export const accountData = (accounts: AccountSummary[], rows: BankTransaction[])
         slack,
         // A rarely used account is quiet for months without any statement missing.
         holes: own.length >= real.length / 5 ? silences(dates, 62, 4, slack) : [],
+        activeMonths: new Set(dates.map((date) => date.slice(0, 7))),
+        gap: usual,
       },
     ];
   });
@@ -164,6 +178,44 @@ const monthsBetween = (first: string, last: string): string[] => {
   return months;
 };
 
+/** Whether the account's data misses the start or the end of a stretch, allowing `slack` quiet days. */
+const startsLate = (item: AccountData, from: string, slack: number): boolean => !item.opened && shift(item.from, -slack) > from;
+const endsShort = (item: AccountData, to: string, slack: number): boolean => !item.closed && shift(item.to, slack) < to;
+
+/**
+ * Bank accounts whose missing data would show as a change: those with a real part of the monthly
+ * spending or income. The part is per month of the account's own data, so an account whose statements
+ * stop early does not look unimportant for it.
+ */
+const importantAccounts = (data: AccountData[], counted: BankTransaction[], range: DateRange): AccountData[] => {
+  const rates = data.map((item) => {
+    const window = { from: later(item.from, range.start ?? ""), to: range.end ? earlier(item.to, range.end) : item.to };
+    const months = window.from <= window.to ? Math.max(daysBetween(window.from, window.to) / (365.25 / 12), 1) : 1;
+    let spent = 0;
+    let received = 0;
+    for (const row of counted) {
+      if (row.accountId !== item.account.id || row.isPlanned) continue;
+      if (row.amount < 0) spent -= row.amount;
+      else received += row.amount;
+    }
+    return { item, spent: spent / months, received: received / months };
+  });
+  const spending = sum(rates.map((rate) => rate.spent));
+  const income = sum(rates.map((rate) => rate.received));
+  return rates
+    .filter(
+      (rate) =>
+        (spending > 0 && rate.spent >= IMPORTANT_SHARE * spending) || (income > 0 && rate.received >= IMPORTANT_SHARE * income)
+    )
+    .map((rate) => rate.item);
+};
+
+/** An account left out of the comparison: its data stops at `after` (yyyy-MM-dd). */
+export interface LeftOut {
+  account: string;
+  after: string;
+}
+
 export interface PeriodStats {
   /** Days behind the averages; null when there are no bank accounts and no rows, or the range misses the statements. */
   coverage: Coverage | null;
@@ -179,6 +231,10 @@ export interface PeriodStats {
   averaged: BankTransaction[];
   /** Names of accounts with no data for some part of the covered time. */
   missing: string[];
+  /** Months (yyyy-MM) that are whole and alike enough to be compared and averaged, oldest first. */
+  comparableMonths: string[];
+  /** Accounts whose statements stop early, so that later months are not compared. */
+  leftOut: LeftOut[];
   averagedIncome: number;
   averagedExpense: number;
   avgMonthlyIncome: number;
@@ -190,12 +246,14 @@ export interface PeriodStats {
  * @param history all real rows, whatever the period and filters: they tell what data exists
  * @param range the selected period
  * @param counted the rows the totals are made of
+ * @param today a month that is not over is never compared
  */
 export const periodStats = (
   accounts: AccountSummary[],
   history: BankTransaction[],
   range: DateRange,
-  counted: BankTransaction[]
+  counted: BankTransaction[],
+  today: string = isoDay(new Date())
 ): PeriodStats => {
   const real = bankRows(accounts, history);
   const hasStatements = accounts.some((account) => account.type === "bank" && account.periodStart);
@@ -242,9 +300,7 @@ export const periodStats = (
     const to = earlier(needed.to, coverage.to);
     if (from <= to) {
       for (const item of data) {
-        const late = !item.opened && shift(item.from, -item.slack) > from;
-        const short = !item.closed && shift(item.to, item.slack) < to;
-        if (late || short || item.holes.some((hole) => overlapDays(hole, { from, to }))) {
+        if (startsLate(item, from, item.slack) || endsShort(item, to, item.slack) || item.holes.some((hole) => overlapDays(hole, { from, to }))) {
           missing.add(item.account.accountAlias);
           complete = false;
         }
@@ -261,7 +317,38 @@ export const periodStats = (
   const averagedIncome = sum(monthly.map((item) => item.income));
   const averagedExpense = sum(monthly.map((item) => item.expense));
 
+  const left = new Map<string, string>();
+  const important = statements ? importantAccounts(data, counted, range) : [];
+  /** Whether a month can stand beside another one. */
+  const comparable = (month: string): boolean => {
+    const first = `${month}-01`;
+    const last = isoDay(endOfMonth(parseISO(first)));
+    // Not over yet, or cut by the period itself.
+    if (last >= today || (range.start && range.start > first) || (range.end && range.end < last)) return false;
+    // Without statements the entries are all there is.
+    if (!statements) return true;
+    const needed = { from: shift(first, TOLERANCE_DAYS), to: shift(last, -TOLERANCE_DAYS) };
+    if (statements.from > needed.from || statements.to < needed.to || holes.some((hole) => overlapDays(hole, needed))) {
+      return false;
+    }
+    let reached = true;
+    for (const item of important) {
+      // A sparse account's long quiet time would let a whole missing month pass.
+      const slack = Math.min(item.slack, MIN_SLACK_DAYS);
+      const short = endsShort(item, needed.to, slack);
+      const silent = item.gap <= REGULAR_GAP_DAYS && !item.activeMonths.has(month) && needed.from >= item.from && needed.to <= item.to;
+      if (short) left.set(item.account.accountAlias, item.to);
+      if (short || silent || startsLate(item, needed.from, slack) || item.holes.some((hole) => overlapDays(hole, needed))) {
+        reached = false;
+      }
+    }
+    return reached;
+  };
+  const comparableMonths = (rowDates.length || statements ? [...keys].sort() : []).filter(comparable);
+
   return {
+    comparableMonths,
+    leftOut: [...left].map(([account, after]) => ({ account, after })),
     coverage,
     coveredDays,
     shortDays: statements && coveredDays < MIN_MONTH_DAYS ? coveredDays : null,

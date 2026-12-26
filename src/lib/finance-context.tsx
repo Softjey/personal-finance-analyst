@@ -9,6 +9,7 @@ import {
   applyExclusions,
   computeRange,
   inRange,
+  isoDay,
   modelRowsOf,
   monthlyTotals,
   netRefunds,
@@ -191,9 +192,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     [scopedTransactions]
   );
 
+  const today = isoDay(new Date());
   const range = useMemo(
-    () => computeRange(period, maxDateISO, customFrom, customTo),
-    [period, maxDateISO, customFrom, customTo]
+    () => computeRange(period, today, customFrom, customTo),
+    [period, today, customFrom, customTo]
   );
 
   // Rows that move the balances of the accounts in scope. The kept part of a hidden deposit is spending,

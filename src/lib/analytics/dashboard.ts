@@ -3,7 +3,7 @@
  * netting, exclusions and tax withholding. The dashboard (`finance-context.tsx`) and the agent tools
  * both call these, so their figures cannot drift apart.
  */
-import { endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
+import { addDays, endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
 import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 
@@ -24,7 +24,11 @@ export const PERIOD_OPTIONS = [
   { id: "custom" },
 ] as const;
 
-export type PeriodId = (typeof PERIOD_OPTIONS)[number]["id"];
+/** A listed period, or one calendar month as `m:yyyy-MM`. */
+export type PeriodId = (typeof PERIOD_OPTIONS)[number]["id"] | `m:${string}`;
+
+/** The month of an `m:yyyy-MM` period, else null. */
+export const monthOfPeriod = (period: string): string | null => /^m:(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(period)?.[1] ?? null;
 
 export interface DateRange {
   start: string | null;
@@ -37,14 +41,17 @@ const MONDAY = { weekStartsOn: 1 } as const;
 export const isoDay = (date: Date): string => format(date, "yyyy-MM-dd");
 
 /**
- * Calendar periods are anchored to the latest transaction date (anchorISO),
- * so "this month/year" always refers to the most recent data, not the wall clock.
+ * Named periods are calendar periods as of `todayISO`: "this month" is the month we are in, whether or
+ * not the statements reach it. Rolling periods end today.
  */
-export const computeRange = (period: PeriodId, anchorISO: string, customFrom: string, customTo: string): DateRange => {
+export const computeRange = (period: PeriodId, todayISO: string, customFrom: string, customTo: string): DateRange => {
   if (period === "custom") return { start: customFrom || null, end: customTo || null };
-  if (period === "all" || !anchorISO) return { start: null, end: null };
+  const month = monthOfPeriod(period);
+  if (month) return { start: `${month}-01`, end: isoDay(endOfMonth(parseISO(`${month}-01`))) };
+  if (period === "all") return { start: null, end: null };
 
-  const anchor = parseISO(anchorISO);
+  const anchor = parseISO(todayISO);
+  const lastMonths = (count: number): DateRange => ({ start: isoDay(addDays(subMonths(anchor, count), 1)), end: todayISO });
   switch (period) {
     case "this-week":
     case "last-week": {
@@ -52,7 +59,7 @@ export const computeRange = (period: PeriodId, anchorISO: string, customFrom: st
       return { start: isoDay(startOfWeek(day, MONDAY)), end: isoDay(endOfWeek(day, MONDAY)) };
     }
     case "30d":
-      return { start: isoDay(subDays(anchor, 29)), end: null };
+      return { start: isoDay(subDays(anchor, 29)), end: todayISO };
     case "this-month":
       return { start: isoDay(startOfMonth(anchor)), end: isoDay(endOfMonth(anchor)) };
     case "last-month": {
@@ -72,11 +79,11 @@ export const computeRange = (period: PeriodId, anchorISO: string, customFrom: st
       return { start: isoDay(startOfYear(previous)), end: isoDay(endOfYear(previous)) };
     }
     case "3m":
-      return { start: isoDay(subMonths(anchor, 3)), end: null };
+      return lastMonths(3);
     case "6m":
-      return { start: isoDay(subMonths(anchor, 6)), end: null };
+      return lastMonths(6);
     case "12m":
-      return { start: isoDay(subMonths(anchor, 12)), end: null };
+      return lastMonths(12);
     default:
       return { start: null, end: null };
   }

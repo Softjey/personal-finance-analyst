@@ -127,9 +127,10 @@ export const compare = (
   direction: Direction,
   today?: string
 ) => {
-  if (!view.range.start || !view.coverage) {
+  if (!view.range.start) {
     throw new Error("Comparison needs a period with a start, e.g. period '3m' or from/to.");
   }
+  if (!view.coverage) throw new Error(`There is no statement data from ${view.range.start} to ${view.range.end ?? "today"} to compare.`);
   const { from, to } = view.coverage;
   const days = daysBetween(from, to);
   const shift =

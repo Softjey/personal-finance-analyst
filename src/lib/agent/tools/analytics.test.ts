@@ -1,5 +1,5 @@
 /** The questions a user asks must be answerable from the tool results. Demo data, fixed end date. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { agentInstructions } from "@/lib/agent/instructions";
 import { CATEGORY_COLORS } from "@/lib/categories";
@@ -21,11 +21,16 @@ const context = (id: string): ToolContext => ({ userId: id, source: "chat", scop
 const call = async (name: string, input: unknown = {}, id = userId): Promise<any> => runTool(context(id), name, input);
 
 beforeAll(() => {
+  // "Last 3 months" means as of today: the day the data ends.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-30T12:00:00Z") });
   temp = useTempDataDir();
   userId = createUser();
   loadDemo(userId, "2026-06-30");
 });
-afterAll(() => temp.cleanup());
+afterAll(() => {
+  vi.useRealTimers();
+  temp.cleanup();
+});
 
 const view = async () => buildView(await getDataset(userId));
 

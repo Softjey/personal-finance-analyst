@@ -1,5 +1,5 @@
 /** What the dashboard is filtered by, and how that is written in the address so it can be bookmarked. */
-import { PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
+import { monthOfPeriod, PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
 
 /**
  * A choice among categories or accounts: `except []` is all of them, `only []` none. New ones join the
@@ -94,7 +94,10 @@ const day = (value: string | null): string => (value && /^\d{4}-\d{2}-\d{2}$/.te
 /** Anything in the address that makes no sense is read as "not filtered". */
 export const parseFilters = (query: string): Filters => {
   const params = new URLSearchParams(query);
-  const period = PERIOD_OPTIONS.find((option) => option.id === params.get("period"))?.id ?? "all";
+  const asked = params.get("period") ?? "";
+  const period: PeriodId = monthOfPeriod(asked)
+    ? (asked as PeriodId)
+    : (PERIOD_OPTIONS.find((option) => option.id === asked)?.id ?? "all");
   const choice = (only: string, except: string): Choice => {
     const kept = params.getAll(only);
     return { mode: kept.length ? "only" : "except", names: [...new Set((kept.length ? kept : params.getAll(except)).filter(Boolean))] };

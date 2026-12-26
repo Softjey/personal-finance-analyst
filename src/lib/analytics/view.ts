@@ -130,8 +130,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     dataset.ratesToPivot
   );
   const period: PeriodId = filters.from || filters.to ? "custom" : (filters.period ?? "all");
-  const latest = scoped.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
-  const range = computeRange(period, latest, filters.from ?? "", filters.to ?? "");
+  const range = computeRange(period, today, filters.from ?? "", filters.to ?? "");
   const rows = inRange(scoped, range);
 
   const excluded = new Set((filters.excludeCategories ?? []).map(categoryName));
