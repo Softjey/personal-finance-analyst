@@ -27,6 +27,7 @@ import { autoStep, balanceSeries, bucketsOf, shiftDays, spanDays, type Span } fr
 import { DEFAULT_FILTERS, isChosen, narrows, type Choice } from "@/lib/filters";
 import { useFilterState } from "@/lib/use-filters";
 import { periodStats } from "@/lib/analytics/coverage";
+import { searchMatcher } from "@/lib/search";
 import { merchantOf } from "@/lib/analytics/summary";
 import { categoryShifts, quarterBasis, shiftMonths } from "@/lib/analytics/windows";
 import { useCatalog } from "@/lib/catalog-context";
@@ -518,23 +519,23 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .slice(0, 12);
   }, [spendingTransactions]);
 
+  const ownAmounts = useMemo(() => new Map(rawTransactions.map((row) => [row.id, row.amount])), [rawTransactions]);
   const recentTransactions = useMemo(() => {
-    const query = txSearch.trim().toLowerCase();
+    const matches = searchMatcher(txSearch);
     return [...filteredTransactions]
-      .filter((transaction) => {
-        if (!isChosen(categoryFilter, transaction.category)) return false;
-        if (!query) return true;
-        return (
-          transaction.description.toLowerCase().includes(query) ||
-          transaction.merchant.toLowerCase().includes(query) ||
-          transaction.category.toLowerCase().includes(query) ||
-          categoryName(transaction.category).toLowerCase().includes(query)
-        );
-      })
+      .filter(
+        (row) =>
+          isChosen(categoryFilter, row.category) &&
+          matches(
+            [row.merchant, row.description, row.category, categoryName(row.category), row.accountAlias],
+            // Amounts are searched as the bank wrote them, not as restated in the base currency.
+            ownAmounts.get(row.id) ?? row.amount
+          )
+      )
       .sort((a, b) =>
         a.bookingDateISO === b.bookingDateISO ? b.order - a.order : b.bookingDateISO.localeCompare(a.bookingDateISO)
       );
-  }, [filteredTransactions, categoryFilter, txSearch, categoryName]);
+  }, [filteredTransactions, categoryFilter, txSearch, categoryName, ownAmounts]);
 
   const periodLabel =
     !range.start && !range.end

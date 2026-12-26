@@ -10,7 +10,7 @@ import {
   type PeriodId,
 } from "@/lib/finance-context";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
-import { formatMoney, formatNumber, formatDate, formatMonth, formatMonthLong } from "@/lib/format";
+import { formatMoney, formatNumber, formatDate, formatMonth } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -319,7 +319,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
                     : f.dataMonths
                   ).map((month) => (
                     <option key={month} value={`m:${month}`}>
-                      {formatMonthLong(month)}
+                      {formatMonth(month)}
                     </option>
                   ))}
                 </optgroup>

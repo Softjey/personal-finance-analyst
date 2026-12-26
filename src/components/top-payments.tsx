@@ -17,7 +17,14 @@ export function TopPayments() {
   const money = (value: number) => formatMoney(value, f.effectiveCurrency);
   const { spendingTransactions } = f;
 
-  const largest = useMemo(() => [...spendingTransactions].sort((a, b) => a.amount - b.amount).slice(0, SHOWN), [spendingTransactions]);
+  // The biggest of each payee: twelve rents would push everything else off the list.
+  const largest = useMemo(() => {
+    const seen = new Set<string>();
+    return [...spendingTransactions]
+      .sort((a, b) => a.amount - b.amount)
+      .filter((row) => !seen.has(merchantOf(row)) && Boolean(seen.add(merchantOf(row))))
+      .slice(0, SHOWN);
+  }, [spendingTransactions]);
   const places = useMemo(() => {
     const grouped = new Map<string, { sum: number; count: number }>();
     for (const row of spendingTransactions) {

@@ -104,7 +104,7 @@ export const coreStrings: Strings = {
     "quarter.per_month": "не в кожному кварталі є три повні місяці, тому показано середнє за повний місяць",
 
     // Transactions panel
-    "tx.search": "Пошук за описом, продавцем, категорією…",
+    "tx.search": "Назва, сума, категорія… напр. orlen, shell або >1000",
 
     // Charts
     "chart.loading": "Завантаження графіка…",
@@ -368,7 +368,7 @@ export const coreStrings: Strings = {
     "quarter.per_month": "not every quarter has three full months, so these are averages per full month",
 
     // Transactions panel
-    "tx.search": "Search by description, merchant, category…",
+    "tx.search": "Name, amount, category… e.g. orlen, shell or >1000",
 
     // Charts
     "chart.loading": "Loading chart...",

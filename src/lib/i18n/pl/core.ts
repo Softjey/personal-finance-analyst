@@ -92,7 +92,7 @@ export const corePl: Dictionary = {
   "quarter.changed": "Co się zmieniło: {from} → {to}",
   "quarter.per_month": "nie każdy kwartał ma trzy pełne miesiące, dlatego pokazujemy średnie z pełnych miesięcy",
 
-  "tx.search": "Szukaj po opisie, sprzedawcy, kategorii…",
+  "tx.search": "Nazwa, kwota, kategoria… np. orlen, shell lub >1000",
 
   "chart.loading": "Wczytywanie wykresu…",
   "chart.income": "Przychody",
