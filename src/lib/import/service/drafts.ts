@@ -8,6 +8,8 @@ import { getRates } from "@/lib/dataset/rates";
 import { textMasker } from "@/lib/import/extract";
 import { parsedAccountSchema, parsedTransactionSchema, validateParsed, type IssueCode, type ParsedStatement } from "@/lib/import/postprocess";
 import type { TransactionCategory } from "@/types/bank";
+import { cleanMerchant } from "@/lib/merchant";
+import { normalizeText } from "@/lib/categorize";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { parseWithRecipe } from "./parser";
 import { shortHash } from "./stored";
@@ -68,6 +70,12 @@ export const loadDraft = (userId: string, draftId: string): DraftData => {
   const record = loadRecord(userId, draftId);
   if (record.status !== "draft") throw new ImportError("not_a_draft", { draftId });
   return JSON.parse(record.data) as DraftData;
+};
+
+/** The text an "always" rule looks for: the payee's name if the rows hold it, else the bank's wording. */
+const payeePattern = (merchant: string): string | null => {
+  const name = rulePattern(cleanMerchant(merchant));
+  return name && normalizeText(merchant).includes(normalizeText(name)) ? name : rulePattern(merchant);
 };
 
 const emptyDraft = (): DraftData => ({ sources: [], rows: {}, accounts: {}, merchants: {}, rules: [] });
@@ -496,7 +504,7 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       if (own.length === 0) throw unknown(edit.merchant);
       data.merchants[edit.merchant] = edit.category;
       for (const row of own) if (data.rows[row.id]) delete data.rows[row.id].category;
-      const pattern = edit.rule ? rulePattern(own[0].merchant) : null;
+      const pattern = edit.rule ? payeePattern(own[0].merchant) : null;
       if (pattern) {
         data.rules = [...data.rules.filter((rule) => rule.pattern !== pattern), { pattern, category: edit.category }];
       }

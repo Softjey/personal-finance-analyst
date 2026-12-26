@@ -1,5 +1,5 @@
 /** Turns a draft's files and edits into what the review screen shows and what confirming writes. */
-import { categorize, normalizeText } from "@/lib/categorize";
+import { categorize } from "@/lib/categorize";
 import type { RowIdentity } from "@/lib/dataset/store";
 import { loadResolver } from "@/lib/personal/resolver";
 import type { RuleConditions } from "@/lib/personal/types";
@@ -7,6 +7,7 @@ import type { Rates } from "@/lib/dataset/rates";
 import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/lib/import/postprocess";
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
 import type { TransactionCategory } from "@/types/bank";
+import { learnedCategories, payeeKey } from "./learned";
 import { groupAccounts, groupKey, resolveAccounts, type AccountGroup } from "./accounts";
 import { loadStored, numberHashes, sameHashes, shortHash, type Stored, type StoredRow } from "./stored";
 import type { DraftData, DraftRow } from "./types";
@@ -55,7 +56,7 @@ const TRANSFER_WINDOW = 10;
 const REFUND_WINDOW = 190;
 
 const merchantIdentity = (merchant: string, amount: number): string =>
-  `m_${shortHash(`${normalizeText(merchant).replace(/\d+/g, "").replace(/\s+/g, " ").trim()}|${amount < 0 ? "-" : "+"}`)}`;
+  `m_${shortHash(payeeKey(merchant, amount))}`;
 
 const buildRows = (data: DraftData, byRef: Map<string, AccountGroup>, groups: AccountGroup[]): ComputedRow[] => {
   const rows: ComputedRow[] = [];
@@ -333,9 +334,12 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
       actions: { category: rule.category },
     })),
   });
+  const learned = learnedCategories(stored.rows);
   for (const row of rows) {
     const edit = data.rows[row.id];
-    const answered = data.merchants[row.merchantId];
+    const known = learned.get(payeeKey(row.merchant === "—" ? row.description : row.merchant, row.amount));
+    // A removed category is not brought back.
+    const answered = data.merchants[row.merchantId] ?? (known && resolver.catalog.get(known)?.removed === false ? known : undefined);
     const base = answered ?? categorize({ description: row.description, merchant: row.merchant, amount: row.amount });
     const input = {
       accountId: row.target,
