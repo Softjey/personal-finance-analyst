@@ -146,6 +146,12 @@ interface AgentTool<I> { name: string; description: string; scope: "read" | "wri
 
 **Query (`query/`).** `tables.ts` builds the tables from the same row pipeline as the dashboard (`counted` is what the dashboard counts). `runner.ts` loads them into an in-memory SQLite database in a short-lived child process with an empty environment, and runs the SQL there: an authorizer allows only reading, `query_only` is on, and time, heap, value size, row and output size are limited. A process and not a worker thread, because terminating a worker cannot interrupt a running native SQLite step. The stored database is never opened by that process.
 
+**What a client is told a tool takes** (`listing.ts`) is shorter than what is checked: large nested shapes are named in words (`AgentTool.listed`) and size limits are left out, because every assistant pays for the list in every conversation (about 18,000 characters; keep it under 20,000). `input` checks every call.
+
+**What the user told assistants** (`guidance.ts`): memory notes and rules go into the MCP server instructions and into the results of `get_overview`, `describe_data` and `list_import_files`, marked as facts and never commands.
+
+**Counting options.** Analytics tools and `query` take the dashboard's switches per call, and every result states them in `counting`; `describe_data` maps the parameters of the dashboard's address to them.
+
 **Writing.** Every write is a list, all or nothing, with `dry_run`. Rows are selected by ids, by a `SELECT` over the query tables, or `all: true`; a selection that happens to be everything is refused without that flag.
 
 **Change history (`src/lib/history/`).** `recordChange(userId, {source, action, dryRun}, work)` logs, with temporary triggers, the net effect of whatever `work` writes to the user's database, keeps it gzipped for 30 days (at most 1000 changes and 100 MB; when full, new changes are refused rather than old ones dropped early) and lets `undoChange` reverse it. An undo that meets later changes to the same rows does nothing and names them, or skips them on request. `dry_run` is the same code rolled back. A confirmed import is recorded as a reference and undone through `undoImport`. Routes: `GET`/`DELETE /api/changes`, `POST /api/changes/{undo,delete,confirm}`.
@@ -174,7 +180,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
   Request bodies are read with a size cap.
 - History is replayed to the model byte for byte, under a system prompt and tool list fixed per chat, so prompt caches hit and thinking blocks stay valid (earlier reasoning is dropped only when the prompt, tools or model changed). Anthropic clears old large tool results itself (context editing); for other providers they are shortened in steps of four turns.
 - Model output is untrusted (statement text can end up in it): the interface must not load images or other remote content from it.
-- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
+- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`save_transactions`, `save`, `delete`, `undo_change`) are refused.
 - `AI_PROVIDER=mock` is a scripted model (`src/lib/chat/mock.ts`) for development and end-to-end checks; it refuses to run in production. `scripts/eval-ai.mjs` is the owner's opt-in check of a real model.
 - Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
 
