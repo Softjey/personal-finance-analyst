@@ -23,7 +23,7 @@ import {
   type PeriodId,
   type ScopeFilter,
 } from "./dashboard";
-import { periodStats, type Coverage, type MonthPoint, type MonthStatus } from "./coverage";
+import { periodStats, type Coverage, type LeftOut, type MonthPoint, type MonthStatus } from "./coverage";
 
 export type { MonthPoint } from "./coverage";
 
@@ -67,7 +67,11 @@ export interface View {
   /** Accounts without data for part of the covered time. */
   missing: string[];
   months: MonthPoint[];
-  /** Fractional number of months behind the averages. */
+  /** Whole months the averages and comparisons are made of (yyyy-MM). */
+  comparableMonths: string[];
+  /** Accounts whose statements stop early, so later months are not compared. */
+  leftOut: LeftOut[];
+  /** Months behind the averages. */
   averageMonths: number;
   income: number;
   expense: number;
@@ -156,8 +160,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     dataset.ratesToPivot
   );
   const period: PeriodId = filters.from || filters.to ? "custom" : (filters.period ?? "all");
-  const latest = scoped.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
-  const range = computeRange(period, latest, filters.from ?? "", filters.to ?? "");
+  const range = computeRange(period, today, filters.from ?? "", filters.to ?? "");
   const rows = inRange(scoped, range);
 
   const excluded = new Set((filters.excludeCategories ?? []).map((wanted) => categoryId(wanted, dataset.catalog)));
@@ -168,7 +171,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
 
   const income = analyzed.reduce((total, row) => (row.amount > 0 ? total + row.amount : total), 0);
   const expense = Math.abs(analyzed.reduce((total, row) => (row.amount < 0 ? total + row.amount : total), 0));
-  const stats = periodStats(accounts, dataset.transactions, range, analyzed);
+  const stats = periodStats(accounts, dataset.transactions, range, analyzed, today);
   // A selected account or currency is already in its own currency; the all-currencies view converts.
   const restate = scopeCurrency(scope) === null;
   const balance = accounts.reduce(
@@ -191,16 +194,30 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   };
   if (list("partial")) warnings.push(`Partly covered months: ${list("partial")}.`);
   if (list("empty")) warnings.push(`Months without any data, left out of the averages: ${list("empty")}.`);
+  if (!rows.length && scoped.length && range.start) {
+    const latest = scoped.reduce((max, row) => (!row.isPlanned && row.bookingDateISO > max ? row.bookingDateISO : max), "");
+    if (latest) {
+      warnings.push(`No transactions from ${range.start} to ${range.end ?? today}. The latest ones are from ${latest}.`);
+    }
+  }
+  const whole = stats.comparableMonths;
+  for (const item of stats.leftOut) {
+    warnings.push(`Months after ${item.after} are not compared: ${item.account} has no later statement.`);
+  }
   const outside = analyzed.length - stats.averaged.length;
-  if (outside) {
+  if (outside && whole.length >= 2) {
+    warnings.push(
+      `Monthly figures are the average of ${whole.length} full months between ${whole[0]} and ${whole.at(-1)}; ${outside} row(s) of other dates are in the totals only.`
+    );
+  } else if (outside) {
     warnings.push(
       `${outside} counted row(s) are dated when no statement covers (the averages rest on ${stats.coverage!.from} to ${stats.coverage!.to}): they are in the totals, not in the monthly averages.`
     );
   }
-  const leftOut = applyExclusions(unused, !filters.includeInternalTransfers, excluded).reduce((total, row) => total + row.amount, 0);
-  if (leftOut) {
+  const unusedRefunds = applyExclusions(unused, !filters.includeInternalTransfers, excluded).reduce((total, row) => total + row.amount, 0);
+  if (unusedRefunds) {
     warnings.push(
-      `Refunds of purchases made before this period exceed the spending in their categories: ${round2(leftOut)} ${currency} is in neither spending nor income.`
+      `Refunds of purchases made before this period exceed the spending in their categories: ${round2(unusedRefunds)} ${currency} is in neither spending nor income.`
     );
   }
   if (stats.shortDays !== null) {
@@ -220,6 +237,8 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     averaged: named(stats.averaged, dataset.catalog),
     missing: stats.missing,
     months: stats.months,
+    comparableMonths: stats.comparableMonths,
+    leftOut: stats.leftOut,
     averageMonths: stats.averageMonths,
     income,
     expense,

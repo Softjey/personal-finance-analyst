@@ -7,8 +7,7 @@ import { useCatalog } from "@/lib/catalog-context";
 import { StepControl, useStep } from "@/components/step-control";
 import { bucketsOf, spendSeries } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
-import { SHIFT_MONTHS } from "@/lib/analytics/windows";
-import { formatBucket, formatDate, formatMoney, formatPercent, formatTick } from "@/lib/format";
+import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -507,11 +506,15 @@ export function CategoriesView() {
           <div className="card-head">
             <div>
               <h2>{t("cat.movers")}</h2>
-              <div className="sub">{t("cat.movers.sub")}</div>
+              {f.comparedMonths && (
+                <div className="sub">
+                  {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
+                </div>
+              )}
             </div>
           </div>
           {f.categoryMovers.length === 0 && (
-            <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>
+            <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>
           )}
           {f.categoryMovers.slice(0, 7).map((item) => (
             <div key={item.category} className="list-row">

@@ -7,7 +7,8 @@ import { CloseIcon } from "@/components/icons";
 import { useCategoryInfo } from "@/lib/category-info";
 import { DEFAULT_FILTERS, narrows, type Filters } from "@/lib/filters";
 import { useFinance } from "@/lib/finance-context";
-import { formatDate } from "@/lib/format";
+import { monthOfPeriod } from "@/lib/analytics/dashboard";
+import { formatDate, formatMonth } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
 function useAccountOptions(): OptionGroup[] {
@@ -75,7 +76,9 @@ export function FilterChips({ page }: { page: string }) {
     const value =
       f.period === "custom"
         ? `${f.customFrom ? formatDate(f.customFrom) : "…"} – ${f.customTo ? formatDate(f.customTo) : "…"}`
-        : t(`period.${f.period}`);
+        : monthOfPeriod(f.period)
+          ? formatMonth(monthOfPeriod(f.period)!)
+          : t(`period.${f.period}`);
     add("period", t("chips.period"), value);
   }
   if (narrows(f.accountFilter)) add("accounts", t("filter.accounts"), summarize(f.accountFilter, accountOptions));

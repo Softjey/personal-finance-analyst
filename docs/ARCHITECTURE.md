@@ -92,8 +92,11 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - An account reaches from its first row to its newest row or statement date, plus its usual quiet time (at least 7 days). An account with a known zero opening balance misses nothing before it; one that is empty now (or silent 92+ days with no known balance) misses nothing after it.
 - Only accounts in regular use (three or more rows) stretch the span past their last row to their statement date; an unused account stretches nothing.
 - A silence of 27+ days of an account used nearly every day is a missing statement, not a month of no spending.
-- Months are `complete`, `partial` (the span or one of its accounts does not reach over them) or `empty` (no bank account has data; left out of the averages).
-- Monthly averages divide the money of the covered span by that span. Money dated outside it stays in totals only. Without bank statements, every calendar month the entries span counts.
+- Months are `complete`, `partial` (the span or one of its accounts does not reach over them) or `empty` (no bank account has data).
+- `comparableMonths`: months that are over, inside the period and inside the span, with data from every important bank account (20% or more of the monthly spending or income; its quiet allowance is capped at 7 days, and a much used account has at least one row in the month). `leftOut` names the accounts whose statements stop early.
+- Monthly averages, "what changed", quarters and "usual month" (`month.ts`) are made of comparable months only, so a payment made once a month is never a change and missing data is never a saving. With fewer than two, the averages divide the money of the covered span by its days. Without bank statements, every calendar month the entries span counts. Money of other dates stays in totals.
+- Named periods (`computeRange`) are calendar periods as of today, never of the newest row; rolling ones end today. `m:yyyy-MM` is one month. An empty period says so and offers the last month with data.
+- Payees are shown and grouped by `merchantName` (`lib/merchant.ts`): the statement's wording without operation words, dates and references. Raw text stays for duplicates and rules.
 - A refund of a purchase made before the period lowers the period's spending in that category; it is never income. What finds nothing to lower is named in a note, as is data of under a month.
 
 ## Demo (`src/lib/demo/`)

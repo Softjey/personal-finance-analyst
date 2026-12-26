@@ -108,10 +108,11 @@ describe("month completeness", () => {
     expect(statuses(data)).toEqual({
       "2026-01": "complete", "2026-02": "complete", "2026-03": "empty", "2026-04": "empty", "2026-05": "empty", "2026-06": "complete",
     });
-    // Jan 1 to Feb 28 (59 days) and June (30 days): 13 + 7 payments of 10.
+    // January, February and June are whole months: 13 + 7 payments of 10.
     const view = buildView(data);
-    expect(view.averageMonths).toBeCloseTo(89 / MONTH, 9);
-    expect(view.avgMonthlyExpense).toBeCloseTo(200 / (89 / MONTH), 6);
+    expect(view.comparableMonths).toEqual(["2026-01", "2026-02", "2026-06"]);
+    expect(view.averageMonths).toBe(3);
+    expect(view.avgMonthlyExpense).toBeCloseTo(200 / 3, 6);
     expect(typicalMonth(view, "expense")).toMatchObject({ completeMonths: 3 });
   });
 
@@ -172,7 +173,7 @@ describe("what the statements really cover", () => {
     const alone = buildView(dataset(main));
     const view = buildView(exported(dataset(main, { id: "pocket", opening: 50, rows }), "pocket", "2026-12-20"));
     expect(view.coverage).toEqual(alone.coverage);
-    expect(view.averageMonths).toBeCloseTo(90 / MONTH, 9);
+    expect(view.averageMonths).toBe(3);
     expect(view.missing).toEqual([]);
   });
 
@@ -188,8 +189,7 @@ describe("what the statements really cover", () => {
     const data = dataset({ id: "main", opening: 5000, rows: noApril });
     const view = buildView(data);
     expect(statuses(data)["2026-04"]).toBe("empty");
-    // 181 days less March 31 to April 30, between the last and the next payment.
-    expect(view.averageMonths).toBeCloseTo(150 / MONTH, 9);
+    expect(view.comparableMonths).toEqual(["2026-01", "2026-02", "2026-03", "2026-05", "2026-06"]);
   });
 
   it("names the account whose monthly statement is missing", () => {

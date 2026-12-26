@@ -9,7 +9,8 @@ import {
   useFinance,
   type PeriodId,
 } from "@/lib/finance-context";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { monthOfPeriod } from "@/lib/analytics/dashboard";
+import { formatMoney, formatNumber, formatDate, formatMonth } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -258,12 +259,28 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
           </div>
         </header>
 
+        {showDashboard && f.emptySince && (
+          <p className="note" role="status">
+            {/* One child: the note lays its children side by side. */}
+            <span>
+              {t("period.empty", { period: f.periodLabel, date: formatDate(f.emptySince) })}{" "}
+              <button type="button" className="chip accent" onClick={() => f.handlePeriodChange(`m:${f.emptySince!.slice(0, 7)}`)}>
+                {t("period.show", { month: formatMonth(f.emptySince.slice(0, 7)) })}
+              </button>{" "}
+              <Link href="/chat" className="chip">
+                {t("period.add")}
+              </Link>
+            </span>
+          </p>
+        )}
+
         {showDashboard && (<>
         <section className="filter-bar" aria-label={t("a11y.filters")}>
           <div className="filter-grid">
             <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
               <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
+                {monthOfPeriod(f.period) && <option value={f.period}>{formatMonth(monthOfPeriod(f.period)!)}</option>}
                 {PERIOD_OPTIONS.map((option) => (
                   <option key={option.id} value={option.id}>
                     {t(`period.${option.id}`)}

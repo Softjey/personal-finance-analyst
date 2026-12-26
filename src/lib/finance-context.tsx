@@ -9,6 +9,7 @@ import {
   applyExclusions,
   computeRange,
   inRange,
+  isoDay,
   modelRowsOf,
   monthlyTotals,
   netRefunds,
@@ -26,7 +27,8 @@ import { autoStep, balanceSeries, bucketsOf, shiftDays, spanDays, type Span } fr
 import { DEFAULT_FILTERS, isChosen, narrows, type Choice } from "@/lib/filters";
 import { useFilterState } from "@/lib/use-filters";
 import { periodStats } from "@/lib/analytics/coverage";
-import { categoryShifts, quarterBasis } from "@/lib/analytics/windows";
+import { merchantOf } from "@/lib/analytics/summary";
+import { categoryShifts, quarterBasis, shiftMonths } from "@/lib/analytics/windows";
 import { useCatalog } from "@/lib/catalog-context";
 import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
@@ -193,10 +195,23 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     [scopedTransactions]
   );
 
+  const today = isoDay(new Date());
   const range = useMemo(
-    () => computeRange(period, maxDateISO, customFrom, customTo),
-    [period, maxDateISO, customFrom, customTo]
+    () => computeRange(period, today, customFrom, customTo),
+    [period, today, customFrom, customTo]
   );
+
+  /** The newest real day in scope, when the chosen period has no rows at all; else null. */
+  const emptySince = useMemo(() => {
+    if (!range.start && !range.end) return null;
+    if (inRange(scopedTransactions, range).length) return null;
+    return (
+      scopedTransactions.reduce(
+        (max, row) => (!row.isPlanned && row.bookingDateISO <= today && row.bookingDateISO > max ? row.bookingDateISO : max),
+        ""
+      ) || null
+    );
+  }, [scopedTransactions, range, today]);
 
   // Rows that move the balances of the accounts in scope. The kept part of a hidden deposit is spending,
   // but the money already left capital when the deposit was paid, so it must not be subtracted again.
@@ -304,6 +319,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // The same list while the months stay the same, so charts need not be rebuilt on every render.
   const partialMonths = useMemo(() => (partialKey ? partialKey.split(",") : []), [partialKey]);
   const uncountedRows = analyzedTransactions.length - stats.averaged.length;
+  // The two stretches "what changed" puts side by side, to say which they are.
+  const comparedMonths = useMemo(() => shiftMonths(stats.comparableMonths), [stats]);
   /** Spending per month of a category or group, from the same rows as the averages. */
   const monthlySpendOf = useMemo(() => {
     const byName = new Map<string, number>();
@@ -364,7 +381,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       { label: string; income: number; expense: number; byCategory: Map<string, number> }
     >();
 
+    // Quarters are compared by their comparable months only; a quarter without one is not offered.
+    const comparable = new Set(stats.comparableMonths);
     analyzedTransactions.forEach((transaction) => {
+      if (!comparable.has(transaction.monthKey)) return;
       const { key, label } = quarterOf(transaction.bookingDateISO);
       const current = grouped.get(key) ?? { label, income: 0, expense: 0, byCategory: new Map<string, number>() };
       if (transaction.amount > 0) {
@@ -397,7 +417,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
           netDelta: previous ? safeDelta(net, previous.income - previous.expense) : null,
         };
       });
-  }, [analyzedTransactions, groupOf]);
+  }, [analyzedTransactions, stats, groupOf]);
 
   // Explains the gap between the selected quarter (default: latest) and the one before it:
   // which expense categories drove the change, biggest absolute swing first.
@@ -485,7 +505,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     const grouped = new Map<string, number>();
 
     spendingTransactions.forEach((transaction) => {
-      const key = transaction.merchant.trim() || "Unknown merchant";
+      const key = merchantOf(transaction);
       grouped.set(key, (grouped.get(key) ?? 0) + Math.abs(transaction.amount));
     });
 
@@ -600,22 +620,21 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     });
   }, [modelRows, includePlanned, allAccounts, range, chartSpan, rateToBase]);
 
-  // Which expense categories moved most: the last 3 months of data against the 3 before them.
+  // Which expense categories moved most: the last comparable months against the ones before them.
   const categoryMovers = useMemo(() => {
-    if (!chartSpan) return [];
-    // The last six calendar months of the period, quiet ones as zero.
-    const months = bucketsOf(chartSpan, "month").slice(-6);
+    if (!comparedMonths) return [];
+    const months = [...comparedMonths.previous, ...comparedMonths.last];
     return categoryShifts(stats).map((item) => ({
       ...item,
       spark: months.map((month) =>
         spendingTransactions.reduce(
           (total, transaction) =>
-            transaction.monthKey === month.key && groupOf(transaction.category) === item.category ? total - transaction.amount : total,
+            transaction.monthKey === month && groupOf(transaction.category) === item.category ? total - transaction.amount : total,
           0
         )
       ),
     }));
-  }, [stats, spendingTransactions, chartSpan, groupOf]);
+  }, [stats, comparedMonths, spendingTransactions, groupOf]);
 
   const setAccountFilter = (accounts: Choice) => update({ accounts });
   /** Buttons that lead to another page: replace, so Back does not return to a half-made view. */
@@ -655,7 +674,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     selectedQuarterKey, setSelectedQuarterKey,
     categoryFilter, setCategoryFilter, hasCategoryFilter: narrows(categoryFilter), availableCategories,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
-    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
+    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, comparableMonths: stats.comparableMonths, leftOut: stats.leftOut, comparedMonths, emptySince, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
     bestIncomeMonth, quarterlyData, quarterComparison, balanceHistory,
     expenseByCategory, spendByMerchant, topCategory,
     recentTransactions, spendingTransactions, incomeTransactions,

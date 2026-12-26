@@ -108,7 +108,7 @@ export const coreStrings: Strings = {
 
     // Quarter drivers
     "quarter.changed": "Що змінилось: {from} → {to}",
-    "quarter.per_month": "квартал охоплено даними не повністю, тому показано середнє за місяць",
+    "quarter.per_month": "не в кожному кварталі є три повні місяці, тому показано середнє за повний місяць",
 
     // Transactions panel
     "tx.search": "Пошук за описом, продавцем, категорією…",
@@ -156,7 +156,6 @@ export const coreStrings: Strings = {
     "hero.hover": "торкнись або наведи на графік",
     "ov.cashflow.sub": "лінія — чистий потік · натисни на стовпчик, щоб розглянути його",
     "ov.movers": "Як змінюються витрати",
-    "ov.movers.sub": "Середнє на місяць: останні 3 міс. проти попередніх 3",
     "ov.movers.open": "Повний графік →",
     "ov.structure.byExpense": "% від витрат",
     "ov.structure.byIncome": "% від доходу",
@@ -170,6 +169,12 @@ export const coreStrings: Strings = {
     "ov.coverage.outside": "Записи поза періодом виписок ({count}) враховані в сумах, але не в середніх.",
     "ov.coverage.short": "Даних лише за {count} дн.: це ще не повний місяць, тож «за місяць» — це просто гроші за ці дні.",
     "ov.coverage.refunds": "Повернення за давніші покупки ({amount}) більші за витрати в цих категоріях, тому не враховані ні у витратах, ні в доходах.",
+    "ov.average": "Середнє за повні місяці ({count}): {months}.",
+    "ov.leftOut": "Не порівнюємо після {month}: для рахунку «{account}» немає пізнішої виписки.",
+    "ov.compared": "У середньому за місяць: {last} проти {previous}.",
+    "period.empty": "Немає операцій за {period}. Найновіші — від {date}.",
+    "period.show": "Показати {month}",
+    "period.add": "Додати виписку",
     "ov.structure.over": "витрати вищі за дохід на {amount}",
     "ov.structure.timeline": "У часі →",
     "cat.chart": "Витрати за категоріями",
@@ -188,7 +193,6 @@ export const coreStrings: Strings = {
     "cat.heat": "Теплова карта",
     "cat.heat.sub": "що темніше, то більші витрати в категорії · лише вибрані категорії",
     "cat.movers": "Що змінилося",
-    "cat.movers.sub": "останні 3 міс. проти 3 попередніх",
     "tx.tab.all": "Усі",
     "tx.tab.expense": "Витрати",
     "tx.tab.income": "Доходи",
@@ -307,7 +311,7 @@ export const coreStrings: Strings = {
 
     // Quarter drivers
     "quarter.changed": "What changed: {from} → {to}",
-    "quarter.per_month": "a quarter is only partly covered, so these are monthly averages",
+    "quarter.per_month": "not every quarter has three full months, so these are averages per full month",
 
     // Transactions panel
     "tx.search": "Search by description, merchant, category…",
@@ -355,7 +359,6 @@ export const coreStrings: Strings = {
     "hero.hover": "tap or hover the chart",
     "ov.cashflow.sub": "line is net flow · click a bar to look closer",
     "ov.movers": "Where spending is shifting",
-    "ov.movers.sub": "Monthly average: last 3 months vs the 3 before",
     "ov.movers.open": "Full chart →",
     "ov.structure.byExpense": "% of expenses",
     "ov.structure.byIncome": "% of income",
@@ -369,6 +372,12 @@ export const coreStrings: Strings = {
     "ov.coverage.outside": "Entries dated outside your statements ({count}) count in totals, not in monthly averages.",
     "ov.coverage.short": "Only {count} days of data, less than a month: \"per month\" is just the money of those days.",
     "ov.coverage.refunds": "Refunds for older purchases ({amount}) exceed the spending in their categories, so they are in neither spending nor income.",
+    "ov.average": "Average of full months ({count}): {months}.",
+    "ov.leftOut": "Not compared after {month}: {account} has no later statement.",
+    "ov.compared": "Monthly average: {last} against {previous}.",
+    "period.empty": "No transactions for {period}. Your latest ones are from {date}.",
+    "period.show": "Show {month}",
+    "period.add": "Add statement",
     "ov.structure.over": "expenses exceed income by {amount}",
     "ov.structure.timeline": "Over time →",
     "cat.chart": "Spending by category",
@@ -387,7 +396,6 @@ export const coreStrings: Strings = {
     "cat.heat": "Heatmap",
     "cat.heat.sub": "darker means more spending in that category · selected categories only",
     "cat.movers": "What changed",
-    "cat.movers.sub": "last 3 months vs the 3 before",
     "tx.tab.all": "All",
     "tx.tab.expense": "Expenses",
     "tx.tab.income": "Income",

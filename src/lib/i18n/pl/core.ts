@@ -97,7 +97,7 @@ export const corePl: Dictionary = {
   "tx.internal": "(wewnętrzny)",
 
   "quarter.changed": "Co się zmieniło: {from} → {to}",
-  "quarter.per_month": "kwartał jest tylko częściowo objęty danymi, dlatego pokazujemy średnie miesięczne",
+  "quarter.per_month": "nie każdy kwartał ma trzy pełne miesiące, dlatego pokazujemy średnie z pełnych miesięcy",
 
   "tx.search": "Szukaj po opisie, sprzedawcy, kategorii…",
 
@@ -142,7 +142,6 @@ export const corePl: Dictionary = {
   "hero.hover": "dotknij wykresu lub najedź na niego",
   "ov.cashflow.sub": "linia to przepływ netto · kliknij słupek, żeby się przyjrzeć",
   "ov.movers": "Gdzie zmieniają się wydatki",
-  "ov.movers.sub": "Średnia miesięczna: ostatnie 3 mies. w porównaniu z 3 wcześniejszymi",
   "ov.movers.open": "Pełny wykres →",
   "ov.structure.byExpense": "% wydatków",
   "ov.structure.byIncome": "% przychodów",
@@ -156,6 +155,12 @@ export const corePl: Dictionary = {
   "ov.coverage.outside": "Wpisy z datą spoza okresu wyciągów ({count}) liczą się w sumach, ale nie w średnich.",
   "ov.coverage.short": "Dane tylko za {count} dni, czyli mniej niż miesiąc: „na miesiąc” to po prostu pieniądze z tych dni.",
   "ov.coverage.refunds": "Zwroty za starsze zakupy ({amount}) są większe niż wydatki w tych kategoriach, więc nie liczą się ani jako wydatki, ani jako przychody.",
+  "ov.average": "Średnia z pełnych miesięcy ({count}): {months}.",
+  "ov.leftOut": "Nie porównujemy po {month}: konto „{account}” nie ma późniejszego wyciągu.",
+  "ov.compared": "Średnio na miesiąc: {last} w porównaniu z {previous}.",
+  "period.empty": "Brak operacji za {period}. Najnowsze są z {date}.",
+  "period.show": "Pokaż {month}",
+  "period.add": "Dodaj wyciąg",
   "ov.structure.over": "wydatki większe od przychodów o {amount}",
   "ov.structure.timeline": "W czasie →",
   "cat.chart": "Wydatki według kategorii",
@@ -174,7 +179,6 @@ export const corePl: Dictionary = {
   "cat.heat": "Mapa cieplna",
   "cat.heat.sub": "im ciemniej, tym większe wydatki w kategorii · tylko wybrane kategorie",
   "cat.movers": "Co się zmieniło",
-  "cat.movers.sub": "ostatnie 3 mies. w porównaniu z 3 wcześniejszymi",
   "tx.tab.all": "Wszystkie",
   "tx.tab.expense": "Wydatki",
   "tx.tab.income": "Przychody",

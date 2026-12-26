@@ -1,35 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { BankTransaction } from "@/types/bank";
-import type { MonthPoint } from "./coverage";
-import { categoryShifts, quarterBasis } from "./windows";
+import { categoryShifts, quarterBasis, shiftMonths } from "./windows";
 
-const rent = (date: string): BankTransaction => ({ bookingDateISO: date, amount: -1000, category: "Housing" }) as BankTransaction;
-const month = (name: string, status: MonthPoint["status"] = "complete") =>
-  ({ month: name, status, complete: status === "complete" }) as MonthPoint;
+const rent = (month: string): BankTransaction => ({ monthKey: month, amount: -1000, category: "Housing" }) as BankTransaction;
+const months = (...numbers: number[]) => numbers.map((month) => `2026-${String(month).padStart(2, "0")}`);
 
-/** The same rent every month, with data only up to the middle of November. */
-const data = {
-  coverage: { from: "2026-04-01", to: "2026-11-15" },
-  months: ["04", "05", "06", "07", "08", "09", "10"].map((m) => month(`2026-${m}`)).concat(month("2026-11", "partial")),
-  averaged: ["04", "05", "06", "07", "08", "09", "10", "11"].map((m) => rent(`2026-${m}-05`)),
-};
+/** The same rent every month; November's data is not whole, so it is not comparable. */
+const data = { comparableMonths: months(4, 5, 6, 7, 8, 9, 10), averaged: months(4, 5, 6, 7, 8, 9, 10).map(rent) };
 
-describe("comparisons with a partly covered month", () => {
-  it("does not report steady spending as a fall", () => {
-    const [shift] = categoryShifts(data);
-    // Three payments in three months of data, on both sides.
-    expect(shift).toBeUndefined();
+describe("comparisons of comparable months", () => {
+  it("do not report steady spending as a change", () => {
+    expect(categoryShifts(data)).toEqual([]);
   });
 
-  it("shows nothing when there is no earlier time to compare with", () => {
-    expect(categoryShifts({ ...data, coverage: { from: "2026-09-01", to: "2026-11-15" } })).toEqual([]);
+  it("need two months on each side", () => {
+    expect(shiftMonths(months(8, 9, 10))).toBeNull();
+    expect(shiftMonths(months(6, 7, 8, 9, 10))).toEqual({ last: months(9, 10), previous: months(7, 8) });
+    expect(shiftMonths(data.comparableMonths)).toEqual({ last: months(8, 9, 10), previous: months(5, 6, 7) });
   });
 
-  it("compares a partly covered quarter per month of data", () => {
-    const { perMonth, divisors } = quarterBasis(["2026-Q4", "2026-Q3"], data);
-    expect(perMonth).toBe(true);
-    expect(2000 / divisors[0]).toBeGreaterThan(1200);
-    expect(3000 / divisors[1]).toBeCloseTo(992.5, 0);
+  it("put a partly covered quarter beside another per month", () => {
+    expect(quarterBasis(["2026-Q4", "2026-Q3"], data)).toEqual({ perMonth: true, divisors: [1, 3] });
     expect(quarterBasis(["2026-Q3", "2026-Q2"], data)).toEqual({ perMonth: false, divisors: [1, 1] });
   });
 });

@@ -21,7 +21,7 @@ export interface OwnAccount {
 export interface TransferOptions {
   /** Value of one unit of `currency` on `date` in any common pivot; undefined when unknown. */
   rate?: (currency: string, date: string) => number | undefined;
-  /** Allowed relative difference between the two sides of a conversion. */
+  /** Allowed relative difference between the two sides of a conversion (wider when a row says it is one's own money). */
   fxTolerance?: number;
   maxLagDays?: number;
 }
@@ -37,6 +37,11 @@ export interface TransferResult {
    * worse rate than pairing accepts. The user has to be asked, or they would count as income or spending.
    */
   oneSided: { id: string; otherAccountId: string; partial: boolean; possible?: string[] }[];
+  /**
+   * Rows worded as a move of one's own money with no other side found: the user has to say whether it is
+   * one, or it would count as spending or income.
+   */
+  unmatched: string[];
 }
 
 const FX_TOLERANCE = 0.03;
@@ -56,6 +61,15 @@ const OWN_WORDS = [
   "own account", "between accounts", "exchange(?!d? rate)", "conversion", "efx", "wymian", "przewalutowanie", "przelew wlasny",
   "umbuchung", "обмін", "обмен", "між своїми", "между своими",
 ].map((word) => (word.includes("(") ? word : normalizeText(word)));
+/**
+ * Words that say outright the money is one's own. Narrower than the above: "conversion" alone also
+ * appears on card payments abroad.
+ */
+const SELF_WORDS = [
+  "own account", "between accounts", "currency exchange", "wymiana walut", "przelew wlasny", "umbuchung",
+  "обмін валют", "обмен валют", "між своїми", "между своими",
+].map(normalizeText);
+const SELF_PATTERN = new RegExp(`(^| )(${SELF_WORDS.join("|")})`);
 /** Words banks also use for paying other people and for receiving a salary. */
 const PAYMENT_WORDS = [
   "transfer", "przelew", "uberweisung", "virement", "traspaso", "bonifico", "переказ", "перевод", "поповнення",
@@ -69,6 +83,8 @@ interface Entry {
   minor: number;
   /** Wording only an own-account move uses. */
   ownWording: boolean;
+  /** Says outright that the money is one's own. */
+  selfWording: boolean;
   /** Wording any bank transfer uses. */
   paymentWording: boolean;
   /** Words of the counterparty name. */
@@ -88,10 +104,13 @@ interface Candidate {
   evidence: number;
   lag: number;
   deviation: number;
+  /** A conversion further from the rate than the usual tolerance. */
+  wide: boolean;
 }
 
 /** Better candidates sort first. */
 const rank = (a: Candidate, b: Candidate): number =>
+  Number(a.wide) - Number(b.wide) ||
   b.evidence - a.evidence || Math.abs(a.lag) - Math.abs(b.lag) || Math.round(a.deviation * 1000) - Math.round(b.deviation * 1000);
 
 /** Two different names mean money from one person and to another, not one move between own accounts. */
@@ -149,6 +168,7 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
       day: dayNumber(row.date) ?? 0,
       minor: toMinor(Math.abs(row.amount)),
       ownWording: OWN_PATTERN.test(text),
+      selfWording: SELF_PATTERN.test(text),
       paymentWording: PAYMENT_PATTERN.test(text),
       party: normalizeText(row.counterparty).split(" ").filter(Boolean),
       target: own === row.accountId ? undefined : own,
@@ -175,7 +195,7 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
   }
 
   const candidates: Candidate[] = [];
-  const result: TransferResult = { pairs: [], ambiguous: [], oneSided: [] };
+  const result: TransferResult = { pairs: [], ambiguous: [], oneSided: [], unmatched: [] };
   const unsure = new Set<Entry>();
   /** Rows a crowded outgoing row might mean; nobody else gets them automatically. */
   const contested = new Set<Entry>();
@@ -188,20 +208,27 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
     for (const [currency, days] of incoming) {
       let conversion = 1;
       let tolerance = 0;
+      // Banks convert far from the official rate, and old statements are compared with today's.
+      let reach = 0;
       if (currency !== out.row.currency) {
         const from = rate?.(out.row.currency, out.row.date);
         const to = rate?.(currency, out.row.date);
         if (!from || !to) continue;
         conversion = from / to;
         tolerance = fxTolerance;
+        reach = Math.max(fxTolerance, ASK_TOLERANCE);
       }
       const expected = out.minor * conversion;
       for (let lag = -EARLY_ARRIVAL_DAYS; lag <= maxLagDays; lag += 1) {
         for (const [accountId, list] of days.get(out.day + lag) ?? []) {
           if (accountId === out.row.accountId || (out.target && out.target !== accountId)) continue;
-          const start = lowerBound(list, expected * (1 - tolerance));
-          for (let i = start; i < list.length && i < start + SCAN_LIMIT && list[i].minor <= expected * (1 + tolerance); i += 1) {
+          const start = lowerBound(list, expected * (1 - reach));
+          for (let i = start; i < list.length && i < start + SCAN_LIMIT && list[i].minor <= expected * (1 + reach); i += 1) {
             const into = list[i];
+            const deviation = Math.abs(into.minor - expected) / expected;
+            const wide = deviation > tolerance;
+            // Only a row that says the money is one's own earns the wider tolerance.
+            if (wide && tolerance > 0 && !out.selfWording && !into.selfWording) continue;
             if (into.target && into.target !== out.row.accountId) continue;
             const evidence = evidenceOf(out, into);
             // Conversions within a tolerance coincide too often to be suggested without any evidence.
@@ -215,11 +242,13 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
               crowded = true;
               break;
             }
-            own.push({ out, into, evidence, lag, deviation: Math.abs(into.minor - expected) / expected });
+            own.push({ out, into, evidence, lag, deviation, wide: wide && tolerance > 0 });
           }
         }
       }
     }
+    // A match at the rate leaves the far ones out.
+    if (own.some((candidate) => !candidate.wide)) own = own.filter((candidate) => !candidate.wide);
     if (crowded && best > 0) {
       for (const { into } of own) contested.add(into);
       unsure.add(out);
@@ -238,6 +267,13 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
   );
 
   const used = new Set<Entry>();
+  const byInto = new Map<Entry, Candidate[]>();
+  for (const candidate of candidates) {
+    if (!candidate.wide) continue;
+    const list = byInto.get(candidate.into);
+    if (list) list.push(candidate);
+    else byInto.set(candidate.into, [candidate]);
+  }
   const byOut = new Map<Entry, Candidate[]>();
   // Equally ranked candidates of one row, grouped by the other side. Rows of one account on one day are
   // interchangeable; anything else that ties is a real ambiguity.
@@ -283,7 +319,24 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
       }
       continue;
     }
-    if (contested.has(into) || hasRival(candidate, "into") || hasRival(candidate, "out")) {
+    if (candidate.wide) {
+      // So far from the rate, anything else that fits makes it a question, however much closer this one is.
+      const alike = (entries: Entry[], one: Entry) =>
+        entries.every((entry) => entry.row.accountId === one.row.accountId && entry.day === one.day && entry.minor === one.minor);
+      const rivals = (byInto.get(into) ?? []).map((other) => other.out).filter((other) => !used.has(other));
+      const silent = out.selfWording ? into : out;
+      // The other side must not read like an ordinary payment from or to somebody else.
+      const plausible = silent.selfWording || silent.paymentWording || silent.party.length === 0;
+      if (contested.has(into) || !plausible || !alike(open.map((other) => other.into), into) || !alike(rivals, out)) {
+        unsure.add(out);
+        result.ambiguous.push({
+          id: out.row.id,
+          candidates: open.map((other) => other.into.row.id).sort(compareText),
+          reason: "several_candidates",
+        });
+        continue;
+      }
+    } else if (contested.has(into) || hasRival(candidate, "into") || hasRival(candidate, "out")) {
       unsure.add(out);
       result.ambiguous.push({
         id: out.row.id,
@@ -335,5 +388,13 @@ export const linkTransfers = (transactions: TransferRow[], ownAccounts: OwnAccou
     const possible = entry.partial ? [] : possibleSides(entry, entry.target);
     result.oneSided.push({ id: entry.row.id, otherAccountId: entry.target, partial: entry.partial, ...(possible.length ? { possible } : {}) });
   }
+
+  const asked = new Set([
+    ...result.ambiguous.flatMap((item) => [item.id, ...item.candidates]),
+    ...result.oneSided.flatMap((item) => [item.id, ...(item.possible ?? [])]),
+  ]);
+  result.unmatched = entries
+    .filter((entry) => entry.selfWording && !entry.external && !used.has(entry) && !asked.has(entry.row.id))
+    .map((entry) => entry.row.id);
   return result;
 };

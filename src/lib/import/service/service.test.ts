@@ -439,6 +439,25 @@ describe("a transfer to an own account in another currency", () => {
   });
 });
 
+describe("own money with no other side", () => {
+  it("is asked about instead of counting as spending", async () => {
+    const draftId = (
+      await appendTransactions(user, {
+        statement: "pln.csv",
+        batch: 0,
+        accounts: [{ ref: "r", number: ALPHA_NUMBER, currency: "PLN" }],
+        transactions: [
+          { accountRef: "r", date: "2026-03-02", amount: -900, currency: "PLN", description: "PRZELEW WŁASNY DOŁADOWANIE KARTY EUR" },
+        ],
+      })
+    ).draftId!;
+    const [asked] = (await getDraft(user, draftId, { filter: "attention" })).rows;
+    expect(asked).toMatchObject({ amount: -900, internal: false, transferCandidates: [] });
+    await updateDraft(user, draftId, [{ type: "row", id: asked.id, internal: true }]);
+    expect((await getDraftSummary(user, draftId)).counts).toMatchObject({ internal: 1, transferQuestions: 0 });
+  });
+});
+
 describe("an account split off", () => {
   it("can be taken back to the question or the match", async () => {
     await importJanuary();

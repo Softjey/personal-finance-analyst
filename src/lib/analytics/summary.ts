@@ -2,6 +2,7 @@
 import { addDays, addYears, parseISO } from "date-fns";
 import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
+import { merchantName } from "@/lib/merchant";
 import type { BankDataset, BankTransaction } from "@/types/bank";
 import { daysBetween, isoDay } from "./dashboard";
 import { mean, median, sum } from "./stats";
@@ -10,7 +11,7 @@ import { basisOf, buildView, convert, type View, type ViewFilters } from "./view
 export type Direction = "expense" | "income";
 export type GroupBy = "none" | "month" | "category" | "group" | "merchant" | "account";
 
-export const merchantOf = (row: BankTransaction): string => row.merchant.trim() || "Unknown merchant";
+export const merchantOf = (row: BankTransaction): string => merchantName(row) || "Unknown merchant";
 /** Statement text is untrusted; keep it short and in data fields only. */
 export const clip = (text: string, max = 80): string => (text.length > max ? `${text.slice(0, max)}…` : text);
 
@@ -127,9 +128,10 @@ export const compare = (
   direction: Direction,
   today?: string
 ) => {
-  if (!view.range.start || !view.coverage) {
+  if (!view.range.start) {
     throw new Error("Comparison needs a period with a start, e.g. period '3m' or from/to.");
   }
+  if (!view.coverage) throw new Error(`There is no statement data from ${view.range.start} to ${view.range.end ?? "today"} to compare.`);
   const { from, to } = view.coverage;
   const days = daysBetween(from, to);
   const shift =
