@@ -29,6 +29,9 @@ const money = (value: number, currency: string, options: Intl.NumberFormatOption
 
 export const formatMoney = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 2 });
 
+/** An exchange rate: 2 digits would turn 0.0208 into 0.02. */
+export const formatRate = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 4 });
+
 export const formatMoneyCompact = (value: number, currency: string): string =>
   money(value, currency, { notation: "compact", maximumFractionDigits: 1 });
 

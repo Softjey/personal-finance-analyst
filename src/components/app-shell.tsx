@@ -10,7 +10,7 @@ import {
   type PeriodId,
 } from "@/lib/finance-context";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
-import { formatMoney, formatNumber, formatDate, formatMonth } from "@/lib/format";
+import { formatNumber, formatDate, formatMonth, formatMoney, formatRate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -179,7 +179,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
           {t("filter.currency.tooltip", {
             base: f.baseCurrency,
             rates: Object.entries(f.ratesToBase)
-              .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
+              .map(([currency, rate]) => `1 ${currency} ≈ ${formatRate(rate, f.baseCurrency)}`)
               .join(", "),
           })}
         </p>

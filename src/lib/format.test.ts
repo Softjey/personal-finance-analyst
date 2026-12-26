@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDate, formatMoney, formatMoneyCompact, formatMonth, setFormatLocale } from "./format";
+import { formatDate, formatMoney, formatMoneyCompact, formatMonth, formatRate, setFormatLocale } from "./format";
 
 const plain = (text: string) => text.replace(/\s/g, " ");
 
@@ -31,4 +31,9 @@ describe("dates and months", () => {
   it("leave other labels alone", () => {
     for (const label of ["Q2 2026", "01.06.25", "", "—"]) expect([formatDate(label), formatMonth(label)]).toEqual([label, label]);
   });
+});
+
+it("keeps enough digits of a small exchange rate", () => {
+  setFormatLocale("en-US");
+  expect(formatRate(0.0208, "EUR")).toBe("€0.0208");
 });

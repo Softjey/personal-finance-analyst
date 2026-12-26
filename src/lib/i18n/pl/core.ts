@@ -189,7 +189,7 @@ export const corePl: Dictionary = {
   "month.less": "O {amount} mniej niż zwykle.",
   "month.same": "Mniej więcej tyle co zwykle.",
   "month.usually": "Zwykle około {amount} miesięcznie.",
-  "month.why": "Skąd ta różnica",
+  "month.why": "Największe zmiany w kategoriach",
   "month.largest": "największa płatność: {merchant}, {amount}",
   "month.nothing": "w tym miesiącu nic",
   "month.noHistory": "Porównanie ze zwykłym miesiącem pojawi się, gdy wcześniej będą trzy pełne miesiące.",
