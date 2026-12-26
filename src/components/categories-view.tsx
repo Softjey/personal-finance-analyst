@@ -7,7 +7,7 @@ import { useCatalog } from "@/lib/catalog-context";
 import { StepControl, useStep } from "@/components/step-control";
 import { bucketsOf, spendSeries } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
-import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths } from "@/lib/format";
+import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths, formatShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, TrendBadge, withAlpha } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -504,7 +504,7 @@ export function CategoriesView() {
                             background: withAlpha("#0f766e", 0.06 + strength * 0.74),
                           }}
                         >
-                          {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value > 0 ? Math.round(value) : "·"}
+                          {value > 0 ? formatShort(value) : "·"}
                         </span>
                       );
                     }),

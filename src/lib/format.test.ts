@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDate, formatMoney, formatMoneyCompact, formatMonth, formatRate, setFormatLocale } from "./format";
+import { formatDate, formatMoney, formatMoneyCompact, formatMonth, formatRate, formatShort, setFormatLocale } from "./format";
 
 const plain = (text: string) => text.replace(/\s/g, " ");
 
@@ -36,4 +36,11 @@ describe("dates and months", () => {
 it("keeps enough digits of a small exchange rate", () => {
   setFormatLocale("en-US");
   expect(formatRate(0.0208, "EUR")).toBe("€0.0208");
+});
+
+it("shortens thousands the way the language writes them", () => {
+  setFormatLocale("uk-UA");
+  expect([plain(formatShort(2500)), formatShort(129.99)]).toEqual(["2,5 тис.", "130"]);
+  setFormatLocale("en-US");
+  expect(formatShort(2500)).toBe("2.5K");
 });

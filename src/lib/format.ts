@@ -73,6 +73,10 @@ export const formatNumber = (value: number): string =>
     maximumFractionDigits: 2,
   }).format(value);
 
+/** A number for a narrow cell: thousands are shortened the way the language does it ("2,5 тис."). */
+export const formatShort = (value: number): string =>
+  new Intl.NumberFormat(activeLocale, value < 1000 ? { maximumFractionDigits: 0 } : { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
 export const formatPercent = (value: number, fractionDigits = 1): string =>
   new Intl.NumberFormat(activeLocale, {
     style: "percent",
