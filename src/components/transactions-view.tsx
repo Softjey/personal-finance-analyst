@@ -5,6 +5,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { MoneyBack, MoneyBackNote } from "@/components/manual/money-back";
+import { useOtherSideOffer } from "@/components/manual/other-side";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { shopText } from "@/components/manual/shop-text";
@@ -38,6 +39,7 @@ export function TransactionsView() {
   const catalog = useCatalog();
   const { change, busy } = useChange();
   const accountOnly = useAccountOnly();
+  const offerOtherSide = useOtherSideOffer();
   const [adding, setAdding] = useState(false);
   const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
@@ -160,7 +162,8 @@ export function TransactionsView() {
   const bulk = (body: { category: string } | { internal: boolean } | { addLabels: string[] } | { removeLabels: string[] }) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: selected, ...body }),
-      (result) => t("edit.changed", { count: result.count ?? 0 })
+      (result) => t("edit.changed", { count: result.count ?? 0 }),
+      "internal" in body && body.internal ? offerOtherSide(selected) : []
     );
 
   const remove = (ids: string[]) =>

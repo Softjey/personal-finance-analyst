@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { send, showNotice, useChange } from "@/components/manual/client";
 import { CategoryOptions, Field, MIN_DATE, today } from "@/components/manual/fields";
+import { useOtherSideOffer } from "@/components/manual/other-side";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
@@ -30,6 +31,7 @@ export function TransactionForm({
   const { t, categoryName } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
+  const offerOtherSide = useOtherSideOffer();
   const amountRef = useRef<HTMLInputElement>(null);
   const cash = f.allAccounts.find((account) => account.type === "cash");
   const offerCash = !row && !planned && !cash;
@@ -71,7 +73,8 @@ export function TransactionForm({
         ...(!planned && labels !== shownLabels ? { labels: uniqueLabels(labels.split(/[,;]/).map(labelName)) } : {}),
       };
       const url = `/api/${planned ? "planned" : "transactions"}/${row.id}`;
-      if (await change(() => send("PATCH", url, patch), () => t("edit.saved"))) onClose();
+      const offer = !planned && patch.internal ? offerOtherSide([row.id]) : [];
+      if (await change(() => send("PATCH", url, patch), () => t("edit.saved"), offer)) onClose();
       return;
     }
 

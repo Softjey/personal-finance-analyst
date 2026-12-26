@@ -102,4 +102,5 @@ export const transactionsPl: Dictionary = {
   "back.for": "zwrot za: {name}, {amount}, {date}",
   "back.against": "zwrot, kategoria „{category}”",
   "back.unlink": "Odłącz",
+  "tx.otherSide": "Oznacz też drugą stronę ({count})",
 };

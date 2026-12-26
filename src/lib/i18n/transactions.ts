@@ -104,6 +104,7 @@ export const transactionsStrings: Strings = {
     "back.for": "повернення за: {name}, {amount}, {date}",
     "back.against": "повернення, категорія «{category}»",
     "back.unlink": "Відв’язати",
+    "tx.otherSide": "Позначити й парні ({count})",
   },
   en: {
     "edit.addTransaction": "Add transaction",
@@ -207,5 +208,6 @@ export const transactionsStrings: Strings = {
     "back.for": "back for: {name}, {amount}, {date}",
     "back.against": "money back, category “{category}”",
     "back.unlink": "Unlink",
+    "tx.otherSide": "Also mark the other side ({count})",
   },
 };
