@@ -2,6 +2,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { actionEvalCases } from "./actions/suite.ts";
 import { analyticsCases } from "./analytics/suite.ts";
 import { importCases } from "./import/suite.ts";
 import { claudeDriver } from "./lib/agent/claude.ts";
@@ -12,7 +13,7 @@ import { formatComparison, formatReport } from "./lib/report.ts";
 import { readLines, RESULTS, resultStore, splitOf, toolCounts, type Split } from "./lib/results.ts";
 import type { AgentDriver, EvalCase } from "./lib/types.ts";
 
-const USAGE = `node evals/run.ts run [--ref HEAD | --folder dir] [--label name] [--suite analytics|import|all]
+const USAGE = `node evals/run.ts run [--ref HEAD | --folder dir] [--label name] [--suite analytics|import|actions|all]
     [--short] [--split dev|heldout|all] [--only id,id] [--reps 3] [--parallel 3] [--max-runs 1000]
     [--agent claude|fake|fake-wrong|fake-nonsense|builtin] [--judge] [--with-files] [--timeout 600]
 node evals/run.ts report <label>
@@ -49,8 +50,10 @@ const driverFor = (name: string): AgentDriver => {
 const casesFor = (): EvalCase[] => {
   const timeoutMs = Number(values.timeout) * 1000;
   const all = [
-    ...(values.suite !== "import" ? analyticsCases({ judge: values.judge, timeoutMs, maxTurns: 40 }) : []),
-    ...(values.suite !== "analytics" ? importCases({ withFiles: values["with-files"], timeoutMs: timeoutMs * 2, maxTurns: 100 }) : []),
+    ...(["analytics", "all"].includes(values.suite) ? analyticsCases({ judge: values.judge, timeoutMs, maxTurns: 40 }) : []),
+    ...(["import", "all"].includes(values.suite) ? importCases({ withFiles: values["with-files"], timeoutMs: timeoutMs * 2, maxTurns: 100 }) : []),
+    // Asked for by name: the tools that change data are not in every version yet.
+    ...(values.suite === "actions" ? actionEvalCases({ timeoutMs, maxTurns: 60 }) : []),
   ];
   const only = values.only?.split(",");
   return all.filter(
@@ -96,6 +99,8 @@ const run = async () => {
             suite: c.suite,
             area: c.area,
             lang: c.lang,
+            tier: c.tier,
+            words: attempt.words,
             split,
             grade: split === "heldout" ? { ...attempt.grade, checks: attempt.grade.checks.map(({ name, score, weight }) => ({ name, score, weight })) } : attempt.grade,
             usage: attempt.usage,

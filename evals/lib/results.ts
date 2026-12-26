@@ -20,6 +20,10 @@ export interface Line {
   suite: Suite;
   area: string;
   lang: string;
+  /** Analytics only: basic or hard. */
+  tier?: "basic" | "hard";
+  /** Words per answer. */
+  words?: number;
   split: Split;
   grade: Grade;
   usage: Usage;

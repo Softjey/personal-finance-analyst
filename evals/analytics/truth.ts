@@ -10,6 +10,7 @@ export interface Filter {
   merchant?: string | RegExp;
   account?: string;
   tag?: string;
+  payee?: string;
   kind?: "Personal" | "Business";
 }
 
@@ -23,6 +24,7 @@ export const truth = (house: Household) => {
     (!f.merchant || (typeof f.merchant === "string" ? row.merchant === f.merchant : f.merchant.test(row.merchant))) &&
     (!f.account || row.account === f.account) &&
     (!f.tag || row.tags.includes(f.tag)) &&
+    (!f.payee || row.payee === f.payee) &&
     (!f.kind || accountOf(row).kind === f.kind);
   /** Real rows: not between own accounts. */
   const rows = (f: Filter = {}) => house.rows.filter((row) => !row.internal && matches(row, f));

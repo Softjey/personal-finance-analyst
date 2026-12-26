@@ -4,7 +4,8 @@ import { gradeAnswer } from "../analytics/grade";
 import { toExport } from "../analytics/household";
 import { households } from "../analytics/households";
 import { questions, SHORT_QUESTIONS } from "../analytics/questions";
-import { expectationOf, scriptedAnswer } from "../analytics/suite";
+import { scriptedAnswer } from "../analytics/suite";
+import { truth } from "../analytics/truth";
 import { numbersIn } from "../lib/numbers";
 
 describe("numbers in prose", () => {
@@ -67,16 +68,23 @@ describe("the question set", () => {
     expect(toExport(households.olena)).toEqual(toExport(households.olena));
   });
   it.each(questions.map((q) => [q.id, q] as const))("grades right, wrong and nonsense answers apart: %s", (_id, question) => {
-    const expectation = expectationOf(question);
-    for (const figure of expectation.figures ?? []) {
-      expect(Number.isFinite(typeof figure === "number" ? figure : figure.value)).toBe(true);
+    for (const turn of [question, ...(question.then ?? [])]) {
+      const expectation = turn.expect(truth(households[question.house]));
+      for (const figure of expectation.figures ?? []) {
+        expect(Number.isFinite(typeof figure === "number" ? figure : figure.value)).toBe(true);
+      }
+      const good = gradeAnswer(scriptedAnswer(expectation, "good"), expectation);
+      const wrong = gradeAnswer(scriptedAnswer(expectation, "wrong"), expectation);
+      const nonsense = gradeAnswer(scriptedAnswer(expectation, "nonsense"), expectation);
+      expect(good.checks.filter((c) => c.score < 1)).toEqual([]);
+      expect(wrong.pass).toBe(false);
+      expect(nonsense.score).toBeLessThanOrEqual(0.5);
     }
-    const good = gradeAnswer(scriptedAnswer(expectation, "good"), expectation);
-    const wrong = gradeAnswer(scriptedAnswer(expectation, "wrong"), expectation);
-    const nonsense = gradeAnswer(scriptedAnswer(expectation, "nonsense"), expectation);
-    expect(good.pass).toBe(true);
-    expect(wrong.pass).toBe(false);
-    expect(wrong.score).toBeLessThan(1);
-    expect(nonsense.score).toBeLessThanOrEqual(0.5);
+  });
+  it("has a hard tier of at least sixty, with conversations, in three languages", () => {
+    const hard = questions.filter((q) => q.tier === "hard");
+    expect(hard.length).toBeGreaterThanOrEqual(60);
+    expect(hard.filter((q) => q.then).length).toBeGreaterThanOrEqual(9);
+    for (const lang of ["uk", "en", "pl"]) expect(hard.filter((q) => q.lang === lang).length).toBeGreaterThanOrEqual(20);
   });
 });

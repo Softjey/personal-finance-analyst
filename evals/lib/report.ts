@@ -18,18 +18,27 @@ const areaOf = (line: Line) => `${line.suite}/${line.area}`;
 const total = (lines: Line[], value: (line: Line) => number) => lines.reduce((sum, line) => sum + value(line), 0);
 const tokens = (line: Line) => line.usage.input + line.usage.output + line.usage.cacheRead + line.usage.cacheWrite;
 
-const costs = (lines: Line[]) => ({
-  "tokens / run": mean(lines.map(tokens)),
-  "output tokens / run": mean(lines.map((line) => line.usage.output)),
-  "seconds / run": mean(lines.map((line) => line.ms / 1000)),
-  "tool calls / run": mean(lines.map((line) => line.calls)),
-});
+/** What a run costs, next to how good it is. Lower is better for all of them. */
+const MEASURES: Record<string, (line: Line) => number> = {
+  "tokens / run": tokens,
+  "output tokens / run": (line) => line.usage.output,
+  "seconds / run": (line) => line.ms / 1000,
+  "tool calls / run": (line) => line.calls,
+  "words / answer": (line) => line.words ?? 0,
+};
+const costs = (lines: Line[]) => Object.fromEntries(Object.entries(MEASURES).map(([name, measure]) => [name, mean(lines.map(measure))]));
 
 export const formatReport = (label: string, lines: Line[]): string => {
   const out = [`# ${label}`, "", `${lines.length} runs, ${byCase(lines).size} cases. Score is 0-100%, with a 95% interval over cases.`, ""];
   for (const suite of [...new Set(lines.map((line) => line.suite))]) {
     const inSuite = lines.filter((line) => line.suite === suite);
-    out.push(`## ${suite}`, "", `score   ${interval(scoreOf(inSuite))}`, `passed  ${interval(passOf(inSuite))}`);
+    // For an import only a fully correct case is of use; a mostly right one still has to be checked by hand.
+    const headline = [`fully correct   ${interval(passOf(inSuite))}`, `weighted score  ${interval(scoreOf(inSuite))}`];
+    out.push(`## ${suite}`, "", ...(suite === "import" ? headline : headline.reverse()));
+    for (const tier of ["basic", "hard"] as const) {
+      const part = inSuite.filter((line) => line.tier === tier);
+      if (part.length) out.push(`${tier} tier: score ${interval(scoreOf(part))}, fully correct ${interval(passOf(part))}`);
+    }
     for (const split of ["dev", "heldout"] as Split[]) {
       const part = inSuite.filter((line) => line.split === split);
       if (part.length) out.push(`${split === "dev" ? "dev     " : "heldout "}${interval(scoreOf(part))}`);
@@ -65,23 +74,35 @@ export const formatComparison = (beforeLabel: string, before: Line[], afterLabel
   const a = before.filter((line) => shared.has(line.id));
   const b = after.filter((line) => shared.has(line.id));
   const out = [`# ${afterLabel} against ${beforeLabel}`, "", `${shared.size} cases in both, compared case by case.`, ""];
-  const row = (name: string, keep: (line: Line) => boolean) => {
+  const row = (name: string, keep: (line: Line) => boolean, whole = false) => {
     const x = a.filter(keep);
     const y = b.filter(keep);
-    if (!x.length) return;
-    const d = compareScores(byCase(x), byCase(y));
+    if (!x.length || !y.length) return;
+    const value = whole ? (line: Line) => (line.grade.pass ? 1 : 0) : (line: Line) => line.grade.score;
+    const d = compareScores(byCase(x, value), byCase(y, value));
     const points = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}`;
-    out.push(`| ${name} | ${percent(scoreOf(x).mean)} | ${percent(scoreOf(y).mean)} | ${points(d.mean)} [${points(d.low)}, ${points(d.high)}] | ${d.n} | **${d.verdict}** |`);
+    out.push(`| ${name} | ${percent(mean([...byCase(x, value).values()]))} | ${percent(mean([...byCase(y, value).values()]))} | ${points(d.mean)} [${points(d.low)}, ${points(d.high)}] | ${d.n} | **${d.verdict}** |`);
   };
   out.push("| | before | after | difference in points, 95% | cases | verdict |", "|---|---|---|---|---|---|");
   for (const suite of [...new Set(a.map((line) => line.suite))]) {
-    row(`${suite} total`, (line) => line.suite === suite);
+    row(`${suite} fully correct`, (line) => line.suite === suite, true);
+    row(`${suite} score`, (line) => line.suite === suite);
+    for (const tier of ["basic", "hard"]) row(`${suite} ${tier} tier`, (line) => line.suite === suite && line.tier === tier);
     row(`${suite} dev`, (line) => line.suite === suite && line.split === "dev");
     row(`${suite} heldout`, (line) => line.suite === suite && line.split === "heldout");
     for (const area of [...new Set(a.filter((l) => l.suite === suite).map(areaOf))].sort()) row(area, (line) => areaOf(line) === area);
   }
-  out.push("", "Verdicts need at least 10 shared cases. With many areas, one can differ by chance: trust the totals first.", "", "| cost per run | before | after |", "|---|---|---|");
-  const [x, y] = [costs(a), costs(b)];
-  for (const name of Object.keys(x) as (keyof typeof x)[]) out.push(`| ${name} | ${Math.round(x[name]).toLocaleString("en-US")} | ${Math.round(y[name]).toLocaleString("en-US")} |`);
+  out.push("", "Verdicts need at least 10 shared cases. With many areas, one can differ by chance: trust the totals first.", "");
+  out.push("| cost, paired by case | before | after | difference, 95% | verdict |", "|---|---|---|---|---|");
+  const whole = (v: number) => Math.round(v).toLocaleString("en-US");
+  for (const suite of [...new Set(a.map((line) => line.suite))]) {
+    for (const [name, measure] of Object.entries(MEASURES)) {
+      const x = byCase(a.filter((line) => line.suite === suite), measure);
+      const y = byCase(b.filter((line) => line.suite === suite), measure);
+      const d = compareScores(x, y);
+      const verdict = d.verdict === "better" ? "**more**" : d.verdict === "worse" ? "**less**" : "cannot tell";
+      out.push(`| ${suite} ${name} | ${whole(mean([...x.values()]))} | ${whole(mean([...y.values()]))} | ${whole(d.mean)} [${whole(d.low)}, ${whole(d.high)}] | ${verdict} |`);
+    }
+  }
   return `${out.join("\n")}\n`;
 };

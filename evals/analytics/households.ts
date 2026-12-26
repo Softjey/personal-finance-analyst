@@ -1,5 +1,6 @@
 /** Five invented households with facts planted for the questions to find. */
 import { builder, MONTHS, type Household } from "./household.ts";
+import { messy } from "./messy.ts";
 
 const from = (month: string) => MONTHS.slice(MONTHS.indexOf(month));
 
@@ -159,7 +160,7 @@ const petro = (): Household => {
 };
 
 export const households: Record<string, Household> = Object.fromEntries(
-  [olena(), kowalski(), miller(), novak(), petro()].map((house) => [house.id, house])
+  [olena(), kowalski(), miller(), novak(), petro(), ...Object.values(messy).map((m) => m.house)].map((house) => [house.id, house])
 );
 
 

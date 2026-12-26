@@ -10,7 +10,7 @@ import { parseNumber } from "../lib/numbers";
 const perfect = (item: ImportCase): DraftView => {
   const currency = (key: string) => item.accounts.find((a) => a.key === key)!.currency;
   return {
-    accounts: item.accounts.map((a) => ({ id: a.key, number: a.number ? `**** ${a.number.slice(-4)}` : "", currency: a.currency, closingBalance: item.closing[a.key] })),
+    accounts: item.accounts.map((a) => ({ id: a.key, number: a.number ? `**** ${a.number.slice(-4)}` : "", currency: a.currency, kind: item.kinds?.[a.key], closingBalance: item.closing[a.key] })),
     rows: item.rows.map((tx): DraftRow => ({
       id: tx.key, account: tx.account, date: tx.date, amount: tx.amount - (tx.fee ?? 0), currency: currency(tx.account),
       merchant: tx.merchant, description: tx.merchant, category: tx.categories[0] ?? "Other Expense", include: true,

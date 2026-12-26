@@ -69,6 +69,8 @@ const setAccounts = async (mcp: McpClient, item: ImportCase, draftId: string) =>
     if (stored) edits.push({ type: "account", id: account.id, target: { accountId: stored.id } });
     else if (!item.numbered && first.has(key)) edits.push({ type: "account", id: account.id, target: { draftAccountId: first.get(key) } });
     else first.set(key, account.id);
+    const kind = item.kinds?.[account.name];
+    if (kind) edits.push({ type: "account", id: account.id, kind });
   }
   if (edits.length) fail(await mcp.call("update_import_draft", { draftId, edits }));
 };
