@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "personal-finance-analyst": {
+      "type": "streamable-http",
+      "url": "https://personal-finance-analyst-production.up.railway.app/api/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://personal-finance-analyst-production.up.railway.app/oauth/authorize",
+            "tokenUrl": "https://personal-finance-analyst-production.up.railway.app/api/oauth/token",
+            "registrationUrl": "https://personal-finance-analyst-production.up.railway.app/api/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -67,3 +67,9 @@ export const protectedResourceMetadata = (base: string) => ({
   bearer_methods_supported: ["header"],
   resource_name: "Personal Finance Analyst",
 });
+
+/** `CHATGPT_PLUGIN_URL`: the plugin's page in OpenAI's directory. Only a chatgpt.com address counts. */
+export const chatgptPluginUrl = (): string | null => {
+  const value = process.env.CHATGPT_PLUGIN_URL;
+  return value?.startsWith("https://chatgpt.com/plugins/") ? value : null;
+};

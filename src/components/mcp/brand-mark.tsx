@@ -1,8 +1,27 @@
 import type { ReactNode } from "react";
 import type { AssistantId } from "@/lib/oauth/assistants";
 
+const letters = (text: string): ReactNode => (
+  <text x="12" y="16.5" textAnchor="middle" fontSize={text.length > 1 ? 11 : 14} fontWeight="700" fill="currentColor" stroke="none">
+    {text}
+  </text>
+);
+
 /** Small drawings that help tell the cards apart. They are our own, not the companies' logo files. */
 const MARKS: Record<AssistantId, { background: string; drawing: ReactNode }> = {
+  gemini: { background: "#1a5fd0", drawing: letters("G") },
+  grok: { background: "#000000", drawing: letters("Gk") },
+  perplexity: { background: "#126e7a", drawing: letters("P") },
+  mistral: { background: "#e8590c", drawing: letters("M") },
+  "gemini-cli": { background: "#1e293b", drawing: letters(">G") },
+  antigravity: { background: "#6d28d9", drawing: letters("A") },
+  kiro: { background: "#7c3aed", drawing: letters("K") },
+  lmstudio: { background: "#4338ca", drawing: letters("LM") },
+  goose: { background: "#3f3f46", drawing: letters("Go") },
+  raycast: { background: "#c2303a", drawing: letters("R") },
+  zed: { background: "#1d4ed8", drawing: letters("Z") },
+  jetbrains: { background: "#171717", drawing: letters("JB") },
+  devin: { background: "#0f766e", drawing: letters("D") },
   claude: {
     background: "#d97757",
     drawing: <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" strokeWidth="2.4" />,
