@@ -3,11 +3,28 @@ import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import type { AccountGroup } from "./accounts";
 import { groupKey } from "./accounts";
-import { applyAnswer, payeeOf, type ReadingAnswer } from "./reading";
+import { accountsOf, applyAnswer, findDoubts, payeeOf, type ReadingAnswer, type Remembered } from "./reading";
 import type { DraftData, DraftSource, ReadingQuestion } from "./types";
 
-/** One answer serves every file of a layout. */
-export const layoutOf = (source: DraftSource): string => source.fingerprint ?? source.fileId;
+/** One answer serves every file of a layout and account. */
+export const layoutOf = (source: DraftSource): string =>
+  source.fingerprint ? `${source.fingerprint}#${accountsOf(source.statement)}` : source.fileId;
+
+/**
+ * Rows typed in by an agent are judged as the whole statement, not batch by batch: one batch is too short
+ * to show anything, and another may show the direction the first one lacks.
+ */
+export const withRowDoubts = (data: DraftData): DraftData => {
+  const whole = new Map<string, DraftSource["statement"]>();
+  for (const { uploadId, fileId, statement } of data.sources) {
+    if (uploadId) continue;
+    const seen = whole.get(fileId) ?? { accounts: [], transactions: [] };
+    seen.transactions.push(...statement.transactions);
+    whole.set(fileId, seen);
+  }
+  const doubts = new Map([...whole].map(([fileId, statement]) => [fileId, findDoubts(statement)]));
+  return { ...data, sources: data.sources.map((source) => (source.uploadId ? source : { ...source, doubts: doubts.get(source.fileId) })) };
+};
 
 /** The draft with every file read the way the answers say. */
 export const withAnswers = (data: DraftData): DraftData => ({
@@ -57,14 +74,14 @@ export const readingQuestions = (
       questions.set(id, question);
     };
 
-    for (const { read, found } of doubts.currency ?? []) {
+    for (const { read, found, before } of doubts.currency ?? []) {
       // An account the app already holds, recognised without the person's help, says its currency.
       const known = answered.sources[index].statement.accounts.some((account) => {
         const group = byRef.get(groupKey(source.id, account.ref));
         const kept = group && (accounts.find((item) => item.id === (group.mergedInto ?? group.id)) ?? group);
         return Boolean(kept?.accountId) && !draft.accounts[kept!.id]?.target;
       });
-      if (!known || answer?.currency) add("currency", { suggested: read, reason: "no_currency_named", found }, answer?.currency);
+      if (!known || answer?.currency) add("currency", { suggested: before ?? read, reason: "no_currency_named", found }, answer?.currency);
     }
     if (doubts.dates) add("date_order", { suggested: doubts.dates.suggested, reason: doubts.dates.reason }, answer?.dateOrder);
     if (doubts.signs) add("signs", { suggested: doubts.signs.suggested, reason: "no_signs" }, answer?.signs);
@@ -72,47 +89,91 @@ export const readingQuestions = (
   return [...questions.values()];
 };
 
-/** A restored export may hold anything. */
+/** An answer as it is kept. */
 const answerSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   dateOrder: z.enum(["dmy", "mdy"]).optional(),
   signs: z.enum(["spending", "income", "as_read"]).optional(),
   incomePayees: z.array(z.string()).optional(),
+  named: z.array(z.string()).optional(),
+  importId: z.string().optional(),
 });
 
-const parsedAnswer = (json: string): ReadingAnswer | undefined => {
+/** By `accountsOf`, the latest last. A restored export may hold anything. */
+type Kept = [accounts: string, answer: Remembered][];
+const keptSchema = z.array(z.tuple([z.string(), answerSchema]));
+
+const parsed = (json: string | null | undefined): Kept => {
   try {
-    return answerSchema.safeParse(JSON.parse(json)).data;
+    return keptSchema.safeParse(JSON.parse(json ?? "[]")).data ?? [];
   } catch {
-    return undefined;
+    return [];
   }
 };
 
-/** What was said about these layouts before. */
-export const rememberedAnswers = (userId: string, data: DraftData): void => {
-  const find = openUserDb(userId).prepare("SELECT answers FROM recipes WHERE fingerprint = ?");
-  for (const source of data.sources) {
-    if (!source.doubts || !source.fingerprint || data.readings?.[source.fingerprint]) continue;
-    const row = find.get(source.fingerprint) as { answers: string | null } | undefined;
-    const answer = row?.answers ? parsedAnswer(row.answers) : undefined;
-    if (answer) data.readings = { ...data.readings, [source.fingerprint]: answer };
-  }
+const keptFor = (userId: string, fingerprint: string): Kept =>
+  parsed((openUserDb(userId).prepare("SELECT answers FROM recipes WHERE fingerprint = ?").get(fingerprint) as
+    | { answers: string | null }
+    | undefined)?.answers);
+
+const keep = (userId: string, fingerprint: string, kept: Kept): void => {
+  openUserDb(userId)
+    .prepare("UPDATE recipes SET answers = ? WHERE fingerprint = ?")
+    .run(kept.length ? JSON.stringify(kept) : null, fingerprint);
 };
+
+/** What was said about this layout before: of the same accounts if known, else the latest. */
+export const recall = (userId: string, fingerprint: string, statement: DraftSource["statement"]) => {
+  const kept = keptFor(userId, fingerprint);
+  const same = kept.find(([accounts]) => accounts === accountsOf(statement));
+  const found = same ?? kept.at(-1);
+  return found && { answer: found[1], sameAccount: Boolean(same) };
+};
+
+const MAX_PAYEES = 50;
+const MAX_ACCOUNTS = 10;
 
 /** Saved with the layout's parser. Money received among spending is remembered by who sent it. */
 export const rememberReading = (
   userId: string,
   data: DraftData,
   source: DraftSource,
+  importId: string,
   rows: readonly { sourceId: string; amount: number; counterparty?: string; description: string }[]
 ): void => {
-  const answer = source.fingerprint ? data.readings?.[source.fingerprint] : undefined;
+  const answer = source.fingerprint ? data.readings?.[layoutOf(source)] : undefined;
   if (!answer) return;
+  const own = rows.filter((row) => row.sourceId === source.id);
+  // Someone who is also paid (a shop that gave one refund) is not a payer.
+  const paid = new Set(own.filter((row) => row.amount < 0).map(payeeOf));
   const income =
     answer.signs === "spending"
-      ? [...new Set([...(answer.incomePayees ?? []), ...rows.filter((row) => row.sourceId === source.id && row.amount > 0).map(payeeOf)])]
+      ? [...new Set([...(answer.incomePayees ?? []), ...own.filter((row) => row.amount > 0).map(payeeOf)])]
+          .filter((payee) => !paid.has(payee) && payee.length <= 200)
+          .slice(-MAX_PAYEES)
       : undefined;
-  openUserDb(userId)
-    .prepare("UPDATE recipes SET answers = ? WHERE fingerprint = ?")
-    .run(JSON.stringify({ ...answer, ...(income?.length ? { incomePayees: income.slice(0, 50) } : {}) }), source.fingerprint!);
+  const accounts = accountsOf(source.statement);
+  const kept = keptFor(userId, source.fingerprint!);
+  const before = kept.find(([key]) => key === accounts)?.[1];
+  const value: Remembered = {
+    ...before,
+    ...answer,
+    incomePayees: income,
+    ...(answer.currency ? { named: source.doubts?.currency?.flatMap((item) => item.found) ?? before?.named } : {}),
+    importId,
+  };
+  keep(userId, source.fingerprint!, [...kept.filter(([key]) => key !== accounts), [accounts, value] as Kept[number]].slice(-MAX_ACCOUNTS));
+};
+
+/** An undone import was often a wrong answer: it is asked about again. */
+export const forgetReading = (userId: string, importId: string): void => {
+  const rows = openUserDb(userId).prepare("SELECT fingerprint, answers FROM recipes WHERE answers IS NOT NULL").all() as {
+    fingerprint: string;
+    answers: string;
+  }[];
+  for (const row of rows) {
+    const kept = parsed(row.answers);
+    const left = kept.filter(([, answer]) => answer.importId !== importId);
+    if (left.length < kept.length) keep(userId, row.fingerprint, left);
+  }
 };

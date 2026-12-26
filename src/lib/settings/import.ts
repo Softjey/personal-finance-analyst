@@ -199,7 +199,7 @@ const Export = z.strictObject({
       fingerprint: z.string().min(1).max(500),
       name: text,
       code: z.string().max(200_000),
-      answers: z.string().max(5_000).optional(),
+      answers: z.string().max(150_000).optional(),
       createdAt: time,
       lastUsedAt: time.nullable(),
     }),

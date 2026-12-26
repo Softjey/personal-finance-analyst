@@ -11,8 +11,8 @@ export type DateOrder = "dmy" | "mdy";
 export type Signs = "spending" | "income" | "as_read";
 
 export interface Doubts {
-  /** The file names none of these; `found` are the currencies it does name. */
-  currency?: { read: string; found: string[] }[];
+  /** The file names none of these; `found` are the currencies it does name. `before`: said of this layout earlier. */
+  currency?: { read: string; found: string[]; before?: string }[];
   dates?: { read: DateOrder; suggested: DateOrder; reason: "both_fit" | "other_fits" };
   signs?: { suggested: Signs };
 }
@@ -24,6 +24,18 @@ export interface ReadingAnswer {
   /** With `signs: "spending"`: payees whose rows are money received all the same. */
   incomePayees?: string[];
 }
+
+/** An answer kept with a layout's parser, for one account of it. */
+export interface Remembered extends ReadingAnswer {
+  /** What the file named when the currency was said. */
+  named?: string[];
+  /** The import that saved it: undoing that import forgets it. */
+  importId?: string;
+}
+
+/** Which accounts a file is of, as far as it says: two exports of one layout can be of different ones. */
+export const accountsOf = (statement: ParsedStatement): string =>
+  [...new Set(statement.accounts.map((account) => (account.number ?? "").replace(/\D/g, "").slice(-4)).filter(Boolean))].sort().join();
 
 // --- Currency ---
 
@@ -157,14 +169,24 @@ const orderRead = (dates: readonly Pair[], statement: ParsedStatement): DateOrde
   return dmy === mdy ? undefined : dmy > mdy ? "dmy" : "mdy";
 };
 
-const datesDoubt = (content: string, rows: readonly string[][], statement: ParsedStatement, today: number): Doubts["dates"] => {
+const datesDoubt = (
+  content: string,
+  rows: readonly string[][],
+  statement: ParsedStatement,
+  today: number,
+  before: DateOrder | undefined
+): Doubts["dates"] => {
   const dates = rowDates(rows);
   // A few dates in a header are not the date column, which may well be written unambiguously.
   if (dates.length === 0 || dates.length * 2 < statement.transactions.length) return undefined;
   const read = orderRead(dates, statement);
   if (!read) return undefined;
-  const decided = decideOrder(dates, pairsIn(content), today);
-  if (decided === null) return { read, suggested: read, reason: "both_fit" };
+  const everywhere = pairsIn(content);
+  const decided = decideOrder(dates, everywhere, today);
+  // What the person said outweighs a likely reading, though not dates that fit only one order.
+  const open = decided !== "same" && fits(everywhere, "dmy") && fits(everywhere, "mdy");
+  if (before && open && before !== read) return { read, suggested: before, reason: "both_fit" };
+  if (decided === null) return { read, suggested: before ?? read, reason: "both_fit" };
   if (decided === "same" || decided === read) return undefined;
   return { read, suggested: decided, reason: "other_fits" };
 };
@@ -205,7 +227,7 @@ const showsDirection = (rows: readonly string[][], statement: ParsedStatement): 
  * The doubts about one reading of a statement. With no file (rows typed in by an agent) only the rows
  * can be looked at: their dates, and amounts that are all positive.
  */
-export const findDoubts = (statement: ParsedStatement, file?: ExtractedFile, today = Date.now()): Doubts => {
+export const findDoubts = (statement: ParsedStatement, file?: ExtractedFile, today = Date.now(), before?: Remembered): Doubts => {
   const doubts: Doubts = {};
   if (!file) {
     if (oneWay(statement) && statement.transactions.every((row) => row.amount > 0)) doubts.signs = { suggested: "spending" };
@@ -214,14 +236,40 @@ export const findDoubts = (statement: ParsedStatement, file?: ExtractedFile, tod
   const content = `${file.name}\n${file.text}\n${file.rows.map((row) => row.join(" ")).join("\n")}`;
   const found = new Set([...namedCurrencies(content), ...impliedCurrencies(content)]);
   const unnamed = [...new Set(statement.accounts.map((account) => account.currency))].filter((currency) => !found.has(currency));
-  if (unnamed.length > 0) doubts.currency = unnamed.map((read) => ({ read, found: [...found].slice(0, 5) }));
-  const dates = datesDoubt(content, file.rows, statement, today);
+  // An earlier answer still holds where this file happens to mention the currency the parser guessed.
+  const reads = [...new Set(statement.accounts.map((account) => account.currency))];
+  if (before?.currency && reads.length === 1 && reads[0] !== before.currency && !unnamed.includes(reads[0])) unnamed.push(reads[0]);
+  if (unnamed.length > 0) {
+    doubts.currency = unnamed.map((read) => ({ read, found: [...found].slice(0, 5), ...(before?.currency ? { before: before.currency } : {}) }));
+  }
+  const dates = datesDoubt(content, file.rows, statement, today, before?.dateOrder);
   if (dates) doubts.dates = dates;
-  if (oneWay(statement) && !showsDirection(file.rows, statement)) doubts.signs = { suggested: "spending" };
+  // Once a layout is known to show no direction, a short file of it needs the answer as much as a long one.
+  if ((oneWay(statement) || before?.signs) && statement.transactions.length > 0 && !showsDirection(file.rows, statement)) {
+    const mixed = statement.transactions.some((row) => row.amount > 0) && statement.transactions.some((row) => row.amount < 0);
+    doubts.signs = { suggested: before?.signs ?? (mixed ? "as_read" : "spending") };
+  }
   return doubts;
 };
 
-const swapDate = (date: string): string => `${date.slice(0, 4)}-${date.slice(8, 10)}-${date.slice(5, 7)}`;
+/** The part of an earlier answer that this file does not contradict: the rest is asked about again. */
+export const stillHolds = (doubts: Doubts, before: Remembered, sameAccount: boolean): ReadingAnswer | undefined => {
+  const answer: ReadingAnswer = {};
+  const named = new Set([...(before.named ?? []), before.currency]);
+  // A currency belongs to an account, not to a layout.
+  if (sameAccount && doubts.currency?.every((item) => item.found.every((code) => named.has(code)))) answer.currency = before.currency;
+  const { dates } = doubts;
+  if (dates && !(dates.reason === "other_fits" && dates.suggested !== before.dateOrder)) answer.dateOrder = before.dateOrder;
+  if (doubts.signs) {
+    answer.signs = before.signs;
+    answer.incomePayees = before.incomePayees;
+  }
+  return answer.currency || answer.dateOrder || answer.signs ? answer : undefined;
+};
+
+/** A day past 12 has no other reading. */
+const swapDate = (date: string): string =>
+  Number(date.slice(8, 10)) > 12 ? date : `${date.slice(0, 4)}-${date.slice(8, 10)}-${date.slice(5, 7)}`;
 
 export const payeeOf = (row: { counterparty?: string; description: string }): string =>
   (row.counterparty || row.description).trim().toLowerCase();

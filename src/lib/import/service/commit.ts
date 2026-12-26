@@ -12,7 +12,7 @@ import { addLayouts, chronological, type AccountGroup } from "./accounts";
 import { compute, type Computed, type ComputedRow, draftRuleConditions } from "./compute";
 import { loadRecord, summarize } from "./drafts";
 import type { StoredAccount } from "./stored";
-import { rememberReading } from "./reading-questions";
+import { forgetReading, rememberReading } from "./reading-questions";
 import { ImportError, shortNumbers, type DraftData } from "./types";
 
 interface Anchor {
@@ -256,7 +256,7 @@ export const commitDraft = async (userId: string, draftId: string, revision: str
         `INSERT INTO recipes (id, fingerprint, name, code, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(fingerprint) DO UPDATE SET code = excluded.code, last_used_at = excluded.last_used_at`
       ).run(randomUUID(), source.fingerprint, source.name, source.code, Date.now(), Date.now());
-      rememberReading(userId, data, source, computed.rows);
+      rememberReading(userId, data, source, draftId, computed.rows);
     }
     // Past the limit new rules are dropped, changed ones still saved.
     const taught = new Set(listRules(userId).map((rule) => JSON.stringify(rule.conditions)));
@@ -381,7 +381,7 @@ const restoreAnchors = (db: Database, record: ImportRecord): void => {
 /**
  * Removes this import's rows and the accounts it created if nothing else is in them, and undoes the
  * links it made to other rows. Rows that another confirmed statement also contained stay, as that
- * import's. Recipes and rules stay. Undoing twice changes nothing.
+ * import's. Recipes and rules stay, but how this import said a file reads is forgotten. Undoing twice changes nothing.
  */
 export const undoImport = (userId: string, importId: string): ImportRecord => {
   const db = openUserDb(userId);
@@ -406,6 +406,7 @@ export const undoImport = (userId: string, importId: string): ImportRecord => {
     ).run(importId, importId, importId);
     db.prepare(`UPDATE transactions SET refund_of = NULL WHERE refund_of IN (${gone})`).run(importId);
     db.prepare("DELETE FROM transactions WHERE import_id = ?").run(importId);
+    forgetReading(userId, importId);
     restoreAnchors(db, record);
     db.prepare("UPDATE import_drafts SET status = 'undone' WHERE id = ?").run(importId);
     forgetUndo(userId);

@@ -13,8 +13,8 @@ import { normalizeText } from "@/lib/categorize";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { parseWithRecipe } from "./parser";
 import { unknownPayees } from "./questions";
-import { findDoubts } from "./reading";
-import { rememberedAnswers, readingAnswer } from "./reading-questions";
+import { findDoubts, stillHolds } from "./reading";
+import { layoutOf, readingAnswer, recall } from "./reading-questions";
 import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
@@ -51,7 +51,7 @@ export const draftEditSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("duplicates"), include: z.boolean() }),
   // `answer`: a currency code, "dmy" or "mdy", or "spending", "income" or "as_read".
-  z.object({ type: z.literal("reading"), id: rowId, answer: z.string().max(10) }),
+  z.object({ type: z.literal("reading"), id: z.string().max(300), answer: z.string().max(10) }),
 ]);
 export const draftEditsSchema = z.array(draftEditSchema).min(1).max(500);
 export type DraftEdit = z.infer<typeof draftEditSchema>;
@@ -207,6 +207,7 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
   const ids = [...new Set(uploadIds)];
   if (ids.length === 0 || ids.length > SERVICE_LIMITS.uploads) throw new ImportError("invalid");
   const sources: DraftSource[] = [];
+  const remembered: NonNullable<DraftData["readings"]> = {};
   const unparsed: string[] = [];
   for (const uploadId of ids) {
     let upload = loadUpload(userId, uploadId);
@@ -221,9 +222,11 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
     }
     const id = `u_${shortHash(uploadId)}`;
     const statement = bounded(JSON.parse(upload.statement) as ParsedStatement);
+    const before = upload.fingerprint ? recall(userId, upload.fingerprint, statement) : undefined;
+    const doubts = findDoubts(statement, upload.file, Date.now(), before?.answer);
     sources.push({
       warnings: warningsOf(statement, upload.file.rows.length),
-      doubts: findDoubts(statement, upload.file),
+      doubts,
       id,
       fileId: id,
       name: upload.file.name,
@@ -232,6 +235,8 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
       code: upload.code,
       statement,
     });
+    const holds = before && stillHolds(doubts, before.answer, before.sameAccount);
+    if (holds) remembered[layoutOf(sources.at(-1)!)] = holds;
   }
   if (unparsed.length > 0) throw new ImportError("needs_parser", { uploadIds: unparsed });
 
@@ -241,12 +246,12 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
     if (draftId) {
       const data = loadDraft(userId, draftId);
       for (const source of sources) putSource(data, source);
-      rememberedAnswers(userId, data);
+      data.readings = { ...remembered, ...data.readings };
       saveDraft(userId, draftId, data);
       return;
     }
     const data = replaceDrafts(userId, ids, sources);
-    rememberedAnswers(userId, data);
+    data.readings = { ...remembered, ...data.readings };
     saveDraft(userId, id, data);
   });
   return getDraftSummary(userId, id);
@@ -297,7 +302,6 @@ export const appendTransactions = async (userId: string, input: z.input<typeof a
     fileId: `g_${shortHash(parsed.statement)}`,
     name: parsed.statement,
     statement: bounded(checked.data),
-    doubts: findDoubts(checked.data),
     // Counted per batch, so warnings that need the whole statement are left out.
     warnings: checked.warnings.filter((issue) => !PARTIAL_CODES.has(issue.code)).map(({ code, count }) => ({ code, count })),
   });

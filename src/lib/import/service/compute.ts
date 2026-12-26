@@ -8,7 +8,7 @@ import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
 import type { TransactionCategory } from "@/types/bank";
 import { learnedCategories, payeeKey } from "./learned";
-import { readingQuestions, withAnswers } from "./reading-questions";
+import { readingQuestions, withAnswers, withRowDoubts } from "./reading-questions";
 import { applyOwnAnswers, incompleteAccounts, suggestAccounts } from "./questions";
 import { groupAccounts, groupKey, resolveAccounts, type AccountGroup } from "./accounts";
 import { loadStored, numberHashes, sameHashes, shortHash, type Stored, type StoredRow } from "./stored";
@@ -380,7 +380,8 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
 
 /** Synchronous, so confirming can run it inside its write transaction. */
 export const compute = (userId: string, draft: DraftData, rates: Rates): Computed => {
-  const data = withAnswers(draft);
+  const doubted = withRowDoubts(draft);
+  const data = withAnswers(doubted);
   const stored = loadStored(userId);
   const { groups, byRef } = groupAccounts(userId, data);
   resolveAccounts(groups, data, stored);
@@ -400,6 +401,6 @@ export const compute = (userId: string, draft: DraftData, rates: Rates): Compute
     .map((currency) => `no_rate:${currency}`);
   for (const name of incompleteAccounts(accounts, rows)) warnings.push(`incomplete:${name}`);
   if (stored.hasDemo) warnings.push("replaces_demo");
-  const reading = readingQuestions(draft, data, accounts, byRef);
+  const reading = readingQuestions(doubted, data, accounts, byRef);
   return { stored, accounts, rows, relinks: [...relinks.values()], warnings, rates, reading };
 };
