@@ -1,4 +1,5 @@
-export type TransactionCategory =
+/** The categories every account starts with. */
+export type BuiltInCategory =
   | "Income"
   | "Internal Transfer"
   | "Partner"
@@ -40,6 +41,9 @@ export type TransactionCategory =
   | "Cash & ATM"
   | "Other Expense"
   | "Other Income";
+
+/** A category id: a built-in one or one the person added (see `lib/personal`). Never a closed list. */
+export type TransactionCategory = BuiltInCategory | (string & {});
 
 /** Coarser buckets above {@link TransactionCategory}; some categories (e.g. Housing) are their own group. */
 export type CategoryGroup =
