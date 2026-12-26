@@ -17,6 +17,9 @@ export interface MatchRow {
   date: string;
 }
 
+/** Longer keys leave fewer rules to look at for each position. */
+const KEY = 3;
+
 type TextField = "merchant" | "description" | "counterparty" | "text";
 const TEXT_FIELDS: readonly TextField[] = ["merchant", "counterparty", "description", "text"];
 
@@ -75,9 +78,10 @@ const textsOf = (row: MatchRow, folded: (value: string | null) => string) => {
 
 export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
   const compiled = rules.map(compile);
-  // field -> first two characters -> [needle, rule]
+  // field -> first few characters of the needle -> [needle, rule]; `lengths` are the key lengths used.
   const index: Partial<Record<TextField, Map<string, [string, number][]>>> = {};
   const unindexed: number[] = [];
+  const lengths = new Set<number>();
   compiled.forEach((rule, position) => {
     const field = TEXT_FIELDS.find((name) => rule.texts[name]);
     if (!field) {
@@ -86,7 +90,8 @@ export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
     }
     const map = (index[field] ??= new Map());
     for (const needle of rule.texts[field]!) {
-      const key = needle.slice(0, 2);
+      const key = needle.slice(0, KEY);
+      lengths.add(key.length);
       const bucket = map.get(key);
       if (bucket) bucket.push([needle, position]);
       else map.set(key, [[needle, position]]);
@@ -137,7 +142,7 @@ export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
         const haystack = text(field);
         const map = index[field]!;
         for (let at = 0; at < haystack.length; at += 1) {
-          for (const length of [2, 1]) {
+          for (const length of lengths) {
             const bucket = map.get(haystack.substr(at, length));
             if (!bucket) continue;
             for (const [needle, position] of bucket) {
