@@ -74,6 +74,8 @@ const CATEGORY: Record<string, string[]> = {
 };
 const groceries = (t: Truth) => t.spent({ months: NOV, category: "Groceries" });
 const localNov = (t: Truth) => t.spent({ months: NOV, payee: "local" });
+const carNov = (t: Truth) => t.spent({ months: NOV, tag: "car" });
+const food = (t: Truth) => t.spent({ months: NOV, category: ["Groceries", "Dining", "Coffee & Bakery"] }) - t.spent({ months: NOV, payee: "local" });
 const novNoCar = (t: Truth) => t.spent({ months: NOV }) - t.spent({ months: NOV, tag: "car" });
 const year = (t: Truth) => t.spent({ months: SOFAR });
 const oldRentYear = (t: Truth, f: Facts) => year(t) + f.lent - f.lentBack - 10 * (f.newRent - f.oldRent);
@@ -169,12 +171,17 @@ const templates: Template[] = [
   {
     name: "year-drivers", depth: 3, area: "drivers",
     text: { pl: "Dlaczego w tym roku wydaję więcej niż w zeszłym? Pokaż, co ile dołożyło.", uk: "Чому цього року я витрачаю більше, ніж торік? Покажи, що скільки додало.", en: "Why am I spending more this year than last? Show what added how much." },
-    expect: (t) => {
+    expect: (t, f) => {
       const last = LONG.slice(0, 11);
       const now = Y2026;
       const change = t.spent({ months: now }) - t.spent({ months: last });
       const rent = t.spent({ months: now, tag: "rent" }) - t.spent({ months: last, tag: "rent" });
-      return { inProse: true, figures: [value(change, 0.04, t.spent({ months: SOFAR }) - t.spent({ months: LONG.slice(0, 12) })), value(t.spent({ months: now, tag: "car" }), 0.04, carTotal(t)), value(rent, 0.04)], names: [CAR, RENT] };
+      return { inProse: true, figures: [
+        // Also right when said so: the old deposit that came back and the loan not netted.
+        value(change, 0.04, t.spent({ months: SOFAR }) - t.spent({ months: LONG.slice(0, 12) }), t.spent({ months: SOFAR }) - t.spent({ months: LONG.slice(0, 12) }) + f.oldRent + f.lent),
+        value(t.spent({ months: now, tag: "car" }), 0.04, carTotal(t)),
+        value(rent, 0.04, t.spent({ months: SOFAR, tag: "rent" }) - t.spent({ months: LONG.slice(0, 12), tag: "rent" })),
+      ], names: [CAR, RENT] };
     },
   },
   {
@@ -280,13 +287,13 @@ const templates: Template[] = [
       { text: { pl: "A ile z tego to zakupy spożywcze?", uk: "А скільки з цього — продукти?", en: "And how much of that was groceries?" }, expect: (t) => ({ inProse: true, figures: [value(groceries(t), 0.02)] }) },
       {
         text: (_t, f) => ({ pl: `Nie, „${f.words.local}” to głównie rzeczy do domu, nie spożywcze. Ile wtedy wychodzi na jedzenie?`, uk: `Ні, «${f.words.local}» — це переважно господарські речі, не продукти. Скільки тоді на продукти?`, en: `No, "${f.words.local}" is mostly household stuff, not groceries. What are groceries then?` }),
-        expect: (t) => ({ inProse: true, figures: [value(groceries(t) - localNov(t), 0.02)] }),
+        expect: (t, _f, home) => ({ inProse: true, figures: [value(groceries(t) - localNov(t), 0.02, ...(home === "pl" ? [food(t)] : []))] }),
       },
-      { text: { pl: "Jaka to część całego listopada, w procentach?", uk: "Яка це частка всього листопада, у відсотках?", en: "What share of all November is that, in percent?" }, expect: (t) => ({ inProse: true, figures: [value(((groceries(t) - localNov(t)) / t.spent({ months: NOV })) * 100, 0.05)] }) },
-      { text: { pl: "Teraz wyłącz całkiem samochód, myślę o sprzedaży. Ile wtedy kosztował listopad?", uk: "Тепер прибери машину повністю, думаю її продати. Скільки тоді коштував листопад?", en: "Now take the car out altogether, I am thinking of selling it. What did November cost then?" }, expect: (t) => ({ inProse: true, figures: [value(novNoCar(t), 0.02)] }) },
+      { text: { pl: "Jaka to część całego listopada, w procentach?", uk: "Яка це частка всього листопада, у відсотках?", en: "What share of all November is that, in percent?" }, expect: (t) => ({ inProse: true, figures: [value(((groceries(t) - localNov(t)) / t.spent({ months: NOV })) * 100, 0.05)], carried: (e) => [[((groceries(t) - localNov(t)) / e[0]) * 100]] }) },
+      { text: { pl: "Teraz wyłącz całkiem samochód, myślę o sprzedaży. Ile wtedy kosztował listopad?", uk: "Тепер прибери машину повністю, думаю її продати. Скільки тоді коштував листопад?", en: "Now take the car out altogether, I am thinking of selling it. What did November cost then?" }, expect: (t) => ({ inProse: true, figures: [value(novNoCar(t), 0.02)], carried: (e) => [[e[0] - carNov(t)]] }) },
       {
         text: { pl: "Podsumuj: listopad bez samochodu, spożywcze bez tamtego sklepu i ich udział.", uk: "Підсумуй: листопад без машини, продукти без того магазину та їхня частка.", en: "Sum it up: November without the car, groceries without that shop, and their share of it." },
-        expect: (t) => ({ inProse: true, figures: [value(novNoCar(t), 0.02), value(groceries(t) - localNov(t), 0.02), value(((groceries(t) - localNov(t)) / novNoCar(t)) * 100, 0.05)], notFigures: [groceries(t)] }),
+        expect: (t) => ({ inProse: true, figures: [value(novNoCar(t), 0.02), value(groceries(t) - localNov(t), 0.02), value(((groceries(t) - localNov(t)) / novNoCar(t)) * 100, 0.05)], notFigures: [groceries(t)], carried: (e) => [[e[0] - carNov(t)], [], [((groceries(t) - localNov(t)) / (e[0] - carNov(t))) * 100]] }),
       },
     ],
   },
@@ -298,13 +305,13 @@ const templates: Template[] = [
       { text: { pl: "Ile z tego poszło na samochód?", uk: "Скільки з цього пішло на машину?", en: "How much of that was the car?" }, expect: (t) => ({ inProse: true, figures: [carMain(t)] }) },
       {
         text: (_t, f) => ({ pl: `Pieniądze dla ${f.words.lend.person} to nie była pożyczka, tylko mój udział we wspólnym wyjeździe: licz je jako wydatek. To, co wróciło, to zwrot części. Ile teraz wychodzi za rok?`, uk: `Гроші для ${f.words.lend.person} — це не позика, а моя частка за спільну поїздку: рахуй як витрату. Те, що повернулося, — повернення частини. Скільки тепер за рік?`, en: `The money to ${f.words.lend.person} was not a loan, it was my share of a holiday: count it as spending. What came back was part of it returned. What is the year's total now?` }),
-        expect: (t, f) => ({ inProse: true, figures: [value(year(t) + f.lent - f.lentBack, 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack)] }),
+        expect: (t, f) => ({ inProse: true, figures: [value(year(t) + f.lent - f.lentBack, 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack)], carried: (e) => [[e[0] - f.lentBack, e[0] + f.lent - f.lentBack]] }),
       },
-      { text: { pl: "A średnio na miesiąc?", uk: "А в середньому на місяць?", en: "And a month, on average?" }, expect: (t, f) => ({ inProse: true, figures: [value((year(t) + f.lent - f.lentBack) / 12, 0.04, (t.spent({ months: Y2026 }) + f.lent - f.lentBack) / 11, (year(t) + f.lent - f.lentBack) / 11.3)] }) },
-      { text: { pl: "Załóżmy, że czynsz przez cały rok byłby po staremu. Ile wyszłoby za rok?", uk: "Припустімо, оренда весь рік була б по-старому. Скільки вийшло б за рік?", en: "Suppose the rent had stayed at the old price all year. What would the total be?" }, expect: (t, f) => ({ inProse: true, figures: [value(oldRentYear(t, f), 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack - 9 * (f.newRent - f.oldRent))] }) },
+      { text: { pl: "A średnio na miesiąc?", uk: "А в середньому на місяць?", en: "And a month, on average?" }, expect: (t, f) => ({ inProse: true, figures: [value((year(t) + f.lent - f.lentBack) / 12, 0.04, (t.spent({ months: Y2026 }) + f.lent - f.lentBack) / 11, (year(t) + f.lent - f.lentBack) / 11.3)], carried: (e) => [[e[2] / 10, e[2] / 11, e[2] / 12]] }) },
+      { text: { pl: "Załóżmy, że czynsz przez cały rok byłby po staremu. Ile wyszłoby za rok?", uk: "Припустімо, оренда весь рік була б по-старому. Скільки вийшло б за рік?", en: "Suppose the rent had stayed at the old price all year. What would the total be?" }, expect: (t, f) => ({ inProse: true, figures: [value(oldRentYear(t, f), 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack - 9 * (f.newRent - f.oldRent))], carried: (e) => [[e[2] - 10 * (f.newRent - f.oldRent)]] }) },
       {
         text: { pl: "Podsumuj: suma za rok tak, jak teraz liczymy, ile z tego samochód i ile byłoby przy starym czynszu.", uk: "Підсумуй: сума за рік, як ми тепер рахуємо, скільки з неї машина і скільки було б зі старою орендою.", en: "Sum up: the year's total as we count it now, the car's part, and the total at the old rent." },
-        expect: (t, f) => ({ inProse: true, figures: [value(year(t) + f.lent - f.lentBack, 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack), carMain(t), value(oldRentYear(t, f), 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack - 9 * (f.newRent - f.oldRent))], notFigures: [year(t)] }),
+        expect: (t, f) => ({ inProse: true, figures: [value(year(t) + f.lent - f.lentBack, 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack), carMain(t), value(oldRentYear(t, f), 0.01, t.spent({ months: Y2026 }) + f.lent - f.lentBack - 9 * (f.newRent - f.oldRent))], notFigures: [year(t)], carried: (e) => [[e[2]], [], [e[4]]] }),
       },
     ],
   },

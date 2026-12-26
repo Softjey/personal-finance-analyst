@@ -182,9 +182,11 @@ questions.push(...levelQuestions((house) => truth(households[house])));
 
 // The quick run: a few of every level, in three languages.
 export const SHORT_QUESTIONS = [
-  "wrobel-coffee", "shevchenko-groceries-local", "harper-weekly-table", "wrobel-springs",
+  "wrobel-coffee", "shevchenko-groceries-local", "harper-weekly-table", "wrobel-springs", "wrobel-march-why", "harper-other-income", "wrobel-next-year",
   "wrobel-less-money", "shevchenko-other-bucket", "harper-year-drivers", "shevchenko-coffee-why",
   "harper-afford-flat", "wrobel-runway", "shevchenko-sell-car",
   "wrobel-year-review", "shevchenko-save-plan", "harper-not-noticing",
-  "wrobel-long-month", "harper-long-plan",
+  "wrobel-long-month", "harper-long-plan", "shevchenko-long-loan",
+  "harper-app-misleads", "shevchenko-new-year",
+  "wrobel-new-year", "harper-new-year", "wrobel-long-loan", "harper-long-loan", "wrobel-long-trip", "shevchenko-long-month",
 ];

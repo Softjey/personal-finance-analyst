@@ -1,3 +1,4 @@
+import { itemsOf } from "../analytics/findings.ts";
 import { describe, expect, it } from "vitest";
 import { MENTION } from "../analytics/expect";
 import { gradeAnswer } from "../analytics/grade";
@@ -92,5 +93,12 @@ describe("the question set", () => {
       expect(wanted.length).toBeLessThanOrEqual(10);
       for (const finding of wanted) for (const pattern of finding.says) expect(finding.sample).toMatch(pattern);
     }
+  });
+});
+
+describe("points of an investigation", () => {
+  it("reads table rows and numbered points, not the table's heading", () => {
+    const prose = "Plan:\n\n| What | Saves |\n|---|---|\n| Lingofox | 9 |\n| Netflix | 11 |\n\n1. Check the parking.";
+    expect(itemsOf(prose)).toEqual(["| Lingofox | 9 |", "| Netflix | 11 |", "1. Check the parking."]);
   });
 });

@@ -32,6 +32,8 @@ export interface Investigation {
   wanted: Finding[];
   /** True things that are fine to mention but not asked for. */
   also: RegExp[];
+  /** Other planted findings: true, so naming them is not held against the answer. */
+  known?: Finding[];
   /** Advice the person's own notes rule out. */
   forbidden?: RegExp;
 }
@@ -40,6 +42,11 @@ export interface Expect {
   figures?: (number | Figure)[];
   /** The figures may stand anywhere in the answer: several facts, a table, a breakdown. */
   inProse?: boolean;
+  /**
+   * In a conversation: what each figure should be if it follows correctly from what was answered
+   * before. A slip is marked in the turn that made it, not again in every turn built on it.
+   */
+  carried?: (earlier: number[]) => number[][];
   /** Figures that are out of date after a correction: naming one is inconsistent. */
   notFigures?: number[];
   /** An open investigation, graded finding by finding. */

@@ -87,3 +87,22 @@ export const readLines = (dir: string): Line[] => {
       }
     });
 };
+
+/** Writes new grades over the old ones; held-out checks keep no details. */
+export const regradeAll = (dir: string, grade: (id: string, transcript: unknown[]) => Grade | undefined): number => {
+  let changed = 0;
+  const lines = readLines(dir).map((line) => {
+    const folder = path.join(dir, "transcripts", line.split === "heldout" ? "heldout" : "");
+    const file = path.join(folder, `${line.id}.${line.rep}.json`.replace(/[^\w.-]/g, "_"));
+    if (!existsSync(file)) return line;
+    const saved = JSON.parse(readFileSync(file, "utf8")) as { answer: string; grade: Grade; transcript: unknown[] };
+    const again = grade(line.id, saved.transcript);
+    if (!again) return line;
+    const kept = line.split === "heldout" ? { ...again, checks: again.checks.map(({ name, score, weight }) => ({ name, score, weight })) } : again;
+    if (kept.score !== line.grade.score) changed += 1;
+    writeFileSync(file, JSON.stringify({ ...saved, grade: kept }, null, 1));
+    return { ...line, grade: kept };
+  });
+  writeFileSync(path.join(dir, "results.jsonl"), lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+  return changed;
+};

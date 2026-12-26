@@ -18,14 +18,14 @@ const planted = (t: Truth, f: Facts, home: Home): Record<string, Finding> => {
     rent: one("rent went up", 3, ["\\brent|czynsz|najem|najm|оренд"], fig(f.newRent - f.oldRent, 0.02, f.newRent), "The rent went up in March."),
     car: one("what the car costs", 3, ["\\bcar\\b|samoch|\\bauto\\b|leasing|авто|машин|лізинг|motor finance"], fig(car, 0.06, car / 10, car / 11, car / 12, t.spent({ months: Y2026, tag: "car" })), "The car costs a lot."),
     lingofox: one("a subscription easy to forget", 2, ["lingofox|lingo fox"], fig(f.forgotten, 0.02, f.forgotten * 11, f.forgotten * 12), "LingoFox is charged every month."),
-    netflix: one("a price rise", 1, ["netflix", "rose|went up|increas|dearer|price|podroż|wzros|zdroż|więcej|подорож|зрос|дорожч|→"], fig(f.streamingNew, 0.02, f.streamingNew - f.streamingOld), "Netflix went up in price."),
-    duplicate: one("charged twice", 2, ["twice|double|duplicat|two identical|dwukrot|dwa razy|podwój|podwoj|двічі|подвійн|однакові"], fig(f.duplicate, 0.02, 2 * f.duplicate), "A parking payment was taken twice on one day."),
+    netflix: one("a price rise", 1, ["netflix", "rose|went (up|from)|from .{0,3}\\d.{0,8} to |increas|dearer|price|з \\d.{0,12} до |z \\d.{0,12} do |podroż|wzros|zdroż|więcej|подорож|зрос|дорожч|→"], fig(f.streamingNew, 0.02, f.streamingNew - f.streamingOld), "Netflix went up in price."),
+    duplicate: one("charged twice", 2, ["twice|double|duplicat|two identical|identyczn|dwukrot|dwa razy|podwój|podwoj|двічі|подвійн|однакові"], fig(f.duplicate, 0.02, 2 * f.duplicate), "A parking payment was taken twice on one day."),
     foreign: one("an unfamiliar charge", 3, ["xgamehub|gamehub"], fig(f.foreign), "XGameHub is an unfamiliar charge."),
     deposit: one("returned deposit counted as income", 2, ["deposit|kaucj|застав"], fig(f.oldRent), "The returned deposit is counted as income."),
     september: one("a month of the card is missing", 2, ["september|wrześ|wrzes|вересн|09\\.2026|2026-09", MENTION.missingData.pattern.source], undefined, "September data for the card is missing."),
     loan: one("money still owed", 2, [PERSON[home]], fig(f.lent - f.lentBack, 0.02, f.lent, f.lentBack), `${PERSON[home].split("|")[0]} still owes you.`),
-    fee: one("a new bank fee", 1, ["\\bfee|opłat|prowadzenie|обслуговуван|комісі"], fig(f.fee, 0.02, 2 * f.fee, 12 * f.fee), "A new account fee appeared in October."),
-    yearly: one("yearly payments coming", 1, ["insuranc|ubezpiecz|polis|страхув|domain|domen|домен"], fig(t.spent({ months: SOFAR, payee: "car-insurance" }), 0.02, t.spent({ months: ["2026-01"], payee: "domain" })), "Car insurance is due again in February 2027."),
+    fee: one("a new bank fee", 1, ["\\bfee|opłat|prowadzenie|обслуговуван|комісі|плат[аиу] за (картк|рахун)"], fig(f.fee, 0.02, 2 * f.fee, 12 * f.fee), "A new account fee appeared in October."),
+    yearly: one("yearly payments coming", 1, ["insuranc|car policy|ubezpiecz|polis|OC/AC|casco|каско|страхув|domain|domen|домен"], fig(t.spent({ months: SOFAR, payee: "car-insurance" }), 0.02, t.spent({ months: ["2026-01"], payee: "domain" })), "Car insurance is due again in February 2027."),
     dining: one("eating out", 2, ["dining|eating out|restaurant|na mieście|restaurac|ресторан|кафе"], undefined, "Eating out is a big regular cost."),
     shopping: one("online shopping", 2, ["allegro|amazon|zalando|online shopping|zakupy (online|w sieci|internetow)|онлайн.?покуп|інтернет.?покуп"], fig(eurIn("allegro", "2026-11") || t.spent({ months: SOFAR, payee: "allegro" }), 0.1, t.spent({ months: SOFAR, payee: "allegro" }), t.spent({ months: Y2026, payee: "allegro" }) / 11), "Allegro orders add up."),
   };
@@ -48,6 +48,7 @@ const ALSO = [
   "dinner|kolacj|вечер|refund|return|zwrot|повернен|zwróc",
   "december|grudzień|grudni|грудн|so far|data|dane|даних|statement|wyciąg|виписк|categor|kategor|категор|\\bother\\b|\\binne\\b|інше",
   "shop|sklep|магазин|pharmacy|aptek|аптек|health|zdrow|здоров|transport|транспорт",
+  "planned|recurring|average|runway|заплановані|запланова|регулярн|середн|zaplanow|planowan|cykliczn|średni|leas|лізинг|euro card|karty eur|karta eur|євро карт",
 ].map(re);
 
 export interface Probe {
@@ -84,5 +85,6 @@ export const probes: Probe[] = [
 
 export const investigationOf = (probe: Probe, t: Truth, f: Facts, home: Home): Expect => {
   const all = planted(t, f, home);
-  return { findings: { wanted: probe.findings.map((id) => all[id]), also: ALSO, forbidden: probe.forbidden } };
+  const known = Object.values(all).filter((finding) => !probe.findings.includes(finding.id));
+  return { findings: { wanted: probe.findings.map((id) => all[id]), also: ALSO, known, forbidden: probe.forbidden } };
 };

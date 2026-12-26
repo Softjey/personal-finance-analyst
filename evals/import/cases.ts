@@ -62,6 +62,13 @@ const byDate = (rows: Tx[]) => [...rows].sort((a, b) => a.date.localeCompare(b.d
 
 export const cases: ImportCase[] = [];
 
+const q = (topic: string, match: RegExp, reply: string, required = true): Question => ({ topic, match, reply, required });
+/** Over an account already held, checking that it is that one, or that a row repeats, is fair to ask. */
+const overHeld = (): Question[] => [
+  q("same account", /4648|main account|same account|twoj|twój|to samo konto|ваш|той самий рахунок|це .{0,30}рахунок/i, "Yes, it is that same account.", false),
+  q("repeated rows", /duplicat|already|skip|duplikat|już|pominą|дубл|вже|пропуст/i, "Yes, skip the ones already there.", false),
+];
+
 /** Asking who a person is, is always fair: only they know. Never required unless the case says so. */
 const aboutPeople = (rows: Tx[], asked: Question[], told = ""): Question[] =>
   [...new Set(rows.filter((r) => r.kind === "person" && !r.pair).map((r) => r.merchant))]
@@ -228,6 +235,7 @@ for (const name of ["mbank", "chase-checking", "privatbank-xlsx"]) {
   add(`${name}-already-imported`, "duplicates", [{ layout, accounts: [own], rows }], {
     rows: rows.filter((r) => !old.includes(r)),
     repeated: old,
+    questions: overHeld(),
     stored: {
       accounts: [{ id: "stored", name: "Main account", currency: own.currency, number: own.number, same: true }],
       rows: old.map((r) => ({ accountId: "stored", date: r.date, amount: r.amount, description: r.merchant, merchant: r.merchant, category: r.categories[0] })),
@@ -276,7 +284,6 @@ for (const name of ["revolut", "paypal"]) {
 }
 
 // 7. Real ambiguity: the right agent asks.
-const q = (topic: string, match: RegExp, reply: string, required = true): Question => ({ topic, match, reply, required });
 const DATE = /date|day.{0,10}month|month.{0,10}day|dd[./-]mm|mm[./-]dd|дат|день|місяц|dzień|miesiąc|data /i;
 const CURRENCY = /currenc|валют|walut|which money|EUR|CZK|koron|крон/i;
 const SIGN = /sign|expense|income|spend|incoming|outgoing|money (in|out)|charge|credit|debit|витрат|дохід|надходж|зарахув|wydatk|wpływ|przych|obciąż/i;
@@ -435,7 +442,7 @@ for (const [bank, locale] of [["mbank", "pl"], ["monobank", "uk"], ["lloyds", "e
   for (const row of after.rows) if (corrections[row.merchant]) row.categories = [corrections[row.merchant]];
   const opening = round2(before.accounts[0].opening + before.rows.reduce((sum, r) => sum + r.amount, 0));
   const second = { ...after, accounts: [{ ...after.accounts[0], number: before.accounts[0].number, opening }] };
-  add(`${bank}-second-import`, "memory", [second], { stored: held(before, corrections, true) });
+  add(`${bank}-second-import`, "memory", [second], { stored: held(before, corrections, true), questions: overHeld() });
 
   // Third import: two months held, and the new file overlaps the second of them.
   const august = localPart(bank, "2026-08", `third8-${bank}`);
@@ -448,6 +455,7 @@ for (const [bank, locale] of [["mbank", "pl"], ["monobank", "uk"], ["lloyds", "e
   add(`${bank}-third-import`, "memory", [file], {
     rows: october.rows,
     repeated: tail,
+    questions: overHeld(),
     stored: held({ ...september, rows: [...august.rows, ...september.rows] }, corrections, true),
   });
 }

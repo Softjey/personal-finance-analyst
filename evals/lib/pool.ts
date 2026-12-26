@@ -15,6 +15,7 @@ export const runPool = async <J>(
 ): Promise<PoolResult> => {
   const result: PoolResult = { finished: 0, infraFailures: 0, infraRetries: 0, errors: [] };
   let next = 0;
+  let inARow = 0;
   let fatal: Error | null = null;
   const worker = async () => {
     while (!fatal && next < jobs.length) {
@@ -23,6 +24,7 @@ export const runPool = async <J>(
         try {
           await work(job, attempt);
           result.finished += 1;
+          inARow = 0;
         } catch (error) {
           if (error instanceof InfraError && attempt < retries && !fatal) {
             result.infraRetries += 1;
@@ -33,6 +35,8 @@ export const runPool = async <J>(
           if (error instanceof InfraError) {
             result.infraFailures += 1;
             result.errors.push(error.message);
+            // Outages in a row mean the service is down: leave the rest for another time.
+            if (++inARow >= 3) next = jobs.length;
           } else fatal = error instanceof Error ? error : new FatalError(String(error));
         }
         break;

@@ -54,6 +54,8 @@ const usageOf = (usage: Event | undefined): Usage => ({
 });
 
 const AUTH = /not logged in|failed to authenticate|auth login|please run \/login|authentication_error|oauth token (has )?(expired|revoked)|invalid api key|401/i;
+// A spent allowance will not come back by retrying: stop, finished runs are kept.
+const SPENT = /hit your .{0,30}limit|spend limit|usage limit reached/i;
 const OUTAGE = /overloaded|rate.?limit|429|5\d\d|timeout|ECONN|network|fetch failed|usage limit|limit reached|socket/i;
 
 /** Turns the events of one run into a reply, or says whose fault the failure is. */
@@ -88,6 +90,7 @@ export const readEvents = (events: Event[], request: AgentRequest, stderr: strin
   const limitHit = result?.subtype === "error_max_turns" ? "max_turns" : undefined;
   if (!result || (result.is_error && !limitHit)) {
     if (AUTH.test(failure)) throw new FatalError("Claude Code is not signed in. Sign in (claude auth login) and run again: finished runs are kept.");
+    if (SPENT.test(failure)) throw new FatalError(`The allowance is used up: ${failure.trim().slice(0, 200)}`);
     if (!result || OUTAGE.test(failure)) throw new InfraError(failure.trim().slice(0, 300) || "the agent gave no result");
     throw new InfraError(failure.trim().slice(0, 300));
   }
