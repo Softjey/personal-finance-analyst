@@ -13,6 +13,8 @@ import { normalizeText } from "@/lib/categorize";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { parseWithRecipe } from "./parser";
 import { unknownPayees } from "./questions";
+import { findDoubts } from "./reading";
+import { rememberedAnswers, readingAnswer } from "./reading-questions";
 import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
@@ -48,6 +50,8 @@ export const draftEditSchema = z.discriminatedUnion("type", [
       .optional(),
   }),
   z.object({ type: z.literal("duplicates"), include: z.boolean() }),
+  // `answer`: a currency code, "dmy" or "mdy", or "spending", "income" or "as_read".
+  z.object({ type: z.literal("reading"), id: rowId, answer: z.string().max(10) }),
 ]);
 export const draftEditsSchema = z.array(draftEditSchema).min(1).max(500);
 export type DraftEdit = z.infer<typeof draftEditSchema>;
@@ -182,6 +186,7 @@ const replaceDrafts = (userId: string, uploadIds: readonly string[], sources: re
     Object.assign(data.merchants, old.merchants);
     data.rules = [...data.rules, ...old.rules];
     data.includePossible = old.includePossible ?? data.includePossible;
+    if (old.readings) data.readings = { ...data.readings, ...old.readings };
     db.prepare("DELETE FROM import_drafts WHERE id = ?").run(record.id);
   }
   return data;
@@ -218,6 +223,7 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
     const statement = bounded(JSON.parse(upload.statement) as ParsedStatement);
     sources.push({
       warnings: warningsOf(statement, upload.file.rows.length),
+      doubts: findDoubts(statement, upload.file),
       id,
       fileId: id,
       name: upload.file.name,
@@ -235,10 +241,12 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
     if (draftId) {
       const data = loadDraft(userId, draftId);
       for (const source of sources) putSource(data, source);
+      rememberedAnswers(userId, data);
       saveDraft(userId, draftId, data);
       return;
     }
     const data = replaceDrafts(userId, ids, sources);
+    rememberedAnswers(userId, data);
     saveDraft(userId, id, data);
   });
   return getDraftSummary(userId, id);
@@ -289,6 +297,7 @@ export const appendTransactions = async (userId: string, input: z.input<typeof a
     fileId: `g_${shortHash(parsed.statement)}`,
     name: parsed.statement,
     statement: bounded(checked.data),
+    doubts: findDoubts(checked.data),
     // Counted per batch, so warnings that need the whole statement are left out.
     warnings: checked.warnings.filter((issue) => !PARTIAL_CODES.has(issue.code)).map(({ code, count }) => ({ code, count })),
   });
@@ -339,6 +348,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     accounts: accounts.filter((account) => account.status === "question").map((account) => account.id),
     duplicates: rows.filter(isOpenQuestion).length,
     transfers: rows.filter((row) => row.transferCandidates).length,
+    reading: computed.reading.filter((question) => !question.answer).length,
   };
   const summary = {
     id: draftId,
@@ -373,10 +383,11 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     },
     totals: [...totals.values()].sort((a, b) => a.account.localeCompare(b.account) || a.month.localeCompare(b.month)),
     questions,
+    reading: computed.reading,
     payees: unknownPayees(rows, computed.stored, computed.rates),
     warnings: computed.warnings,
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
-    canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,
+    canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && questions.reading === 0 && rows.length > 0,
   };
   return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow)])) };
 };
@@ -485,7 +496,13 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       const info = catalog.get(edit.category);
       if (!info || info.removed) throw unknown(edit.category);
     }
-    if (edit.type === "duplicates") {
+    if (edit.type === "reading") {
+      const question = computed.reading.find((item) => item.id === edit.id);
+      const answer = question && readingAnswer(question.kind, edit.answer);
+      if (!answer) throw unknown(edit.id);
+      const layout = edit.id.slice(0, edit.id.lastIndexOf("|"));
+      data.readings = { ...data.readings, [layout]: { ...data.readings?.[layout], ...answer } };
+    } else if (edit.type === "duplicates") {
       data.includePossible = edit.include;
     } else if (edit.type === "row") {
       const { id, ...rest } = edit;

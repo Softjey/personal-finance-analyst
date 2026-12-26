@@ -336,4 +336,6 @@ export const USER_MIGRATIONS: readonly string[] = [
   -- row is money back when not all of it (in the account currency).
   ALTER TABLE transactions ADD COLUMN money_back_category TEXT;
   ALTER TABLE transactions ADD COLUMN money_back REAL;`,
+  // How a person said a layout reads (currency, date order, signs), so its next file is not asked about.
+  `ALTER TABLE recipes ADD COLUMN answers TEXT;`,
 ];

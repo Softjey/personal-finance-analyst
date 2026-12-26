@@ -8,10 +8,11 @@ import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
 import type { TransactionCategory } from "@/types/bank";
 import { learnedCategories, payeeKey } from "./learned";
+import { readingQuestions, withAnswers } from "./reading-questions";
 import { applyOwnAnswers, incompleteAccounts, suggestAccounts } from "./questions";
 import { groupAccounts, groupKey, resolveAccounts, type AccountGroup } from "./accounts";
 import { loadStored, numberHashes, sameHashes, shortHash, type Stored, type StoredRow } from "./stored";
-import type { DraftData, DraftRow } from "./types";
+import type { DraftData, DraftRow, ReadingQuestion } from "./types";
 
 export interface ComputedRow extends DraftRow {
   /** Where the row goes: a stored account id, or the draft account id. */
@@ -53,6 +54,7 @@ export interface Computed {
   relinks: Relink[];
   warnings: string[];
   rates: Rates;
+  reading: ReadingQuestion[];
 }
 
 /** Days around the imported period in which stored rows can be the other side of a transfer. */
@@ -377,7 +379,8 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
 };
 
 /** Synchronous, so confirming can run it inside its write transaction. */
-export const compute = (userId: string, data: DraftData, rates: Rates): Computed => {
+export const compute = (userId: string, draft: DraftData, rates: Rates): Computed => {
+  const data = withAnswers(draft);
   const stored = loadStored(userId);
   const { groups, byRef } = groupAccounts(userId, data);
   resolveAccounts(groups, data, stored);
@@ -397,5 +400,6 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
     .map((currency) => `no_rate:${currency}`);
   for (const name of incompleteAccounts(accounts, rows)) warnings.push(`incomplete:${name}`);
   if (stored.hasDemo) warnings.push("replaces_demo");
-  return { stored, accounts, rows, relinks: [...relinks.values()], warnings, rates };
+  const reading = readingQuestions(draft, data, accounts, byRef);
+  return { stored, accounts, rows, relinks: [...relinks.values()], warnings, rates, reading };
 };
