@@ -78,7 +78,6 @@ export const corePl: Dictionary = {
 
   "panel.cashflow": "Przychody, wydatki i bilans",
   "panel.breakdown": "Struktura wydatków",
-  "panel.quarter": "Porównanie kwartałów",
 
   "th.category": "Kategoria",
   "th.amount": "Kwota",
@@ -249,4 +248,6 @@ export const corePl: Dictionary = {
   "top.largest": "Największe płatności",
   "top.places": "Gdzie idzie najwięcej",
   "top.times": "płatności: {count}",
+  "cat.compare.months": "3 miesiące",
+  "cat.compare.quarter": "Kwartał",
 };

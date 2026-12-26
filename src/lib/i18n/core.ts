@@ -87,7 +87,6 @@ export const coreStrings: Strings = {
     // Panels
     "panel.cashflow": "Доходи, витрати та чистий потік",
     "panel.breakdown": "Структура витрат",
-    "panel.quarter": "Поквартальне порівняння",
 
     // Tables
     "th.category": "Категорія",
@@ -263,6 +262,8 @@ export const coreStrings: Strings = {
     "top.largest": "Найбільші платежі",
     "top.places": "Куди йде найбільше",
     "top.times": "платежів: {count}",
+    "cat.compare.months": "3 місяці",
+    "cat.compare.quarter": "Квартал",
   },
   en: {
     "nav.chat": "Chat",
@@ -350,7 +351,6 @@ export const coreStrings: Strings = {
     // Panels
     "panel.cashflow": "Income, expenses & net flow",
     "panel.breakdown": "Spending breakdown",
-    "panel.quarter": "Quarter-over-quarter",
 
     // Tables
     "th.category": "Category",
@@ -526,5 +526,7 @@ export const coreStrings: Strings = {
     "top.largest": "Largest payments",
     "top.places": "Where most of it goes",
     "top.times": "payments: {count}",
+    "cat.compare.months": "3 months",
+    "cat.compare.quarter": "Quarter",
   },
 };
