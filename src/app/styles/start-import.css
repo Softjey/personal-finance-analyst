@@ -53,7 +53,7 @@
 
 .way-assistants {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(154px, calc(50% - 4px)), 1fr));
   gap: 8px;
 }
 
@@ -62,12 +62,17 @@
   align-items: center;
   gap: 8px;
   min-height: 48px;
-  padding: 8px 12px;
+  padding: 8px 10px;
+  text-align: left;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
   font-weight: 600;
   cursor: pointer;
+}
+
+.way-assistant svg {
+  flex-shrink: 0;
 }
 
 .way-assistant.on {
@@ -230,4 +235,11 @@
 
 .banks-facts dd {
   margin: 0 0 8px;
+}
+
+/* "Add statement" made the phone header one chip longer: the address takes its own line when there is no room. */
+@media (max-width: 900px) {
+  .sidebar .account-nav {
+    flex-basis: 200px;
+  }
 }
