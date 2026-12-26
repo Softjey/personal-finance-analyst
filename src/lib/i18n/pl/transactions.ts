@@ -103,4 +103,6 @@ export const transactionsPl: Dictionary = {
   "back.against": "zwrot, kategoria „{category}”",
   "back.unlink": "Odłącz",
   "tx.otherSide": "Oznacz też drugą stronę ({count})",
+  "tx.tab.sort": "Do posortowania ({count})",
+  "tx.sort.hint": "Jedna odpowiedź obejmie wszystkie transakcje tego odbiorcy, także przyszłe.",
 };

@@ -9,6 +9,8 @@ import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { merchantName } from "@/lib/merchant";
+import { shopText } from "@/lib/dataset/shop-text";
 import { hasLabel, LABEL_LIMITS, rowLabels, sameLabel, storedLabels, uniqueLabels } from "@/lib/labels";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
@@ -223,7 +225,12 @@ export const setCategory = (
     });
     return { transactions: before };
   }
-  const saved = saveRules(userId, [...new Set(before.map((row) => row.merchant as string))], category);
+  // Without the dates and references, so that next month's payment is found too.
+  const patterns = before.map((row) => {
+    const merchant = row.merchant as string;
+    return shopText(merchant, merchantName({ merchant, description: row.description as string, counterparty: row.counterparty as string | null }));
+  });
+  const saved = saveRules(userId, [...new Set(patterns)], category);
   transaction(db, () => {
     for (const row of before) update(db, "transactions", row.id as string, { manual_category: null });
   });

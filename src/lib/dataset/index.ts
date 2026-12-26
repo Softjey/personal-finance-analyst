@@ -54,6 +54,9 @@ interface PlannedRow {
   category: TransactionCategory | null;
 }
 
+/** Where rows land when nothing knows what they were. */
+const UNSORTED = new Set<TransactionCategory>(["Other Expense", "Other Income", "Online Payments"]);
+
 const bankDate = (iso: string): string => format(parseISO(iso), "dd-MM-yyyy");
 
 const emptyDataset = (ratesToPivot: Rates): BankDataset => ({
@@ -178,7 +181,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     let running = startBalance;
     own.forEach((row, index) => {
       running = round2(running + row.amount);
-      const { category, isInternal, merchant, excluded, note, labels } = resolved.get(row.id)!;
+      const { category, isInternal, merchant, excluded, note, labels, source } = resolved.get(row.id)!;
+      const unsorted = source === "import" && UNSORTED.has(category) && !isInternal && !row.refund_of && !row.money_back_category && !row.mirrorOf;
       transactions.push({
         ...build(account, { ...row, merchant }, running),
         valueDate: bankDate(row.value_date ?? row.date),
@@ -194,6 +198,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
         ...(labels ? { labels } : {}),
+        ...(unsorted ? { unsorted } : {}),
         ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });
     });

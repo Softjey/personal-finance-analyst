@@ -1,14 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
+import { MerchantSorter, type SorterItem } from "@/components/import/merchant-sorter";
 import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { MoneyBack, MoneyBackNote } from "@/components/manual/money-back";
 import { useOtherSideOffer } from "@/components/manual/other-side";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
-import { shopText } from "@/components/manual/shop-text";
+import { shopText } from "@/lib/dataset/shop-text";
 import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
 import { Why } from "@/components/personal/why";
@@ -24,7 +25,7 @@ import { merchantName } from "@/lib/merchant";
 import { chipStyle } from "@/lib/color";
 import { CloseIcon, EditIcon } from "@/components/icons";
 
-type TypeFilter = "all" | "expense" | "income" | "internal";
+type TypeFilter = "all" | "expense" | "income" | "internal" | "sort";
 
 const PAGE = 100;
 
@@ -50,7 +51,8 @@ export function TransactionsView() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
   const currency = f.effectiveCurrency;
-  const [type, setType] = useState<TypeFilter>("all");
+  // "/transactions?tab=sort" opens what still needs a category.
+  const [type, setType] = useState<TypeFilter>(useSearchParams().get("tab") === "sort" ? "sort" : "all");
   const [limit, setLimit] = useState<number>(PAGE);
 
   const [refunding, setRefunding] = useState<string | null>(null);
@@ -68,15 +70,33 @@ export function TransactionsView() {
     [f.recentTransactions, activeLabel]
   );
 
+  const unsorted = useMemo(() => base.filter((transaction) => transaction.unsorted), [base]);
+  const sorting = type === "sort" && unsorted.length > 0;
+  /** One line per payee and direction, the most money first. */
+  const payees = useMemo(() => {
+    const groups = new Map<string, SorterItem & { ids: string[] }>();
+    for (const row of unsorted) {
+      const name = merchantName(row);
+      const key = `${row.amount > 0 ? "in" : "out"} ${name.toLowerCase()}`;
+      const group = groups.get(key) ?? { key, name, count: 0, sum: 0, currency, category: row.category, ids: [] };
+      group.count += 1;
+      group.sum += row.amount;
+      group.ids.push(row.id);
+      groups.set(key, group);
+    }
+    return [...groups.values()].sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum));
+  }, [unsorted, currency]);
+
   const rows = useMemo(
     () =>
       base.filter((transaction) => {
+        if (sorting) return transaction.unsorted;
         if (type === "internal") return transaction.isInternalTransfer;
         if (type === "expense") return transaction.amount < 0 && !transaction.isInternalTransfer;
         if (type === "income") return transaction.amount > 0 && !transaction.isInternalTransfer;
         return true;
       }),
-    [base, type]
+    [base, type, sorting]
   );
 
   const sums = useMemo(() => {
@@ -96,6 +116,7 @@ export function TransactionsView() {
     { id: "expense", label: t("tx.tab.expense") },
     { id: "income", label: t("tx.tab.income") },
     { id: "internal", label: t("tx.tab.internal") },
+    ...(unsorted.length ? [{ id: "sort" as const, label: t("tx.tab.sort", { count: unsorted.length }) }] : []),
   ];
 
   const shown = rows.slice(0, limit);
@@ -165,6 +186,17 @@ export function TransactionsView() {
       (result) => t("edit.changed", { count: result.count ?? 0 }),
       "internal" in body && body.internal ? offerOtherSide(selected) : []
     );
+
+  /** The answer covers the payee's rows now and, as a rule, the ones to come. */
+  const sortPayee = (item: SorterItem, category: string) =>
+    accountOnly(() => {
+      const ids = payees.find((payee) => payee.key === item.key)?.ids ?? [];
+      const row = stored.get(ids[0]);
+      void change(
+        () => send("PATCH", "/api/transactions", { ids, category, rememberMerchant: Boolean(row && named(row)) }),
+        (result) => t("edit.changed", { count: result.count ?? 0 })
+      );
+    });
 
   const remove = (ids: string[]) =>
     change(
@@ -360,6 +392,12 @@ export function TransactionsView() {
             )}
           </div>
         )}
+        {sorting && (
+          <>
+            <p className="sub">{t("tx.sort.hint")}</p>
+            <MerchantSorter items={payees} onPick={sortPayee} />
+          </>
+        )}
         {rows.length === 0 && (
           <div className="tx-none" role="status">
             <span>{f.txSearch.trim() ? t("tx.none", { query: f.txSearch.trim() }) : t("tx.noneHere")}</span>
@@ -375,7 +413,7 @@ export function TransactionsView() {
             )}
           </div>
         )}
-        <div className="table-wrap" hidden={rows.length === 0}>
+        <div className="table-wrap" style={sorting || rows.length === 0 ? { display: "none" } : undefined}>
           <table className="tx-table">
             <thead>
               <tr>
@@ -548,7 +586,7 @@ export function TransactionsView() {
             </tbody>
           </table>
         </div>
-        <div style={{ display: rows.length === 0 ? "none" : "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 8px 0", borderTop: "1px solid var(--line-soft)" }}>
+        <div style={{ display: sorting || rows.length === 0 ? "none" : "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 8px 0", borderTop: "1px solid var(--line-soft)" }}>
           <span className="sub">{t("tx.shown", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })}</span>
           {rows.length > shown.length && (
             <button type="button" className="btn" onClick={() => setLimit((current) => current + PAGE)}>

@@ -105,6 +105,8 @@ export const transactionsStrings: Strings = {
     "back.against": "повернення, категорія «{category}»",
     "back.unlink": "Відв’язати",
     "tx.otherSide": "Позначити й парні ({count})",
+    "tx.tab.sort": "Розібрати ({count})",
+    "tx.sort.hint": "Одна відповідь застосується до всіх операцій цього отримувача, і до майбутніх теж.",
   },
   en: {
     "edit.addTransaction": "Add transaction",
@@ -209,5 +211,7 @@ export const transactionsStrings: Strings = {
     "back.against": "money back, category “{category}”",
     "back.unlink": "Unlink",
     "tx.otherSide": "Also mark the other side ({count})",
+    "tx.tab.sort": "To sort ({count})",
+    "tx.sort.hint": "One answer applies to every transaction of that payee, future ones too.",
   },
 };
