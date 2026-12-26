@@ -40,6 +40,8 @@ interface TransactionRow extends StoredRowColumns {
   merchant_edited: number;
   transfer_of: string | null;
   refund_of: string | null;
+  money_back_category: TransactionCategory | null;
+  money_back: number | null;
 }
 
 interface PlannedRow {
@@ -51,6 +53,9 @@ interface PlannedRow {
   amount: number;
   category: TransactionCategory | null;
 }
+
+/** Where rows land when nothing knows what they were. */
+const UNSORTED = new Set<TransactionCategory>(["Other Expense", "Other Income", "Online Payments"]);
 
 const bankDate = (iso: string): string => format(parseISO(iso), "dd-MM-yyyy");
 
@@ -108,6 +113,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         counterparty: null,
         counterparty_account: null,
         refund_of: null,
+        money_back_category: null,
+        money_back: null,
         mirrorOf: row.id,
       });
       resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(row.id)!.excluded, source: "rule" });
@@ -174,7 +181,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     let running = startBalance;
     own.forEach((row, index) => {
       running = round2(running + row.amount);
-      const { category, isInternal, merchant, excluded, note } = resolved.get(row.id)!;
+      const { category, isInternal, merchant, excluded, note, labels, source } = resolved.get(row.id)!;
+      const unsorted = source === "import" && UNSORTED.has(category) && !isInternal && !row.refund_of && !row.money_back_category && !row.mirrorOf;
       transactions.push({
         ...build(account, { ...row, merchant }, running),
         valueDate: bankDate(row.value_date ?? row.date),
@@ -185,8 +193,12 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         isPlanned: false,
         order: index + 1,
         ...(row.refund_of ? { refundOf: row.refund_of } : {}),
+        ...(row.money_back_category && row.amount > 0 ? { refundCategory: catalog.resolve(row.money_back_category, -row.amount) } : {}),
+        ...(row.money_back !== null && row.money_back !== undefined && row.money_back < row.amount ? { refundShare: row.money_back / row.amount } : {}),
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
+        ...(labels ? { labels } : {}),
+        ...(unsorted ? { unsorted } : {}),
         ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });
     });

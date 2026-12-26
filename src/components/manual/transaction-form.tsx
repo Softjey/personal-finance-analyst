@@ -3,10 +3,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import { send, showNotice, useChange } from "@/components/manual/client";
 import { CategoryOptions, Field, MIN_DATE, today } from "@/components/manual/fields";
+import { useOtherSideOffer } from "@/components/manual/other-side";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
+import { labelName, uniqueLabels } from "@/lib/labels";
 import { useI18n } from "@/lib/i18n-context";
+import { merchantName } from "@/lib/merchant";
 import { parseMoney } from "@/lib/money";
 import type { BankTransaction } from "@/types/bank";
 
@@ -28,6 +31,7 @@ export function TransactionForm({
   const { t, categoryName } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
+  const offerOtherSide = useOtherSideOffer();
   const amountRef = useRef<HTMLInputElement>(null);
   const cash = f.allAccounts.find((account) => account.type === "cash");
   const offerCash = !row && !planned && !cash;
@@ -37,10 +41,14 @@ export function TransactionForm({
   const [income, setIncome] = useState(row ? row.amount > 0 : false);
   const [amount, setAmount] = useState(row ? String(Math.abs(row.amount)) : "");
   const [date, setDate] = useState(row?.bookingDateISO ?? today());
-  const [merchant, setMerchant] = useState(row?.merchant ?? "");
+  // The clean name, as the list shows it; only a change to it is saved.
+  const shownName = row ? merchantName(row) : "";
+  const [merchant, setMerchant] = useState(shownName);
   const [description, setDescription] = useState(row?.description ?? "");
   const [category, setCategory] = useState<string>(row?.category ?? "");
   const [internal, setInternal] = useState(row?.isInternalTransfer ?? false);
+  const shownLabels = (row?.labels ?? []).join(", ");
+  const [labels, setLabels] = useState(shownLabels);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
@@ -58,13 +66,15 @@ export function TransactionForm({
         ...(accountId !== row.accountId ? { accountId } : {}),
         ...(date !== row.bookingDateISO ? { date } : {}),
         ...(signed !== row.amount ? { amount: signed } : {}),
-        ...(!planned && merchant.trim() && merchant.trim() !== row.merchant ? { merchant: merchant.trim() } : {}),
+        ...(!planned && merchant.trim() && merchant.trim() !== shownName ? { merchant: merchant.trim() } : {}),
         ...(description.trim() && description.trim() !== row.description ? { description: description.trim() } : {}),
         ...(category && category !== row.category ? { category } : {}),
         ...(!planned && internal !== row.isInternalTransfer ? { internal } : {}),
+        ...(!planned && labels !== shownLabels ? { labels: uniqueLabels(labels.split(/[,;]/).map(labelName)) } : {}),
       };
       const url = `/api/${planned ? "planned" : "transactions"}/${row.id}`;
-      if (await change(() => send("PATCH", url, patch), () => t("edit.saved"))) onClose();
+      const offer = !planned && patch.internal ? offerOtherSide([row.id]) : [];
+      if (await change(() => send("PATCH", url, patch), () => t("edit.saved"), offer)) onClose();
       return;
     }
 
@@ -138,6 +148,11 @@ export function TransactionForm({
         {row && !planned && (
           <Field label={t("edit.merchant")} wide>
             <input maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
+          </Field>
+        )}
+        {row && !planned && (
+          <Field label={t("labels.field")} wide>
+            <input maxLength={400} placeholder={t("labels.addPlaceholder")} value={labels} onChange={(event) => setLabels(event.target.value)} />
           </Field>
         )}
         <Field label={t(row ? "edit.description" : "edit.what")} wide>

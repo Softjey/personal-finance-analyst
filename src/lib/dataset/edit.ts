@@ -9,6 +9,9 @@ import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { merchantName } from "@/lib/merchant";
+import { shopText } from "@/lib/dataset/shop-text";
+import { hasLabel, LABEL_LIMITS, rowLabels, sameLabel, storedLabels, uniqueLabels } from "@/lib/labels";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { applyRules } from "@/lib/personal/apply";
@@ -16,13 +19,13 @@ import { fold } from "@/lib/personal/match";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
 import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
-import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
+import type { AccountPatch, MoneyBackInput, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
 
 /** Ceilings for what can be added by hand, far above real use; they only stop a script filling the disk. */
 export const LIMITS = { accounts: 100, transactions: 100_000, planned: 1000, rules: 500 };
 
-export type EditErrorCode = "not_found" | "demo_data" | "limit";
+export type EditErrorCode = "not_found" | "demo_data" | "limit" | "invalid";
 
 export class EditError extends Error {
   constructor(readonly code: EditErrorCode) {
@@ -65,10 +68,10 @@ export const effectiveState = (userId: string) => {
   const currencies = new Map(
     (openUserDb(userId).prepare("SELECT id, currency FROM accounts").all() as { id: string; currency: string }[]).map((row) => [row.id, row.currency])
   );
-  return (row: Row): { category: TransactionCategory; internal: boolean } => {
+  return (row: Row): { category: TransactionCategory; internal: boolean; labels: string[]; ruleLabels: string[] } => {
     const stored = row as unknown as StoredRowColumns;
-    const { category, isInternal } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
-    return { category, internal: isInternal };
+    const { category, isInternal, labels = [], ruleLabels = [] } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
+    return { category, internal: isInternal, labels, ruleLabels };
   };
 };
 
@@ -121,6 +124,57 @@ export const addTransaction = (userId: string, input: NewTransactionInput): stri
   return id;
 };
 
+/** Every label in use: put on rows by hand or given by a rule. */
+export const knownLabels = (userId: string): string[] => {
+  const stored = openUserDb(userId).prepare("SELECT DISTINCT labels FROM transactions WHERE labels IS NOT NULL").all() as { labels: string }[];
+  return uniqueLabels([
+    ...stored.flatMap((row) => rowLabels(row.labels)),
+    ...listRules(userId).flatMap((rule) => (rule.actions.label ? [rule.actions.label] : [])),
+  ]).sort((a, b) => a.localeCompare(b));
+};
+
+/** Puts labels on rows and takes them off; a name already in use keeps its spelling. */
+export const labelRows = (userId: string, ids: readonly string[], add: readonly string[] = [], remove: readonly string[] = []): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowsByIds(db, ids);
+  const known = knownLabels(userId);
+  const adding = uniqueLabels(add.map((name) => known.find((other) => sameLabel(other, name)) ?? name));
+  if (uniqueLabels([...known, ...adding]).length > LABEL_LIMITS.labels) throw new EditError("limit");
+  const state = effectiveState(userId);
+  transaction(db, () => {
+    for (const row of before) {
+      const { labels, ruleLabels } = state(row);
+      const wanted = uniqueLabels([...labels.filter((name) => !hasLabel(remove, name)), ...adding]);
+      if (wanted.length > LABEL_LIMITS.onRow) throw new EditError("limit");
+      update(db, "transactions", row.id as string, { labels: storedLabels(wanted, ruleLabels) });
+    }
+  });
+  return { transactions: before };
+};
+
+/**
+ * Says what money that came in was paid back for, so it lowers that spending and is not income; null
+ * takes that back. Only the part given by `amount` when it is not all of it.
+ */
+export const setMoneyBack = (userId: string, id: string, back: MoneyBackInput | null): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "transactions", id);
+  if (back) {
+    const amount = before.amount as number;
+    if (amount <= 0 || effectiveState(userId)(before).internal) throw new EditError("invalid");
+    if ("refundOf" in back) {
+      const purchase = rowById(db, "transactions", back.refundOf);
+      if ((purchase.amount as number) >= 0 || (purchase.date as string) > (before.date as string)) throw new EditError("invalid");
+    } else assertCategory(userId, back.category);
+  }
+  update(db, "transactions", id, {
+    refund_of: back && "refundOf" in back ? back.refundOf : null,
+    money_back_category: back && "category" in back ? back.category : null,
+    money_back: back?.amount !== undefined && back.amount < (before.amount as number) ? round2(back.amount) : null,
+  });
+  return { transactions: [before] };
+};
+
 /** Marks or unmarks rows as money moved between own accounts. */
 export const setInternal = (userId: string, ids: readonly string[], internal: boolean): Snapshot => {
   const db = openUserDb(userId);
@@ -171,7 +225,12 @@ export const setCategory = (
     });
     return { transactions: before };
   }
-  const saved = saveRules(userId, [...new Set(before.map((row) => row.merchant as string))], category);
+  // Without the dates and references, so that next month's payment is found too.
+  const patterns = before.map((row) => {
+    const merchant = row.merchant as string;
+    return shopText(merchant, merchantName({ merchant, description: row.description as string, counterparty: row.counterparty as string | null }));
+  });
+  const saved = saveRules(userId, [...new Set(patterns)], category);
   transaction(db, () => {
     for (const row of before) update(db, "transactions", row.id as string, { manual_category: null });
   });
@@ -249,7 +308,12 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
     next.original = JSON.stringify(original);
   }
   update(db, "transactions", id, next);
+  if (patch.labels) {
+    const { labels } = effectiveState(userId)({ ...before });
+    labelRows(userId, [id], patch.labels, labels.filter((name) => !hasLabel(patch.labels!, name)));
+  }
   if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
+  if (patch.moneyBack !== undefined) setMoneyBack(userId, id, patch.moneyBack);
   return { transactions: [before] };
 };
 

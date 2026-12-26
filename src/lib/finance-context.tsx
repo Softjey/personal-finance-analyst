@@ -32,6 +32,7 @@ import { categoryShifts, quarterBasis, shiftMonths } from "@/lib/analytics/windo
 import { useCatalog } from "@/lib/catalog-context";
 import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
+import { searchMatcher } from "@/lib/search";
 import { rateBetween } from "@/lib/currencies";
 
 export { PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
@@ -520,22 +521,13 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   const topCategory = expenseByCategory[0] ?? null;
   const recentTransactions = useMemo(() => {
-    const query = txSearch.trim().toLowerCase();
+    const matches = searchMatcher(txSearch, categoryName, rawTransactions);
     return [...filteredTransactions]
-      .filter((transaction) => {
-        if (!isChosen(categoryFilter, transaction.category)) return false;
-        if (!query) return true;
-        return (
-          transaction.description.toLowerCase().includes(query) ||
-          transaction.merchant.toLowerCase().includes(query) ||
-          transaction.category.toLowerCase().includes(query) ||
-          categoryName(transaction.category).toLowerCase().includes(query)
-        );
-      })
+      .filter((transaction) => isChosen(categoryFilter, transaction.category) && matches(transaction))
       .sort((a, b) =>
         a.bookingDateISO === b.bookingDateISO ? b.order - a.order : b.bookingDateISO.localeCompare(a.bookingDateISO)
       );
-  }, [filteredTransactions, categoryFilter, txSearch, categoryName]);
+  }, [filteredTransactions, categoryFilter, txSearch, categoryName, rawTransactions]);
 
   const periodLabel =
     !range.start && !range.end

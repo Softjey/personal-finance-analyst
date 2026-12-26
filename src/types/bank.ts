@@ -125,12 +125,20 @@ export interface BankTransaction {
   order: number;
   /** Set on a refund row to the id of the purchase it reverses. */
   refundOf?: string;
+  /** Money paid back that lowers this category, without one particular purchase. */
+  refundCategory?: TransactionCategory;
+  /** The part of the row that is money paid back (0 to 1), when not all of it is. The rest is income. */
+  refundShare?: number;
   /** Group of the category, as this person arranged it. */
   categoryGroup?: string;
   /** A rule keeps the row in balances but out of income, spending and charts. */
   excluded?: boolean;
   /** Note a rule puts on the row. */
   note?: string;
+  /** Neither the person nor a rule said what this is: it waits under "To sort". */
+  unsorted?: boolean;
+  /** Names of the labels on the row: "Holiday", "Car". */
+  labels?: string[];
   /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
   mirrorOf?: string;
 }

@@ -328,4 +328,11 @@ export const USER_MIGRATIONS: readonly string[] = [
     expires_at INTEGER NOT NULL
   );
   `,
+  // Labels on transactions (a JSON list of what was added and ("-name") taken off by hand, lib/labels),
+  // and money paid back.
+  `ALTER TABLE transactions ADD COLUMN labels TEXT;
+  -- Money paid back: the category it lowers when it is not linked to one payment, and how much of the
+  -- row is money back when not all of it (in the account currency).
+  ALTER TABLE transactions ADD COLUMN money_back_category TEXT;
+  ALTER TABLE transactions ADD COLUMN money_back REAL;`,
 ];

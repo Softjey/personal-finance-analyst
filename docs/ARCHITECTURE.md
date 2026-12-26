@@ -101,6 +101,13 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Payees are shown and grouped by `merchantName` (`lib/merchant.ts`): the statement's wording without operation words, dates and references. Raw text stays for duplicates and rules.
 - A refund of a purchase made before the period lowers the period's spending in that category; it is never income. What finds nothing to lower is named in a note, as is data of under a month.
 
+## Finding, fixing and labelling rows
+
+- Search (`lib/search.ts`, one pure function): words narrow, commas widen, numbers are amounts (`459` any 459.xx, `459,00` exactly, `>1000`, `100-200`), in any diacritics, spacing or alphabet.
+- Labels (`lib/labels.ts`) are the person's words on rows, at most 50 names and 10 on a row. `transactions.labels` stores what was done by hand (`name` added, `-name` taken off); a rule action `label` adds them on read. They change no figure.
+- Money back: an incoming row is linked to a payment (`refund_of`) or counted against a category (`money_back_category`), `money_back` when only part of it is. `netRefunds` lowers that spending; the rest of the row stays income.
+- "To sort" (`unsorted`): rows in Other Expense, Other Income or Online Payments that nothing but the import decided. One answer per payee becomes a rule. `/transactions?tab=sort` opens it.
+
 ## Demo (`src/lib/demo/`)
 
 A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else. While demo data is shown, one visible control on every page removes it in one step. With no data at all, pages show only the centred start block, without any “add” buttons.
