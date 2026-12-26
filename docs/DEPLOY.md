@@ -73,6 +73,8 @@ INACTIVE_ACCOUNT_DAYS=400
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `APP_URL` | yes | The public address, without a trailing slash. MCP, Google sign-in and reset links depend on it |
+| `CHATGPT_PLUGIN_URL` | no | The plugin's page in ChatGPT's directory, once [listed](listing/chatgpt/README.md): one click on the Connect page |
+| `OPENAI_APPS_CHALLENGE` | no | The domain token OpenAI's submission portal shows |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | [Sign in with Google](#google-sign-in-optional) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | [Password reset by email](#password-reset-by-email-optional) |
 | `AI_*` model | for AI | Provider, model, key and thinking effort |

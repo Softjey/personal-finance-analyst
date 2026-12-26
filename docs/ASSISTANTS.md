@@ -1,0 +1,61 @@
+# Connecting assistants
+
+How each assistant connects to our remote MCP server (`/api/mcp`, Streamable HTTP, OAuth 2.1 with PKCE and dynamic client registration). Checked **2026-12-26** against the pages linked below. "Official" means the maker's own documentation; "reports" means third-party guides or bug reports, to be confirmed with a real sign-in. **Nothing here was tried with a real account.** The one end-to-end check with a real program: the Codex CLI signed in against a local copy of this server (OAuth, loopback callback) on the same date.
+
+## Summary
+
+| Assistant | What the Connect page does | Source | Plans and limits | Sign-in returns to | Missing on our side |
+| - | - | - | - | - | - |
+| ChatGPT | Copy address, open `chatgpt.com/plugins`, three steps. One click only once [listed](listing/chatgpt/README.md) | [official](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt), [auth](https://developers.openai.com/apps-sdk/build/auth) | Depends on plan and workspace | `chatgpt.com/connector_platform_oauth_redirect` (we send `iss`) or `/connector/oauth/{id}` | Nothing |
+| Claude (web, desktop, mobile) | One click: add-connector dialog filled in | [install link](https://claude.com/docs/connectors/building/directory-vs-custom), [adding](https://claude.com/docs/connectors/custom/add-unlisted), [auth](https://claude.com/docs/connectors/building/authentication) | Free plan: one custom connector. Team and Enterprise: an owner adds it | `claude.ai/api/mcp/auth_callback` | Nothing |
+| Gemini app | Copy, open `gemini.google.com/apps` | [official help](https://support.google.com/gemini/answer/17209137), [redirects](https://developers.google.com/connected-apps/mcp/oauth) | Personal account, US, 18+, English, activity history on. Added on the web, then works on mobile | `oauth-redirect[-sandbox\|-test].googleusercontent.com/{r,a}/user_bound_custom-mcp-…` (hosts official, id shape from reports) | Nothing |
+| Grok | Copy, open `grok.com/connectors` | [official](https://docs.x.ai/grok/connectors) | All users; Business needs an admin first | `grok.com/connectors-oauth-exchange-code/` (reports) | Nothing |
+| Perplexity | Copy, open `perplexity.ai/computer/plugins` | [official](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) | Availability depends on plan and admin settings | `www.perplexity.ai/rest/connections/oauth_callback` (official); `enterprise.perplexity.ai` (reports) | Nothing |
+| Le Chat, now Vibe | Copy, open `chat.mistral.ai` (no documented address of the connectors page) | [official](https://docs.mistral.ai/vibe/work/web/connectors/mcp-connectors) | Administrators only; on personal plans the owner is one | `callback.mistral.ai/v1/integrations_auth/oauth2_callback` (reports) | Nothing |
+| VS Code | One click: `vscode:mcp/install?{json}` | [official](https://code.visualstudio.com/api/extension-guides/ai/mcp) | Copilot's own limits | Loopback or `vscode.dev/redirect` | Nothing |
+| Cursor (now Grok Build) | One click: `cursor://anysphere.cursor-deeplink/mcp/install` | [official](https://docs.grok.com/build/agents-window/mcp/install-links) | | `localhost:8787/callback`, `www.cursor.com/agents/mcp/oauth/callback` | Nothing |
+| LM Studio | One click: `lmstudio://add_mcp` | [official](https://lmstudio.ai/docs/app/mcp/deeplink) | 0.3.17 or later | Not documented | Nothing known |
+| Goose | One click: `goose://extension?url=…&type=streamable_http` | [official](https://goose-docs.ai/docs/getting-started/using-extensions) | | Loopback (assumed) | Nothing known |
+| Kiro | One click: `kiro.dev/launch/mcp/add` | [official](https://kiro.dev/docs/mcp/share/) | | Not documented | Nothing known |
+| Claude Code | Command: `claude mcp add` + `claude mcp login` | [official](https://code.claude.com/docs/en/mcp) | | Loopback, any port | Nothing |
+| Codex | Command: `codex mcp add --url` (starts sign-in) | [official](https://developers.openai.com/codex/mcp) | | Loopback | Nothing |
+| Gemini CLI | Command: `gemini mcp add --scope user --transport http`, then `/mcp auth` | [official](https://geminicli.com/docs/tools/mcp-server/) | Google moved many users to Antigravity CLI in June 2026 | `localhost:{port}/oauth/callback` | Nothing |
+| Antigravity | Copy the address; added inside the app | [official](https://antigravity.google/docs/mcp/) | | `antigravity.google/oauth-callback` | Nothing |
+| Devin Desktop and CLI (Windsurf) | Command: `devin mcp add` + `devin mcp login` | [official](https://docs.devin.ai/cli/extensibility/mcp/configuration) | | Loopback (assumed) | Nothing known |
+| Raycast | Copy settings or address. A `raycast://mcp/install` link appears in third-party posts only, so it is not used | [official](https://manual.raycast.com/ai/model-context-protocol) | Raycast AI | Not documented | Unknown |
+| Zed | Copy settings (`context_servers`) | [official](https://zed.dev/docs/ai/mcp) | | Loopback (assumed) | Nothing known |
+| JetBrains AI Assistant | Copy settings (`mcpServers`) | [official](https://www.jetbrains.com/help/ai-assistant/mcp.html) | | Not documented | Unknown |
+
+"Unknown" or undocumented callbacks still work if they are `https` or loopback: the consent page then warns that it does not know the address and preselects read only. A custom scheme (`app://…`) would be refused.
+
+## Not on the page
+
+- **Microsoft Copilot, consumer app:** no way for a person to add a server (reports). **Microsoft 365 Copilot and Copilot Studio** take one from an administrator or agent maker, in [Copilot Studio](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) with "dynamic discovery" (DCR). Its callback is per environment, so consent would warn.
+- **DeepSeek:** no MCP support found in the consumer app.
+- **Notion:** MCP connections for custom agents, [Business and Enterprise only](https://www.notion.com/help/mcp-connections-for-custom-agents).
+- **Gemini Code Assist:** configured by editing its settings file ([official](https://developers.google.com/gemini-code-assist/docs/use-agentic-chat-pair-programmer)); the address is under "For developers".
+- **Manus and others:** no official add-by-URL flow verified.
+
+## Links that open an assistant with a question
+
+`askLink(assistant, text)` in `src/components/mcp/ask-link.ts`. All fill the message box; the person sends.
+
+| Assistant | Link | Source |
+| - | - | - |
+| Claude (needs the desktop app) | `claude://claude.ai/new?q=` | [official](https://claude.com/docs/desktop/deep-links) |
+| Claude Code | `claude-cli://open?q=` | [official](https://code.claude.com/docs/en/deep-links) |
+| Codex app | `codex://new?prompt=` | [official](https://developers.openai.com/codex/app/commands) |
+| Cursor | `https://cursor.com/link/prompt?text=` | [official](https://docs.grok.com/build/agents-window/reference/deeplinks) |
+
+`chatgpt.com/?q=`, `claude.ai/new?q=` and similar web addresses work today according to third-party posts, but no official page promises them, so they are not used. Gemini has none.
+
+## Protocol decisions
+
+- **Client ID metadata documents (CIMD): not added.** The [current spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) prefers them and calls dynamic registration deprecated; ChatGPT and Claude prefer them too. But every client above still falls back to dynamic registration, so adding them would only make the server fetch addresses that strangers name. Revisit when a client that matters drops dynamic registration.
+- **MCP 2026-07-28: not added.** Newer clients are [required to handle older servers](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning): our `400` is not one of the new error codes, so they fall back to `initialize` (a test checks this). The SDK in use speaks up to 2025-11-25; the new version needs the separate version 2 SDK.
+
+## Adding one later
+
+1. A row in `src/components/mcp/catalog.ts` with its action, and texts in three languages.
+2. If it signs in through a website, its exact callback host and path in `src/lib/oauth/assistants.ts`, with a test.
+3. A row here, with the source and date.

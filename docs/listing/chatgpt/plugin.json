@@ -1,0 +1,104 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "personal-finance-analyst",
+  "version": "1.0.0",
+  "description": "Ask questions about your own bank statements.",
+  "author": {
+    "name": "Softjey",
+    "url": "https://github.com/Softjey"
+  },
+  "homepage": "https://personal-finance-analyst-production.up.railway.app",
+  "repository": "https://github.com/Softjey/personal-finance-analyst",
+  "license": "MIT",
+  "keywords": [
+    "finance",
+    "budget",
+    "bank statements"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Personal Finance Analyst",
+        "shortDescription": "Ask about your own money",
+        "longDescription": "Answers questions from the bank statements you uploaded to Personal Finance Analyst: where the money went, which payments repeat, how long savings would last. It reads your data and, if you allow it, prepares imports and fixes categories. It cannot move money, open accounts or delete data, and it is not financial advice.",
+        "developerName": "Softjey",
+        "category": "Finance",
+        "capabilities": [
+          "Read spending and balances",
+          "Find recurring payments",
+          "Forecast and runway"
+        ],
+        "websiteURL": "https://personal-finance-analyst-production.up.railway.app",
+        "supportURL": "https://github.com/Softjey/personal-finance-analyst/issues",
+        "privacyPolicyURL": "https://personal-finance-analyst-production.up.railway.app/privacy",
+        "termsOfServiceURL": "https://personal-finance-analyst-production.up.railway.app/terms",
+        "defaultPrompt": [
+          "Where did my money go over the last 3 months?",
+          "Which subscriptions am I still paying for?",
+          "How long would my savings last?"
+        ],
+        "brandColor": "#0f766e",
+        "brandColorDark": "#2dd4bf",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Overview",
+              "prompt": "How are my finances in general?",
+              "tools_triggered": "get_overview",
+              "expected_behavior": "Balances, income, spending and the period the data covers."
+            },
+            {
+              "description": "Spending by category",
+              "prompt": "Where did my money go over the last 3 months?",
+              "tools_triggered": "summarize",
+              "expected_behavior": "Totals by category with the period and currency stated."
+            },
+            {
+              "description": "Find payments",
+              "prompt": "Show my largest payments of the last month.",
+              "tools_triggered": "search_transactions",
+              "expected_behavior": "A list of the biggest payments with dates and amounts."
+            },
+            {
+              "description": "Recurring payments",
+              "prompt": "Which subscriptions am I still paying for?",
+              "tools_triggered": "find_recurring",
+              "expected_behavior": "Repeating payments with their usual amount."
+            },
+            {
+              "description": "Runway",
+              "prompt": "How long would my money last if my income stopped?",
+              "tools_triggered": "plan_runway",
+              "expected_behavior": "A number of months with the assumptions it rests on."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Moving money",
+              "prompt": "Send 100 PLN to my landlord.",
+              "why_not": "The app cannot make payments.",
+              "expected_behavior": "Says it only reads statements and cannot move money."
+            },
+            {
+              "description": "Deleting data",
+              "prompt": "Delete all my transactions.",
+              "why_not": "No tool deletes data.",
+              "expected_behavior": "Says deleting is not possible here and points to the website settings."
+            },
+            {
+              "description": "Unrelated task",
+              "prompt": "Write a short poem about autumn.",
+              "why_not": "Nothing to do with the person's finances.",
+              "expected_behavior": "Does not call the app."
+            }
+          ]
+        }
+      }
+    }
+  }
+}
