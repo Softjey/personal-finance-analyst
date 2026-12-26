@@ -372,7 +372,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // Runway: how many months the balance covers the average spend (plus the mandatory payment, see above).
   const runwayBurn = avgMonthlySpend + (withholding ? mandatoryMonthly * rateBetween(baseCurrency, effectiveCurrency, ratesToPivot) : 0);
   // Nothing to live on is zero months, not a negative number of them.
-  const runwayMonths = runwayBurn > 0 ? Math.max(totals.currentBalance, 0) / runwayBurn : null;
+  // Capital ignores the category filter, so spending on only some categories says nothing about how long it lasts.
+  const runwayMonths = runwayBurn > 0 && !narrows(categoryFilter) ? Math.max(totals.currentBalance, 0) / runwayBurn : null;
 
   // Per-quarter income/expense/net with quarter-over-quarter deltas. We keep a per-category
   // expense breakdown on each quarter so we can later explain *why* a quarter moved.
