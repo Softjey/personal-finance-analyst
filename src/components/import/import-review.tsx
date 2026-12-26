@@ -25,6 +25,8 @@ const endingOf = (record: ImportRecord): Ending =>
 
 // Outside React: saving the first import remounts the dashboard, and the result must still be shown.
 const finished = new Map<string, ImportRecord>();
+/** How many rows of a finished import still have no category. */
+const unsorted = new Map<string, number>();
 
 const RETRY_DELAYS_MS = [1000, 3000, 6000];
 const ATTENTION_STEP = 20;
@@ -70,8 +72,6 @@ function Review({ draftId, onDone }: ImportReviewProps) {
   }, [summary]);
   const edits = useRef<Promise<void>>(Promise.resolve());
   const confirming = useRef(false);
-  // How many of the saved rows still have no category, for the final message.
-  const [unsorted, setUnsorted] = useState(0);
   const removing = useRef(false);
   const discardButton = useRef<HTMLButtonElement>(null);
   const attentionHeading = useRef<HTMLHeadingElement>(null);
@@ -166,7 +166,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
       const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`, { revision });
       if (reply.data) {
         finished.set(draftId, reply.data);
-        setUnsorted(shown.current?.counts.uncategorized ?? 0);
+        unsorted.set(draftId, shown.current?.counts.uncategorized ?? 0);
         setEnding({ kind: "done", record: reply.data });
         router.refresh();
         break;
@@ -218,9 +218,9 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         {ending.kind === "done" && (
           <>
             <p>{t("imp.done.added", { count: formatNumber(ending.record.added) })}</p>
-            {unsorted > 0 && (
+            {(unsorted.get(draftId) ?? 0) > 0 && (
               <p>
-                {t("imp.done.unsorted", { count: formatNumber(unsorted) })} <Link href="/transactions">{t("imp.done.sort")}</Link>
+                {t("imp.done.unsorted", { count: formatNumber(unsorted.get(draftId)!) })} <Link href="/transactions">{t("imp.done.sort")}</Link>
               </p>
             )}
             <p className="sub">

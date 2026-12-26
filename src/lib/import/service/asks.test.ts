@@ -80,6 +80,15 @@ describe("one account exported twice", () => {
     expect(both.accounts.filter((account) => account.status === "question")).toHaveLength(1);
   });
 
+  it("is recognised in a second file also while the first one is in question", async () => {
+    await confirm((await send("march", MONTH)).id);
+    const april: Line[] = [["2026-04-01", "Shop five", -1], ["2026-04-02", "Shop six", -2]];
+    const first = await send("april", [MONTH[0], MONTH[1], ...april]);
+    const both = await send("copy", april, "Everyday money", first.id);
+    expect(both.counts).toMatchObject({ included: 2, duplicates: 4 });
+    expect(both.questions.accounts).toHaveLength(2);
+  });
+
   it("asks nothing when the file is clear", async () => {
     const summary = await send("a", MONTH);
     expect(summary.questions).toEqual({ accounts: [], duplicates: 0, transfers: 0 });

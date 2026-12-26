@@ -28,7 +28,8 @@ export const suggestAccounts = (data: DraftData, groups: AccountGroup[], rows: C
   const storedOf = new Map<string, StoredRow[]>();
   for (const row of stored.rows) storedOf.set(row.accountId, [...(storedOf.get(row.accountId) ?? []), row]);
   const open = groups.filter((group) => !group.mergedInto);
-  const assumed = new Set<AccountGroup>();
+  // Groups already taken for a second copy of another file: nothing is compared with those.
+  const copies = new Set<AccountGroup>();
 
   for (const [index, group] of open.entries()) {
     if (group.accountId || data.accounts[group.id]?.target !== undefined) continue;
@@ -59,7 +60,7 @@ export const suggestAccounts = (data: DraftData, groups: AccountGroup[], rows: C
       group.suggested = { accountId: proposed };
     } else if (!group.fullNumber) {
       const other = open.slice(0, index).find((item) => {
-        if (item.fullNumber || item.currency !== group.currency || assumed.has(item)) return false;
+        if (item.fullNumber || item.currency !== group.currency || copies.has(item)) return false;
         const shared = overlap(own, rowsOf.get(item.id) ?? []);
         if (shared >= SAME_ACCOUNT_ROWS) group.overlap = shared;
         return shared >= SAME_ACCOUNT_ROWS;
@@ -68,15 +69,18 @@ export const suggestAccounts = (data: DraftData, groups: AccountGroup[], rows: C
         group.status = "question";
         group.question = "same_account_twice";
         group.suggested = { draftAccountId: other.id };
+        copies.add(group);
       }
     }
     const suggested = group.suggested;
     if (!suggested) continue;
-    assumed.add(group);
     const into = "draftAccountId" in suggested ? open.find((item) => item.id === suggested.draftAccountId)! : undefined;
     for (const row of own) {
       if (into) row.account = into.id;
-      row.target = "accountId" in suggested ? suggested.accountId : into!.accountId ?? into!.id;
+      // The other file's account may itself be taken for a stored one.
+      const taken = into?.suggested;
+      row.target =
+        "accountId" in suggested ? suggested.accountId : taken && "accountId" in taken ? taken.accountId : into!.accountId ?? into!.id;
     }
   }
 };
@@ -106,7 +110,8 @@ const regularPerson = (own: readonly ComputedRow[], history: readonly StoredRow[
 export const unknownPayees = (rows: readonly ComputedRow[], stored: Stored, rates: Record<string, number | undefined>): DraftPayee[] => {
   const groups = new Map<string, ComputedRow[]>();
   for (const row of rows) {
-    if (row.uncategorized) groups.set(row.merchantId, [...(groups.get(row.merchantId) ?? []), row]);
+    // A row still asked about as a transfer is not a payee yet.
+    if (row.uncategorized && !row.transferCandidates) groups.set(row.merchantId, [...(groups.get(row.merchantId) ?? []), row]);
   }
   if (groups.size === 0) return [];
   const history = new Map<string, StoredRow[]>();
