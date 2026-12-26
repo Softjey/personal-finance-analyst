@@ -270,6 +270,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
           <p className="sub chat-thinking">{t("chat.thinking")}</p>
         )}
         {!busy && !standalone && <UnfinishedImport shown={places} />}
+        {offerPrompts && messages.length === 0 && !standalone && <PickFiles className="btn primary chat-add">{t("period.add")}</PickFiles>}
         {offerPrompts && <Prompts onAsk={onAsk} disabled={blocked} />}
       </div>
 

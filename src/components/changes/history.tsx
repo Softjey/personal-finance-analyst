@@ -103,7 +103,7 @@ export function ChangeHistory() {
   };
 
   return (
-    <section className="card">
+    <section className="card" id="history">
       <h2>{t("changes.title")}</h2>
       <p className="sub">{t("changes.body")}</p>
       {message && <p role="status">{message}</p>}

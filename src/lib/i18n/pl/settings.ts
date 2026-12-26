@@ -56,6 +56,7 @@ export const settingsPl: Dictionary = {
   "settings.import.title": "Przywróć z kopii",
   "settings.import.body": "Wybierz plik JSON z pełnej kopii. Działa tylko tam, gdzie nie ma jeszcze Twoich danych, więc nic się nie pomiesza ani nie nadpisze.",
   "settings.import.file": "Plik kopii",
+  "settings.import.pick": "Wybierz plik kopii",
   "settings.import.busyText": "Importujemy…",
   "settings.import.done": "Gotowe: rachunki {accounts}, transakcje {transactions}.",
   "settings.import.error.not_empty": "Są tu już dane. Najpierw je usuń, a potem importuj.",

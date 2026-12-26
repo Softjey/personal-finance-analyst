@@ -106,6 +106,15 @@ export function MonthCard({ picked, onPick }: { picked: string | null; onPick: (
                     </button>
                   </li>
                 ))}
+                {Math.abs(explained.rest) >= 0.005 && (
+                  <li className="rank-row plain">
+                    <span className="rank-name">
+                      <Dot color="#98a2b3" />
+                      <span>{t("month.rest")}</span>
+                    </span>
+                    <span className={`chip ${explained.rest > 0 ? "bad" : "good"}`}>{signed(explained.rest)}</span>
+                  </li>
+                )}
               </ul>
             </>
           )}

@@ -226,7 +226,12 @@ const matchStored = (group: AccountGroup, stored: StoredAccount[]): void => {
     },
     pool
   );
-  if (match.status === "new") return;
+  if (match.status === "new") {
+    // Several accounts entered without a number could each be this one: a third is not made unasked.
+    const unnumbered = pool.filter((account) => account.type === "bank" && !account.number && account.hashes.length === 0);
+    if (unnumbered.length > 1) ask(group, unnumbered, "number_missing");
+    return;
+  }
   const byId = (id: string) => pool.find((account) => account.id === id)!;
   if (match.status === "question") return ask(group, match.candidates.map(byId), match.reason);
   // Equal last digits alone would merge two different accounts.
