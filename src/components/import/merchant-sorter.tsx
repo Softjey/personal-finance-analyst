@@ -1,0 +1,94 @@
+"use client";
+
+/**
+ * Payees that need a category, one line each, one tap per answer: the likely categories are buttons,
+ * every other one is in the list beside them. The caller orders the items and removes the answered
+ * ones; the import review and the transactions page share it.
+ */
+import { useRef, useState } from "react";
+import { CategoryOptions } from "@/components/manual/fields";
+import { useCatalog } from "@/lib/catalog-context";
+import { chipStyle } from "@/lib/color";
+import { formatMoney, formatNumber } from "@/lib/format";
+import { useI18n } from "@/lib/i18n-context";
+
+export interface SorterItem {
+  key: string;
+  name: string;
+  count: number;
+  /** Signed total: negative when the money went out. */
+  sum: number;
+  currency: string;
+  /** What the rows have now. */
+  category: string;
+}
+
+const STEP = 10;
+const LIKELY = {
+  out: ["Groceries", "Dining", "Transport", "Shopping"],
+  in: ["Income", "Family", "Friends"],
+};
+/** Not an answer, so never offered as the current one. */
+const UNSORTED = new Set(["Other Expense", "Other Income", "Online Payments"]);
+
+export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick: (item: SorterItem, category: string) => void }) {
+  const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
+  const [limit, setLimit] = useState(STEP);
+  const list = useRef<HTMLUListElement>(null);
+
+  const pick = (item: SorterItem, category: string) => {
+    onPick(item, category);
+    // The answered line disappears together with the button that had the focus.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) list.current?.querySelector("button")?.focus({ preventScroll: true });
+    });
+  };
+
+  return (
+    <div className="imp-sorter">
+      <ul ref={list} className="imp-list">
+        {items.slice(0, limit).map((item) => {
+          const likely = [...new Set([...(UNSORTED.has(item.category) ? [] : [item.category]), ...LIKELY[item.sum > 0 ? "in" : "out"]])]
+            .filter((id) => {
+              const info = catalog.get(id);
+              return info && !info.hidden && !info.removed;
+            })
+            .slice(0, 4);
+          return (
+            <li key={item.key} className="imp-sorter-item">
+              <div className="imp-sorter-head">
+                <strong>{item.name}</strong>
+                <span className={`num ${item.sum > 0 ? "positive" : ""}`}>{formatMoney(item.sum, item.currency)}</span>
+                <span className="sub">{t("imp.sorter.count", { count: formatNumber(item.count) })}</span>
+              </div>
+              <div className="imp-sorter-answers" role="group" aria-label={t("imp.sorter.category", { name: item.name })}>
+                {likely.map((id) => (
+                  <button key={id} type="button" className="btn imp-sorter-pick" style={chipStyle(catalog.color(id))} onClick={() => pick(item, id)}>
+                    {categoryName(id)}
+                  </button>
+                ))}
+                <select
+                  className="btn imp-sorter-other"
+                  aria-label={t("imp.sorter.category", { name: item.name })}
+                  value=""
+                  onChange={(event) => pick(item, event.target.value)}
+                >
+                  <option value="" disabled>
+                    {t("imp.sorter.other")}
+                  </option>
+                  <CategoryOptions />
+                </select>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > limit && (
+        <button type="button" className="btn" onClick={() => setLimit(limit + STEP)}>
+          {t("imp.sorter.more", { count: formatNumber(items.length - limit) })}
+        </button>
+      )}
+    </div>
+  );
+}

@@ -325,3 +325,34 @@
     font-size: 16px !important;
   }
 }
+
+/* ---------- Payees to sort ---------- */
+.imp-sorter-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.imp-sorter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.imp-sorter-head strong {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-sorter-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.imp-sorter-answers .btn {
+  min-height: 36px;
+  max-width: 100%;
+}
