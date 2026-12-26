@@ -6,47 +6,13 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFinance } from "@/lib/finance-context";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import type { AssistantId } from "@/lib/oauth/assistants";
 import type { Connection } from "@/lib/oauth/tokens";
+import { AssistantAction } from "./assistant-action";
 import { BrandMark } from "./brand-mark";
+import { ASSISTANTS, SERVER, type AssistantInfo } from "./catalog";
 import { CopyBlock } from "./copy-block";
 
-/** The name the server has in assistants' settings and commands. */
-const SERVER = "personal-finance-analyst";
-const TITLE = "Personal Finance Analyst";
 const SIGN_IN = "/sign-in?next=/connect&mode=signup";
-
-const NAMES: Record<AssistantId, string> = {
-  claude: "Claude",
-  chatgpt: "ChatGPT",
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  cursor: "Cursor",
-  vscode: "VS Code",
-};
-const GROUPS = [
-  { key: "chat", assistants: ["claude", "chatgpt"] },
-  { key: "code", assistants: ["claude-code", "codex", "cursor", "vscode"] },
-] as const;
-/** These run in the company's cloud, so they cannot reach a local address. */
-const CLOUD: readonly AssistantId[] = ["claude", "chatgpt"];
-
-/** The install links, as each company documents them. */
-export const installLink = (assistant: "claude" | "cursor" | "vscode", url: string): string => {
-  if (assistant === "claude") {
-    return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(TITLE)}&connectorUrl=${encodeURIComponent(url)}`;
-  }
-  if (assistant === "cursor") {
-    return `cursor://anysphere.cursor-deeplink/mcp/install?name=${SERVER}&config=${encodeURIComponent(btoa(JSON.stringify({ url })))}`;
-  }
-  return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER, type: "http", url }))}`;
-};
-
-/** What to paste into a terminal. `codex mcp add` starts the sign-in itself; Claude Code does not. */
-export const cliCommand = (assistant: "claude-code" | "codex", url: string): string =>
-  assistant === "codex"
-    ? `codex mcp add ${SERVER} --url ${url}`
-    : `claude mcp add --scope user --transport http ${SERVER} ${url}\nclaude mcp login ${SERVER}`;
 
 export interface ConnectProps {
   url: string;
@@ -54,12 +20,25 @@ export interface ConnectProps {
   publicUrl: boolean;
   signedIn: boolean;
   connections: Connection[];
+  /** The ChatGPT plugin's directory page, once OpenAI lists it. */
+  chatgptPlugin?: string | null;
 }
 
-export function Connect({ url, publicUrl, signedIn, connections }: ConnectProps) {
+export function Connect({ url, publicUrl, signedIn, connections, chatgptPlugin }: ConnectProps) {
   const { t } = useI18n();
   const { isDemo, allAccounts } = useFinance();
   const connected = new Set(connections.map((item) => item.assistant));
+  const card = (info: AssistantInfo) => (
+    <AssistantCard
+      key={info.id}
+      info={info}
+      url={url}
+      chatgptPlugin={chatgptPlugin}
+      unreachable={!publicUrl && Boolean(info.cloud)}
+      signedIn={signedIn}
+      connected={connected.has(info.id)}
+    />
+  );
 
   return (
     <div className="stack mcp">
@@ -87,25 +66,8 @@ export function Connect({ url, publicUrl, signedIn, connections }: ConnectProps)
         </section>
       )}
 
-      {GROUPS.map((group) => (
-        <section key={group.key} aria-labelledby={`mcp-group-${group.key}`}>
-          <h2 id={`mcp-group-${group.key}`} className="mcp-group">
-            {t(`mcp.group.${group.key}`)}
-          </h2>
-          <ul className={`mcp-grid mcp-grid-${group.key}`}>
-            {group.assistants.map((assistant) => (
-              <AssistantCard
-                key={assistant}
-                assistant={assistant}
-                url={url}
-                unreachable={!publicUrl && CLOUD.includes(assistant)}
-                signedIn={signedIn}
-                connected={connected.has(assistant)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ul className="mcp-grid">{ASSISTANTS.filter((info) => info.main).map(card)}</ul>
+      <MoreAssistants card={card} open={ASSISTANTS.some((info) => !info.main && connected.has(info.id))} />
 
       {/* Also for a guest: whatever was connected before accounts existed can still be disconnected. */}
       {connections.length > 0 && <Connections connections={connections} />}
@@ -132,24 +94,51 @@ function Hero() {
   );
 }
 
+/** The rest, collapsed, with a search box: the list is long. */
+function MoreAssistants({ card, open }: { card: (info: AssistantInfo) => ReactNode; open: boolean }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLowerCase();
+  const found = ASSISTANTS.filter((info) => !info.main && info.name.toLowerCase().includes(wanted));
+  return (
+    <details className="mcp-others" open={open || undefined}>
+      <summary className="card">{t("mcp.others")}</summary>
+      <input
+        type="search"
+        className="mcp-search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t("mcp.search")}
+        aria-label={t("mcp.search")}
+      />
+      <ul className="mcp-grid">{found.map(card)}</ul>
+      <p className="sub" role="status">
+        {found.length ? "" : t("mcp.search.none")}
+      </p>
+      <p className="sub">{t("mcp.others.cannot")}</p>
+    </details>
+  );
+}
+
 interface CardProps {
-  assistant: AssistantId;
+  info: AssistantInfo;
   url: string;
+  chatgptPlugin?: string | null;
   unreachable: boolean;
   signedIn: boolean;
   connected: boolean;
 }
 
-function AssistantCard({ assistant, url, unreachable, signedIn, connected }: CardProps) {
+function AssistantCard({ info, url, chatgptPlugin, unreachable, signedIn, connected }: CardProps) {
   const { t } = useI18n();
-  const name = NAMES[assistant];
+  const { id, name } = info;
   return (
     <li className={`card mcp-assistant ${connected ? "connected" : ""}`}>
       <div className="mcp-head">
-        <BrandMark assistant={assistant} />
+        <BrandMark assistant={id} />
         <div>
           <h3>{name}</h3>
-          <p className="sub">{t(`mcp.desc.${assistant}`)}</p>
+          <p className="sub">{t(`mcp.desc.${id}`)}</p>
         </div>
         {connected && <span className="chip good">✓ {t("mcp.connected")}</span>}
       </div>
@@ -160,126 +149,9 @@ function AssistantCard({ assistant, url, unreachable, signedIn, connected }: Car
           {t("mcp.action.signIn")}
         </Link>
       ) : (
-        <Action assistant={assistant} url={url} quiet={connected} />
+        <AssistantAction assistant={id} url={url} chatgptPlugin={chatgptPlugin} quiet={connected} />
       )}
     </li>
-  );
-}
-
-function Action({ assistant, url, quiet }: { assistant: AssistantId; url: string; quiet: boolean }) {
-  const { t } = useI18n();
-  const name = NAMES[assistant];
-  const button = `btn mcp-cta ${quiet ? "" : "primary"}`;
-  const address = <CopyBlock text={url} label={t("mcp.url")} />;
-
-  if (assistant === "claude" || assistant === "cursor" || assistant === "vscode") {
-    return (
-      <>
-        {/* App links must open in place: a new tab would stay behind, empty. */}
-        <a className={button} href={installLink(assistant, url)} {...(assistant === "claude" && { target: "_blank", rel: "noreferrer" })}>
-          {t("mcp.action.add", { name })}
-        </a>
-        <More label={t("mcp.failed")} name={name}>
-          {assistant === "claude" && (
-            <>
-              <ol>
-                <li>
-                  {t("mcp.manual.claude.1")}{" "}
-                  <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">
-                    {t("mcp.manual.claude.open")}
-                  </a>
-                </li>
-                <li>{t("mcp.manual.claude.2")}</li>
-                <li>
-                  {t("mcp.manual.claude.3")}
-                  {address}
-                </li>
-              </ol>
-              <p className="sub">{t("mcp.manual.claude.note")}</p>
-            </>
-          )}
-          {assistant === "cursor" && (
-            <>
-              <p>{t("mcp.manual.cursor")}</p>
-              <CopyBlock text={JSON.stringify({ mcpServers: { [SERVER]: { url } } }, null, 2)} label="mcp.json" />
-            </>
-          )}
-          {assistant === "vscode" && (
-            <>
-              <p>{t("mcp.manual.vscode")}</p>
-              {address}
-            </>
-          )}
-        </More>
-      </>
-    );
-  }
-  if (assistant === "chatgpt") return <ChatGpt url={url} button={button} />;
-
-  const codex = assistant === "codex";
-  const login = `${codex ? "codex" : "claude"} mcp login ${SERVER}`;
-  return (
-    <>
-      <CopyBlock text={cliCommand(assistant, url)} label={name} action={t("mcp.action.copyCommand")} quiet={quiet} />
-      <p className="sub">{t("mcp.action.command")}</p>
-      <More label={t("mcp.more.cli")} name={name}>
-        <p>{t(codex ? "mcp.manual.nobrowser.codex" : "mcp.manual.nobrowser")}</p>
-        <CopyBlock text={`${login} --no-browser`} />
-        <p className="sub">{t("mcp.manual.token")}</p>
-      </More>
-    </>
-  );
-}
-
-/** ChatGPT has no install link, so the button does the two things a link could: copy and open. */
-function ChatGpt({ url, button }: { url: string; button: string }) {
-  const { t } = useI18n();
-  const [copied, setCopied] = useState<boolean | null>(null);
-  return (
-    <>
-      <a
-        className={button}
-        href="https://chatgpt.com/plugins"
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => {
-          // The click still opens ChatGPT when copying fails; the address then appears below.
-          if (!navigator.clipboard) return setCopied(false);
-          navigator.clipboard.writeText(url).then(
-            () => setCopied(true),
-            () => setCopied(false)
-          );
-        }}
-      >
-        {t("mcp.action.chatgpt")}
-      </a>
-      <p className={copied === false ? "mcp-done failed" : "mcp-done"} role="status">
-        {copied === null ? "" : t(copied ? "mcp.chatgpt.copied" : "mcp.chatgpt.failed")}
-      </p>
-      {copied === false && <CopyBlock text={url} label={t("mcp.url")} />}
-      <ol>
-        <li>{t("mcp.chatgpt.1")}</li>
-        <li>{t("mcp.chatgpt.2")}</li>
-        <li>{t("mcp.chatgpt.3")}</li>
-      </ol>
-      <More label={t("mcp.more.chatgpt")} name="ChatGPT">
-        <CopyBlock text={url} label={t("mcp.url")} />
-        <p className="sub">{t("mcp.manual.chatgpt.note")}</p>
-      </More>
-    </>
-  );
-}
-
-/** A collapsed section. Screen readers also hear which assistant it belongs to. */
-function More({ label, name, children }: { label: string; name: string; children: ReactNode }) {
-  return (
-    <details className="mcp-more">
-      <summary>
-        {label}
-        <span className="mcp-sr"> ({name})</span>
-      </summary>
-      {children}
-    </details>
   );
 }
 

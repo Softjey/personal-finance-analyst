@@ -213,10 +213,27 @@
 .mcp .mcp-warning {
   font-size: 13px;
 }
-.mcp h2.mcp-group {
-  margin: 4px 4px 12px;
+.mcp-others > summary {
+  cursor: pointer;
   font-size: 15px;
   font-weight: 600;
+}
+.mcp-search {
+  width: 100%;
+  max-width: 360px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.mcp-others > p {
+  margin: 12px 4px 0;
+}
+.mcp-others > p:empty {
+  display: none;
 }
 .mcp .mcp-grid {
   display: grid;
@@ -276,10 +293,6 @@
 .mcp-assistant > .mcp-cta {
   /* Keeps the buttons of one row level. */
   margin-top: auto;
-}
-/* The chat cards differ in length: the short one keeps its button under its title. */
-.mcp .mcp-grid-chat .mcp-cta {
-  margin-top: 0;
 }
 .mcp .btn.primary:hover {
   background: #115e59;
