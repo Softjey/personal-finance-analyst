@@ -250,4 +250,7 @@ export const corePl: Dictionary = {
   "top.times": "płatności: {count}",
   "cat.compare.months": "3 miesiące",
   "cat.compare.quarter": "Kwartał",
+  "acc.data": "Dane: {from} – {to}",
+  "acc.missing": "Brakuje: {what}",
+  "acc.missingSince": "od {date}",
 };

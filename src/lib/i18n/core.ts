@@ -264,6 +264,9 @@ export const coreStrings: Strings = {
     "top.times": "платежів: {count}",
     "cat.compare.months": "3 місяці",
     "cat.compare.quarter": "Квартал",
+    "acc.data": "Дані: {from} – {to}",
+    "acc.missing": "Бракує: {what}",
+    "acc.missingSince": "з {date}",
   },
   en: {
     "nav.chat": "Chat",
@@ -528,5 +531,8 @@ export const coreStrings: Strings = {
     "top.times": "payments: {count}",
     "cat.compare.months": "3 months",
     "cat.compare.quarter": "Quarter",
+    "acc.data": "Data: {from} – {to}",
+    "acc.missing": "Missing: {what}",
+    "acc.missingSince": "since {date}",
   },
 };

@@ -1769,3 +1769,4 @@ tr.internal-row td {
 .top-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .top-lists h2 { margin: 0 0 6px; }
 @media (max-width: 900px) { .top-lists { grid-template-columns: 1fr; } }
+.acc-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; color: var(--bad); }
