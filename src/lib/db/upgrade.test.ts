@@ -61,7 +61,7 @@ describe("upgrading from the released version", () => {
     expect(listRules(userId)).toMatchObject([{ actions: { category: "Groceries" }, createdBy: "migrated" }]);
     expect(readChat(userId, "c")?.messages).toHaveLength(1);
     expect(listImports(userId)).toHaveLength(1);
-    expect(verifyBearer(token)).toMatchObject({ userId, scopes: ["read", "write"] });
+    expect(verifyBearer(token, "https://app.example/api/mcp")).toMatchObject({ userId, scopes: ["read", "write"] });
     undoImport(userId, "i1");
     expect(openUserDb(userId).prepare("SELECT COUNT(*) AS n FROM transactions").get()).toEqual({ n: 2 });
   });
