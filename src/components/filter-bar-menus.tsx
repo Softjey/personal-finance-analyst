@@ -97,7 +97,7 @@ export function FilterChips({ page }: { page: string }) {
 
   // Accounts shows each account as it is, over the period; search belongs to the list of transactions.
   const unused: (keyof Filters)[] =
-    page === "accounts" ? ["accounts", "kind", "currency", "categories", "search"] : page === "transactions" ? [] : ["search"];
+    page === "accounts" ? ["accounts", "kind", "currency", "categories", "search"] : page === "transactions" ? [] : page === "recurring" ? ["period", "search"] : ["search"];
   const ignored = chips.filter((chip) => unused.includes(chip.key as keyof Filters));
 
   return (

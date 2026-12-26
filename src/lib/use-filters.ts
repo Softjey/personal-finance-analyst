@@ -8,7 +8,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filterQuery, parseFilters, type Filters } from "@/lib/filters";
 
-const FILTERED_PAGES = new Set(["/", "/categories", "/transactions", "/accounts"]);
+const FILTERED_PAGES = new Set(["/", "/categories", "/transactions", "/accounts", "/recurring"]);
 /** Several edits in a row of one of these are one step for Back. */
 const COALESCED = new Set<keyof Filters>(["categories", "accounts", "search", "from", "to"]);
 

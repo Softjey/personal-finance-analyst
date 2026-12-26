@@ -1737,3 +1737,57 @@ tr.internal-row td {
 .rank-name > span { min-width: 0; overflow-wrap: anywhere; }
 .rank-name .sub { display: block; font-size: 12px; }
 .rank-value { white-space: nowrap; font-weight: 600; }
+
+/* Regular payments */
+.rank-row.plain { cursor: default; }
+.regular-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 0; }
+.regular-name { display: flex; align-items: flex-start; gap: 10px; min-width: 0; min-height: 44px; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.regular-name > :first-child { margin-top: 6px; }
+.regular-name > span { min-width: 0; overflow-wrap: anywhere; }
+.regular-name:hover > span { text-decoration: underline; }
+.regular-name .sub { display: block; font-size: 12px; }
+.regular-name .chip { margin-top: 4px; }
+.regular-sum { text-align: right; font-weight: 600; white-space: nowrap; }
+.regular-sum .sub { display: block; font-size: 12px; font-weight: 400; }
+.regular .card h2 { margin: 0 0 6px; }
+@media (max-width: 640px) {
+  .regular-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .regular-hide { grid-column: 2; justify-self: end; }
+}
+
+/* "More": the entries beyond the six main ones. */
+.nav-more { margin-top: -22px; }
+.nav-more > summary { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer; }
+.nav-more > summary.active { color: var(--ink); font-weight: 600; }
+.nav-more-panel { display: flex; flex-direction: column; gap: 2px; }
+.mobile-only-link { display: none !important; }
+
+.filters-button, .sheet-toggles, .sheet-actions { display: none; }
+.filter-more { display: contents; }
+
+@media (max-width: 900px) {
+  .nav-more { margin: 0 0 0 auto; position: relative; }
+  .nav-more > summary { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); color: var(--ink-2); list-style: none; }
+  .nav-more > summary::-webkit-details-marker { display: none; }
+  .nav-more-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 230px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); }
+  .nav-more-panel .nav-link { min-height: 44px; }
+  .mobile-only-link { display: flex !important; }
+  /* The sidebar footer is part of the header row here: currency and language live in Settings once there is data. */
+  .sidebar .side-foot.has-data > .side-foot-row { display: none; }
+  .page-summary { display: none; }
+
+  .filter-grid { grid-template-columns: minmax(0, 1fr) auto; }
+  .filter-grid .field.field-row, .filter-grid input[type="date"] { min-width: 0; }
+  .filters-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; grid-column: -2; }
+  .filter-more { display: none; }
+  .filter-more.open { display: flex; flex-direction: column; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 82vh; overflow-y: auto; padding: 16px 16px 0; background: var(--surface); border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.45); }
+  .filter-more.open > .field, .filter-more.open > * { flex: none; }
+  .sheet-toggles { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+  .sheet-actions { display: flex; gap: 10px; position: sticky; bottom: 0; padding: 12px 0 16px; background: var(--surface); }
+  .sheet-actions .btn { flex: 1; justify-content: center; min-height: 44px; }
+}
+.sub.on-dark { color: #98a2b3; }
+@media (max-width: 900px) {
+  /* The header menu hangs below the header. */
+  .sidebar { overflow: visible; }
+}

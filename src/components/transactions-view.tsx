@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
-import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
@@ -393,8 +392,6 @@ export function TransactionsView() {
           )}
         </div>
       </section>
-
-      <PlannedSection />
       <RulesSection />
       {rule && <RuleDialog initial={rule} onClose={() => setRule(null)} />}
       <Notices />
