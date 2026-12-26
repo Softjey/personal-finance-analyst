@@ -18,7 +18,7 @@ const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.
 
 const FINER: Record<Step, Step | null> = { day: null, week: "day", month: "week", quarter: "month" };
 
-export function CashflowPanel() {
+export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }) {
   const { t } = useI18n();
   const f = useFinance();
   const router = useRouter();
@@ -41,7 +41,11 @@ export function CashflowPanel() {
   }, [span, step, f.analyzedTransactions, f.partialMonths, t]);
 
   const selected = picked?.of === f.chartSpan ? data.find((bucket) => bucket.key === picked.key) ?? null : null;
-  const select = (key: string) => setPicked({ of: f.chartSpan, key });
+  const select = (key: string) => {
+    setPicked({ of: f.chartSpan, key });
+    const from = data.find((bucket) => bucket.key === key)?.from;
+    if (from) onMonth?.(from.slice(0, 7));
+  };
   const finer = selected && selected.from !== selected.to ? FINER[step] : null;
 
   return (

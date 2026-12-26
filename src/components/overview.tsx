@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useCatalog } from "@/lib/catalog-context";
 import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
+import { MonthCard } from "@/components/month-card";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatMonth, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
@@ -54,6 +55,7 @@ export function Overview() {
   const f = useFinance();
   const currency = f.effectiveCurrency;
   const [base, setBase] = useState<ShareBase>("expense");
+  const [month, setMonth] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
 
   const expenseTotal = f.totals.expense;
@@ -217,6 +219,8 @@ export function Overview() {
         </p>
       )}
 
+      <MonthCard picked={month} onPick={setMonth} />
+
       {/* ALL OTHER KEY STATS */}
       <section className="card stats-strip" aria-label={t("a11y.stats")}>
         <div className="strip-cell">
@@ -257,7 +261,7 @@ export function Overview() {
       {/* CASHFLOW + MOVERS | STRUCTURE */}
       <section className="grid-12" style={{ alignItems: "stretch" }}>
         <div className="stack span-8">
-          <CashflowPanel />
+          <CashflowPanel onMonth={setMonth} />
 
           <article className="card">
             <div className="card-head">

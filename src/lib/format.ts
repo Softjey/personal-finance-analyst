@@ -50,6 +50,14 @@ export const formatMonth = (key: string): string => {
     .replace(/\s*р\.$/, "");
 };
 
+/** A month as a heading: "November 2026". */
+export const formatMonthLong = (key: string): string => {
+  const text = new Intl.DateTimeFormat(activeLocale, { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${key}-01T00:00:00Z`))
+    .replace(/\s*р\.$/, "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 /** "Sep 2026 – Nov 2026" for months in a row, else each of them. `months` are yyyy-MM, oldest first. */
 export const formatMonths = (months: string[]): string => {
   const index = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
