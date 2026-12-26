@@ -354,9 +354,12 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </>
             )}
 
-            <button type="button" className="btn filters-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-              {chosen ? t("filters.buttonCount", { count: chosen }) : t("filters.button")}
-            </button>
+            {/* The accounts page filters by period only, unless money switches apply: no empty sheet. */}
+            {(!onAccounts || hasToggles) && (
+              <button type="button" className="btn filters-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+                {chosen ? t("filters.buttonCount", { count: chosen }) : t("filters.button")}
+              </button>
+            )}
 
             {/* One row on a desktop; a sheet from the bottom of a phone. */}
             <div
