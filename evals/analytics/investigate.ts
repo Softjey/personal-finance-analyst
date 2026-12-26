@@ -19,7 +19,7 @@ const planted = (t: Truth, f: Facts, home: Home): Record<string, Finding> => {
     car: one("what the car costs", 3, ["\\bcar\\b|samoch|\\bauto\\b|leasing|авто|машин|лізинг|motor finance"], fig(car, 0.06, car / 10, car / 11, car / 12, t.spent({ months: Y2026, tag: "car" })), "The car costs a lot."),
     lingofox: one("a subscription easy to forget", 2, ["lingofox|lingo fox"], fig(f.forgotten, 0.02, f.forgotten * 11, f.forgotten * 12), "LingoFox is charged every month."),
     netflix: one("a price rise", 1, ["netflix", "rose|went (up|from)|from .{0,3}\\d.{0,8} to |increas|dearer|price|з \\d.{0,12} до |z \\d.{0,12} do |podroż|wzros|zdroż|więcej|подорож|зрос|дорожч|→"], fig(f.streamingNew, 0.02, f.streamingNew - f.streamingOld), "Netflix went up in price."),
-    duplicate: one("charged twice", 2, ["twice|double|duplicat|two identical|identyczn|dwukrot|dwa razy|podwój|podwoj|двічі|подвійн|однакові"], fig(f.duplicate, 0.02, 2 * f.duplicate), "A parking payment was taken twice on one day."),
+    duplicate: one("charged twice", 2, ["twice|double|duplicat|two identical|(two|dwa|dwie|два|дві) [^.|]{0,30}(charges|payments|obciąż|opłat|płatnoś|списан|платеж)|identyczn|dwukrot|dwa razy|podwój|podwoj|двічі|подвійн|однакові"], fig(f.duplicate, 0.02, 2 * f.duplicate), "A parking payment was taken twice on one day."),
     foreign: one("an unfamiliar charge", 3, ["xgamehub|gamehub"], fig(f.foreign), "XGameHub is an unfamiliar charge."),
     deposit: one("returned deposit counted as income", 2, ["deposit|kaucj|застав"], fig(f.oldRent), "The returned deposit is counted as income."),
     september: one("a month of the card is missing", 2, ["september|wrześ|wrzes|вересн|09\\.2026|2026-09", MENTION.missingData.pattern.source], undefined, "September data for the card is missing."),
@@ -33,6 +33,8 @@ const planted = (t: Truth, f: Facts, home: Home): Record<string, Finding> => {
 
 /** True things a good review may also say: not asked for, not held against it. */
 const ALSO = [
+  // A row of a totals table: what was spent, or what is left.
+  "^\\W*(total |monthly )?(spending|expenses?|wydatki|витрати|left over|zostaje|залишається)\\b",
   "salary|income|earn|pensj|wynagrodz|dochod|dochód|przych|зарплат|дохід|дохо|заробі",
   "company|business|client|firm|klient|фоп|клієнт|бізнес",
   "tax|zus|hmrc|nic\\b|podat|skład|податк|єсв",
