@@ -48,6 +48,7 @@ const ALSO = [
   "dinner|kolacj|вечер|refund|return|zwrot|повернен|zwróc",
   "december|grudzień|grudni|грудн|so far|data|dane|даних|statement|wyciąg|виписк|categor|kategor|категор|\\bother\\b|\\binne\\b|інше",
   "shop|sklep|магазин|pharmacy|aptek|аптек|health|zdrow|здоров|transport|транспорт",
+  "planned|recurring|average|runway|заплановані|запланова|регулярн|середн|zaplanow|planowan|cykliczn|średni|leas|лізинг|euro card|karty eur|karta eur|євро карт",
 ].map(re);
 
 export interface Probe {
@@ -84,5 +85,6 @@ export const probes: Probe[] = [
 
 export const investigationOf = (probe: Probe, t: Truth, f: Facts, home: Home): Expect => {
   const all = planted(t, f, home);
-  return { findings: { wanted: probe.findings.map((id) => all[id]), also: ALSO, forbidden: probe.forbidden } };
+  const known = Object.values(all).filter((finding) => !probe.findings.includes(finding.id));
+  return { findings: { wanted: probe.findings.map((id) => all[id]), also: ALSO, known, forbidden: probe.forbidden } };
 };

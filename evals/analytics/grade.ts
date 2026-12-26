@@ -56,7 +56,8 @@ const saysMonth = (prose: string, month: string): boolean =>
 
 const fold = (text: string): string => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-export const gradeAnswer = (text: string, expect: Expect): Grade => {
+/** `earlier`: the first figure of each earlier answer of the conversation, NaN where it gave none. */
+export const gradeAnswer = (text: string, expect: Expect, earlier: number[] = []): Grade => {
   const answer = parseAnswer(text);
   const checks: Check[] = [];
   const check = (name: string, score: number, weight: number, detail?: string) => checks.push({ name, score, weight, detail });
@@ -67,7 +68,10 @@ export const gradeAnswer = (text: string, expect: Expect): Grade => {
 
   if (expect.figures?.length && !rightlyAsked) {
     const found = expect.inProse ? [...(answer.figures ?? []), ...numbersIn(answer.prose)] : (answer.figures ?? numbersIn(answer.prose));
-    const wanted = expect.figures.map((figure): Figure => (typeof figure === "number" ? { value: figure } : figure));
+    const carried = expect.carried?.(earlier) ?? [];
+    const wanted = expect.figures
+      .map((figure): Figure => (typeof figure === "number" ? { value: figure } : figure))
+      .map((figure, i) => ({ ...figure, alt: [...(figure.alt ?? []), ...(carried[i] ?? []).filter(Number.isFinite)] }));
     const hits = wanted.filter((figure) =>
       [figure.value, ...(figure.alt ?? [])].some((value) => found.some((got) => close(got, value, figure.tolerance ?? 0.01)))
     );

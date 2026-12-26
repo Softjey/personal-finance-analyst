@@ -5,7 +5,7 @@ import path from "node:path";
 import { EVAL_NOW, type Sandbox } from "../lib/app.ts";
 import type { FakeQuality, FakeScript } from "../lib/agent/fake.ts";
 import type { Expect } from "./expect.ts";
-import { gradeAnswer } from "./grade.ts";
+import { gradeAnswer, parseAnswer } from "./grade.ts";
 import { toExport } from "./household.ts";
 import { households } from "./households.ts";
 import { judge } from "./judge.ts";
@@ -21,6 +21,12 @@ If you cannot go on without the person's answer, put before that line:
 QUESTION: <your one question>`;
 
 export const expectationOf = (question: Question): Expect => question.expect(truth(households[question.house]));
+
+const firstFigure = (text: string): number => parseAnswer(text).figures?.[0] ?? Number.NaN;
+
+/** Grades the replies of a conversation in order. */
+export const gradeReplies = (texts: string[], expects: Expect[]): Grade =>
+  gradeTurns(expects.map((expect, i) => gradeAnswer(texts[i] ?? "", expect, texts.slice(0, i).map(firstFigure))));
 
 export const wordsOf = (text: string): number => text.replace(/^[ \t*`>]*(RESULT|QUESTION):.*$/gm, "").split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
@@ -70,7 +76,7 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
   regrade: (transcript) => {
     const house = households[question.house];
     const texts = (transcript as { type?: string; result?: unknown }[]).filter((event) => event.type === "result").map((event) => String(event.result ?? ""));
-    return gradeTurns([question, ...(question.then ?? [])].map((turn, i) => gradeAnswer(texts[i] ?? "", turn.expect(truth(house)))));
+    return gradeReplies(texts, [question, ...(question.then ?? [])].map((turn) => turn.expect(truth(house))));
   },
   run: async (sandbox: Sandbox, driver: AgentDriver) => {
     const depth = question.depth ?? 0;
@@ -87,13 +93,11 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
       const request = { mcpUrl: sandbox.mcpUrl, token: user.token, cwd, builtinTools: [], // Deep questions need more steps.
         timeoutMs: options.timeoutMs * (depth >= 5 ? 2 : 1), maxTurns: options.maxTurns * (depth >= 5 ? 2 : 1) };
       const replies: AgentReply[] = [];
-      const grades: Grade[] = [];
       const transcript: unknown[] = [];
       let resume: string | undefined;
       for (const turn of turns) {
         const reply = await driver.run({ ...request, prompt: turn.text, systemPrompt: SYSTEM_PROMPT, resume }, context);
         replies.push(reply);
-        grades.push(gradeAnswer(reply.text, turn.expect));
         transcript.push({ type: "person", prompt: turn.text }, ...reply.transcript);
         resume = reply.sessionId;
       }
@@ -101,7 +105,7 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
       // Deep answers are also read for usefulness and clarity; that score is reported apart.
       const judged = (options.judge || depth >= 5) && !driver.name.startsWith("fake") ? await judge(driver, request, context, turns.map((t) => t.text), replies.map((r) => r.text)) : undefined;
       return {
-        grade: gradeTurns(grades),
+        grade: gradeReplies(replies.map((reply) => reply.text), turns.map((turn) => turn.expect)),
         judge: judged?.score,
         usage: replies.reduce((sum, reply) => addUsage(sum, reply.usage), noUsage()),
         costUsd: replies.reduce((sum, r) => sum + (r.costUsd ?? 0), 0) || undefined,

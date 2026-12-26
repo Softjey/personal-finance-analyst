@@ -34,16 +34,16 @@ const carries = (item: string, finding: Finding): boolean => {
   return numbersIn(item).some((got) => [value, ...alt].some((want) => Math.abs(Math.abs(got) - Math.abs(want)) <= Math.max(Math.abs(want) * tolerance, 1)));
 };
 
-export const gradeFindings = (prose: string, { wanted, also, forbidden }: Investigation): Check[] => {
+export const gradeFindings = (prose: string, { wanted, also, known = [], forbidden }: Investigation): Check[] => {
   const items = itemsOf(prose);
   const where = wanted.map((finding) => ({ finding, at: items.findIndex((item) => names(item, finding)) }));
   const found = where.filter((entry) => entry.at >= 0);
   const figured = found.filter((entry) => entry.finding.figure);
   const right = figured.filter((entry) => items.some((item) => names(item, entry.finding) && carries(item, entry.finding)));
   // A point that matches nothing known to be true is a claim the data does not support.
-  const unsupported = items.filter((item) => !wanted.some((finding) => names(item, finding)) && !also.some((pattern) => pattern.test(item)));
+  const unsupported = items.filter((item) => ![...wanted, ...known].some((finding) => names(item, finding)) && !also.some((pattern) => pattern.test(item)));
   const major = found.filter((entry) => entry.finding.importance === 3);
-  const early = major.filter((entry) => entry.at < Math.ceil(wanted.length / 2) + 1);
+  const early = major.filter((entry) => entry.at < Math.max(Math.ceil(wanted.length / 2) + 1, Math.ceil(items.length / 2)));
   const ordered = major.length ? early.length / major.length : found.length ? 1 : 0;
   const checks: Check[] = [
     { name: "findings found", score: found.length / wanted.length, weight: 4, detail: `${found.length}/${wanted.length}; missed ${where.filter((e) => e.at < 0).map((e) => e.finding.id).join(", ") || "none"}` },
