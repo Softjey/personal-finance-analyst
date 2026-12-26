@@ -3,8 +3,8 @@ import type { TranslateParams } from "@/lib/i18n";
 import type { Counts } from "@/lib/history";
 
 const SHOWN = [
-  "transactions", "accounts", "planned_transactions", "category_rules", "rules",
-  "categories", "category_groups", "own_accounts", "memory_notes", "settings", "chats",
+  "transactions", "accounts", "planned", "rules",
+  "categories", "category_groups", "own_accounts", "memory", "settings", "chats", "imports",
 ];
 
 export const describeCounts = (t: (key: string, params?: TranslateParams) => string, counts: Counts): string =>

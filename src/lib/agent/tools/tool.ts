@@ -1,6 +1,7 @@
 /** Building a tool, and the errors a tool answers with instead of failing. */
 import { EditError } from "@/lib/dataset/edit";
 import { HistoryFullError } from "@/lib/history";
+import { PersonalError } from "@/lib/personal";
 import { ImportError } from "@/lib/import/service/types";
 import { QueryBusyError } from "../query/runner";
 import type { AgentTool, ToolContext } from "../types";
@@ -24,6 +25,7 @@ const HINTS: Record<string, string> = {
 export const failureOf = (error: unknown): object | null => {
   if (error instanceof ToolError) return { ok: false, error: error.code, hint: error.message };
   if (error instanceof EditError) return { ok: false, error: error.code, hint: HINTS[error.code] };
+  if (error instanceof PersonalError) return { ok: false, error: error.code, hint: error.detail };
   if (error instanceof ImportError) return { ok: false, error: error.code, ...error.details };
   if (error instanceof HistoryFullError) return { ok: false, error: "history_full", hint: error.message };
   if (error instanceof QueryBusyError) return { ok: false, error: "busy", hint: error.message };

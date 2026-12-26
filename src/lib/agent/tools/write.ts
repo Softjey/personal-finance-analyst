@@ -12,9 +12,7 @@ import {
   addTransaction,
   deleteAccount,
   deletePlanned,
-  deleteRule,
   deleteTransactions,
-  saveRules,
   setCategory,
   setInternal,
   updateAccount,
@@ -22,7 +20,39 @@ import {
   updateTransaction,
   LIMITS,
 } from "@/lib/dataset/edit";
-import { accountPatch, category, date, newAccount, newTransaction, plannedFields } from "@/lib/dataset/schemas";
+import { accountPatch, date, newAccount, newTransaction, plannedFields } from "@/lib/dataset/schemas";
+import {
+  addMemory,
+  categoryInputSchema,
+  categoryPatchSchema,
+  categoryRemovalSchema,
+  createCategories,
+  createGroups,
+  createOwnAccounts,
+  createRules,
+  deleteCategories,
+  deleteGroups,
+  deleteMemory,
+  deleteOwnAccounts,
+  deleteRules,
+  groupInputSchema,
+  groupPatchSchema,
+  loadCatalog,
+  notePatchSchema,
+  noteTextSchema,
+  ownAccountInputSchema,
+  ownAccountPatchSchema,
+  PERSONAL_LIMITS,
+  reorderRules,
+  ruleInputSchema,
+  rulePatchSchema,
+  updateCategories,
+  updateGroups,
+  updateMemory,
+  updateOwnAccounts,
+  updateRules,
+} from "@/lib/personal";
+import type { TransactionCategory } from "@/types/bank";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { listChanges, recordChange, undoChange, undoDeletes, HISTORY_DAYS, type Recorded } from "@/lib/history";
 import { runSql } from "../query/runner";
@@ -34,6 +64,23 @@ const MAX_ITEMS = 500;
 const id = z.string().min(1).max(100);
 const idList = z.array(id).min(1).max(5000);
 const idsOrAll = z.union([idList, z.literal("all")]);
+
+const categoryRef = z.string().trim().min(1).max(64).describe("Category name or id.");
+
+/** A stored category id for what the caller calls it. */
+const categoryId = (userId: string, ref: string): TransactionCategory => {
+  const catalog = loadCatalog(userId);
+  const found = catalog.find(ref);
+  if (found) return found as TransactionCategory;
+  const known = catalog.categories.filter((item) => !item.removed && !item.hidden).map((item) => item.name ?? item.id);
+  throw new ToolError("unknown_category", `There is no category "${ref}". Known: ${known.join(", ")}.`);
+};
+
+const groupId = (userId: string, ref: string): string => {
+  const wanted = ref.trim().toLowerCase();
+  const found = loadCatalog(userId).groups.find((item) => item.id.toLowerCase() === wanted || item.name?.toLowerCase() === wanted);
+  return found?.id ?? ref;
+};
 
 /** Which rows a change means: listed ids, or the ids a query selects, or all of them. */
 const selector = z
@@ -86,7 +133,7 @@ const change = (ctx: ToolContext, action: string, dryRun: boolean | undefined, w
 
 const set = z
   .strictObject({
-    category: category.optional(),
+    category: categoryRef.optional(),
     merchant: z.string().trim().min(1).max(300).optional(),
     description: z.string().trim().min(1).max(300).optional(),
     date: date.optional(),
@@ -99,7 +146,7 @@ const set = z
   .refine((value) => Object.keys(value).length > 0, "Nothing to set");
 
 const transactionsInput = z.strictObject({
-  create: z.array(newTransaction).max(MAX_ITEMS).optional(),
+  create: z.array(newTransaction.extend({ category: categoryRef.optional() })).max(MAX_ITEMS).optional(),
   update: z.array(z.strictObject({ select: selector, set })).max(20).optional(),
   dry_run: z.boolean().optional(),
 });
@@ -145,7 +192,7 @@ const link = (userId: string, first: string, second: string): void => {
 const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>): void => {
   const { category: chosen, internal, transferWith, refundOf, ...fields } = values;
   if (Object.keys(fields).length) for (const item of ids) updateTransaction(userId, item, fields);
-  if (chosen) setCategory(userId, ids, chosen);
+  if (chosen) setCategory(userId, ids, categoryId(userId, chosen));
   if (internal === true) setInternal(userId, ids, true);
   if (internal === false) unlink(userId, ids);
   if (transferWith) {
@@ -175,7 +222,9 @@ const saveTransactions = tool({
     const selections: string[][] = [];
     for (const item of update) selections.push(await resolve(ctx.userId, item.select));
     return change(ctx, "save_transactions", dry_run, () => {
-      const created = create.map((item) => addTransaction(ctx.userId, item));
+      const created = create.map(({ category, ...item }) =>
+        addTransaction(ctx.userId, { ...item, category: category === undefined ? undefined : categoryId(ctx.userId, category) })
+      );
       update.forEach((item, index) => applyUpdate(ctx.userId, selections[index], item.set));
       return create.length ? { created_ids: created.slice(0, 100) } : {};
     });
@@ -184,39 +233,85 @@ const saveTransactions = tool({
 
 /* ---------- Everything else ---------- */
 
+const many = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS).optional();
+
+const plannedItem = plannedFields.extend({ category: categoryRef.optional() });
+
 const saveInput = z.strictObject({
   accounts: z
     .array(z.union([accountPatch.extend({ id }), newAccount]))
     .max(100)
     .optional()
     .describe("With id: change. Without: a new one (name, currency, type)."),
-  planned: z
-    .array(z.union([plannedFields.partial().extend({ id }), plannedFields.extend({ clearDemo: z.boolean().optional() })]))
-    .max(MAX_ITEMS)
-    .optional()
-    .describe("Expected future payments, amount in the account currency."),
+  planned: many(z.union([plannedItem.partial().extend({ id }), plannedItem.extend({ clearDemo: z.boolean().optional() })])).describe(
+    "Expected future payments, amount in the account currency."
+  ),
   rules: z
-    .array(z.strictObject({ contains: z.string().trim().min(2).max(100), category }))
-    .max(100)
+    .strictObject({ create: many(ruleInputSchema), update: many(rulePatchSchema), order: idList.optional().describe("These first.") })
     .optional()
-    .describe("Rows containing the text get the category, past and future."),
+    .describe(
+      "Apply to past and future rows; the first match wins. Conditions: text, merchant, counterparty, account, amount, dates. Actions: category, clean merchant name, transfer to an account, not a transfer, leave out."
+    ),
+  categories: z.strictObject({ create: many(categoryInputSchema), update: many(categoryPatchSchema) }).optional(),
+  groups: z.strictObject({ create: many(groupInputSchema), update: many(groupPatchSchema) }).optional().describe("Groups of categories."),
+  own_accounts: z
+    .strictObject({ create: many(ownAccountInputSchema), update: many(ownAccountPatchSchema) })
+    .optional()
+    .describe("The user's accounts that are not imported, so transfers to them are recognised."),
+  memory: z
+    .strictObject({ add: many(noteTextSchema), update: many(notePatchSchema) })
+    .optional()
+    .describe("Short notes in the user's words that every assistant reads first. Only what the user told you."),
   chats: z.array(z.strictObject({ id, title: z.string().trim().min(1).max(60) })).max(100).optional(),
   settings: z.strictObject({ displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional() }).optional(),
   dry_run: z.boolean().optional(),
 });
 
+/** Names of categories and groups become ids; then the personal model checks and stores. */
+const savePersonal = (userId: string, input: z.infer<typeof saveInput>): Record<string, string>[] => {
+  const { rules, categories, groups, own_accounts: own, memory } = input;
+  const created: Record<string, string>[] = [];
+  const note = (kind: string, ids: string[]) => ids.forEach((item) => created.push({ [kind]: item }));
+  if (groups?.create) note("group", createGroups(userId, groups.create));
+  if (groups?.update) updateGroups(userId, groups.update);
+  const grouped = <T extends { group?: string | null }>(item: T): T =>
+    item.group ? { ...item, group: groupId(userId, item.group) } : item;
+  if (categories?.create) note("category", createCategories(userId, categories.create.map(grouped)));
+  if (categories?.update) {
+    updateCategories(
+      userId,
+      categories.update.map((item) => ({
+        ...grouped(item),
+        id: categoryId(userId, item.id),
+        ...(item.replacedBy ? { replacedBy: categoryId(userId, item.replacedBy) } : {}),
+      }))
+    );
+  }
+  if (own?.create) note("own_account", createOwnAccounts(userId, own.create));
+  if (own?.update) updateOwnAccounts(userId, own.update);
+  const targeted = <T extends { actions?: { category?: string } }>(item: T): T =>
+    item.actions?.category ? { ...item, actions: { ...item.actions, category: categoryId(userId, item.actions.category) } } : item;
+  if (rules?.create) note("rule", createRules(userId, rules.create.map(targeted), { createdBy: "agent" }).ids);
+  if (rules?.update) updateRules(userId, rules.update.map(targeted));
+  if (rules?.order) reorderRules(userId, rules.order);
+  if (memory?.add) note("note", addMemory(userId, memory.add, "agent"));
+  if (memory?.update) updateMemory(userId, memory.update);
+  return created;
+};
+
 const save = tool({
   name: "save",
   description:
-    "Create or change accounts (a balance too), planned payments, category rules, chat titles and settings, any mix in one all-or-nothing call. Nothing is deleted.",
+    "Create or change anything except transactions: accounts (a balance too), planned payments, rules, categories, groups, own accounts, notes (memory), chat titles, settings. Any mix, all or nothing. Nothing is deleted.",
   scope: "write",
   input: saveInput,
-  async run(ctx, { accounts = [], planned = [], rules = [], chats = [], settings = {}, dry_run }) {
+  async run(ctx, input) {
+    const { accounts = [], planned = [], chats = [], settings = {}, dry_run } = input;
     const { userId } = ctx;
     // Balances depend on the date they are for, so read the data once before writing.
     await getDataset(userId);
     return change(ctx, "save", dry_run, () => {
-      const created: Record<string, string>[] = [];
+      const created = savePersonal(userId, input);
       for (const item of accounts) {
         if ("id" in item) {
           const { id: accountId, ...patch } = item;
@@ -224,15 +319,15 @@ const save = tool({
         } else created.push({ account: item.name, id: addAccount(userId, item) });
       }
       for (const item of planned) {
+        const category = item.category === undefined ? undefined : categoryId(userId, item.category);
         if ("id" in item) {
           const { id: plannedId, ...patch } = item;
-          updatePlanned(userId, plannedId, patch);
+          updatePlanned(userId, plannedId, { ...patch, category });
         } else {
           const { clearDemo, ...fields } = item;
-          created.push({ planned: fields.description, id: addPlanned(userId, [fields], clearDemo)[0] });
+          created.push({ planned: fields.description, id: addPlanned(userId, [{ ...fields, category }], clearDemo)[0] });
         }
       }
-      for (const rule of rules) saveRules(userId, [rule.contains], rule.category);
       for (const chat of chats) {
         if (!openUserDb(userId).prepare("UPDATE chats SET title = ? WHERE id = ?").run(chat.title, chat.id).changes) {
           throw new ToolError("not_found", `There is no chat ${chat.id}.`);
@@ -251,12 +346,16 @@ const deleteInput = z.strictObject({
   accounts: idList.optional().describe("With all their transactions."),
   planned: idsOrAll.optional(),
   rules: idsOrAll.optional(),
+  categories: many(categoryRemovalSchema).describe("Own categories; their rows move to moveTo."),
+  groups: idList.optional(),
+  own_accounts: idsOrAll.optional(),
+  memory: idsOrAll.optional(),
   chats: idsOrAll.optional(),
-  everything: z.boolean().optional().describe("All accounts, transactions, planned payments, rules and chats."),
+  everything: z.boolean().optional().describe("All accounts, transactions, planned payments, rules, own categories, own accounts, notes and chats."),
   dry_run: z.boolean().optional(),
 });
 
-const everyId = (userId: string, table: "accounts" | "planned_transactions" | "category_rules" | "chats"): string[] =>
+const everyId = (userId: string, table: "accounts" | "planned_transactions" | "rules" | "own_accounts" | "memory_notes" | "chats"): string[] =>
   (openUserDb(userId).prepare(`SELECT id FROM ${table}`).all() as { id: string }[]).map((row) => row.id);
 
 const deleteChats = (userId: string, ids: string[]): void => {
@@ -271,17 +370,22 @@ const deleteChats = (userId: string, ids: string[]): void => {
   }
 };
 
+const batches = (ids: string[]): string[][] =>
+  Array.from({ length: Math.ceil(ids.length / PERSONAL_LIMITS.batch) }, (_, at) =>
+    ids.slice(at * PERSONAL_LIMITS.batch, (at + 1) * PERSONAL_LIMITS.batch)
+  );
+
 const deleteData = tool({
   name: "delete",
   description:
-    `Delete transactions (by ids, SQL or all), accounts, planned payments, rules, chats, or everything. All or nothing; dry_run previews; undo_change brings it back for ${HISTORY_DAYS} days. Only when the user asks for it.`,
+    `Delete transactions (by ids, SQL or all), accounts, planned payments, rules, categories, groups, own accounts, notes, chats, or everything. All or nothing; dry_run previews; undo_change brings it back for ${HISTORY_DAYS} days. Only when the user asks for it.`,
   scope: "full",
   destructive: true,
   needsConfirmation: () => true,
   input: deleteInput,
-  async run(ctx, { transactions, accounts, planned, rules, chats, everything, dry_run }) {
+  async run(ctx, { transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything, dry_run }) {
     const { userId } = ctx;
-    if (!transactions && !accounts && !planned && !rules && !chats && !everything) {
+    if (![transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything].some(Boolean)) {
       throw new ToolError("empty", "Say what to delete.");
     }
     const selected = transactions && !everything ? await resolve(userId, transactions) : [];
@@ -293,7 +397,19 @@ const deleteData = tool({
       // Those of a deleted account are gone already.
       const left = new Set(everyId(userId, "planned_transactions"));
       for (const item of listed(planned, "planned_transactions")) if (left.has(item)) deletePlanned(userId, item);
-      for (const item of listed(rules, "category_rules")) deleteRule(userId, item);
+      const ruleIds = listed(rules, "rules");
+      for (const part of batches(ruleIds)) deleteRules(userId, part);
+      const ownIds = listed(own_accounts, "own_accounts");
+      for (const part of batches(ownIds)) deleteOwnAccounts(userId, part);
+      const noteIds = listed(memory, "memory_notes");
+      for (const part of batches(noteIds)) deleteMemory(userId, part);
+      if (everything) openUserDb(userId).exec("DELETE FROM categories; DELETE FROM category_groups");
+      else {
+        if (categories?.length) {
+          deleteCategories(userId, categories.map((item) => ({ id: categoryId(userId, item.id), moveTo: categoryId(userId, item.moveTo) })));
+        }
+        if (groups?.length) deleteGroups(userId, groups.map((item) => groupId(userId, item)));
+      }
       const chatIds = listed(chats, "chats");
       if (chatIds.length) deleteChats(userId, chatIds);
       return {};

@@ -4,15 +4,14 @@
  * schema; `describe_data` returns it.
  */
 import { format, getISOWeek, getISOWeekYear, getQuarter, parseISO } from "date-fns";
-import { CATEGORY_COLORS, groupOf } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
-import { listCategoryRules } from "@/lib/dataset/store";
+import { listMemory, listOwnAccounts, listRules, loadCatalog, type Catalog } from "@/lib/personal";
 import { buildView, convert, type View, type ViewFilters } from "@/lib/analytics/view";
 import { daysBetween } from "@/lib/analytics/dashboard";
 import { listChanges } from "@/lib/history";
-import type { BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
+import type { BankDataset, BankTransaction } from "@/types/bank";
 import type { QueryTable } from "./runner";
 
 type Column = [name: string, type: "TEXT" | "REAL" | "INTEGER", note?: string];
@@ -45,7 +44,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
         "what the dashboard counts for this row in the result currency (refunds netted into purchases, own transfers and hidden accounts left out); NULL when it counts nothing. Use it for spending and income.",
       ],
       ["in_monthly_average", "INTEGER", "1: part of the monthly averages"],
-      ["category", "TEXT"],
+      ["category", "TEXT", "name, as the person calls it"],
       ["category_group", "TEXT"],
       ["is_transfer", "INTEGER", "money moved between own accounts"],
       ["transfer_of", "TEXT", "id of the other side"],
@@ -104,8 +103,16 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["category", "TEXT"],
     ],
   },
-  categories: { note: "Categories that exist.", columns: [["name", "TEXT"], ["category_group", "TEXT"]] },
-  rules: { note: "Rules that set categories.", columns: [["id", "TEXT"], ["pattern", "TEXT"], ["category", "TEXT"]] },
+  categories: {
+    note: "Categories that exist.",
+    columns: [["id", "TEXT"], ["name", "TEXT"], ["category_group", "TEXT"], ["hidden", "INTEGER"], ["built_in", "INTEGER"]],
+  },
+  rules: {
+    note: "The person's rules, first match wins.",
+    columns: [["id", "TEXT"], ["position", "INTEGER"], ["enabled", "INTEGER"], ["conditions", "TEXT", "JSON"], ["actions", "TEXT", "JSON"], ["created_by", "TEXT"]],
+  },
+  own_accounts: { note: "Own accounts that are not imported.", columns: [["id", "TEXT"], ["name", "TEXT"], ["digits", "TEXT"]] },
+  memory: { note: "Notes about the person's money: read them.", columns: [["id", "TEXT"], ["text", "TEXT"], ["created_by", "TEXT"]] },
   imports: {
     note: "Statement imports, newest first.",
     columns: [["id", "TEXT"], ["status", "TEXT", "draft, confirmed or undone"], ["files", "TEXT"], ["created_at", "TEXT"]],
@@ -137,7 +144,11 @@ interface Stored {
 const isoWeek = (date: Date): string => `${getISOWeekYear(date)}-W${String(getISOWeek(date)).padStart(2, "0")}`;
 const stamp = (time: number): string => new Date(time).toISOString().slice(0, 19).replace("T", " ");
 
+/** A category or group as the person knows it. */
+const named = (catalog: Catalog, id: string): string => catalog.customName(id) ?? id;
+
 const transactionRows = (userId: string, data: BankDataset, view: View, includePlanned: boolean) => {
+  const catalog = loadCatalog(userId);
   const stored = new Map(
     (openUserDb(userId).prepare("SELECT id, transfer_of, source, import_id FROM transactions").all() as unknown as Stored[]).map(
       (row) => [row.id, row]
@@ -180,8 +191,8 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
       round2(amount),
       value === undefined ? null : value,
       averaged.has(row.id) ? 1 : 0,
-      row.category,
-      groupOf(row.category),
+      named(catalog, row.category),
+      named(catalog, catalog.groupOf(row.category)),
       row.isInternalTransfer ? 1 : 0,
       extra?.transfer_of ?? null,
       row.isPlanned ? 1 : 0,
@@ -229,6 +240,7 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
   const all = <T>(sql: string): T[] => db.prepare(sql).all() as unknown as T[];
   const capital = new Set(view.accounts.map((account) => account.id));
   const daily = dailyRows(data, view);
+  const catalog = loadCatalog(userId);
 
   const rows: Record<keyof typeof TABLES, (string | number | null)[][]> = {
     transactions: transactionRows(userId, data, view, filters.includePlanned === true),
@@ -251,9 +263,27 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
     months: view.months.map((month) => [month.month, month.status, round2(month.income), round2(month.expense), round2(month.net)]),
     planned: all<Record<string, string | number | null>>(
       "SELECT id, account_id, date, description, amount, category FROM planned_transactions ORDER BY date"
-    ).map((row) => [row.id, row.account_id, row.date, row.description, row.amount, row.category]),
-    categories: (Object.keys(CATEGORY_COLORS) as TransactionCategory[]).map((name) => [name, groupOf(name)]),
-    rules: listCategoryRules(userId).map((rule) => [rule.id, rule.pattern, rule.category]),
+    ).map((row) => [
+      row.id,
+      row.account_id,
+      row.date,
+      row.description,
+      row.amount,
+      row.category === null ? null : named(catalog, String(row.category)),
+    ]),
+    categories: catalog.categories
+      .filter((item) => !item.removed)
+      .map((item) => [item.id, named(catalog, item.id), named(catalog, item.group), item.hidden ? 1 : 0, item.builtIn ? 1 : 0]),
+    rules: listRules(userId).map((rule, position) => [
+      rule.id,
+      position + 1,
+      rule.enabled ? 1 : 0,
+      JSON.stringify(rule.conditions),
+      JSON.stringify(rule.actions),
+      rule.createdBy,
+    ]),
+    own_accounts: listOwnAccounts(userId).map((account) => [account.id, account.name, account.digits]),
+    memory: listMemory(userId).map((item) => [item.id, item.text, item.createdBy]),
     imports: all<{ id: string; status: string; data: string; created_at: number }>(
       "SELECT id, status, data, created_at FROM import_drafts ORDER BY created_at DESC"
     ).map((row) => {

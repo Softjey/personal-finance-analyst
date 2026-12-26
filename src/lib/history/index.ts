@@ -21,7 +21,6 @@ const TTL_MS = HISTORY_DAYS * 24 * 60 * 60 * 1000;
 /** Tracked tables, parents before children (the order in which deleted rows come back). */
 const TRACKED = [
   "accounts",
-  "category_rules",
   "category_groups",
   "categories",
   "own_accounts",
@@ -119,7 +118,6 @@ const readLog = (db: Database): Entry[] => {
 };
 
 const NAMES: Record<string, string> = {
-  category_rules: "rules",
   memory_notes: "memory",
   planned_transactions: "planned",
   import_drafts: "imports",
@@ -137,7 +135,7 @@ const countsOf = (entries: Entry[]): Counts => {
 };
 
 const SAMPLE = 5;
-const SAMPLE_FIELDS = ["date", "merchant", "description", "amount", "name", "title", "pattern", "category", "manual_category", "key"];
+const SAMPLE_FIELDS = ["date", "merchant", "description", "amount", "name", "title", "pattern", "category", "manual_category", "key", "conditions", "actions", "text", "digits"];
 
 const brief = (row: Row | null, extra: readonly string[]): Record<string, Value> | null =>
   row && Object.fromEntries(Object.entries(row).filter(([name]) => SAMPLE_FIELDS.includes(name) || extra.includes(name)));

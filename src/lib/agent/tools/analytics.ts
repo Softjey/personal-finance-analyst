@@ -1,4 +1,5 @@
 /** Read-only tools over the same figures the dashboard shows. */
+import { loadCatalog } from "@/lib/personal";
 import { z } from "zod";
 import { getDataset } from "@/lib/dataset";
 import { openUserDb } from "@/lib/db";
@@ -60,6 +61,30 @@ const dataset = async (userId: string) => {
   return data;
 };
 
+/**
+ * The calculations speak in category ids; the person's own categories have opaque ones. Names go in,
+ * ids are calculated with, names come out.
+ */
+const byName = async (
+  userId: string,
+  input: Record<string, unknown>,
+  work: (input: Record<string, unknown>) => Promise<unknown>
+): Promise<unknown> => {
+  const catalog = loadCatalog(userId);
+  const toId = (name: string) => catalog.find(name) ?? name;
+  const { excludeCategories: excluded, cuts } = input as { excludeCategories?: string[]; cuts?: { target: string }[] };
+  const result = await work({
+    ...input,
+    ...(excluded ? { excludeCategories: excluded.map(toId) } : {}),
+    ...(cuts ? { cuts: cuts.map((cut) => ({ ...cut, target: toId(cut.target) })) } : {}),
+  });
+  const own = new Map(
+    [...catalog.categories, ...catalog.groups].flatMap((item) => (!item.builtIn && item.name ? [[item.id, item.name] as const] : []))
+  );
+  if (!own.size) return result;
+  return JSON.parse(JSON.stringify(result), (_, value) => (typeof value === "string" ? (own.get(value) ?? value) : value));
+};
+
 const tool = <S extends z.ZodRawShape>(
   name: string,
   description: string,
@@ -70,7 +95,8 @@ const tool = <S extends z.ZodRawShape>(
   description,
   scope: "read",
   input: z.strictObject(shape) as z.ZodType<unknown>,
-  execute: (ctx, input) => execute(ctx.userId, input as z.infer<z.ZodObject<S>>),
+  execute: (ctx, input) =>
+    byName(ctx.userId, input as Record<string, unknown>, (named) => execute(ctx.userId, named as z.infer<z.ZodObject<S>>)),
 });
 
 const overview = tool(
