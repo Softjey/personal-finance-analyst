@@ -21,12 +21,17 @@ export interface SorterItem {
   currency: string;
   /** What the rows have now. */
   category: string;
+  /** A person paid again and again: the line says so, and offers what such payments usually are. */
+  person?: boolean;
+  /** Offered first. */
+  suggested?: string;
 }
 
 const STEP = 10;
 const LIKELY = {
   out: ["Groceries", "Dining", "Transport", "Shopping"],
   in: ["Income", "Family", "Friends"],
+  person: ["Family", "Friends", "Housing"],
 };
 /** Not an answer, so never offered as the current one. */
 const UNSORTED = new Set(["Other Expense", "Other Income", "Online Payments"]);
@@ -49,7 +54,9 @@ export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick:
     <div className="imp-sorter">
       <ul ref={list} className="imp-list">
         {items.slice(0, limit).map((item) => {
-          const likely = [...new Set([...(UNSORTED.has(item.category) ? [] : [item.category]), ...LIKELY[item.sum > 0 ? "in" : "out"]])]
+          const current = UNSORTED.has(item.category) ? [] : [item.category];
+          const usual = LIKELY[item.person ? "person" : item.sum > 0 ? "in" : "out"];
+          const likely = [...new Set([...(item.suggested ? [item.suggested] : []), ...current, ...usual])]
             .filter((id) => {
               const info = catalog.get(id);
               return info && !info.hidden && !info.removed;
@@ -62,6 +69,7 @@ export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick:
                 <span className={`num ${item.sum > 0 ? "positive" : ""}`}>{formatMoney(item.sum, item.currency)}</span>
                 <span className="sub">{t("imp.sorter.count", { count: formatNumber(item.count) })}</span>
               </div>
+              {item.person && <p className="sub imp-sorter-note">{t("imp.sorter.person")}</p>}
               <div className="imp-sorter-answers" role="group" aria-label={t("imp.sorter.category", { name: item.name })}>
                 {likely.map((id) => (
                   <button key={id} type="button" className="btn imp-sorter-pick" style={chipStyle(catalog.color(id))} onClick={() => pick(item, id)}>

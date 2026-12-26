@@ -356,3 +356,19 @@
   min-height: 36px;
   max-width: 100%;
 }
+
+.imp-sorter-note {
+  margin-bottom: 8px;
+}
+
+.imp-all > summary {
+  display: inline-block;
+  min-height: 36px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+/* The suggested answer. */
+.imp-answers .btn.primary {
+  font-weight: 600;
+}

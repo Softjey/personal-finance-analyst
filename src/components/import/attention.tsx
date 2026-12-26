@@ -5,6 +5,18 @@ import type { DraftEdit, DraftPage, DraftRef, DraftSummary } from "@/lib/import/
 import { useI18n } from "@/lib/i18n-context";
 import { isolate } from "./logic";
 
+/** Rows of one payee that have nothing to pair with get one question and one answer. */
+const transferGroups = <T extends { id: string; merchantId: string; amount: number; internal: boolean; transferCandidates?: string[] }>(
+  rows: T[]
+): T[][] => {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = row.transferCandidates?.length ? row.id : `${row.merchantId}|${row.internal}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()];
+};
+
 const KNOWN_WARNINGS = new Set(["ambiguous_dates", "all_amounts_positive", "zero_amount", "skipped_rows"]);
 
 export const hasAttention = (summary: DraftSummary): boolean =>
@@ -27,7 +39,7 @@ interface Props {
   summary: DraftSummary;
   /** Rows with an open question. */
   open: DraftPage | null;
-  onEdit: (edit: DraftEdit) => void;
+  onEdit: (...edits: DraftEdit[]) => void;
   onMore: () => void;
   headingRef: Ref<HTMLHeadingElement>;
 }
@@ -52,7 +64,11 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
         <ul className="imp-warnings">
           {summary.warnings.map((warning) => (
             <li key={warning}>
-              {warning === "replaces_demo" ? t("imp.warn.demo") : t("imp.warn.rate", { currency: warning.split(":")[1] })}
+              {warning === "replaces_demo"
+                ? t("imp.warn.demo")
+                : warning.startsWith("incomplete:")
+                  ? t("imp.warn.incomplete", { account: isolate(warning.slice("incomplete:".length)) })
+                  : t("imp.warn.rate", { currency: warning.split(":")[1] })}
             </li>
           ))}
           {summary.fileWarnings.map((warning, index) => (
@@ -70,30 +86,49 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
         <>
           <h3>{t("imp.attention.accounts")}</h3>
           <ul className="imp-list">
-            {questions.map((account) => (
-              <Question
-                key={account.id}
-                answers={
-                  <>
-                    {account.candidates.map((candidate) => (
-                      <button
-                        key={candidate.accountId}
-                        type="button"
-                        className="btn"
-                        onClick={() => onEdit({ type: "account", id: account.id, target: { accountId: candidate.accountId } })}
-                      >
-                        {t("imp.q.same", { name: isolate(candidate.name), number: candidate.number })}
+            {questions.map((account) => {
+              const { suggested } = account;
+              const other =
+                suggested && "draftAccountId" in suggested
+                  ? summary.accounts.find((item) => item.id === suggested.draftAccountId)
+                  : undefined;
+              const name = isolate([account.name, account.number].filter(Boolean).join(" "));
+              return (
+                <Question
+                  key={account.id}
+                  answers={
+                    <>
+                      {other && (
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => onEdit({ type: "account", id: account.id, target: { draftAccountId: other.id } })}
+                        >
+                          {t("imp.q.sameFile", { name: isolate(other.name) })}
+                        </button>
+                      )}
+                      {account.candidates.map((candidate) => (
+                        <button
+                          key={candidate.accountId}
+                          type="button"
+                          className={`btn ${suggested && "accountId" in suggested && suggested.accountId === candidate.accountId ? "primary" : ""}`}
+                          onClick={() => onEdit({ type: "account", id: account.id, target: { accountId: candidate.accountId } })}
+                        >
+                          {t("imp.q.same", { name: isolate(candidate.name), number: candidate.number })}
+                        </button>
+                      ))}
+                      <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
+                        {t("imp.q.newAccount")}
                       </button>
-                    ))}
-                    <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
-                      {t("imp.q.newAccount")}
-                    </button>
-                  </>
-                }
-              >
-                {t("imp.q.account", { name: isolate([account.name, account.number].filter(Boolean).join(" ")) })}
-              </Question>
-            ))}
+                    </>
+                  }
+                >
+                  {account.overlap
+                    ? t("imp.q.twice", { name, count: account.overlap })
+                    : t("imp.q.account", { name })}
+                </Question>
+              );
+            })}
           </ul>
         </>
       )}
@@ -122,7 +157,7 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                   key={row.id}
                   answers={
                     <>
-                      <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, include: false })}>
+                      <button type="button" className="btn primary" onClick={() => onEdit({ type: "row", id: row.id, include: false })}>
                         {t("imp.q.skip")}
                       </button>
                       <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, include: true })}>
@@ -149,38 +184,44 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
           <h3>{t("imp.q.transfers", { count: summary.questions.transfers })}</h3>
           <p className="sub">{t("imp.q.transfers.hint")}</p>
           <ul className="imp-list">
-            {transfers.map((row) => (
-              <Question
-                key={row.id}
-                answers={
-                  <>
-                    {(row.transferCandidates ?? []).slice(0, 4).map((id) =>
-                      refs[id] ? (
-                        <button
-                          key={id}
-                          type="button"
-                          className="btn"
-                          onClick={() => onEdit({ type: "row", id: row.id, internal: true, pairWith: id })}
-                        >
-                          {t("imp.q.pairWith", { other: [isolate(refs[id].account), describe(refs[id])].join(" · ") })}
+            {transferGroups(transfers).map((group) => {
+              const [row] = group;
+              const candidates = row.transferCandidates ?? [];
+              const answer = (internal: boolean) => onEdit(...group.map((item) => ({ type: "row" as const, id: item.id, internal })));
+              return (
+                <Question
+                  key={row.id}
+                  answers={
+                    <>
+                      {candidates.slice(0, 4).map((id, index) =>
+                        refs[id] ? (
+                          <button
+                            key={id}
+                            type="button"
+                            className={`btn ${index === 0 ? "primary" : ""}`}
+                            onClick={() => onEdit({ type: "row", id: row.id, internal: true, pairWith: id })}
+                          >
+                            {t("imp.q.pairWith", { other: [isolate(refs[id].account), describe(refs[id])].join(" · ") })}
+                          </button>
+                        ) : null
+                      )}
+                      {/* Without a pair to pick, or with more than fit, "mine" can still be said. */}
+                      {(row.internal || candidates.length === 0 || candidates.length > 4) && (
+                        <button type="button" className={`btn ${candidates.length === 0 ? "primary" : ""}`} onClick={() => answer(true)}>
+                          {t("imp.q.ownTransfer")}
                         </button>
-                      ) : null
-                    )}
-                    {/* Without a pair to pick, or with more than fit, "mine" can still be said. */}
-                    {(row.internal || !row.transferCandidates?.length || row.transferCandidates.length > 4) && (
-                      <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, internal: true })}>
-                        {t("imp.q.ownTransfer")}
+                      )}
+                      <button type="button" className="btn" onClick={() => answer(false)}>
+                        {t("imp.q.notTransfer")}
                       </button>
-                    )}
-                    <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, internal: false })}>
-                      {t("imp.q.notTransfer")}
-                    </button>
-                  </>
-                }
-              >
-                {describe(row)}
-              </Question>
-            ))}
+                    </>
+                  }
+                >
+                  <div>{describe(row)}</div>
+                  {group.length > 1 && <div className="sub">{t("imp.q.alike", { count: group.length })}</div>}
+                </Question>
+              );
+            })}
           </ul>
         </>
       )}
