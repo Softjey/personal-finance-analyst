@@ -65,6 +65,14 @@ export const namedCurrencies = (content: string): Set<string> => {
   return found;
 };
 
+/** What a layout says without naming it: British sort codes, and dates written month first, as in the US. */
+export const impliedCurrencies = (content: string): string[] => {
+  const dates = pairsIn(content);
+  const monthFirst = dates.some((pair) => pair.second > 12) && dates.every((pair) => pair.first <= 12);
+  const british = /sort ?code|(?<![\d-])\d{2}-\d{2}-\d{2} \d{8}(?!\d)/i.test(content);
+  return [...(british ? ["GBP"] : []), ...(monthFirst || /routing (?:number|no)/i.test(content) ? ["USD"] : [])];
+};
+
 // --- Dates ---
 
 interface Pair {
@@ -151,7 +159,8 @@ const orderRead = (dates: readonly Pair[], statement: ParsedStatement): DateOrde
 
 const datesDoubt = (content: string, rows: readonly string[][], statement: ParsedStatement, today: number): Doubts["dates"] => {
   const dates = rowDates(rows);
-  if (dates.length === 0) return undefined;
+  // A few dates in a header are not the date column, which may well be written unambiguously.
+  if (dates.length === 0 || dates.length * 2 < statement.transactions.length) return undefined;
   const read = orderRead(dates, statement);
   if (!read) return undefined;
   const decided = decideOrder(dates, pairsIn(content), today);
@@ -167,7 +176,7 @@ const SIGN_ROWS = 5;
 const SIGN_PAYEES = 3;
 
 const DIRECTION_HEADER =
-  /debit|credit|withdraw|deposit|paid (?:in|out)|money (?:in|out)|\bdr\b|\bcr\b|direction|wydat|wpływ|obciąż|uznani|списан|зарахуван|витрат|надходж|расход|приход|příjm|výdaj|soll|haben|eingang|ausgang|cargo|abono|débit|crédit|entrada|salida/i;
+  /debit|credit|withdraw|deposit|paid (?:in|out)|money (?:in|out)|\bdr\b|\bcr\b|direction|wydat|wpływ|obciąż|uznani|дебет|кредит|дебит|списан|зарахуван|витрат|надходж|расход|приход|příjm|výdaj|soll|haben|eingang|ausgang|cargo|abono|débit|crédit|entrada|salida/i;
 const DIRECTION_CELL = /^(?:d|c|dr|cr|db|debit|credit|wn|ma|in|out|s|h)$/i;
 const NEGATIVE = /^(?:[€£$₴]\s?)?(?:[-−]\s?(?:[€£$₴]|zł)?\s?\d[\d  .,']*|\d[\d  .,']*\s?[-−]|\(\s?\d[\d  .,']*\))(?:\s?(?:[A-Z]{3}|zł|грн\.?|[€£$₴]))?$/;
 
@@ -203,7 +212,7 @@ export const findDoubts = (statement: ParsedStatement, file?: ExtractedFile, tod
     return doubts;
   }
   const content = `${file.name}\n${file.text}\n${file.rows.map((row) => row.join(" ")).join("\n")}`;
-  const found = namedCurrencies(content);
+  const found = new Set([...namedCurrencies(content), ...impliedCurrencies(content)]);
   const unnamed = [...new Set(statement.accounts.map((account) => account.currency))].filter((currency) => !found.has(currency));
   if (unnamed.length > 0) doubts.currency = unnamed.map((read) => ({ read, found: [...found].slice(0, 5) }));
   const dates = datesDoubt(content, file.rows, statement, today);

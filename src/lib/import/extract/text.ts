@@ -28,6 +28,12 @@ function legacyEncoding(bytes: Uint8Array): "windows-1250" | "windows-1251" {
   return cyrillic > latin ? "windows-1251" : "windows-1250";
 }
 
+/** A pound sign before a figure, in a file with no other letters outside ASCII: Western, not Cyrillic. */
+function isPounds(bytes: Uint8Array): boolean {
+  const digit = (byte: number) => byte >= 0x30 && byte <= 0x39;
+  return bytes.includes(0xa3) && bytes.every((byte, i) => byte < 0x80 || byte === 0xa0 || (byte === 0xa3 && digit(bytes[i + 1])));
+}
+
 /** UTF-8 with the odd broken character, e.g. a description cut at a byte limit. */
 function mostlyUtf8(text: string): boolean {
   const broken = text.match(/\uFFFD/g)?.length ?? 0;
@@ -60,6 +66,7 @@ export function decodeText(bytes: Uint8Array): string {
   } catch {
     const lenient = decode("utf-8");
     if (mostlyUtf8(lenient)) return lenient;
+    if (isPounds(bytes)) return decode("windows-1252");
     // ISO-8859-2 puts ą and ś where the Windows code page has ± and ¶.
     if (isLatin2(bytes)) return decode("iso-8859-2");
     return decode(legacyEncoding(bytes));
