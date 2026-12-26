@@ -7,6 +7,7 @@ import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { merchantName } from "@/lib/merchant";
 import { parseMoney } from "@/lib/money";
 import type { BankTransaction } from "@/types/bank";
 
@@ -37,7 +38,9 @@ export function TransactionForm({
   const [income, setIncome] = useState(row ? row.amount > 0 : false);
   const [amount, setAmount] = useState(row ? String(Math.abs(row.amount)) : "");
   const [date, setDate] = useState(row?.bookingDateISO ?? today());
-  const [merchant, setMerchant] = useState(row?.merchant ?? "");
+  // The clean name, as the list shows it; only a change to it is saved.
+  const shownName = row ? merchantName(row) : "";
+  const [merchant, setMerchant] = useState(shownName);
   const [description, setDescription] = useState(row?.description ?? "");
   const [category, setCategory] = useState<string>(row?.category ?? "");
   const [internal, setInternal] = useState(row?.isInternalTransfer ?? false);
@@ -58,7 +61,7 @@ export function TransactionForm({
         ...(accountId !== row.accountId ? { accountId } : {}),
         ...(date !== row.bookingDateISO ? { date } : {}),
         ...(signed !== row.amount ? { amount: signed } : {}),
-        ...(!planned && merchant.trim() && merchant.trim() !== row.merchant ? { merchant: merchant.trim() } : {}),
+        ...(!planned && merchant.trim() && merchant.trim() !== shownName ? { merchant: merchant.trim() } : {}),
         ...(description.trim() && description.trim() !== row.description ? { description: description.trim() } : {}),
         ...(category && category !== row.category ? { category } : {}),
         ...(!planned && internal !== row.isInternalTransfer ? { internal } : {}),

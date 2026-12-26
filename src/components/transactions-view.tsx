@@ -6,6 +6,7 @@ import { Notices, send, showNotice, useAccountOnly, useChange, type Result } fro
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
+import { shopText } from "@/components/manual/shop-text";
 import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
 import { Why } from "@/components/personal/why";
@@ -16,6 +17,7 @@ import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { merchantName } from "@/lib/merchant";
 import { chipStyle } from "@/lib/color";
 import { CloseIcon, EditIcon } from "@/components/icons";
 
@@ -95,20 +97,24 @@ export function TransactionsView() {
     });
 
   /** "Always for this shop": the rule is shown with what it would change before it is saved. */
-  const makeRule = (merchant: string, category: string) =>
-    accountOnly(() => setRule({ conditions: shopConditions(merchant), actions: { category } }));
+  const makeRule = (row: { merchant: string; description: string }, category: string) =>
+    accountOnly(() => setRule({ conditions: shopConditions(shopText(row.merchant, merchantName(row))), actions: { category } }));
   // Not for a row without a name, nor for one named after its old category.
+  const short = (row: { merchant: string; description: string }) => {
+    const name = merchantName(row);
+    return name.length > 30 ? `${name.slice(0, 30)}…` : name;
+  };
   const named = (row: { merchant: string; category: string }) => !UNNAMED.has(row.merchant) && row.merchant !== categoryName(row.category);
 
-  const changeCategory = (row: { id: string; merchant: string; category: string }, category: string) =>
+  const changeCategory = (row: { id: string; merchant: string; description: string; category: string }, category: string) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: [row.id], category }),
       () => t("edit.category", { category: categoryName(category) }),
       named(row)
         ? [
             {
-              label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
-              run: () => makeRule(row.merchant, category),
+              label: t("edit.always", { merchant: short(row) }),
+              run: () => makeRule(row, category),
             },
           ]
         : []
@@ -310,26 +316,28 @@ export function TransactionsView() {
                 const color = catalog.color(source.category);
                 // Computed rows (the other side of a transfer) change by changing what they mirror.
                 const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
+                const name = merchantName(transaction);
                 return (
                   <Fragment key={transaction.id}>
                     <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
                       <td className="pick-col">
                         {!locked && (
-                          <input type="checkbox" aria-label={t("edit.select", { name: transaction.merchant })} checked={picked.has(transaction.id)} onChange={() => toggle(transaction.id)} />
+                          <input type="checkbox" aria-label={t("edit.select", { name })} checked={picked.has(transaction.id)} onChange={() => toggle(transaction.id)} />
                         )}
                       </td>
                       <td className="date-col">{formatDate(transaction.bookingDateISO)}</td>
                       <td className="name-col">
                         <div className="tx-name">
-                          {transaction.isPlanned && <span className="chip">{t("badge.planned")}</span>} {transaction.merchant}
+                          {transaction.isPlanned && <span className="chip">{t("badge.planned")}</span>} {name}
                         </div>
-                        <div className="sub tx-name-sub">{transaction.description}</div>
+                        {/* What the bank wrote, when the name is not the same words. */}
+                        {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="sub tx-name-sub">{transaction.description}</div>}
                       </td>
                       <td className="cat-col">
                         <select
                           className="cat-select"
                           style={chipStyle(color)}
-                          aria-label={t("edit.categoryOf", { name: transaction.merchant })}
+                          aria-label={t("edit.categoryOf", { name })}
                           value={source.category}
                           disabled={locked}
                           onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
@@ -351,7 +359,7 @@ export function TransactionsView() {
                               type="button"
                               className="icon-btn"
                               id={`edit-${transaction.id}`}
-                              aria-label={t("edit.editRow", { name: transaction.merchant })}
+                              aria-label={t("edit.editRow", { name })}
                               aria-expanded={editing === transaction.id}
                               title={t("edit.edit")}
                               onClick={() => accountOnly(() => setEditing(editing === transaction.id ? null : transaction.id))}
@@ -362,7 +370,7 @@ export function TransactionsView() {
                               type="button"
                               className="icon-btn"
                               disabled={busy}
-                              aria-label={t("edit.deleteRow", { name: transaction.merchant })}
+                              aria-label={t("edit.deleteRow", { name })}
                               title={t("edit.delete")}
                               onClick={() => accountOnly(() => void remove([transaction.id]))}
                             >
@@ -385,8 +393,8 @@ export function TransactionsView() {
                           <div className="rule-from-row">
                             <Why id={transaction.id} />
                             {named(transaction) && (
-                              <button type="button" className="btn" onClick={() => makeRule(transaction.merchant, source.category)}>
-                                {t("edit.always", { merchant: transaction.merchant.slice(0, 30) })}
+                              <button type="button" className="btn" onClick={() => makeRule(transaction, source.category)}>
+                                {t("edit.always", { merchant: short(transaction) })}
                               </button>
                             )}
                           </div>
