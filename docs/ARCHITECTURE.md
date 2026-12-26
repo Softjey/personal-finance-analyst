@@ -99,6 +99,14 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Payees are shown and grouped by `merchantName` (`lib/merchant.ts`): the statement's wording without operation words, dates and references. Raw text stays for duplicates and rules.
 - A refund of a purchase made before the period lowers the period's spending in that category; it is never income. What finds nothing to lower is named in a note, as is data of under a month.
 
+## Pages
+
+- Six main entries: Overview `/`, Over time `/categories`, Transactions, Regular payments `/recurring`, Accounts, Chat. Add statement, rules, Connect and Settings are under "More". A phone's bottom bar holds Overview, Over time, Transactions, Regular and Chat; Accounts is under "More" there, and the account, type, currency, category and money switches are a sheet behind "Filters".
+- `analytics/month.ts` (the month card) and `analytics/regular.ts` (regular payments) look at all time, whatever the period filter says.
+- "Not a regular payment" is the user setting `hiddenRegular` (keys, `POST /api/recurring`); it is not yet part of the account export.
+- `lib/search.ts`: all words in any order; a comma or `;` means "or"; `459`, `459,00`, `>1000`, `<50` match the amount in the row's own currency.
+- Currency and language are in Settings (and in the sidebar of a desktop); company taxes are in Settings only.
+
 ## Demo (`src/lib/demo/`)
 
 A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else. While demo data is shown, one visible control on every page removes it in one step. With no data at all, pages show only the centred start block, without any “add” buttons.

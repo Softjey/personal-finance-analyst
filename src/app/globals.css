@@ -1771,3 +1771,7 @@ tr.internal-row td {
 @media (max-width: 900px) { .top-lists { grid-template-columns: 1fr; } }
 .acc-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; color: var(--bad); }
 .card.dark .eyebrow { color: #98a2b3; }
+@media (max-width: 900px) {
+  /* Signed in, the address and signing out are in Settings: the header stays one row. */
+  .sidebar .account-nav { display: none; }
+}
