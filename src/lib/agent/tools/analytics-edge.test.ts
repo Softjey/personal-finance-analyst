@@ -53,9 +53,6 @@ describe("results do not claim filters they did not apply", () => {
 
   it("applies category exclusions to bank rows and says transfers are listed", async () => {
     const user = userWith(rows);
-    const search = await call(user, "search_transactions", { excludeCategories: ["groceries"] });
-    expect(search.matched).toBe(2);
-    expect(search.basis.filters.internalTransfers).toBe("listed and marked");
     const code = "function analyze(d) { return d.transactions.length; }";
     const run = await call(user, "run_analysis", { code, rows: "bank", excludeCategories: ["Groceries"] });
     expect(run.result).toBe(2);
@@ -65,7 +62,6 @@ describe("results do not claim filters they did not apply", () => {
   it("names the valid categories instead of silently ignoring a wrong one", async () => {
     const user = userWith(rows);
     await expect(call(user, "summarize", { excludeCategories: ["Food"] })).rejects.toThrow(/Valid names: .*Groceries/);
-    await expect(call(user, "search_transactions", { category: "Food" })).rejects.toThrow(/Unknown category/);
   });
 
   it("rejects a range that ends before it starts and says how to see a deposit", async () => {

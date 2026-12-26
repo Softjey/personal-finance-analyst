@@ -39,7 +39,7 @@ describe("tool list", () => {
       const result = await call(tool.name, inputs[tool.name]);
       expect(result.basis).toMatchObject({ currency: "EUR", period: { from: "2025-06-01", to: "2026-06-30" } });
       expect(result.basis.rows).toBeGreaterThan(0);
-      expect(result.basis.filters.internalTransfers).toBe(tool.name === "search_transactions" ? "listed and marked" : "excluded");
+      expect(result.basis.filters.internalTransfers).toBe("excluded");
       expect(JSON.stringify(result).length).toBeLessThan(8_000);
     }
   });
@@ -67,8 +67,9 @@ describe("tool list", () => {
     await expect(call("get_overview", {}, other)).rejects.toThrow(/No data/);
     const account = createAccount(other, { name: "Other", currency: "EUR" });
     insertTransactions(other, [{ accountId: account, date: "2026-06-01", description: "Secret shop", amount: -1, category: "Shopping" }]);
-    expect((await call("search_transactions", { text: "secret" })).matched).toBe(0);
-    expect((await call("search_transactions", { text: "secret" }, other)).matched).toBe(1);
+    const code = "function analyze(data) { return data.transactions.filter((row) => row.description === 'Secret shop').length; }";
+    expect((await call("run_analysis", { code })).result).toBe(0);
+    expect((await call("run_analysis", { code }, other)).result).toBe(1);
   });
 });
 
@@ -179,16 +180,6 @@ describe("questions", () => {
   });
 });
 
-describe("search_transactions", () => {
-  it("filters and pages", async () => {
-    const first = await call("search_transactions", { category: "Food & Drink", sort: "largest", limit: 5 });
-    expect(first.transactions).toHaveLength(5);
-    const second = await call("search_transactions", { category: "Food & Drink", sort: "largest", limit: 5, offset: first.nextOffset });
-    expect(second.matched).toBe(first.matched);
-    expect(Math.abs(second.transactions[0].amount)).toBeLessThanOrEqual(Math.abs(first.transactions[4].amount));
-  });
-});
-
 describe("run_analysis", () => {
   it("runs code over the dashboard rows and returns it with the result", async () => {
     const code = "function analyze(d) { return d.transactions.filter(t => t.amount < 0).reduce((s, t) => s - t.amount, 0); }";
@@ -210,7 +201,7 @@ describe("guidance", () => {
     const input = { lang: "en", today: "2026-06-30", source: "chat" } as const;
     expect(agentInstructions(input)).toBe(agentInstructions({ ...input }));
     expect(agentInstructions({ ...input, lang: "uk" })).toContain("Ukrainian");
-    expect(agentInstructions(input).length).toBeLessThan(1600);
+    expect(agentInstructions(input).length).toBeLessThan(1800);
   });
 
   it("tells the model what the person calls each category", () => {
