@@ -1,5 +1,5 @@
 /** Turns a draft's files and edits into what the review screen shows and what confirming writes. */
-import { categorize, normalizeText } from "@/lib/categorize";
+import { categorize } from "@/lib/categorize";
 import type { RowIdentity } from "@/lib/dataset/store";
 import { loadResolver } from "@/lib/personal/resolver";
 import type { RuleConditions } from "@/lib/personal/types";
@@ -7,6 +7,8 @@ import type { Rates } from "@/lib/dataset/rates";
 import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/lib/import/postprocess";
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
 import type { TransactionCategory } from "@/types/bank";
+import { learnedCategories, payeeKey } from "./learned";
+import { applyOwnAnswers, incompleteAccounts, suggestAccounts } from "./questions";
 import { groupAccounts, groupKey, resolveAccounts, type AccountGroup } from "./accounts";
 import { loadStored, numberHashes, sameHashes, shortHash, type Stored, type StoredRow } from "./stored";
 import type { DraftData, DraftRow } from "./types";
@@ -28,6 +30,8 @@ export interface ComputedRow extends DraftRow {
   unlinkedCategory: TransactionCategory;
   manualCategory: TransactionCategory | null;
   uncategorized: boolean;
+  /** Marked as own transfer because the user said so about this payee before. */
+  learnedTransfer?: boolean;
   /** The name a rule shows instead of the statement's; the stored one stays. */
   displayMerchant?: string;
 }
@@ -48,6 +52,7 @@ export interface Computed {
   rows: ComputedRow[];
   relinks: Relink[];
   warnings: string[];
+  rates: Rates;
 }
 
 /** Days around the imported period in which stored rows can be the other side of a transfer. */
@@ -55,7 +60,7 @@ const TRANSFER_WINDOW = 10;
 const REFUND_WINDOW = 190;
 
 const merchantIdentity = (merchant: string, amount: number): string =>
-  `m_${shortHash(`${normalizeText(merchant).replace(/\d+/g, "").replace(/\s+/g, " ").trim()}|${amount < 0 ? "-" : "+"}`)}`;
+  `m_${shortHash(payeeKey(merchant, amount))}`;
 
 const buildRows = (data: DraftData, byRef: Map<string, AccountGroup>, groups: AccountGroup[]): ComputedRow[] => {
   const rows: ComputedRow[] = [];
@@ -333,9 +338,12 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
       actions: { category: rule.category },
     })),
   });
+  const learned = learnedCategories(stored.rows);
   for (const row of rows) {
     const edit = data.rows[row.id];
-    const answered = data.merchants[row.merchantId];
+    const known = learned.get(payeeKey(row.merchant === "—" ? row.description : row.merchant, row.amount));
+    // A removed category is not brought back.
+    const answered = data.merchants[row.merchantId] ?? (known && resolver.catalog.get(known)?.removed === false ? known : undefined);
     const base = answered ?? categorize({ description: row.description, merchant: row.merchant, amount: row.amount });
     const input = {
       accountId: row.target,
@@ -355,6 +363,7 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
     const ruled = resolver.resolve(input);
     row.manualCategory =
       edit?.category ??
+      (row.learnedTransfer && edit?.internal === undefined ? "Internal Transfer" : undefined) ??
       (edit?.internal === true ? "Internal Transfer" : edit?.internal === false && ruled.source === "rule" ? base : null);
     const result = row.manualCategory ? resolver.resolve({ ...input, manualCategory: row.manualCategory }) : ruled;
     row.unlinkedCategory = base;
@@ -375,8 +384,10 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
   const rows = buildRows(data, byRef, groups);
   const relinks = new Map<string, Relink>();
   if (rows.length > 0) {
+    suggestAccounts(data, groups, rows, stored);
     markDuplicates(data, rows, stored);
     markTransfers(userId, data, rows, groups, stored, rates, relinks);
+    applyOwnAnswers(rows, stored);
     markRefunds(rows, stored, relinks);
     markCategories(userId, data, rows, stored);
   }
@@ -384,6 +395,7 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
   const warnings = [...new Set(accounts.map((account) => account.currency))]
     .filter((currency) => !rates[currency])
     .map((currency) => `no_rate:${currency}`);
+  for (const name of incompleteAccounts(accounts, rows)) warnings.push(`incomplete:${name}`);
   if (stored.hasDemo) warnings.push("replaces_demo");
-  return { stored, accounts, rows, relinks: [...relinks.values()], warnings };
+  return { stored, accounts, rows, relinks: [...relinks.values()], warnings, rates };
 };

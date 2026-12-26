@@ -44,7 +44,7 @@ const review = (draftId?: string) => ({
 /** The counts and questions of a draft, without the lists an agent does not need. */
 const compact = (summary: DraftSummary) => ({
   files: summary.files.map(shortNumbers),
-  accounts: summary.accounts.map(({ id, name, number, currency, status, question, candidates, rows, closingBalance }) => ({
+  accounts: summary.accounts.map(({ id, name, number, currency, status, question, candidates, suggested, overlap, rows, closingBalance }) => ({
     id,
     name,
     number: number || undefined,
@@ -52,10 +52,15 @@ const compact = (summary: DraftSummary) => ({
     status,
     rows,
     closingBalance,
-    ...(question ? { question, candidates } : {}),
+    ...(question ? { question, candidates, suggested, sharedRows: overlap } : {}),
   })),
   counts: summary.counts,
   questions: summary.questions,
+  // People paid again and again: what it is for only the user knows.
+  people: summary.payees
+    .filter((payee) => payee.person)
+    .slice(0, QUESTION_ROWS)
+    .map(({ key, name, count, sum, currency, suggested }) => ({ merchant: key, name, count, sum, currency, suggested })),
   warnings: summary.warnings,
   canConfirm: summary.canConfirm,
 });
@@ -254,7 +259,8 @@ export const importTools: AgentTool<unknown>[] = [
   tool(
     "update_import_draft",
     "write",
-    "Answer a draft's questions and change it as the user asks. A merchant edit with rule: true keeps the category for later.",
+    "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, rows to decide, people), "
+      + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later.",
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
     async ({ userId }, input) => ({
       draftId: input.draftId,
@@ -294,7 +300,8 @@ export const importTools: AgentTool<unknown>[] = [
           include,
           ...(duplicate ? { duplicate, of: page.duplicateOf[rowId] } : {}),
           ...(internal ? { internal } : {}),
-          ...(transferCandidates ? { transferCandidates } : {}),
+          ...(transferCandidates ? { transferCandidates, suggested: transferCandidates[0] ? { pairWith: transferCandidates[0] } : { internal: true } } : {}),
+          ...(include === null ? { suggested: { include: false } } : {}),
         })),
         ...review(input.draftId),
       };

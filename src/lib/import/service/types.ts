@@ -106,6 +106,10 @@ export interface DraftAccount {
   /** Stored accounts it may be, when it is a question. */
   candidates: { accountId: string; name: string; number: string }[];
   question?: string;
+  /** The answer the question proposes; the rows are compared with it until the user decides. */
+  suggested?: { accountId: string } | { draftAccountId: string };
+  /** Rows this account shares with the suggested one. */
+  overlap?: number;
   /** The user chose "a new one" over what recognition proposed, and may take that back. */
   separated?: boolean;
   openingBalance?: number;
@@ -133,6 +137,21 @@ export interface DraftRow {
   /** Possible other sides; nothing is linked until the user says so. */
   transferCandidates?: string[];
   refundOf?: string;
+}
+
+/** A payee nothing knows, to be sorted with one answer. */
+export interface DraftPayee {
+  /** Merchant id, for a `merchant` edit. */
+  key: string;
+  name: string;
+  count: number;
+  /** Signed total in `currency`. */
+  sum: number;
+  currency: string;
+  category: string;
+  /** A person who gets or sends money regularly: worth asking what it is for. */
+  person?: boolean;
+  suggested?: string;
 }
 
 export interface DraftSummary {
@@ -164,6 +183,8 @@ export interface DraftSummary {
   }[];
   /** Account ids and row ids that block confirming. */
   questions: { accounts: string[]; duplicates: number; transfers: number };
+  /** Payees without a category, biggest sums first. */
+  payees: DraftPayee[];
   warnings: string[];
   fileWarnings: { file: string; code: string; count: number }[];
   canConfirm: boolean;

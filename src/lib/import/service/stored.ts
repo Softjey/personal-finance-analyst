@@ -44,6 +44,9 @@ export interface StoredRow {
   amount: number;
   currency: string;
   description: string;
+  merchant: string;
+  /** Set by hand. */
+  manualCategory: TransactionCategory | null;
   counterparty?: string;
   counterpartyAccount?: string;
   balanceAfter?: number;
@@ -71,6 +74,7 @@ export const loadStored = (userId: string): Stored => {
     db
       .prepare(
         `SELECT t.id, t.account_id AS accountId, t.date, t.amount, a.currency, t.description, t.counterparty,
+           t.merchant, t.manual_category AS manualCategory,
            t.counterparty_account AS counterpartyAccount, t.balance_after AS balanceAfter, t.external_id AS externalId,
            t.category, t.is_internal AS isInternal, t.original,
            (t.not_transfer = 1 OR COALESCE(t.manual_category != 'Internal Transfer', 0)) AS notTransfer,

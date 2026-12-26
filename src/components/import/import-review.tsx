@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n-context";
 import { call, draftUrl, fetchPage, readReview, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
 import { isolate } from "./logic";
+import { MerchantSorter } from "./merchant-sorter";
 import { PAGE_SIZE, Rows } from "./rows";
 import { Totals } from "./summary";
 
@@ -24,6 +25,8 @@ const endingOf = (record: ImportRecord): Ending =>
 
 // Outside React: saving the first import remounts the dashboard, and the result must still be shown.
 const finished = new Map<string, ImportRecord>();
+/** How many rows of a finished import still have no category. */
+const unsorted = new Map<string, number>();
 
 const RETRY_DELAYS_MS = [1000, 3000, 6000];
 const ATTENTION_STEP = 20;
@@ -133,11 +136,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
 
   /** Changes are sent one after another, so their answers cannot overtake each other. */
   const edit = useCallback(
-    (change: DraftEdit) => {
+    (...changes: DraftEdit[]) => {
       setPending((count) => count + 1);
       setChanged(false);
       edits.current = edits.current.then(async () => {
-        const reply = await call<DraftSummary>("PATCH", draftUrl(draftId), { edits: [change] });
+        const reply = await call<DraftSummary>("PATCH", draftUrl(draftId), { edits: changes });
         setSaveFailed(!reply.data);
         if (reply.data) setSummary(reply.data);
         setPending((count) => count - 1);
@@ -163,6 +166,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
       const reply = await call<ImportRecord>("POST", `${draftUrl(draftId)}/confirm`, { revision });
       if (reply.data) {
         finished.set(draftId, reply.data);
+        unsorted.set(draftId, shown.current?.counts.uncategorized ?? 0);
         setEnding({ kind: "done", record: reply.data });
         router.refresh();
         break;
@@ -214,6 +218,11 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         {ending.kind === "done" && (
           <>
             <p>{t("imp.done.added", { count: formatNumber(ending.record.added) })}</p>
+            {(unsorted.get(draftId) ?? 0) > 0 && (
+              <p>
+                {t("imp.done.unsorted", { count: formatNumber(unsorted.get(draftId)!) })} <Link href="/transactions">{t("imp.done.sort")}</Link>
+              </p>
+            )}
             <p className="sub">
               {[
                 ending.record.accounts.map(isolate).join(", "),
@@ -328,6 +337,19 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         </fieldset>
       )}
 
+      {summary.payees.length > 0 && (
+        <fieldset className="imp-body" disabled={busy}>
+          <section className="card" aria-labelledby="imp-payees-title">
+            <h2 id="imp-payees-title">{t("imp.payees", { count: formatNumber(summary.payees.length) })}</h2>
+            <p className="sub">{t("imp.payees.hint")}</p>
+            <MerchantSorter
+              items={summary.payees}
+              onPick={(payee, category) => edit({ type: "merchant", merchant: payee.key, category, rule: true })}
+            />
+          </section>
+        </fieldset>
+      )}
+
       <section className="card imp-save">
         <div className="imp-actions">
           {summary.counts.rows > 0 && (
@@ -396,9 +418,14 @@ function Review({ draftId, onDone }: ImportReviewProps) {
         )}
       </section>
 
-      <fieldset className="imp-body" disabled={busy}>
-        <Rows summary={summary} page={page} query={query} onQuery={changeQuery} onEdit={edit} />
-      </fieldset>
+      {summary.counts.rows > 0 && (
+        <details className="imp-all">
+          <summary className="btn">{t("imp.rows.all", { count: formatNumber(summary.counts.rows) })}</summary>
+          <fieldset className="imp-body" disabled={busy}>
+            <Rows summary={summary} page={page} query={query} onQuery={changeQuery} onEdit={edit} />
+          </fieldset>
+        </details>
+      )}
     </div>
   );
 }

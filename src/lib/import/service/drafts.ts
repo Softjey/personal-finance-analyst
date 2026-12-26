@@ -8,8 +8,11 @@ import { getRates } from "@/lib/dataset/rates";
 import { textMasker } from "@/lib/import/extract";
 import { parsedAccountSchema, parsedTransactionSchema, validateParsed, type IssueCode, type ParsedStatement } from "@/lib/import/postprocess";
 import type { TransactionCategory } from "@/types/bank";
+import { cleanMerchant } from "@/lib/merchant";
+import { normalizeText } from "@/lib/categorize";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { parseWithRecipe } from "./parser";
+import { unknownPayees } from "./questions";
 import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
@@ -68,6 +71,12 @@ export const loadDraft = (userId: string, draftId: string): DraftData => {
   const record = loadRecord(userId, draftId);
   if (record.status !== "draft") throw new ImportError("not_a_draft", { draftId });
   return JSON.parse(record.data) as DraftData;
+};
+
+/** The text an "always" rule looks for: the payee's name if the rows hold it, else the bank's wording. */
+const payeePattern = (merchant: string): string | null => {
+  const name = rulePattern(cleanMerchant(merchant));
+  return name && normalizeText(merchant).includes(normalizeText(name)) ? name : rulePattern(merchant);
 };
 
 const emptyDraft = (): DraftData => ({ sources: [], rows: {}, accounts: {}, merchants: {}, rules: [] });
@@ -345,6 +354,8 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
       accountId: account.accountId,
       candidates: account.candidates,
       question: account.question,
+      suggested: account.suggested,
+      overlap: account.overlap,
       separated: account.separated,
       openingBalance: account.openingBalance,
       closingBalance: account.closingBalance,
@@ -362,6 +373,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     },
     totals: [...totals.values()].sort((a, b) => a.account.localeCompare(b.account) || a.month.localeCompare(b.month)),
     questions,
+    payees: unknownPayees(rows, computed.stored, computed.rates),
     warnings: computed.warnings,
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,
@@ -496,7 +508,7 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       if (own.length === 0) throw unknown(edit.merchant);
       data.merchants[edit.merchant] = edit.category;
       for (const row of own) if (data.rows[row.id]) delete data.rows[row.id].category;
-      const pattern = edit.rule ? rulePattern(own[0].merchant) : null;
+      const pattern = edit.rule ? payeePattern(own[0].merchant) : null;
       if (pattern) {
         data.rules = [...data.rules.filter((rule) => rule.pattern !== pattern), { pattern, category: edit.category }];
       }

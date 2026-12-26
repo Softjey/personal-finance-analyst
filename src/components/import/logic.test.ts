@@ -23,7 +23,7 @@ const summary = (included: number, duplicates: number, open: number): DraftSumma
   counts: { rows: 14, included, duplicates, possible: 1, internal: 0, refunds: 0, uncategorized: 0, transferQuestions: 0 },
   totals: [],
   questions: { accounts: [], duplicates: open, transfers: 0 },
-  warnings: [],
+  payees: [], warnings: [],
   fileWarnings: [],
   canConfirm: open === 0,
 });
