@@ -32,7 +32,9 @@ const isCountry = (code: string): code is CountryCode => (COUNTRIES as readonly 
  */
 export function likelyCountry(tags: readonly string[], fallback: string): CountryCode | null {
   const english = (tag: string) => tag.toLowerCase().startsWith("en");
-  for (const tag of [...tags.filter((item) => !english(item)), ...tags.filter(english)]) {
+  // Someone reading in Ukrainian or Polish on an English browser lives there rather than in the US or Britain.
+  const chosen = english(fallback) ? [] : [fallback];
+  for (const tag of [...tags.filter((item) => !english(item)), ...chosen, ...tags.filter(english)]) {
     const [language, ...rest] = tag.split("-");
     const region = rest.find((part) => part.length === 2)?.toUpperCase();
     if (region && region !== "INT" && isCountry(region)) return region;
