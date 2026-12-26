@@ -1,5 +1,6 @@
 /** One filtered view of a dataset: what the dashboard would show with the same filters. */
-import { CATEGORY_GROUPS, CATEGORY_COLORS } from "@/lib/categories";
+import { CATEGORY_GROUPS, CATEGORY_COLORS, rowGroup } from "@/lib/categories";
+import type { CatalogData } from "@/lib/personal/types";
 import { round2, rateBetween } from "@/lib/currencies";
 import type { AccountKind, AccountSummary, BankDataset, BankTransaction } from "@/types/bank";
 import {
@@ -60,6 +61,7 @@ export interface View {
   analyzed: BankTransaction[];
   /** The analyzed rows that belong to the covered time: monthly figures are made of these only. */
   averaged: BankTransaction[];
+  catalog?: CatalogData;
   /** Accounts without data for part of the covered time. */
   missing: string[];
   months: MonthPoint[];
@@ -92,13 +94,39 @@ export const findAccount = (accounts: AccountSummary[], wanted: string): Account
   return found;
 };
 
-const CATEGORY_NAMES: readonly string[] = [...new Set([...Object.keys(CATEGORY_COLORS), ...Object.values(CATEGORY_GROUPS)])];
+const BUILT_IN_NAMES: readonly string[] = [...new Set([...Object.keys(CATEGORY_COLORS), ...Object.values(CATEGORY_GROUPS)])];
 
-/** The exact spelling of a category or group; a misspelt one must not silently filter nothing. */
-export const categoryName = (wanted: string): string => {
-  const found = CATEGORY_NAMES.find((name) => name.toLowerCase() === wanted.toLowerCase());
-  if (!found) throw new Error(`Unknown category: ${wanted}. Valid names: ${CATEGORY_NAMES.join(", ")}.`);
-  return found;
+/** The id of a category or group given by id or by the person's own name; a misspelt one must not silently filter nothing. */
+export const categoryId = (wanted: string, catalog?: CatalogData): string => {
+  const known = catalog
+    ? [...catalog.groups, ...catalog.categories.filter((category) => !category.removed)]
+    : BUILT_IN_NAMES.map((id) => ({ id, name: null }));
+  const lower = wanted.toLowerCase();
+  const found =
+    known.find((item) => item.name?.toLowerCase() === lower) ?? known.find((item) => item.id.toLowerCase() === lower);
+  if (!found) {
+    throw new Error(`Unknown category: ${wanted}. Valid names: ${[...new Set(known.map((item) => item.name ?? item.id))].join(", ")}.`);
+  }
+  return found.id;
+};
+
+const displayName = (id: string, catalog?: CatalogData): string =>
+  catalog?.categories.find((category) => category.id === id)?.name ?? catalog?.groups.find((group) => group.id === id)?.name ?? id;
+
+/** The name results show for a category or group the caller asked about. */
+export const categoryName = (wanted: string, catalog?: CatalogData): string => displayName(categoryId(wanted, catalog), catalog);
+
+/** Rows as results show them: the person's own names instead of ids. */
+const named = (rows: BankTransaction[], catalog?: CatalogData): BankTransaction[] => {
+  if (!catalog) return rows;
+  const names = new Map<string, string>();
+  for (const item of [...catalog.groups, ...catalog.categories]) if (item.name) names.set(item.id, item.name);
+  if (names.size === 0) return rows;
+  return rows.map((row) => ({
+    ...row,
+    category: names.get(row.category) ?? row.category,
+    categoryGroup: names.get(rowGroup(row)) ?? rowGroup(row),
+  }));
 };
 
 export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today = isoDay(new Date())): View => {
@@ -133,7 +161,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const range = computeRange(period, latest, filters.from ?? "", filters.to ?? "");
   const rows = inRange(scoped, range);
 
-  const excluded = new Set((filters.excludeCategories ?? []).map(categoryName));
+  const excluded = new Set((filters.excludeCategories ?? []).map((wanted) => categoryId(wanted, dataset.catalog)));
   const unused: BankTransaction[] = [];
   let analyzed = applyExclusions(netRefunds(rows, scoped, unused), !filters.includeInternalTransfers, excluded);
   const withholding = Boolean(filters.withholdTaxes) && dataset.accounts.some((account) => account.kind === "Business");
@@ -182,14 +210,15 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   if (filters.includePlanned) warnings.push("Includes planned (not yet real) rows.");
 
   return {
+    catalog: dataset.catalog,
     currency,
     range,
     coverage: stats.coverage,
     coveredDays: stats.coveredDays,
     accounts,
-    rows,
-    analyzed,
-    averaged: stats.averaged,
+    rows: named(rows, dataset.catalog),
+    analyzed: named(analyzed, dataset.catalog),
+    averaged: named(stats.averaged, dataset.catalog),
     missing: stats.missing,
     months: stats.months,
     averageMonths: stats.averageMonths,
@@ -211,7 +240,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
 /** The rows as the bank has them (refunds not netted, transfers listed), with only the category exclusions applied. */
 export const bankView = (view: View, excludeCategories: string[] = []): View => ({
   ...view,
-  rows: applyExclusions(view.rows, false, new Set(excludeCategories.map(categoryName))),
+  rows: applyExclusions(view.rows, false, new Set(excludeCategories.map((wanted) => categoryName(wanted, view.catalog)))),
   filters: { ...view.filters, internalTransfers: "listed and marked", withholdTaxes: undefined },
 });
 

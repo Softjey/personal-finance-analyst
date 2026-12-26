@@ -26,7 +26,7 @@ export const loadDemo = (userId: string, endDate = format(new Date(), "yyyy-MM-d
   createRules(
     userId,
     [
-      { conditions: { text: ["maple street apartment"], direction: "out", amountMin: 500, amountMax: 1500 }, actions: { category: "Housing", merchant: "Rent" } },
+      { conditions: { text: ["maple street apartment"], direction: "out", amountMin: 500, amountMax: 1500 }, actions: { category: "Housing" } },
       { conditions: { text: ["fitness club"] }, actions: { category: "Sports & Fitness" } },
     ],
     { createdBy: "demo" }

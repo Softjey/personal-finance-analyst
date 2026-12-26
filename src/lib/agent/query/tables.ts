@@ -192,7 +192,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
       value === undefined ? null : value,
       averaged.has(row.id) ? 1 : 0,
       named(catalog, row.category),
-      named(catalog, catalog.groupOf(row.category)),
+      named(catalog, row.categoryGroup ?? catalog.groupOf(row.category)),
       row.isInternalTransfer ? 1 : 0,
       extra?.transfer_of ?? null,
       row.isPlanned ? 1 : 0,

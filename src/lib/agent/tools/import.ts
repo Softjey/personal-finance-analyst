@@ -2,13 +2,13 @@
  * Import over chat and MCP. These prepare drafts; `finish_import` confirms one (full control, no open
  * question, never the built-in chat, where the person presses the button under the review).
  */
+import { loadCatalog } from "@/lib/personal/store";
 import { z } from "zod";
 import {
   appendInputSchema,
   appendTransactions,
   applyCategories,
   buildDraft,
-  CATEGORIES,
   draftEditSchema,
   commitDraft,
   discardDraft,
@@ -219,7 +219,10 @@ export const importTools: AgentTool<unknown>[] = [
     z.object({ draftId: id }),
     async ({ userId }, input) => ({
       ...(await listUncategorizedMerchants(userId, input.draftId)),
-      categories: CATEGORIES.filter((name) => name !== "Internal Transfer"),
+      // Own categories are answered by their id; the name says what they are.
+      categories: loadCatalog(userId)
+        .categories.filter((item) => !item.hidden && !item.removed && item.id !== "Internal Transfer")
+        .map((item) => (item.name ? `${item.id} (${item.name})` : item.id)),
       ...review(input.draftId),
     })
   ),
@@ -227,7 +230,7 @@ export const importTools: AgentTool<unknown>[] = [
     "apply_import_categories",
     "write",
     "Set the category of merchants from list_uncategorized_merchants. Leave out the ones you cannot tell.",
-    z.object({ draftId: id, answers: z.array(z.object({ id, category: z.enum(CATEGORIES) })).min(1).max(150) }),
+    z.object({ draftId: id, answers: z.array(z.object({ id, category: z.string().min(1).max(64) })).min(1).max(150) }),
     async ({ userId }, input) => {
       const { applied, unknown, summary } = await applyCategories(userId, input.draftId, input.answers);
       return { applied, unknown, uncategorized: summary.counts.uncategorized, ...review(input.draftId) };

@@ -1,5 +1,5 @@
 /** `run_analysis`: agent-written JavaScript over the user's rows, in the sandbox. */
-import { groupOf } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
 import { bankView, basisOf, type View, type ViewFilters } from "@/lib/analytics/view";
 import { clip, merchantOf } from "@/lib/analytics/summary";
@@ -20,7 +20,7 @@ export const runAnalysis = async (userId: string, dashboardView: View, code: str
       month: row.monthKey,
       amount: round2(row.amount),
       category: row.category,
-      group: groupOf(row.category),
+      group: rowGroup(row),
       merchant: merchantOf(row),
       description: row.description,
       account: row.accountAlias,

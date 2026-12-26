@@ -3,7 +3,7 @@
  * monthly averages do: an amount is divided by the months there is data for, not by calendar months.
  */
 import { addDays, addMonths, endOfMonth, parseISO, subMonths } from "date-fns";
-import { groupOf } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
 import type { BankTransaction } from "@/types/bank";
 import type { Coverage, PeriodStats } from "./coverage";
 import { daysBetween, isoDay } from "./dashboard";
@@ -37,7 +37,7 @@ const spending = (window: Coverage, rows: BankTransaction[]): Map<string, number
   const groups = new Map<string, number>();
   for (const row of rows) {
     if (row.amount >= 0 || row.bookingDateISO < window.from || row.bookingDateISO > window.to) continue;
-    groups.set(groupOf(row.category), (groups.get(groupOf(row.category)) ?? 0) - row.amount);
+    groups.set(rowGroup(row), (groups.get(rowGroup(row)) ?? 0) - row.amount);
   }
   return groups;
 };
