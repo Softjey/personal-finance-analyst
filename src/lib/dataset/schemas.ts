@@ -1,6 +1,5 @@
 /** Input shapes of manual edits, shared by the API routes and the agent tools. */
 import { z } from "zod";
-import { CATEGORY_COLORS } from "@/lib/categories";
 import { isSupportedCurrency } from "@/lib/currencies";
 import type { TransactionCategory } from "@/types/bank";
 
@@ -9,7 +8,8 @@ const MAX_AMOUNT = 1e12;
 export const id = z.string().min(1).max(100);
 export const ids = z.array(id).min(1).max(5000);
 
-export const category = z.enum(Object.keys(CATEGORY_COLORS) as [TransactionCategory, ...TransactionCategory[]]);
+// A built-in id or one of the person's own; the routes check that it exists.
+export const category = z.string().min(1).max(64) as z.ZodType<TransactionCategory>;
 
 /** yyyy-MM-dd that exists in the calendar ("2026-02-30" does not). */
 export const date = z

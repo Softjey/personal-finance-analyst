@@ -3,9 +3,10 @@ import type { z } from "zod";
 import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { limitWrites } from "@/lib/http/guard";
+import { PersonalError } from "@/lib/personal/store";
 import { EditError } from "./edit";
 
-const STATUS = { not_found: 404, demo_data: 409, limit: 409 };
+const STATUS = { not_found: 404, demo_data: 409, limit: 409, invalid: 400, duplicate: 409, protected: 409 };
 
 export const mutate = async <S extends z.ZodType>(
   request: Request,
@@ -25,7 +26,7 @@ export const mutate = async <S extends z.ZodType>(
   try {
     return Response.json({ ok: true, ...(await run(body?.data as z.output<S>, userId)) });
   } catch (error) {
-    if (error instanceof EditError) return Response.json({ error: error.code }, { status: STATUS[error.code] });
+    if (error instanceof EditError || error instanceof PersonalError) return Response.json({ error: error.code }, { status: STATUS[error.code] });
     // Never log or echo the error: it can carry financial data.
     return Response.json({ error: "failed" }, { status: 500 });
   }

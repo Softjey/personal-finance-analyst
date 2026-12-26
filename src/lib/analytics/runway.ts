@@ -1,5 +1,5 @@
 /** How long the money lasts, what cuts would change, and where cutting would hurt least. */
-import { groupOf } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
 import { sum } from "./stats";
 import { clip, merchantOf, ofDirection } from "./summary";
@@ -52,7 +52,7 @@ export const runwayReport = (view: View, scenario: Scenario = {}) => {
   const expenses = ofDirection(view.averaged, "expense");
   const matching = (target: string) => {
     const wanted = target.toLowerCase();
-    return expenses.filter((row) => [row.category, groupOf(row.category), merchantOf(row)].some((name) => name.toLowerCase() === wanted));
+    return expenses.filter((row) => [row.category, rowGroup(row), merchantOf(row)].some((name) => name.toLowerCase() === wanted));
   };
   const perMonth = (target: string): number => sum(matching(target).map((row) => Math.abs(row.amount))) / view.averageMonths;
   // Like the dashboard: the balance divided by average monthly spending, income not counted.

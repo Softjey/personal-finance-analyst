@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { getDataset } from "@/lib/dataset";
 import { openUserDb } from "@/lib/db";
-import { groupOf } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { accountData } from "@/lib/analytics/coverage";
 import { daysBetween, isoDay, PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
@@ -190,7 +190,7 @@ const search = tool(
       const size = Math.abs(row.amount);
       if (text && !has(`${row.merchant} ${row.description} ${row.counterparty ?? ""}`, text)) return false;
       if (merchant && !has(merchantOf(row), merchant)) return false;
-      if (wanted && row.category !== wanted && groupOf(row.category) !== wanted) return false;
+      if (wanted && row.category !== wanted && rowGroup(row) !== wanted) return false;
       if (direction && (direction === "expense") !== row.amount < 0) return false;
       if (minAmount !== undefined && size < minAmount) return false;
       return maxAmount === undefined || size <= maxAmount;

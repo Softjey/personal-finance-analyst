@@ -14,7 +14,7 @@ import type { TransactionCategory } from "@/types/bank";
 import { applyRules } from "@/lib/personal/apply";
 import { fold } from "@/lib/personal/match";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
-import { createRules, deleteRules, listRules } from "@/lib/personal/store";
+import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
 import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
 import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
@@ -90,10 +90,18 @@ const nextSeq = (db: Database, accountId: string, date: string): number =>
     ) as { seq: number }).seq
   );
 
+/** Category ids come from requests and agents: only ones the person has may be stored. */
+const assertCategory = (userId: string, category: string | null | undefined): void => {
+  if (!category) return;
+  const info = loadCatalog(userId).get(category);
+  if (!info || info.removed) throw new EditError("not_found");
+};
+
 /* ---------- Transactions ---------- */
 
 export const addTransaction = (userId: string, input: NewTransactionInput): string => {
   requireNoDemo(userId, input.clearDemo);
+  assertCategory(userId, input.category);
   const db = openUserDb(userId);
   rowById(db, "accounts", input.accountId);
   if (count(db, "transactions") >= LIMITS.transactions) throw new EditError("limit");
@@ -154,6 +162,7 @@ export const setCategory = (
   category: TransactionCategory,
   rememberMerchant = false
 ): Snapshot => {
+  assertCategory(userId, category);
   const db = openUserDb(userId);
   const before = rowsByIds(db, ids);
   if (!rememberMerchant) {
@@ -206,6 +215,7 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
   const db = openUserDb(userId);
   const before = rowById(db, "transactions", id);
   if (patch.accountId) rowById(db, "accounts", patch.accountId);
+  assertCategory(userId, patch.category);
   const next: Row = {};
   if (patch.accountId) next.account_id = patch.accountId;
   if (patch.date && patch.date !== before.date) {
@@ -316,7 +326,10 @@ export const deleteAccount = (userId: string, id: string): Snapshot => {
 export const addPlanned = (userId: string, items: readonly PlannedInput[], clearDemo = false): string[] => {
   requireNoDemo(userId, clearDemo);
   const db = openUserDb(userId);
-  for (const item of items) rowById(db, "accounts", item.accountId);
+  for (const item of items) {
+    rowById(db, "accounts", item.accountId);
+    assertCategory(userId, item.category);
+  }
   if (count(db, "planned_transactions") + items.length > LIMITS.planned) throw new EditError("limit");
   const rows = items.map((item) => ({ ...item, id: crypto.randomUUID() }));
   insertPlanned(userId, rows);
@@ -324,6 +337,7 @@ export const addPlanned = (userId: string, items: readonly PlannedInput[], clear
 };
 
 export const updatePlanned = (userId: string, id: string, patch: Partial<PlannedInput>): Snapshot => {
+  assertCategory(userId, patch.category);
   const db = openUserDb(userId);
   const before = rowById(db, "planned_transactions", id);
   if (patch.accountId) rowById(db, "accounts", patch.accountId);
