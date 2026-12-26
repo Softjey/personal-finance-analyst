@@ -1,6 +1,7 @@
 "use client";
 
 /** A rule as a form, with what it would change shown before it is saved. */
+import { LABEL_LIMITS, labelName } from "@/lib/labels";
 import { useEffect, useMemo, useState } from "react";
 import { send } from "@/components/manual/client";
 import { CategoryOptions, Field } from "@/components/manual/fields";
@@ -62,6 +63,7 @@ export function RuleEditor({
   const [merchant, setMerchant] = useState(actions.merchant ?? "");
   const [exclude, setExclude] = useState(actions.exclude ?? false);
   const [note, setNote] = useState(actions.note ?? "");
+  const [label, setLabel] = useState(actions.label ?? "");
   const [preview, setPreview] = useState<{ key: string; result: RulePreview | null }>({ key: "", result: null });
 
   const targets = [
@@ -91,12 +93,13 @@ export function RuleEditor({
       ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
       ...(exclude ? { exclude: true } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(labelName(label) ? { label: labelName(label) } : {}),
     };
     const conditioned = Object.keys(conditions).some((key) => key !== "wholeWords" && key !== "anywhere");
     const digitsOk = !conditions.counterpartyAccount || conditions.counterpartyAccount.every((value) => /\d{4}/.test(value));
     if (!conditioned || !digitsOk || Object.keys(next).length === 0 || (outcome === "transfer" && !target)) return null;
     return { conditions, actions: next };
-  }, [field, text, wholeWords, direction, accountId, currency, amountMin, amountMax, dateFrom, dateTo, outcome, category, target, merchant, exclude, note, start.anywhere]);
+  }, [field, text, wholeWords, direction, accountId, currency, amountMin, amountMax, dateFrom, dateTo, outcome, category, target, merchant, exclude, note, label, start.anywhere]);
 
   const key = draft ? JSON.stringify(draft) : "";
   useEffect(() => {
@@ -121,7 +124,7 @@ export function RuleEditor({
   };
   const current = preview.key === key ? preview.result : null;
   const stateText = (state: RulePreview["sample"][number]["before"]) =>
-    [categoryName(state.category), state.excluded ? t("rules.preview.excluded") : ""].filter(Boolean).join(", ");
+    [categoryName(state.category), state.excluded ? t("rules.preview.excluded") : "", state.labels].filter(Boolean).join(", ");
 
   return (
     <form
@@ -225,6 +228,9 @@ export function RuleEditor({
         )}
         <Field label={t("rules.editor.merchant")}>
           <input value={merchant} maxLength={80} onChange={(event) => setMerchant(event.target.value)} />
+        </Field>
+        <Field label={t("rules.editor.label")}>
+          <input value={label} maxLength={LABEL_LIMITS.length} onChange={(event) => setLabel(event.target.value)} />
         </Field>
         <Field label={t("rules.editor.note")}>
           <input value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />

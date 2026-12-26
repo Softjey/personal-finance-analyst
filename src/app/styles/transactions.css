@@ -465,3 +465,42 @@
   padding: 20px 8px;
   color: var(--muted);
 }
+
+.tx-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tx-label {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+
+.tx-label-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tx-label-add input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font: inherit;
+  min-width: 0;
+}
+
+.tx-label-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 20px;
+}

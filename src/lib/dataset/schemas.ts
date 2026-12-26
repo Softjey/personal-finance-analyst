@@ -1,6 +1,7 @@
 /** Input shapes of manual edits, shared by the API routes and the agent tools. */
 import { z } from "zod";
 import { isSupportedCurrency } from "@/lib/currencies";
+import { LABEL_LIMITS, labelName } from "@/lib/labels";
 import type { TransactionCategory } from "@/types/bank";
 
 const MAX_AMOUNT = 1e12;
@@ -32,6 +33,9 @@ export const amount = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).refine((value)
 
 const text = z.string().trim().max(300);
 
+export const label = z.string().max(200).transform(labelName).pipe(z.string().min(1));
+const labels = z.array(label).max(LABEL_LIMITS.onRow);
+
 export const newTransaction = z.object({
   accountId: id,
   date: pastDate,
@@ -50,11 +54,16 @@ export const transactionPatch = z.object({
   description: text.min(1).optional(),
   category: category.optional(),
   internal: z.boolean().optional(),
+  /** Every label the row should carry. */
+  labels: labels.optional(),
 });
 
 export const bulkPatch = z.union([
   z.object({ ids, category, rememberMerchant: z.boolean().optional() }),
   z.object({ ids, internal: z.boolean() }),
+  z
+    .object({ ids, addLabels: labels.optional(), removeLabels: labels.optional() })
+    .refine((body) => body.addLabels?.length || body.removeLabels?.length, "Nothing to change"),
 ]);
 
 const accountFields = {

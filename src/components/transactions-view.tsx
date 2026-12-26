@@ -13,6 +13,7 @@ import { Why } from "@/components/personal/why";
 import { TransactionForm } from "@/components/manual/transaction-form";
 import { shopConditions } from "@/lib/personal/pattern";
 import { useCatalog } from "@/lib/catalog-context";
+import { hasLabel, LABEL_LIMITS, labelName, uniqueLabels } from "@/lib/labels";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
@@ -49,8 +50,19 @@ export function TransactionsView() {
   const [type, setType] = useState<TypeFilter>("all");
   const [limit, setLimit] = useState<number>(PAGE);
 
-  // Search/category filtering comes from the shared model; the type tabs narrow it further.
-  const base = f.recentTransactions;
+  const [label, setLabel] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const labels = useMemo(
+    () => uniqueLabels(f.allTransactions.flatMap((row) => row.labels ?? [])).sort((a, b) => a.localeCompare(b)),
+    [f.allTransactions]
+  );
+  const activeLabel = hasLabel(labels, label) ? label : "";
+
+  // Search/category filtering comes from the shared model; the label and the type tabs narrow it further.
+  const base = useMemo(
+    () => (activeLabel ? f.recentTransactions.filter((row) => hasLabel(row.labels ?? [], activeLabel)) : f.recentTransactions),
+    [f.recentTransactions, activeLabel]
+  );
 
   const rows = useMemo(
     () =>
@@ -120,7 +132,30 @@ export function TransactionsView() {
         : []
     );
 
-  const bulk = (body: { category: string } | { internal: boolean }) =>
+  const showLabel = (name: string) => {
+    setLabel(name);
+    setLimit(PAGE);
+  };
+
+  /** What the rows of one label add up to by category, biggest first, and the days they span. */
+  const summary = useMemo(() => {
+    if (!activeLabel || base.length === 0) return null;
+    const spent = new Map<string, number>();
+    let out = 0;
+    let back = 0;
+    for (const row of base) {
+      if (row.isInternalTransfer) continue;
+      if (row.amount > 0) back += row.amount;
+      else {
+        out -= row.amount;
+        spent.set(row.category, (spent.get(row.category) ?? 0) - row.amount);
+      }
+    }
+    // The list is newest first.
+    return { out, back, from: base[base.length - 1].bookingDateISO, to: base[0].bookingDateISO, categories: [...spent].sort((a, b) => b[1] - a[1]) };
+  }, [activeLabel, base]);
+
+  const bulk = (body: { category: string } | { internal: boolean } | { addLabels: string[] } | { removeLabels: string[] }) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: selected, ...body }),
       (result) => t("edit.changed", { count: result.count ?? 0 })
@@ -208,7 +243,30 @@ export function TransactionsView() {
             </button>
           ))}
         </div>
+        {labels.length > 0 && (
+          <select className="plain-select" value={activeLabel} aria-label={t("labels.filter")} onChange={(event) => showLabel(event.target.value)}>
+            <option value="">{t("labels.all")}</option>
+            {labels.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        )}
       </section>
+
+      {summary && (
+        <section className="card tx-label-summary" role="status">
+          <strong>
+            {t("labels.summary", {
+              name: activeLabel,
+              spent: formatMoney(summary.out, currency),
+              received: formatMoney(summary.back, currency),
+              from: formatDate(summary.from),
+              to: formatDate(summary.to),
+            })}
+          </strong>
+          <span className="sub">{summary.categories.map(([id, value]) => `${categoryName(id)} ${formatMoney(value, currency)}`).join(" · ")}</span>
+        </section>
+      )}
 
       <section className="grid-12" style={{ gap: 16 }}>
         <article className="card span-3" style={{ padding: "18px 20px" }}>
@@ -249,6 +307,29 @@ export function TransactionsView() {
               </option>
               <CategoryOptions />
             </select>
+            <form
+              className="tx-label-add"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = labelName(newLabel);
+                if (name) accountOnly(() => void bulk({ addLabels: [name] }).then((done) => done && setNewLabel("")));
+              }}
+            >
+              <input list="tx-labels" value={newLabel} maxLength={LABEL_LIMITS.length} placeholder={t("labels.addPlaceholder")} aria-label={t("labels.add")} onChange={(event) => setNewLabel(event.target.value)} />
+              <datalist id="tx-labels">
+                {labels.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              <button type="submit" className="btn" disabled={busy || !labelName(newLabel)}>
+                {t("labels.add")}
+              </button>
+            </form>
+            {activeLabel && (
+              <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ removeLabels: [activeLabel] }))}>
+                {t("labels.remove", { name: activeLabel })}
+              </button>
+            )}
             <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: true }))}>
               {t("edit.markInternal")}
             </button>
@@ -332,6 +413,15 @@ export function TransactionsView() {
                         </div>
                         {/* What the bank wrote, when the name is not the same words. */}
                         {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="sub tx-name-sub">{transaction.description}</div>}
+                        {transaction.labels && (
+                          <div className="tx-labels">
+                            {transaction.labels.map((item) => (
+                              <button key={item} type="button" className="tx-label" title={t("labels.show", { name: item })} onClick={() => showLabel(item)}>
+                                {item}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td className="cat-col">
                         <select

@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { hasLabel, LABEL_LIMITS, rowLabels, sameLabel, storedLabels, uniqueLabels } from "@/lib/labels";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { applyRules } from "@/lib/personal/apply";
@@ -65,10 +66,10 @@ export const effectiveState = (userId: string) => {
   const currencies = new Map(
     (openUserDb(userId).prepare("SELECT id, currency FROM accounts").all() as { id: string; currency: string }[]).map((row) => [row.id, row.currency])
   );
-  return (row: Row): { category: TransactionCategory; internal: boolean } => {
+  return (row: Row): { category: TransactionCategory; internal: boolean; labels: string[]; ruleLabels: string[] } => {
     const stored = row as unknown as StoredRowColumns;
-    const { category, isInternal } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
-    return { category, internal: isInternal };
+    const { category, isInternal, labels = [], ruleLabels = [] } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
+    return { category, internal: isInternal, labels, ruleLabels };
   };
 };
 
@@ -119,6 +120,34 @@ export const addTransaction = (userId: string, input: NewTransactionInput): stri
   // A category the person picked must win over their rules.
   if (input.category) update(db, "transactions", id, { manual_category: input.category });
   return id;
+};
+
+/** Every label in use: put on rows by hand or given by a rule. */
+export const knownLabels = (userId: string): string[] => {
+  const stored = openUserDb(userId).prepare("SELECT DISTINCT labels FROM transactions WHERE labels IS NOT NULL").all() as { labels: string }[];
+  return uniqueLabels([
+    ...stored.flatMap((row) => rowLabels(row.labels)),
+    ...listRules(userId).flatMap((rule) => (rule.actions.label ? [rule.actions.label] : [])),
+  ]).sort((a, b) => a.localeCompare(b));
+};
+
+/** Puts labels on rows and takes them off; a name already in use keeps its spelling. */
+export const labelRows = (userId: string, ids: readonly string[], add: readonly string[] = [], remove: readonly string[] = []): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowsByIds(db, ids);
+  const known = knownLabels(userId);
+  const adding = uniqueLabels(add.map((name) => known.find((other) => sameLabel(other, name)) ?? name));
+  if (uniqueLabels([...known, ...adding]).length > LABEL_LIMITS.labels) throw new EditError("limit");
+  const state = effectiveState(userId);
+  transaction(db, () => {
+    for (const row of before) {
+      const { labels, ruleLabels } = state(row);
+      const wanted = uniqueLabels([...labels.filter((name) => !hasLabel(remove, name)), ...adding]);
+      if (wanted.length > LABEL_LIMITS.onRow) throw new EditError("limit");
+      update(db, "transactions", row.id as string, { labels: storedLabels(wanted, ruleLabels) });
+    }
+  });
+  return { transactions: before };
 };
 
 /** Marks or unmarks rows as money moved between own accounts. */
@@ -249,6 +278,10 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
     next.original = JSON.stringify(original);
   }
   update(db, "transactions", id, next);
+  if (patch.labels) {
+    const { labels } = effectiveState(userId)({ ...before });
+    labelRows(userId, [id], patch.labels, labels.filter((name) => !hasLabel(patch.labels!, name)));
+  }
   if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
   return { transactions: [before] };
 };

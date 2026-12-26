@@ -139,6 +139,7 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
           original: row.original ? (JSON.parse(String(row.original)) as object) : null,
           notTransfer: row.not_transfer === 1,
           merchantEdited: row.merchant_edited === 1,
+          labels: (row.labels as string | null) ?? null,
           source: row.source,
           importId: row.import_id,
           createdAt: row.created_at,
@@ -267,7 +268,7 @@ const textCell = (value: unknown, separator: ";" | ","): string => {
   return `"${text.replaceAll('"', '""')}"`;
 };
 
-const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant", "description", "counterparty", "valueDate", "internal"];
+const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant", "description", "counterparty", "valueDate", "internal", "labels"];
 
 /** UTF-8 with a BOM (Excel then reads Cyrillic); Ukrainian Excel expects ";" and a decimal comma. */
 export function* exportCsv(userId: string, lang: Lang): Generator<string> {
@@ -294,7 +295,7 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
     const lines = page.flatMap((row) => {
       const account = accounts.get(String(row.account_id));
       if (!account) return [];
-      const { category, isInternal: internal, merchant } = resolver.resolve(
+      const { category, isInternal: internal, merchant, labels = [] } = resolver.resolve(
         fromStored(row as unknown as StoredRowColumns, String(account.currency))
       );
       const amount = Number(row.amount).toFixed(2);
@@ -310,6 +311,7 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
           cell(row.counterparty),
           row.value_date ?? row.date,
           cell(translate(lang, internal ? "settings.csv.yes" : "settings.csv.no")),
+          cell(labels.join(", ")),
         ].join(separator),
       ];
     });

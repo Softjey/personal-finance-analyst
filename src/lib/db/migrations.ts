@@ -328,4 +328,6 @@ export const USER_MIGRATIONS: readonly string[] = [
     expires_at INTEGER NOT NULL
   );
   `,
+  // Labels on transactions: a JSON list of what was added and ("-name") taken off by hand (lib/labels).
+  `ALTER TABLE transactions ADD COLUMN labels TEXT;`,
 ];

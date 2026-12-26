@@ -174,7 +174,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     let running = startBalance;
     own.forEach((row, index) => {
       running = round2(running + row.amount);
-      const { category, isInternal, merchant, excluded, note } = resolved.get(row.id)!;
+      const { category, isInternal, merchant, excluded, note, labels } = resolved.get(row.id)!;
       transactions.push({
         ...build(account, { ...row, merchant }, running),
         valueDate: bankDate(row.value_date ?? row.date),
@@ -187,6 +187,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         ...(row.refund_of ? { refundOf: row.refund_of } : {}),
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
+        ...(labels ? { labels } : {}),
         ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });
     });

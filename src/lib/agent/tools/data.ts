@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { basisOf } from "@/lib/analytics/view";
+import { knownLabels } from "@/lib/dataset/edit";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
 import { QUERY_LIMITS, runSql } from "../query/runner";
@@ -32,6 +33,7 @@ const describe = tool({
         categories: loadCatalog(userId)
           .categories.filter((item) => !item.removed && !item.hidden)
           .map((item) => item.name ?? item.id),
+        labels: knownLabels(userId),
         merchants: list("SELECT merchant, COUNT(*) AS rows FROM transactions GROUP BY 1 ORDER BY 2 DESC LIMIT 30"),
       },
       counting:

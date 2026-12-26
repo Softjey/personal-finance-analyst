@@ -103,6 +103,7 @@ const Export = z.strictObject({
         .nullable(),
       notTransfer: z.boolean(),
       merchantEdited: z.boolean().default(false),
+      labels: z.string().max(2000).nullable().default(null),
       source: z.enum(["import", "manual", "agent", "demo"]),
       importId: id.nullable(),
       createdAt: time,
@@ -297,14 +298,14 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     }
     const row = insert(
       "transactions",
-      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at,merchant_edited"
+      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at,merchant_edited,labels"
     );
     for (const t of data.transactions) {
       row.run(t.id, t.accountId, t.date, t.valueDate, t.seq, t.description, t.merchant, t.counterparty,
         t.counterpartyAccount, round2(t.amount), t.balanceAfter, t.category, t.manualCategory,
         t.isInternal ? 1 : 0, t.refundOf, t.externalId, t.transferOf, t.linkImportId, t.categoryBeforeLink,
         t.original ? JSON.stringify(t.original) : null, t.notTransfer ? 1 : 0, t.source, t.importId, t.createdAt,
-        t.merchantEdited ? 1 : 0);
+        t.merchantEdited ? 1 : 0, t.labels);
     }
     const planned = insert("planned_transactions", "id,account_id,date,description,counterparty,amount,category,created_at");
     for (const p of data.planned) {

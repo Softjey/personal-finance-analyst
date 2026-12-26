@@ -6,6 +6,7 @@ import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { getDataset, DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
+import { LABEL_LIMITS } from "@/lib/labels";
 import {
   addAccount,
   addPlanned,
@@ -13,6 +14,7 @@ import {
   deleteAccount,
   deletePlanned,
   deleteTransactions,
+  labelRows,
   setCategory,
   setInternal,
   updateAccount,
@@ -20,7 +22,7 @@ import {
   updateTransaction,
   LIMITS,
 } from "@/lib/dataset/edit";
-import { accountPatch, date, newAccount, newTransaction, plannedFields } from "@/lib/dataset/schemas";
+import { accountPatch, date, label, newAccount, newTransaction, plannedFields } from "@/lib/dataset/schemas";
 import {
   addMemory,
   categoryInputSchema,
@@ -142,6 +144,8 @@ const set = z
     internal: z.boolean().optional().describe("true: a transfer between own accounts. false also unlinks."),
     transferWith: id.optional().describe("Link one row with this one as two sides of a transfer."),
     refundOf: id.nullable().optional().describe("Purchase this row refunds; null unlinks."),
+    addLabels: z.array(label).max(LABEL_LIMITS.onRow).optional(),
+    removeLabels: z.array(label).max(LABEL_LIMITS.onRow).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, "Nothing to set");
 
@@ -155,7 +159,7 @@ const transactionsListed = z.object({
     .array(z.object({ select: z.looseObject({}), set: z.looseObject({}) }))
     .optional()
     .describe(
-      `select: ${selectionText}. set any of: category, merchant, description, date, amount, accountId (move), internal (own transfer; false unlinks), transferWith (id of the other side), refundOf (purchase id or null).`
+      `select: ${selectionText}. set any of: category, merchant, description, date, amount, accountId (move), internal (own transfer; false unlinks), transferWith (id of the other side), refundOf (purchase id or null), addLabels, removeLabels (string[], the person's own labels like a holiday or the car).`
     ),
   dry_run: z.boolean().optional(),
 });
@@ -205,9 +209,10 @@ const link = (userId: string, first: string, second: string): void => {
 };
 
 const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>): void => {
-  const { category: chosen, internal, transferWith, refundOf, ...fields } = values;
+  const { category: chosen, internal, transferWith, refundOf, addLabels, removeLabels, ...fields } = values;
   if (Object.keys(fields).length) for (const item of ids) updateTransaction(userId, item, fields);
   if (chosen) setCategory(userId, ids, categoryId(userId, chosen));
+  if (addLabels?.length || removeLabels?.length) labelRows(userId, ids, addLabels, removeLabels);
   if (internal === true) setInternal(userId, ids, true);
   if (internal === false) unlink(userId, ids);
   if (transferWith) {
@@ -288,7 +293,7 @@ const saveListed = z.object({
     .looseObject({ create: items, update: items, order: z.array(z.string()).optional() })
     .optional()
     .describe(
-      "First match wins, past rows too. {conditions, actions, enabled?}; update adds id. conditions (all hold): text|merchant|description|counterparty|counterpartyAccount: string[]; accountId, currency, direction in|out, amountMin, amountMax, dateFrom, dateTo, wholeWords, anywhere. actions: category, merchant (clean name), transferAccountId, notTransfer, exclude (from analytics), note."
+      "First match wins, past rows too. {conditions, actions, enabled?}; update adds id. conditions (all hold): text|merchant|description|counterparty|counterpartyAccount: string[]; accountId, currency, direction in|out, amountMin, amountMax, dateFrom, dateTo, wholeWords, anywhere. actions: category, merchant (clean name), transferAccountId, notTransfer, exclude (from analytics), note, label."
     ),
   categories: section("create {name, group?, color?}; update {id, name?, group?, color?, hidden?, replacedBy?}."),
   groups: section("Category groups. create {name, color?}; update {id, name?, color?}."),
