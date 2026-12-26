@@ -68,7 +68,7 @@ export const cautions = (view: View): string[] => {
   }
   if (back.length) {
     out.push(
-      `${back.length} incoming payment(s), ${total(back)} ${view.currency}, have no known source and count as income. Look through them before quoting spending or income (check_data lists them): money paid back (a friend's share, a deposit, a refund) lowers spending instead, and money lent is not spent.`
+      `${back.length} incoming payment(s), ${total(back)} ${view.currency}, have no known source and count as income. Before quoting spending or income, take what is plainly money back (a returned deposit, a friend's share, a refund) out of income and off spending, say so, and leave money lent out of spending (check_data lists them).`
     );
   }
   return out;
@@ -107,7 +107,7 @@ export const reviewData = (view: View, dataset: BankDataset) => {
     // Bills that differ every time are not a price rise.
     const steady = amounts.filter((amount) => [before, now].some((level) => Math.abs(amount - level) <= level * 0.02)).length;
     if (Math.abs(now - before) < before * 0.05 || steady < amounts.length * 0.8) return [];
-    return [{ merchant: item.merchant, was: round2(before), now: round2(now), cadence: item.cadence }];
+    return [{ merchant: item.merchant, was: round2(before), now: round2(now), cadence: item.cadence, morePerYear: round2(item.perMonth * 12 * (1 - before / now)) }];
   });
 
   const firstSeen = [...payees]
@@ -160,7 +160,13 @@ export const reviewData = (view: View, dataset: BankDataset) => {
     ownTransfersCountedAsSpending: {
       count: pairs.length,
       total: total(pairs.map((pair) => pair.out)),
-      latest: pairs.slice(-4).map((pair) => ({ out: show(pair.out), in: show(pair.in) })),
+      latest: pairs.slice(-4).map(({ out, in: into }) => ({
+        date: out.bookingDateISO,
+        amount: round2(-out.amount),
+        from: clip(out.accountAlias),
+        to: clip(into.accountAlias),
+        description: clip(out.description, 100),
+      })),
     },
     moneyInWithoutKnownSource: {
       total: total(back),
@@ -171,7 +177,7 @@ export const reviewData = (view: View, dataset: BankDataset) => {
     startedPaying: listed(
       recurring
         .filter((item) => item.active && daysApart(start, item.first) > NEW_DAYS && daysApart(item.first, end) <= 365)
-        .map(({ merchant, cadence, amount, first, count }) => ({ merchant, cadence, amount, first, count }))
+        .map(({ merchant, cadence, amount, first, count, perMonth }) => ({ merchant, cadence, amount, first, count, perYear: round2(perMonth * 12) }))
     ),
     stoppedPaying: listed(recurring.filter((item) => !item.active).map(({ merchant, cadence, amount, last }) => ({ merchant, cadence, amount, last }))),
     firstTimePayeesLately: listed(firstSeen),

@@ -22,7 +22,7 @@ import {
   totalsOf,
   typicalMonth,
 } from "@/lib/analytics/summary";
-import { buildView, convert } from "@/lib/analytics/view";
+import { basisOf, buildView, convert } from "@/lib/analytics/view";
 import type { AgentTool } from "../types";
 import { withGuidance } from "../guidance";
 import { runAnalysis } from "./analytics-run";
@@ -262,7 +262,8 @@ const check = tool(
   async (userId, input) => {
     const data = await dataset(userId);
     const view = buildView(data, input);
-    return withGuidance(userId, { basis: basisWithCautions(view), ...reviewData(view, data) });
+    // The lists below are what the warnings would point to, so they are not repeated.
+    return withGuidance(userId, { basis: basisOf(view), ...reviewData(view, data) });
   }
 );
 
