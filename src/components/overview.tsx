@@ -245,6 +245,33 @@ export function Overview() {
         </div>
       </section>
 
+      {/* The whole period, the same sums as the Transactions page; the cards above are per month. */}
+      <section className="card period-total" aria-labelledby="period-total-title">
+        <div className="card-head">
+          <div>
+            <h2 id="period-total-title">{t("ov.total")}</h2>
+            <div className="sub">{f.periodLabel}</div>
+          </div>
+          <Link href={f.jumpTo("/transactions", {})} className="chip accent">
+            {t("nav.transactions")} →
+          </Link>
+        </div>
+        <dl className="month-sums">
+          <div>
+            <dt>{t("month.in")}</dt>
+            <dd className="num">{formatMoney(f.totals.income, currency)}</dd>
+          </div>
+          <div>
+            <dt>{t("month.out")}</dt>
+            <dd className="num">{formatMoney(f.totals.expense, currency)}</dd>
+          </div>
+          <div>
+            <dt>{t("month.left")}</dt>
+            <dd className={`num ${tone(f.totals.net)}`}>{signed(f.totals.net, currency)}</dd>
+          </div>
+        </dl>
+      </section>
+
       {(whole || f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
         <p className="note" role="note">
           {/* One child: the note lays its children side by side. */}

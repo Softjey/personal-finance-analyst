@@ -31,6 +31,8 @@ export interface MonthExplained {
   difference: number | null;
   aboutUsual: boolean;
   movers: MonthMover[];
+  /** What the listed movers leave of the difference, so that the card adds up. */
+  rest: number;
 }
 
 /**
@@ -55,7 +57,7 @@ export const explainMonth = (rows: BankTransaction[], comparable: string[], mont
   const before = comparable.filter((key) => key < month).slice(-USUAL_MONTHS);
   // A month that is not whole would look cheaper than usual only because it is cut.
   if (!comparable.includes(month) || before.length < MIN_USUAL_MONTHS) {
-    return { ...result, usual: null, difference: null, aboutUsual: false, movers: [] };
+    return { ...result, usual: null, difference: null, aboutUsual: false, movers: [], rest: 0 };
   }
   const history = before.map((key) => spentBy(of(key)));
   const usual = median(history.map((groups) => sum([...groups.values()])));
@@ -88,5 +90,6 @@ export const explainMonth = (rows: BankTransaction[], comparable: string[], mont
     difference: round2(expense - usual),
     aboutUsual: Math.abs(expense - usual) <= usual * ABOUT_USUAL,
     movers,
+    rest: round2(movers.reduce((left, mover) => left - mover.change, expense - usual)),
   };
 };

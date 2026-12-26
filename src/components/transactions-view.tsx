@@ -7,6 +7,7 @@ import { Notices, send, showNotice, useAccountOnly, useChange, type Result } fro
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { MoneyBack, MoneyBackNote } from "@/components/manual/money-back";
 import { useOtherSideOffer } from "@/components/manual/other-side";
+import { periodSums } from "@/lib/analytics/period-sums";
 import { shopText } from "@/lib/dataset/shop-text";
 import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
@@ -97,18 +98,11 @@ export function TransactionsView() {
     [base, type, sorting]
   );
 
-  const sums = useMemo(() => {
-    let income = 0;
-    let expense = 0;
-    let internal = 0;
-    // Sorting shows only the rows still without a category, so the totals are theirs.
-    (sorting ? unsorted : base).forEach((transaction) => {
-      if (transaction.isInternalTransfer) internal += Math.abs(transaction.amount);
-      else if (transaction.amount > 0) income += transaction.amount;
-      else expense += transaction.amount;
-    });
-    return { income, expense, internal };
-  }, [base, unsorted, sorting]);
+  // Sorting shows only the rows still without a category, so the totals are theirs.
+  const sums = useMemo(
+    () => periodSums([...f.incomeTransactions, ...f.spendingTransactions], sorting ? unsorted : base),
+    [f.incomeTransactions, f.spendingTransactions, base, unsorted, sorting]
+  );
 
   const tabs: { id: TypeFilter; label: string }[] = [
     { id: "all", label: t("tx.tab.all") },
