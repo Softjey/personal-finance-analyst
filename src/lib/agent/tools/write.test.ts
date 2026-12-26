@@ -134,7 +134,7 @@ describe("save", () => {
     });
     expect(result).toMatchObject({ ok: true, counts: { rules: { added: 1 }, memory: { added: 1 }, categories: { added: 1 } } });
     const described = await call(ctx, "describe_data");
-    expect(described.memory).toEqual(["Payments to the hall are climbing."]);
+    expect(described.user_guidance.notes).toEqual(["Payments to the hall are climbing."]);
     expect(described.values.categories).toContain("Climbing");
     await call(ctx, "undo_change", { change_id: result.change_id });
     expect(dump(userId)).toBe(before);

@@ -9,7 +9,7 @@ import {
   McpError,
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
+import { explainInput, listedSchema } from "@/lib/agent/listing";
 import { runTool, toolsFor } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { mcpInstructions, mcpPrompts } from "./guidance";
@@ -28,7 +28,7 @@ const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<
     );
   }
   const input = tool.input.safeParse(args ?? {});
-  if (!input.success) return failure(`Invalid input:\n${z.prettifyError(input.error)}`);
+  if (!input.success) return failure(`Invalid input:\n${explainInput(input.error)}`);
   try {
     // The raw arguments, so that runTool parses them once itself.
     const result = await runTool(ctx, name, args ?? {});
@@ -51,8 +51,8 @@ export const createMcpServer = (ctx: ToolContext): Server => {
     tools: toolsFor(ctx).map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: z.toJSONSchema(tool.input, { io: "input", unrepresentable: "any" }) as { type: "object" },
-      annotations: { readOnlyHint: tool.scope === "read", destructiveHint: Boolean(tool.destructive), openWorldHint: false },
+      inputSchema: listedSchema(tool),
+      annotations: tool.scope === "read" ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));

@@ -44,6 +44,8 @@ import {
   ownAccountPatchSchema,
   PERSONAL_LIMITS,
   reorderRules,
+  ruleInputSchema,
+  rulePatchSchema,
   updateCategories,
   updateGroups,
   updateMemory,
@@ -143,6 +145,21 @@ const set = z
   })
   .refine((value) => Object.keys(value).length > 0, "Nothing to set");
 
+const selectionText = "{ids: [...]} or {sql: a SELECT of transaction ids} or {all: true}";
+const transactionsListed = z.object({
+  create: z
+    .array(z.looseObject({}))
+    .optional()
+    .describe("{accountId, date, amount (negative = money out), description, category?}"),
+  update: z
+    .array(z.object({ select: z.looseObject({}), set: z.looseObject({}) }))
+    .optional()
+    .describe(
+      `select: ${selectionText}. set any of: category, merchant, description, date, amount, accountId (move), internal (own transfer; false unlinks), transferWith (id of the other side), refundOf (purchase id or null).`
+    ),
+  dry_run: z.boolean().optional(),
+});
+
 const transactionsInput = z.strictObject({
   create: z.array(newTransaction.extend({ category: categoryRef.optional() })).max(MAX_ITEMS).optional(),
   update: z.array(z.strictObject({ select: selector, set })).max(20).optional(),
@@ -212,9 +229,10 @@ const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>)
 const saveTransactions = tool({
   name: "save_transactions",
   description:
-    "Create or change transactions in bulk: category, names, date, amount, account, transfers, refunds. Select rows by ids or with SQL. All or nothing; dry_run previews.",
+    "Create or change transactions in bulk, all or nothing; dry_run previews.",
   scope: "write",
   input: transactionsInput,
+  listed: transactionsListed,
   async run(ctx, { create = [], update = [], dry_run }) {
     if (!create.length && !update.length) throw new ToolError("empty", "Give create or update.");
     const selections: string[][] = [];
@@ -233,39 +251,6 @@ const saveTransactions = tool({
 
 const many = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS).optional();
 
-// The shape a model needs; the personal model checks every value when it stores a rule. Its own
-// schemas would put long date and length patterns into the tool list twice.
-const texts = z.array(z.string()).optional();
-const text = z.string().optional();
-const conditions = z
-  .strictObject({
-    text: texts.describe("Any of these in merchant, description or counterparty."),
-    merchant: texts,
-    description: texts,
-    counterparty: texts,
-    counterpartyAccount: texts.describe("Account digits."),
-    accountId: text,
-    currency: text,
-    direction: z.enum(["in", "out"]).optional(),
-    amountMin: z.number().optional(),
-    amountMax: z.number().optional(),
-    dateFrom: text.describe("yyyy-MM-dd"),
-    dateTo: text,
-    wholeWords: z.boolean().optional(),
-    anywhere: z.boolean().optional(),
-  })
-  .describe("All given ones must match.");
-const actions = z.strictObject({
-  category: text,
-  merchant: text.describe("Clean name to show."),
-  transferAccountId: text.describe("A transfer to or from this account."),
-  notTransfer: z.boolean().optional(),
-  exclude: z.boolean().optional().describe("Leave out of analytics."),
-  note: text,
-});
-const newRule = z.strictObject({ conditions, actions, enabled: z.boolean().optional() });
-const changedRule = z.strictObject({ id, conditions: conditions.optional(), actions: actions.optional(), enabled: z.boolean().optional() });
-
 const plannedItem = plannedFields.extend({ category: categoryRef.optional() });
 
 const saveInput = z.strictObject({
@@ -277,12 +262,7 @@ const saveInput = z.strictObject({
   planned: many(z.union([plannedItem.partial().extend({ id }), plannedItem.extend({ clearDemo: z.boolean().optional() })])).describe(
     "Expected future payments, amount in the account currency."
   ),
-  rules: z
-    .strictObject({ create: many(newRule), update: many(changedRule), order: idList.optional().describe("These first.") })
-    .optional()
-    .describe(
-      "Apply to past and future rows; the first match wins."
-    ),
+  rules: z.strictObject({ create: many(ruleInputSchema), update: many(rulePatchSchema), order: idList.optional() }).optional(),
   categories: z.strictObject({ create: many(categoryInputSchema), update: many(categoryPatchSchema) }).optional(),
   groups: z.strictObject({ create: many(groupInputSchema), update: many(groupPatchSchema) }).optional().describe("Groups of categories."),
   own_accounts: z
@@ -295,6 +275,30 @@ const saveInput = z.strictObject({
     .describe("Short notes in the user's words that every assistant reads first. Only what the user told you."),
   chats: z.array(z.strictObject({ id, title: z.string().trim().min(1).max(60) })).max(100).optional(),
   settings: z.strictObject({ displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional() }).optional(),
+  dry_run: z.boolean().optional(),
+});
+
+const items = z.array(z.looseObject({})).optional();
+const section = (fields: string) => z.looseObject({ create: items, update: items }).optional().describe(fields);
+
+const saveListed = z.object({
+  accounts: items.describe("{name, currency, type?: bank|cash|investment|debt|deposit, kind?: Personal|Business, balance?}; to change: id and any of these, balanceDate?."),
+  planned: items.describe("Expected payments: {accountId, date, amount, description, category?}; to change: id and any of these."),
+  rules: z
+    .looseObject({ create: items, update: items, order: z.array(z.string()).optional() })
+    .optional()
+    .describe(
+      "First match wins, past rows too. {conditions, actions, enabled?}; update adds id. conditions (all hold): text|merchant|description|counterparty|counterpartyAccount: string[]; accountId, currency, direction in|out, amountMin, amountMax, dateFrom, dateTo, wholeWords, anywhere. actions: category, merchant (clean name), transferAccountId, notTransfer, exclude (from analytics), note."
+    ),
+  categories: section("create {name, group?, color?}; update {id, name?, group?, color?, hidden?, replacedBy?}."),
+  groups: section("Category groups. create {name, color?}; update {id, name?, color?}."),
+  own_accounts: section("Accounts not imported, so transfers to them are recognised. {name, digits}; update adds id."),
+  memory: z
+    .looseObject({ add: z.array(z.string()).optional(), update: items })
+    .optional()
+    .describe("Notes every assistant reads first, only what the user told you. add: texts; update: {id, text}."),
+  chats: items.describe("{id, title}"),
+  settings: z.looseObject({}).optional().describe("{displayCurrency}"),
   dry_run: z.boolean().optional(),
 });
 
@@ -333,9 +337,10 @@ const savePersonal = (userId: string, input: z.infer<typeof saveInput>): Record<
 const save = tool({
   name: "save",
   description:
-    "Create or change anything except transactions: accounts (a balance too), planned payments, rules, categories, groups, own accounts, notes (memory), chat titles, settings. Any mix, all or nothing. Nothing is deleted.",
+    "Create or change everything but transactions, any mix, all or nothing; dry_run previews. Nothing is deleted.",
   scope: "write",
   input: saveInput,
+  listed: saveListed,
   async run(ctx, input) {
     const { accounts = [], planned = [], chats = [], settings = {}, dry_run } = input;
     const { userId } = ctx;
@@ -386,6 +391,21 @@ const deleteInput = z.strictObject({
   dry_run: z.boolean().optional(),
 });
 
+const some = z.union([z.array(z.string()), z.literal("all")]).optional();
+const deleteListed = z.object({
+  transactions: z.looseObject({}).optional().describe(selectionText),
+  accounts: z.array(z.string()).optional().describe("With their transactions."),
+  planned: some,
+  rules: some,
+  categories: z.array(z.looseObject({})).optional().describe("Own ones: {id, moveTo}."),
+  groups: z.array(z.string()).optional(),
+  own_accounts: some,
+  memory: some,
+  chats: some,
+  everything: z.boolean().optional().describe("All of the above."),
+  dry_run: z.boolean().optional(),
+});
+
 const everyId = (userId: string, table: "accounts" | "planned_transactions" | "rules" | "own_accounts" | "memory_notes" | "chats"): string[] =>
   (openUserDb(userId).prepare(`SELECT id FROM ${table}`).all() as { id: string }[]).map((row) => row.id);
 
@@ -409,11 +429,12 @@ const batches = (ids: string[]): string[][] =>
 const deleteData = tool({
   name: "delete",
   description:
-    `Delete transactions (by ids, SQL or all), accounts, planned payments, rules, categories, groups, own accounts, notes, chats, or everything. All or nothing; dry_run previews; undo_change brings it back for ${HISTORY_DAYS} days. Only when the user asks for it.`,
+    `Delete by ids (or "all"), all or nothing; dry_run previews; undo_change brings it back for ${HISTORY_DAYS} days. Only when the user asks.`,
   scope: "full",
   destructive: true,
   needsConfirmation: () => true,
   input: deleteInput,
+  listed: deleteListed,
   async run(ctx, { transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything, dry_run }) {
     const { userId } = ctx;
     if (![transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything].some(Boolean)) {

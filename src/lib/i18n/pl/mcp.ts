@@ -82,8 +82,6 @@ export const mcpPl: Dictionary = {
   "mcp.list.used": "ostatnio użyto {date}",
   "mcp.list.unused": "jeszcze nie użyto",
   "mcp.list.error": "Nie udało się. Spróbuj jeszcze raz.",
-  "mcp.signedout.title": "Najpierw się zaloguj",
-  "mcp.signedout.body": "Aby połączyć asystenta, zaloguj się lub załóż konto.",
   "mcp.empty.body": "Nie ma tu jeszcze danych. Możesz połączyć już teraz i przesyłać wyciągi przez asystenta.",
   "mcp.demo.body": "Teraz są tu tylko wymyślone dane przykładowe. Właśnie je zobaczy asystent.",
   "mcp.upload": "Dodaj wyciągi",

@@ -30,6 +30,7 @@ import { noteImport, recordChange } from "@/lib/history";
 import { createUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
 import { diskLow } from "@/lib/http/guard";
 import type { AgentTool, ToolContext } from "../types";
+import { withGuidance } from "../guidance";
 import { tool as define, ToolError } from "./tool";
 
 const SAMPLES_PER_CALL = 5;
@@ -64,8 +65,9 @@ const tool = <I>(
   scope: "read" | "write",
   description: string,
   input: z.ZodType<I>,
-  run: (ctx: ToolContext, input: I) => Promise<object>
-): AgentTool<unknown> => define({ name, scope, description, input, run });
+  run: (ctx: ToolContext, input: I) => Promise<object>,
+  listed?: z.ZodType
+): AgentTool<unknown> => define({ name, scope, description, input, run, listed });
 
 const id = z.string().max(80);
 
@@ -82,6 +84,21 @@ const uploadInput = z.strictObject({
     .max(SERVICE_LIMITS.filesPerRequest)
     .optional(),
   link: z.boolean().optional().describe("Get a one-time upload link instead, for big files."),
+});
+
+const rows = z.array(z.looseObject({}));
+const appendListed = z.object({
+  draftId: z.string().optional(),
+  statement: z.string(),
+  batch: z.number().int(),
+  accounts: rows.describe("{ref, currency, number?, name?, openingBalance?, closingBalance?}"),
+  transactions: rows.describe("{accountRef, date, amount, currency, description, …as in run_import_parser}"),
+});
+const editListed = z.object({
+  draftId: z.string(),
+  edits: rows.describe(
+    'Each one of: {type:"row", id, include?, category?, internal?, pairWith?, amount?, date?, description?} | {type:"merchant", merchant, category, rule?} | {type:"account", id, name?, accountType?, kind?, target?: "new"|"auto"|{accountId}|{draftAccountId}} | {type:"duplicates", include}'
+  ),
 });
 
 const uploadFiles = define({
@@ -174,18 +191,16 @@ export const importTools: AgentTool<unknown>[] = [
         return { ...info, sample };
       });
       const drafts = listDrafts(userId).map(({ id: draftId, files: names }) => ({ draftId, files: names.map(shortNumbers) }));
-      return { files, drafts, ...review() };
+      return withGuidance(userId, { files, drafts, ...review() });
     }
   ),
   tool(
     "run_import_parser",
     "write",
-    "Run JavaScript that defines `parse(file)` over one uploaded file. `file` is {name, format, rows: string[][], text}. " +
-      "Return {accounts: [{ref, number?, name?, currency, openingBalance?, closingBalance?}], transactions: [{accountRef, date: 'YYYY-MM-DD', " +
-      "amount (signed, account currency, expenses negative), currency, description, counterparty?, counterpartyAccount?, balanceAfter?, " +
-      "externalId?, bankCategory? (the bank's own type such as refund or transfer)}]}. Omit what the file does not have. " +
-      "Plain JavaScript, no imports; never copy masked sample values into the code. Fix the reported errors and run again. " +
-      "One parser per layout is enough: build_import_draft reads the other files of that layout with it.",
+    "Run JavaScript defining `parse(file)` over one upload; file = {name, format, rows: string[][], text}. " +
+      "Return {accounts: [{ref, currency, number?, name?, openingBalance?, closingBalance?}], transactions: [{accountRef, date: 'YYYY-MM-DD', " +
+      "amount (account currency, expenses negative), currency, description, counterparty?, counterpartyAccount?, balanceAfter?, externalId?, " +
+      "bankCategory? (such as refund or transfer)}]}. No imports; never copy masked sample values into the code. One parser per layout is enough.",
     z.object({ uploadId: id, code: z.string().min(1).max(100_000) }),
     async ({ userId }, input) => ({ ...(await runParser(userId, input.uploadId, input.code)), ...review() })
   ),
@@ -202,15 +217,15 @@ export const importTools: AgentTool<unknown>[] = [
   tool(
     "add_import_transactions",
     "write",
-    "Add transactions you read yourself (when you cannot upload the file), at most 200 per call, to a new or existing draft. " +
-      "Amounts are signed (expenses negative), dates YYYY-MM-DD. Keep `statement` the same for one statement and number its batches from 0; " +
-      "resending a batch replaces it.",
+    "Add rows you read yourself (when you cannot upload the file), at most 200 per call, to a new or existing draft. " +
+      "One `statement` name per statement, batches from 0; resending a batch replaces it.",
     appendInputSchema,
     async ({ userId }, input) => {
       const result = await appendTransactions(userId, input);
       if (!result.ok || !result.summary) return { ok: false, errors: result.errors, ...review(input.draftId) };
       return { ok: true, draftId: result.draftId, ...compact(result.summary), ...review(result.draftId) };
-    }
+    },
+    appendListed
   ),
   tool(
     "list_uncategorized_merchants",
@@ -239,14 +254,14 @@ export const importTools: AgentTool<unknown>[] = [
   tool(
     "update_import_draft",
     "write",
-    "Change a draft as the user asks: include or exclude rows, categories (one row, or a merchant with rule: true), internal transfers, " +
-      "account name, accountType, kind or merge target, amount, date and description fixes, or all possible duplicates at once.",
+    "Answer a draft's questions and change it as the user asks. A merchant edit with rule: true keeps the category for later.",
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
     async ({ userId }, input) => ({
       draftId: input.draftId,
       ...compact(await updateDraft(userId, input.draftId, input.edits)),
       ...review(input.draftId),
-    })
+    }),
+    editListed
   ),
   tool(
     "get_import_draft",

@@ -25,6 +25,9 @@ export interface AgentTool<I> {
    * the person confirms it in the app. Such a tool must support `dry_run`.
    */
   needsConfirmation?: (ctx: ToolContext, input: I) => boolean;
+  /** Checks every call. */
   input: z.ZodType<I>;
+  /** What clients are told it takes, when the full shape would be too long (see `listing.ts`). */
+  listed?: z.ZodType;
   execute(ctx: ToolContext, input: I): Promise<unknown>;
 }

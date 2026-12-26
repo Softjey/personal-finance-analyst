@@ -116,5 +116,4 @@ export const personalPl: Dictionary = {
   "rules.error.invalid": "Sprawdź pola: coś jest wypełnione błędnie.",
   "rules.error.duplicate": "Taka nazwa już istnieje.",
   "rules.error.protected": "Tej kategorii nie można ukryć ani usunąć.",
-  "rules.error.limit": "Osiągnięto limit.",
 };

@@ -30,8 +30,6 @@ export const corePl: Dictionary = {
   "error.unknown": "Nieznany błąd",
   "error.retry": "Spróbuj ponownie",
 
-  "filter.account": "Rachunek",
-  "filter.account.all": "Wszystkie",
   "filter.kind": "Typ rachunku",
   "filter.kind.all": "Wszystkie typy",
   "filter.currency": "Waluta",
@@ -55,8 +53,6 @@ export const corePl: Dictionary = {
   "control.period": "Okres",
   "control.from": "Od",
   "control.to": "Do",
-  "control.excludeCategories": "Wyklucz kategorie",
-  "control.clearSelection": "Wyczyść wybór",
   "period.allDates": "wszystkie daty",
   "period.start": "początek",
 
@@ -72,13 +68,6 @@ export const corePl: Dictionary = {
   "period.12m": "Ostatnie 12 mies.",
   "period.custom": "Własny zakres",
 
-  "weekday.0": "Nd",
-  "weekday.1": "Pon",
-  "weekday.2": "Wt",
-  "weekday.3": "Śr",
-  "weekday.4": "Czw",
-  "weekday.5": "Pt",
-  "weekday.6": "Sob",
 
   "stat.income": "Przychody na miesiąc",
   "stat.expense": "Wydatki na miesiąc",
@@ -113,13 +102,9 @@ export const corePl: Dictionary = {
   "tx.search": "Szukaj po opisie, sprzedawcy, kategorii…",
 
   "chart.loading": "Wczytywanie wykresu…",
-  "chart.balance": "Saldo",
   "chart.income": "Przychody",
   "chart.expense": "Wydatki",
   "chart.net": "Bilans",
-  "chart.amount": "Kwota",
-  "chart.cumulative": "Bilans narastająco",
-  "chart.ofExpenses": "{percent} wydatków",
 
   "nav.overview": "Przegląd",
   "nav.categories": "Kategorie w czasie",
@@ -165,7 +150,6 @@ export const corePl: Dictionary = {
   "ov.structure.spentOfIncome": "Wydane",
   "ov.structure.remains": "Zostaje na rachunkach",
   "ov.structure.remainsPct": "zostaje {percent}",
-  "ov.crumb.all": "Wszystkie wydatki",
   "ov.structure.periodTotal": "{amount} w {count} mies.",
   "ov.coverage.partial": "Miesiące objęte danymi tylko częściowo: {months}. Średnia miesięczna jest przybliżona.",
   "ov.coverage.missing": "Brak danych za część okresu z: {accounts}. Dodaj wyciągi z tych rachunków.",

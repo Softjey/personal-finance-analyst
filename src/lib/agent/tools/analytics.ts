@@ -23,6 +23,7 @@ import {
 } from "@/lib/analytics/summary";
 import { basisOf, buildView, convert } from "@/lib/analytics/view";
 import type { AgentTool } from "../types";
+import { withGuidance } from "../guidance";
 import { runAnalysis } from "./analytics-run";
 
 // Checked in code: the built-in date format would repeat a long pattern in every tool's schema.
@@ -39,21 +40,24 @@ export const filters = {
   period: z
     .enum(PERIOD_OPTIONS.map((option) => option.id) as [PeriodId, ...PeriodId[]])
     .optional()
-    .describe("Default all. Relative to the latest transaction."),
+    ,
   from: day.optional(),
   to: day.optional(),
-  account: z.string().max(200).optional().describe("Account id or name; the result is then in its currency."),
-  accountCurrency: currency.optional().describe("Only accounts in this currency."),
+  account: z.string().max(200).optional().describe("id or name"),
+  accountCurrency: currency.optional(),
   accountKind: z.enum(["Personal", "Business"]).optional(),
-  currency: currency.optional().describe("Currency of the figures; default the user's."),
+  currency: currency.optional(),
   includePlanned: z.boolean().optional(),
-  includeInvestments: z.boolean().optional().describe("Count portfolios as capital. Default false."),
-  includeDebts: z.boolean().optional().describe("Default true."),
-  includeDeposits: z.boolean().optional().describe("Default false."),
-  includeInternalTransfers: z.boolean().optional().describe("Default false."),
+  includeInvestments: z.boolean().optional(),
+  includeDebts: z.boolean().optional(),
+  includeDeposits: z.boolean().optional(),
+  includeInternalTransfers: z.boolean().optional(),
   excludeCategories: z.array(z.string().max(60)).max(60).optional(),
-  withholdTaxes: z.boolean().optional().describe("Net business taxes against business income."),
+  withholdTaxes: z.boolean().optional(),
 };
+
+/** The filters most calls use are listed; `query` lists all of them. */
+const common = { period: filters.period, from: filters.from, to: filters.to, currency: filters.currency };
 
 const dataset = async (userId: string) => {
   const data = await getDataset(userId);
@@ -92,9 +96,10 @@ const tool = <S extends z.ZodRawShape>(
   execute: (userId: string, input: z.infer<z.ZodObject<S>>) => Promise<unknown>
 ): AgentTool<unknown> => ({
   name,
-  description,
+  description: `${description} Takes query's filters.`,
   scope: "read",
   input: z.strictObject(shape) as z.ZodType<unknown>,
+  listed: z.looseObject({ ...common, ...Object.fromEntries(Object.entries(shape).filter(([key]) => !(key in filters))) }),
   execute: (ctx, input) =>
     byName(ctx.userId, input as Record<string, unknown>, (named) => execute(ctx.userId, named as z.infer<z.ZodObject<S>>)),
 });
@@ -128,7 +133,7 @@ const overview = tool(
       return found;
     });
     const uncategorized = view.analyzed.filter((row) => row.category === "Other Expense" || row.category === "Online Payments");
-    return {
+    return withGuidance(userId, {
       basis: basisOf(view),
       today: isoDay(new Date()),
       capital: round2(view.balance),
@@ -155,7 +160,7 @@ const overview = tool(
       uncategorizedShare: view.expense
         ? round2(uncategorized.reduce((total, row) => total + Math.abs(Math.min(row.amount, 0)), 0) / view.expense)
         : 0,
-    };
+    });
   }
 );
 
@@ -251,7 +256,7 @@ const predict = tool(
 
 const analysis = tool(
   "run_analysis",
-  "For anything the other tools cannot answer. Runs your JavaScript in a sandbox: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, planned, inMonthlyAverage}] (monthly figures = sum of rows with inMonthlyAverage / averageMonths), accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
+  "Your JavaScript in a sandbox, for what query cannot do: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, planned, inMonthlyAverage}] (monthly figure = sum of inMonthlyAverage rows / averageMonths), accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
   {
     ...filters,
     code: z.string().min(1).max(20_000),

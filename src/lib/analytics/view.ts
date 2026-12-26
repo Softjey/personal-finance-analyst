@@ -243,8 +243,22 @@ export const bankView = (view: View, excludeCategories: string[] = []): View => 
   filters: { ...view.filters, internalTransfers: "listed and marked", withholdTaxes: undefined },
 });
 
+/** The switches of the dashboard's filter bar, as these figures used them. */
+export const countingOf = (view: View) => {
+  const capital = view.filters.capital as { investments: boolean; debts: boolean; deposits: boolean };
+  return {
+    planned: view.filters.includePlanned === true,
+    investments: capital.investments,
+    debts: capital.debts,
+    deposits: capital.deposits,
+    companyTaxes: view.filters.withholdTaxes === true,
+    internalTransfers: view.filters.internalTransfers,
+  };
+};
+
 /** What every result states about its own basis. */
 export const basisOf = (view: View, rowCount = view.analyzed.length) => ({
+  counting: countingOf(view),
   period: view.coverage ?? { from: view.range.start, to: view.range.end },
   currency: view.currency,
   filters: view.filters,

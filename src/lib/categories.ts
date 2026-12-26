@@ -141,7 +141,3 @@ export const FALLBACK_PALETTE = [
   "#2563eb",
 ];
 
-export const getCategoryColor = (category: string, index = 0): string =>
-  CATEGORY_COLORS[category as BuiltInCategory] ??
-  GROUP_COLORS[category as CategoryGroup] ??
-  FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];

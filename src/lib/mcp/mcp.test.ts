@@ -190,7 +190,7 @@ describe("MCP over OAuth", () => {
     expect(provider.authorizationUrl!.searchParams.get("resource")).toBe(MCP);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => [tool.name, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint])).toEqual([
-      ["who_am_i", true, false],
+      ["who_am_i", true, undefined],
       ["change", false, false],
     ]);
     const result = await client.callTool({ name: "who_am_i", arguments: {} });

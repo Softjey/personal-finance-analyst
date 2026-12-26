@@ -1,5 +1,6 @@
 /** The agent tool registry as AI SDK tools. */
-import { tool, type ToolSet } from "ai";
+import { explainInput, listedSchema } from "@/lib/agent/listing";
+import { jsonSchema, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { runTool, toolsFor } from "@/lib/agent/registry";
 import { importTools } from "@/lib/agent/tools/import";
@@ -38,7 +39,15 @@ export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean 
       item.name,
       tool({
         description: item.description,
-        inputSchema: item.input,
+        // The same short schema assistants outside get; the full one still checks the call.
+        inputSchema: jsonSchema(listedSchema(item), {
+          validate: (value) => {
+            const parsed = item.input.safeParse(value);
+            return parsed.success
+              ? { success: true, value }
+              : { success: false, error: new Error(explainInput(parsed.error)) };
+          },
+        }),
         ...strict,
         execute: async (input: unknown) => {
           readsStatements ||= READS_STATEMENTS.has(item.name);

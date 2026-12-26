@@ -118,7 +118,6 @@ export const personalStrings: Strings = {
     "rules.error.invalid": "Перевірте поля: щось заповнено неправильно.",
     "rules.error.duplicate": "Така назва вже є.",
     "rules.error.protected": "Цю категорію не можна сховати чи видалити.",
-    "rules.error.limit": "Досягнуто ліміту кількості.",
   },
   en: {
     "nav.rules": "Categories and rules",
@@ -236,6 +235,5 @@ export const personalStrings: Strings = {
     "rules.error.invalid": "Check the fields: something is filled in wrongly.",
     "rules.error.duplicate": "That name already exists.",
     "rules.error.protected": "This category cannot be hidden or deleted.",
-    "rules.error.limit": "You have reached the limit.",
   },
 };
