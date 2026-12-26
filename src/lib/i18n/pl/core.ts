@@ -246,4 +246,6 @@ export const corePl: Dictionary = {
   "filters.buttonCount": "Filtry ({count})",
   "filters.reset": "Wyczyść",
   "filters.show": "Pokaż",
+  "settings.display.title": "Waluta i język",
+  "settings.business.title": "Firma",
 };

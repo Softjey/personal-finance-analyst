@@ -260,6 +260,8 @@ export const coreStrings: Strings = {
     "filters.buttonCount": "Фільтри ({count})",
     "filters.reset": "Скинути",
     "filters.show": "Показати",
+    "settings.display.title": "Валюта та мова",
+    "settings.business.title": "Бізнес",
   },
   en: {
     "nav.chat": "Chat",
@@ -520,5 +522,7 @@ export const coreStrings: Strings = {
     "filters.buttonCount": "Filters ({count})",
     "filters.reset": "Reset",
     "filters.show": "Show",
+    "settings.display.title": "Currency and language",
+    "settings.business.title": "Business",
   },
 };
