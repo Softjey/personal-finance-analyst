@@ -52,8 +52,8 @@ export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }
     <article className="card">
       <div className="card-head">
         <div>
-          <h2>{t("panel.cashflow")}</h2>
-          <div className="sub">{t("ov.cashflow.sub")}</div>
+          <h2>{t(step === "day" ? "panel.spendingDays" : "panel.cashflow")}</h2>
+          <div className="sub">{t(step === "day" ? "ov.cashflow.days" : "ov.cashflow.sub")}</div>
         </div>
         {!zoom && <StepControl {...control} />}
         {zoom && (
@@ -70,7 +70,7 @@ export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }
         )}
       </div>
       <div className="chart-box">
-        <CashflowChart data={data} currency={currency} selected={selected?.key ?? null} onSelect={select} />
+        <CashflowChart data={data} currency={currency} selected={selected?.key ?? null} onSelect={select} byDay={step === "day"} />
       </div>
       {data.some((bucket) => bucket.partial) && <p className="sub">{t("step.partialNote")}</p>}
       {selected && (

@@ -1,6 +1,5 @@
 "use client";
 
-import { RulesSection } from "@/components/manual/rules";
 import { useState } from "react";
 import { ChangeHistory } from "@/components/changes/history";
 import { DemoSettings } from "@/components/demo-button";
@@ -30,7 +29,6 @@ export function SettingsView({ hasUser, account, google, googleResult }: Setting
       {hasUser && <Export />}
       {account && <Import />}
       {account && <ChangeHistory />}
-      <RulesSection />
       <DemoSettings />
       {hasUser && <DeleteAll />}
     </div>

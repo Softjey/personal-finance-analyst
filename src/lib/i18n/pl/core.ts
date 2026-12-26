@@ -253,4 +253,10 @@ export const corePl: Dictionary = {
   "acc.data": "Dane: {from} – {to}",
   "acc.missing": "Brakuje: {what}",
   "acc.missingSince": "od {date}",
+  "stat.incomeIn": "Przychody: {month}",
+  "stat.expenseIn": "Wydatki: {month}",
+  "stat.netIn": "Zostało: {month}",
+  "panel.spendingDays": "Wydatki dzień po dniu",
+  "ov.cashflow.days": "kropka to dzień z wpływem · kliknij dzień, żeby mu się przyjrzeć",
+  "chart.incomeDay": "Dzień z wpływem",
 };

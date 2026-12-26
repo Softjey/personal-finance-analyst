@@ -2,15 +2,15 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCatalog } from "@/lib/catalog-context";
 import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
 import { MonthCard } from "@/components/month-card";
 import { TopPayments } from "@/components/top-payments";
-import { isoDay } from "@/lib/analytics/dashboard";
+import { isoDay, monthOfPeriod } from "@/lib/analytics/dashboard";
 import { useFinance } from "@/lib/finance-context";
-import { formatDate, formatMoney, formatMonth, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatMonth, formatMonthLong, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, Sparkline } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -81,6 +81,14 @@ export function Overview() {
   // What is no longer in view after a change of filters closes by itself.
   const open = picked && tree.some((node) => node.group === picked || node.kids.some((kid) => kid.category === picked)) ? picked : null;
   const openGroup = open ? catalog.groupOf(open) : null;
+  const breakdown = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const card = breakdown.current;
+    const details = card?.querySelector(".details-panel");
+    if (card && details && details.getBoundingClientRect().top > window.innerHeight * 0.55) {
+      card.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [open]);
   const denominator = base === "income" ? incomeTotal : expenseTotal;
   const remains = Math.max(incomeTotal - expenseTotal, 0);
 
@@ -128,6 +136,11 @@ export function Overview() {
   const listRef = useMoreBelow();
   const firstLabel = f.balanceHistory[0]?.label ?? "";
   const lastLabel = f.balanceHistory.at(-1)?.label ?? "";
+
+  // One month is that month, not an average "per month".
+  const oneMonth =
+    monthOfPeriod(f.period) ?? (f.period === "this-month" || f.period === "last-month" ? f.range.start!.slice(0, 7) : null);
+  const label = (key: string, single: string) => (oneMonth ? t(single, { month: formatMonthLong(oneMonth) }) : t(key));
 
   // A period that is over shows the capital it ended with, as its chart does.
   const past = Boolean(f.range.end && f.range.end < isoDay(new Date()));
@@ -194,17 +207,17 @@ export function Overview() {
 
         <div className="kpi-grid span-7">
           <article className="card kpi">
-            <div className="eyebrow">{t("stat.income")}</div>
+            <div className="eyebrow">{label("stat.income", "stat.incomeIn")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlyIncome, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.income)}</span>
           </article>
           <article className="card kpi">
-            <div className="eyebrow">{t("stat.expense")}</div>
+            <div className="eyebrow">{label("stat.expense", "stat.expenseIn")}</div>
             <div className="kpi-value">{formatMoney(f.avgMonthlySpend, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.expense)}</span>
           </article>
           <article className="card kpi">
-            <div className="eyebrow">{t("stat.net")}</div>
+            <div className="eyebrow">{label("stat.net", "stat.netIn")}</div>
             <div className={`kpi-value ${tone(f.avgMonthlyNet)}`}>{signed(f.avgMonthlyNet, currency)}</div>
             <span className="sub">{periodTotal(f.averagedTotals.net, true)}</span>
           </article>
@@ -293,7 +306,7 @@ export function Overview() {
           </article>
         </div>
 
-        <article className="card span-4" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <article ref={breakdown} className="card span-4" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div className="card-head" style={{ marginBottom: 0 }}>
             <div>
               <h2>{t("panel.breakdown")}</h2>
@@ -329,7 +342,7 @@ export function Overview() {
               ) : (
                 <>
                   <div className="eyebrow" style={{ fontSize: 10 }}>
-                    {base === "income" ? t("ov.structure.spentOfIncome") : t("ov.structure.total")}
+                    {base === "income" ? t("ov.structure.spentOfIncome") : label("ov.structure.total", "stat.expenseIn")}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
                     {base === "income"

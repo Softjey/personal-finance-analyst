@@ -94,21 +94,45 @@ const clicked = (keys: string[], onSelect: (key: string) => void) => (state: { a
   if (key !== undefined) onSelect(key);
 };
 
+/** A day: what went out, and what came in if anything did. */
+function DayTooltip({ active, label, currency, points }: TooltipProps & { currency: string; points: Map<string, CashflowPoint> }) {
+  const { t } = useI18n();
+  const point = active ? points.get(String(label)) : undefined;
+  if (!point) return null;
+  return (
+    <div className="chart-tooltip">
+      <p className="chart-tooltip-title">{point.title}</p>
+      <p className="chart-tooltip-row">
+        {t("chart.expense")}: <span className="chart-tooltip-value">{formatMoney(point.expense, currency)}</span>
+      </p>
+      {point.income > 0 && (
+        <p className="chart-tooltip-row">
+          {t("chart.income")}: <span className="chart-tooltip-value">{formatMoney(point.income, currency)}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function CashflowChart({
   data,
   currency,
   selected,
   onSelect,
+  byDay = false,
 }: {
   data: CashflowPoint[];
   currency: string;
   selected: string | null;
   onSelect: (key: string) => void;
+  /** By day one salary would flatten every payment: show spending, and only mark when money came in. */
+  byDay?: boolean;
 }) {
   const { t } = useI18n();
   const points = new Map(data.map((point) => [point.key, point]));
   // Days of a month are thin on a phone: the bars close up and the line loses its dots.
   const dense = data.length > 14;
+  const top = Math.max(...data.map((point) => point.expense), 1);
   // A partly covered bucket is paler; with one picked out, the others step back.
   const bars = () =>
     data.map((point) => (
@@ -119,17 +143,39 @@ export function CashflowChart({
       <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }} barGap={dense ? 0 : 2} barCategoryGap={dense ? "8%" : "10%"} onClick={clicked(data.map((point) => point.key), onSelect)}>
         <CartesianGrid stroke="#eef0f3" vertical={false} />
         <XAxis dataKey="key" tickFormatter={(key: string) => points.get(key)?.tick ?? key} minTickGap={12} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} />
-        <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => points.get(key)?.title ?? key} />} cursor={{ fill: "rgba(15,118,110,0.06)" }} />
+        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} domain={byDay ? [0, Math.ceil(top * 1.2)] : undefined} />
+        <Tooltip
+          content={
+            byDay ? (
+              <DayTooltip currency={currency} points={points} />
+            ) : (
+              <MoneyTooltip currency={currency} titleOf={(key) => points.get(key)?.title ?? key} />
+            )
+          }
+          cursor={{ fill: "rgba(15,118,110,0.06)" }}
+        />
         {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
         <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
         <ReferenceLine y={0} stroke="#cbd5e1" />
-        <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+        {!byDay && (
+          <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
           {bars()}
         </Bar>
+        )}
         <Bar dataKey="expense" name={t("chart.expense")} fill="#f97066" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
           {bars()}
         </Bar>
+        {byDay ? (
+          <Line
+            dataKey={(point: CashflowPoint) => (point.income > 0 ? top * 1.1 : null)}
+            name={t("chart.incomeDay")}
+            stroke="#0f766e"
+            strokeWidth={0}
+            legendType="circle"
+            dot={{ r: 5, fill: "#0f766e", stroke: "#ffffff", strokeWidth: 2 }}
+            isAnimationActive={false}
+          />
+        ) : (
         <Line
           type="linear"
           dataKey="net"
@@ -139,6 +185,7 @@ export function CashflowChart({
           dot={dense ? false : { r: 3 }}
           isAnimationActive={false}
         />
+        )}
       </ComposedChart>
     </ResponsiveContainer>
   );
@@ -162,8 +209,10 @@ export function StructureDonut({
 }) {
   return (
     <ResponsiveContainer>
-      <PieChart>
+      {/* The rows under the donut are the keyboard's way in, so the drawing itself takes no focus. */}
+      <PieChart accessibilityLayer={false}>
         <Pie
+          rootTabIndex={-1}
           data={data}
           dataKey="value"
           nameKey="name"
