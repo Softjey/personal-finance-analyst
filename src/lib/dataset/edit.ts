@@ -180,7 +180,7 @@ export const saveRules = (
   category: TransactionCategory
 ): { rules: Row[]; createdRules: string[]; replaced: { pattern: string; category: string }[] } => {
   const db = openUserDb(userId);
-  const trimmed = [...new Set(patterns.map((pattern) => pattern.trim().slice(0, 500)).filter(Boolean))];
+  const trimmed = [...new Set(patterns.map((pattern) => pattern.trim().slice(0, 2000)).filter(Boolean))];
   const existing = listRules(userId);
   const byText = (pattern: string) =>
     existing.find((rule) => {
