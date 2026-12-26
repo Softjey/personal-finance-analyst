@@ -12,6 +12,7 @@ import { cleanMerchant } from "@/lib/merchant";
 import { normalizeText } from "@/lib/categorize";
 import { compute, type Computed, type ComputedRow } from "./compute";
 import { parseWithRecipe } from "./parser";
+import { unknownPayees } from "./questions";
 import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
@@ -353,6 +354,8 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
       accountId: account.accountId,
       candidates: account.candidates,
       question: account.question,
+      suggested: account.suggested,
+      overlap: account.overlap,
       separated: account.separated,
       openingBalance: account.openingBalance,
       closingBalance: account.closingBalance,
@@ -370,6 +373,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     },
     totals: [...totals.values()].sort((a, b) => a.account.localeCompare(b.account) || a.month.localeCompare(b.month)),
     questions,
+    payees: unknownPayees(rows, computed.stored, computed.rates),
     warnings: computed.warnings,
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && rows.length > 0,

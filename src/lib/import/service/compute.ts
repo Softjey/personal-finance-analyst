@@ -8,6 +8,7 @@ import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
 import type { TransactionCategory } from "@/types/bank";
 import { learnedCategories, payeeKey } from "./learned";
+import { applyOwnAnswers, incompleteAccounts, suggestAccounts } from "./questions";
 import { groupAccounts, groupKey, resolveAccounts, type AccountGroup } from "./accounts";
 import { loadStored, numberHashes, sameHashes, shortHash, type Stored, type StoredRow } from "./stored";
 import type { DraftData, DraftRow } from "./types";
@@ -29,6 +30,8 @@ export interface ComputedRow extends DraftRow {
   unlinkedCategory: TransactionCategory;
   manualCategory: TransactionCategory | null;
   uncategorized: boolean;
+  /** Marked as own transfer because the user said so about this payee before. */
+  learnedTransfer?: boolean;
   /** The name a rule shows instead of the statement's; the stored one stays. */
   displayMerchant?: string;
 }
@@ -49,6 +52,7 @@ export interface Computed {
   rows: ComputedRow[];
   relinks: Relink[];
   warnings: string[];
+  rates: Rates;
 }
 
 /** Days around the imported period in which stored rows can be the other side of a transfer. */
@@ -359,6 +363,7 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
     const ruled = resolver.resolve(input);
     row.manualCategory =
       edit?.category ??
+      (row.learnedTransfer && edit?.internal === undefined ? "Internal Transfer" : undefined) ??
       (edit?.internal === true ? "Internal Transfer" : edit?.internal === false && ruled.source === "rule" ? base : null);
     const result = row.manualCategory ? resolver.resolve({ ...input, manualCategory: row.manualCategory }) : ruled;
     row.unlinkedCategory = base;
@@ -379,8 +384,10 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
   const rows = buildRows(data, byRef, groups);
   const relinks = new Map<string, Relink>();
   if (rows.length > 0) {
+    suggestAccounts(data, groups, rows, stored);
     markDuplicates(data, rows, stored);
     markTransfers(userId, data, rows, groups, stored, rates, relinks);
+    applyOwnAnswers(rows, stored);
     markRefunds(rows, stored, relinks);
     markCategories(userId, data, rows, stored);
   }
@@ -388,6 +395,7 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
   const warnings = [...new Set(accounts.map((account) => account.currency))]
     .filter((currency) => !rates[currency])
     .map((currency) => `no_rate:${currency}`);
+  for (const name of incompleteAccounts(accounts, rows)) warnings.push(`incomplete:${name}`);
   if (stored.hasDemo) warnings.push("replaces_demo");
-  return { stored, accounts, rows, relinks: [...relinks.values()], warnings };
+  return { stored, accounts, rows, relinks: [...relinks.values()], warnings, rates };
 };

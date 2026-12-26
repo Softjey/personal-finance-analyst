@@ -53,3 +53,62 @@ describe("a payee sorted once", () => {
     expect((await getDraft(user, second.id)).rows[0].category).toBe("Sports & Fitness");
   });
 });
+
+const MONTH: Line[] = [
+  ["2026-03-02", "Shop one", -10],
+  ["2026-03-05", "Shop two", -20],
+  ["2026-03-09", "Shop three", -30],
+];
+
+describe("one account exported twice", () => {
+  it("is asked about and its repeats are left out before the answer", async () => {
+    await confirm((await send("march", MONTH)).id);
+    const again = await send("march again", [...MONTH.slice(1), ["2026-03-20", "Shop four", -40]], "Everyday money");
+    expect(again.accounts[0]).toMatchObject({ status: "question", overlap: 2 });
+    expect(again.accounts[0].suggested).toBeDefined();
+    expect(again.counts).toMatchObject({ duplicates: 2, included: 1 });
+    expect(again.canConfirm).toBe(false);
+
+    const separate = await updateDraft(user, again.id, [{ type: "account", id: again.accounts[0].id, target: "new" }]);
+    expect(separate.counts).toMatchObject({ duplicates: 0, included: 3 });
+  });
+
+  it("is recognised between two files of one draft without numbers", async () => {
+    const first = await send("a", MONTH, "main");
+    const both = await send("b", MONTH, "main", first.id);
+    expect(both.counts).toMatchObject({ duplicates: 3, included: 3 });
+    expect(both.accounts.filter((account) => account.status === "question")).toHaveLength(1);
+  });
+
+  it("asks nothing when the file is clear", async () => {
+    const summary = await send("a", MONTH);
+    expect(summary.questions).toEqual({ accounts: [], duplicates: 0, transfers: 0 });
+    expect(summary.warnings).toEqual([]);
+  });
+});
+
+describe("a person who gets money regularly", () => {
+  it("is asked about with a suggestion, and the biggest sum comes first", async () => {
+    const summary = await send("a", [
+      ["2026-01-05", "PRZELEW Jan Wzorowy 01/2026", -3000],
+      ["2026-02-05", "PRZELEW Jan Wzorowy 02/2026", -3000],
+      ["2026-02-07", "Kwiaciarnia Róża", -50],
+    ]);
+    expect(summary.payees[0]).toMatchObject({ name: "Jan Wzorowy", count: 2, sum: -6000, person: true, suggested: "Housing" });
+    expect(summary.payees[1]).toMatchObject({ name: "Kwiaciarnia Róża" });
+    expect(summary.payees[1].person).toBeUndefined();
+  });
+});
+
+describe("the person's answer about their own money", () => {
+  it("holds for the next statement", async () => {
+    const first = await send("a", [["2026-01-05", "PRZELEW WŁASNY na oszczędności 01/2026", -500]]);
+    const { rows } = await getDraft(user, first.id);
+    expect(first.questions.transfers).toBe(1);
+    await updateDraft(user, first.id, [{ type: "row", id: rows[0].id, internal: true }]);
+    await confirm(first.id);
+    const second = await send("b", [["2026-02-05", "PRZELEW WŁASNY na oszczędności 02/2026", -500]]);
+    expect(second.questions.transfers).toBe(0);
+    expect((await getDraft(user, second.id)).rows[0]).toMatchObject({ internal: true });
+  });
+});
