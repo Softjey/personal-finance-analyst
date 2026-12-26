@@ -2,7 +2,7 @@ import { requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { authorizationRedirect, parseAuthorization } from "@/lib/oauth/authorize";
 import { oauthErrorResponse, readForm } from "@/lib/oauth/http";
 import { createCode } from "@/lib/oauth/tokens";
-import { toLang } from "@/lib/oauth/types";
+import { ACCESS_LEVELS, scopesOf, toLang } from "@/lib/oauth/types";
 import { requestBaseUrl } from "@/lib/oauth/urls";
 import { limitWrites } from "@/lib/http/guard";
 
@@ -28,11 +28,11 @@ export async function POST(request: Request) {
     const userId = await requireAccountId();
     if (userId instanceof Response) return userId;
     // Never more than the app asked for.
-    const write = form.get("access") === "write" && authorization.scopes.includes("write");
+    const picked = ACCESS_LEVELS.find((level) => level === form.get("access")) ?? "read";
     const code = createCode({
       userId,
       clientId: authorization.client.clientId,
-      scopes: write ? ["read", "write"] : ["read"],
+      scopes: scopesOf(picked).filter((scope) => authorization.scopes.includes(scope)),
       lang: toLang(form.get("lang")),
       codeChallenge: authorization.codeChallenge,
       redirectUri: authorization.redirectUri,

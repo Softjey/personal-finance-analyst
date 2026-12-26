@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell";
 import { accountOf, getUserId } from "@/lib/auth";
 import { AccountProvider } from "@/lib/account-context";
+import { CatalogProvider } from "@/lib/catalog-context";
 import { getDataset } from "@/lib/dataset";
 import { FinanceProvider } from "@/lib/finance-context";
 import { hasRealAccounts } from "@/lib/settings/account";
@@ -16,10 +17,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Remounts when demo or real data appears, so filters and currency start from that data. Single edits keep them.
   return (
-    <FinanceProvider key={`${dataset.isDemo}-${dataset.accounts.length > 0}-${dataset.displayCurrency}`} {...dataset}>
-      <AccountProvider account={account}>
-        <AppShell remindGuest={remindGuest}>{children}</AppShell>
-      </AccountProvider>
-    </FinanceProvider>
+    <CatalogProvider data={dataset.catalog}>
+      <FinanceProvider key={`${dataset.isDemo}-${dataset.accounts.length > 0}-${dataset.displayCurrency}`} {...dataset}>
+        <AccountProvider account={account}>
+          <AppShell remindGuest={remindGuest}>{children}</AppShell>
+        </AccountProvider>
+      </FinanceProvider>
+    </CatalogProvider>
   );
 }

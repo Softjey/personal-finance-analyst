@@ -69,7 +69,6 @@ export const authPl: Dictionary = {
   "account.password.changeHint": "Inne przeglądarki zostaną wylogowane, a asystenci i Google odłączeni. Google można potem połączyć ponownie.",
   "account.password.save": "Zapisz hasło",
   "account.password.saved": "Hasło zapisane.",
-  "account.google.title": "Logowanie przez Google",
   "account.google.linked": "Google jest połączone.",
   "account.google.connect": "Połącz z Google",
   "account.google.confirm": "Aby połączyć Google, wpisz swoje hasło.",

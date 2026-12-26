@@ -45,6 +45,12 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M3 5h12M3 9h12M3 13h8" />
     </svg>
   ),
+  rules: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 3h6l6 6-6 6-6-6z" />
+      <circle cx="6.5" cy="6.5" r="1" />
+    </svg>
+  ),
   chat: (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 4h12v8H9l-4 3v-3H3z" />
@@ -70,6 +76,7 @@ const DATA_NAV = [
 ] as const;
 
 const APP_NAV = [
+  { href: "/rules", key: "rules" },
   { href: "/chat", key: "chat" },
   { href: "/connect", key: "connect" },
   { href: "/settings", key: "settings" },
@@ -368,7 +375,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
       <nav className="mobile-nav" aria-label={t("a11y.sections")}>
         {/* Five fit on a phone; connect and settings are linked from the top. */}
-        {NAV.filter((item) => item.href !== "/connect" && item.href !== "/settings").map((item) => (
+        {NAV.filter((item) => item.href !== "/rules" && item.href !== "/connect" && item.href !== "/settings").map((item) => (
           <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>
             {ICONS[item.key]}
             {t(`nav.${item.key}`)}

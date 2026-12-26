@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_COLORS, getCategoryColor, GROUP_COLORS } from "@/lib/categories";
+import { CATEGORY_COLORS, FALLBACK_PALETTE, GROUP_COLORS } from "@/lib/categories";
 import { chipBackground, chipText, contrast, hexChannels, withAlpha } from "@/lib/color";
 
 const colors = [
   ...Object.values(CATEGORY_COLORS),
   ...Object.values(GROUP_COLORS),
-  ...Array.from({ length: 12 }, (_, i) => getCategoryColor("something new", i)),
+  ...FALLBACK_PALETTE,
 ];
 
 describe("chip colours", () => {

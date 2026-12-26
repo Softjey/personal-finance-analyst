@@ -1,7 +1,8 @@
 /** Creating, reading and editing drafts. Nothing here writes to accounts or transactions. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { CATEGORY_COLORS } from "@/lib/categories";
+import { rulePattern } from "@/lib/personal/pattern";
+import { loadCatalog } from "@/lib/personal/store";
 import { openUserDb, transaction } from "@/lib/db";
 import { getRates } from "@/lib/dataset/rates";
 import { textMasker } from "@/lib/import/extract";
@@ -13,9 +14,9 @@ import { shortHash } from "./stored";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS, type DraftData, type DraftRow, type DraftSource, type DraftSummary } from "./types";
 import { cleanupExpired, loadUpload } from "./uploads";
 
-export const CATEGORIES = Object.keys(CATEGORY_COLORS) as [TransactionCategory, ...TransactionCategory[]];
 
-const category = z.enum(CATEGORIES);
+// Built in or the person's own: checked against their catalog when applied.
+const category = z.string().min(1).max(64);
 const rowId = z.string().max(80);
 const isoDate = z.iso.date();
 
@@ -296,7 +297,7 @@ const publicRow = (row: ComputedRow): DraftRow => ({
   currency: row.currency,
   description: row.description,
   counterparty: row.counterparty,
-  merchant: row.merchant,
+  merchant: row.displayMerchant ?? row.merchant,
   merchantId: row.merchantId,
   category: row.category,
   include: row.include,
@@ -456,13 +457,6 @@ export const getDraft = async (userId: string, draftId: string, options: PageOpt
   };
 };
 
-/** The part of a merchant text that later rows will contain too: its longest stretch without digits. */
-const rulePattern = (merchant: string): string | null => {
-  const parts = merchant.split(/\d+/).map((part) => part.replace(/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu, ""));
-  const longest = parts.sort((a, b) => b.length - a.length)[0] ?? "";
-  return longest.length >= 3 ? longest.slice(0, 80) : null;
-};
-
 /** Applies the user's (or the assistant's) changes. All of them or, when one refers to nothing, none. */
 export const updateDraft = async (userId: string, draftId: string, edits: readonly DraftEdit[]): Promise<DraftSummary> => {
   const parsed = draftEditsSchema.parse(edits);
@@ -473,7 +467,12 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
   const rows = new Map(computed.rows.map((row) => [row.id, row]));
   const unknown = (id: string) => new ImportError("invalid", { id });
 
+  const catalog = loadCatalog(userId);
   for (const edit of parsed) {
+    if ((edit.type === "row" || edit.type === "merchant") && edit.category) {
+      const info = catalog.get(edit.category);
+      if (!info || info.removed) throw unknown(edit.category);
+    }
     if (edit.type === "duplicates") {
       data.includePossible = edit.include;
     } else if (edit.type === "row") {
@@ -596,7 +595,10 @@ export const applyCategories = async (
   const rates = await getRates();
   const data = loadDraft(userId, draftId);
   const known = new Set(compute(userId, data, rates).rows.map((row) => row.merchantId));
-  const valid = answers.filter((answer) => known.has(answer.id) && answer.category !== "Internal Transfer");
+  const catalog = loadCatalog(userId);
+  const valid = answers.filter(
+    (answer) => known.has(answer.id) && answer.category !== "Internal Transfer" && catalog.get(answer.category)?.removed === false
+  );
   for (const answer of valid) data.merchants[answer.id] = category.parse(answer.category);
   saveDraft(userId, draftId, data);
   return {

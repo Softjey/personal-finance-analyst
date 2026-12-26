@@ -114,6 +114,15 @@ export const APP_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX password_resets_user ON password_resets(user_id);
   `,
+  // Short-lived, single-use links that let an assistant (or the person it asks) upload statement files.
+  `
+  CREATE TABLE upload_links (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX upload_links_user ON upload_links(user_id);
+  `,
 ];
 
 /** users/<userId>.db: all financial data and chats of one user. */
@@ -234,5 +243,89 @@ export const USER_MIGRATIONS: readonly string[] = [
     created_at INTEGER NOT NULL
   );
   CREATE INDEX messages_chat ON messages(chat_id, created_at);
+  `,
+  // The personal model (lib/personal): categories and groups on top of the built-in ones, rules,
+  // own accounts that are not imported, and notes for the assistant. `category_rules` move into `rules`,
+  // keeping their "contains anywhere" meaning and their order (newest first).
+  `
+  CREATE TABLE categories (
+    -- A built-in id (a change to it) or an own one.
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    group_id TEXT,
+    color TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    replaced_by TEXT,
+    removed INTEGER NOT NULL DEFAULT 0,
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE category_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    color TEXT,
+    removed INTEGER NOT NULL DEFAULT 0,
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE rules (
+    id TEXT PRIMARY KEY,
+    -- Ascending: the first matching rule wins.
+    position INTEGER NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    conditions TEXT NOT NULL,
+    actions TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT 'user',
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE own_accounts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    digits TEXT NOT NULL DEFAULT '',
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE memory_notes (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT 'user',
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  -- Set when a person renamed the merchant of one row: a rule's clean name must not override it.
+  ALTER TABLE transactions ADD COLUMN merchant_edited INTEGER NOT NULL DEFAULT 0;
+
+  INSERT INTO rules (id, position, enabled, conditions, actions, created_by, created_at, updated_at)
+  SELECT id, ROW_NUMBER() OVER (ORDER BY created_at DESC, rowid DESC), 1,
+    json_object('text', json_array(pattern), 'anywhere', json('true')),
+    json_object('category', category), 'migrated', created_at, created_at
+  FROM category_rules;
+  DROP TABLE category_rules;
+  -- A pending undo of the last manual change may refer to the dropped table.
+  DELETE FROM settings WHERE key = 'undo';
+  `,
+  // Change history (undo for 30 days), and destructive steps of the chat waiting for the person.
+  `
+  CREATE TABLE changes (
+    id TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    action TEXT NOT NULL,
+    counts TEXT NOT NULL,
+    -- gzip of JSON [table, key, before, after][]; only the changed columns of an updated row.
+    data BLOB NOT NULL,
+    undone_at INTEGER,
+    -- The change this one took back.
+    undoes TEXT
+  );
+  CREATE TABLE pending_actions (
+    id TEXT PRIMARY KEY,
+    tool TEXT NOT NULL,
+    input TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
   `,
 ];

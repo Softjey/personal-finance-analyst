@@ -27,7 +27,8 @@ import { DEFAULT_FILTERS, isChosen, narrows, type Choice } from "@/lib/filters";
 import { useFilterState } from "@/lib/use-filters";
 import { periodStats } from "@/lib/analytics/coverage";
 import { categoryShifts, quarterBasis } from "@/lib/analytics/windows";
-import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
+import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
 import { rateBetween } from "@/lib/currencies";
 
@@ -61,6 +62,7 @@ export const safeDelta = (current: number, previous: number): number | null => {
 
 function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
+  const { groupOf } = useCatalog();
   const { filters, update, jump } = useFilterState();
   const {
     period,
@@ -225,8 +227,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
 
   const hasTaxes = useMemo(
-    () => scopedTransactions.some((t) => t.accountKind === "Business" && TAX_CATEGORIES.has(t.category)),
-    [scopedTransactions]
+    () => scopedTransactions.some((t) => t.accountKind === "Business" && (TAX_CATEGORIES.has(t.category) || TAX_CATEGORIES.has(groupOf(t.category)))),
+    [scopedTransactions, groupOf]
   );
   const hasBusinessAccounts = useMemo(() => allAccounts.some((account) => account.kind === "Business"), [allAccounts]);
 
@@ -312,7 +314,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       }
     });
     return (name: string): number => (byName.get(name) ?? 0) / stats.averageMonths;
-  }, [stats]);
+  }, [stats, groupOf]);
   const avgMonthlyNet = avgMonthlyIncome - avgMonthlySpend;
 
   // Balance at the start and end of the selected period; the change includes transfers, as money really moved.
@@ -395,7 +397,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
           netDelta: previous ? safeDelta(net, previous.income - previous.expense) : null,
         };
       });
-  }, [analyzedTransactions]);
+  }, [analyzedTransactions, groupOf]);
 
   // Explains the gap between the selected quarter (default: latest) and the one before it:
   // which expense categories drove the change, biggest absolute swing first.
@@ -546,7 +548,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
                 .sort((a, b) => b.value - a.value),
       }))
       .sort((a, b) => b.total - a.total);
-  }, [spendingTransactions]);
+  }, [spendingTransactions, groupOf]);
 
   // Per-account figures for the Accounts tab: independent of the account/currency filters, honours the period.
   const accountStats = useMemo(() => {
@@ -613,7 +615,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         )
       ),
     }));
-  }, [stats, spendingTransactions, chartSpan]);
+  }, [stats, spendingTransactions, chartSpan, groupOf]);
 
   const setAccountFilter = (accounts: Choice) => update({ accounts });
   /** Buttons that lead to another page: replace, so Back does not return to a half-made view. */

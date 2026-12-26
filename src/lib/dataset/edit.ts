@@ -7,11 +7,15 @@
  */
 import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
-import { categorize, matchRule, prepareRules } from "@/lib/categorize";
+import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
 import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
-import { createAccount, deleteCategoryRule, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule, type RowIdentity } from "./store";
+import { applyRules } from "@/lib/personal/apply";
+import { fold } from "@/lib/personal/match";
+import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
+import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
+import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
 import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
 
@@ -26,7 +30,7 @@ export class EditError extends Error {
   }
 }
 
-const count = (db: Database, table: "accounts" | "transactions" | "planned_transactions" | "category_rules"): number =>
+const count = (db: Database, table: "accounts" | "transactions" | "planned_transactions" | "rules"): number =>
   Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
 
 const rowById = (db: Database, table: string, id: string): Row => {
@@ -55,17 +59,16 @@ const update = (db: Database, table: string, id: string, values: Row): void => {
   );
 };
 
-/** The category and transfer flag the dashboard shows for a stored row: manual edit, rule, import. */
+/** The category and transfer flag the dashboard shows for a stored row. */
 export const effectiveState = (userId: string) => {
-  const rules = prepareRules(listCategoryRules(userId));
+  const resolver = loadResolver(userId);
+  const currencies = new Map(
+    (openUserDb(userId).prepare("SELECT id, currency FROM accounts").all() as { id: string; currency: string }[]).map((row) => [row.id, row.currency])
+  );
   return (row: Row): { category: TransactionCategory; internal: boolean } => {
-    const override =
-      (row.manual_category as TransactionCategory | null) ??
-      matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
-    return {
-      category: override ?? (row.category as TransactionCategory),
-      internal: override ? override === "Internal Transfer" : row.is_internal === 1,
-    };
+    const stored = row as unknown as StoredRowColumns;
+    const { category, isInternal } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
+    return { category, internal: isInternal };
   };
 };
 
@@ -87,10 +90,18 @@ const nextSeq = (db: Database, accountId: string, date: string): number =>
     ) as { seq: number }).seq
   );
 
+/** Category ids come from requests and agents: only ones the person has may be stored. */
+const assertCategory = (userId: string, category: string | null | undefined): void => {
+  if (!category) return;
+  const info = loadCatalog(userId).get(category);
+  if (!info || info.removed) throw new EditError("not_found");
+};
+
 /* ---------- Transactions ---------- */
 
 export const addTransaction = (userId: string, input: NewTransactionInput): string => {
   requireNoDemo(userId, input.clearDemo);
+  assertCategory(userId, input.category);
   const db = openUserDb(userId);
   rowById(db, "accounts", input.accountId);
   if (count(db, "transactions") >= LIMITS.transactions) throw new EditError("limit");
@@ -151,6 +162,7 @@ export const setCategory = (
   category: TransactionCategory,
   rememberMerchant = false
 ): Snapshot => {
+  assertCategory(userId, category);
   const db = openUserDb(userId);
   const before = rowsByIds(db, ids);
   if (!rememberMerchant) {
@@ -167,32 +179,44 @@ export const setCategory = (
   return { transactions: before, ...saved };
 };
 
-/** Saves "text -> category" rules and reports what they replaced. */
+/**
+ * Saves "rows containing this text are that category" rules and reports what they replaced. A rule
+ * already made for the same text is updated and moved on top.
+ */
 export const saveRules = (
   userId: string,
   patterns: readonly string[],
   category: TransactionCategory
-): { rules: Row[]; createdRules: string[] } => {
+): { rules: Row[]; createdRules: string[]; replaced: { pattern: string; category: string }[] } => {
   const db = openUserDb(userId);
-  const byPattern = db.prepare("SELECT * FROM category_rules WHERE pattern = ?");
-  const trimmed = [...new Set(patterns.map((pattern) => pattern.trim()).filter(Boolean))];
-  const fresh = trimmed.filter((pattern) => !byPattern.get(pattern)).length;
-  if (count(db, "category_rules") + fresh > LIMITS.rules) throw new EditError("limit");
+  const trimmed = [...new Set(patterns.map((pattern) => pattern.trim().slice(0, 2000)).filter(Boolean))];
+  const existing = listRules(userId);
+  const byText = (pattern: string) =>
+    existing.find(
+      ({ conditions }) =>
+        Object.keys(conditions).every((key) => ["text", "anywhere", "wholeWords"].includes(key)) &&
+        conditions.text?.length === 1 &&
+        fold(conditions.text[0]) === fold(pattern)
+    );
+  if (count(db, "rules") + trimmed.filter((pattern) => !byText(pattern)).length > LIMITS.rules) throw new EditError("limit");
   const rules: Row[] = [];
-  const createdRules: string[] = [];
-  for (const pattern of trimmed) {
-    const previous = byPattern.get(pattern) as Row | undefined;
-    if (previous) rules.push({ ...previous });
-    saveCategoryRule(userId, pattern, category);
-    createdRules.push((byPattern.get(pattern) as { id: string }).id);
-  }
-  return { rules, createdRules };
+  const replaced: { pattern: string; category: string }[] = [];
+  const rowOf = db.prepare("SELECT * FROM rules WHERE id = ?");
+  const inputs = trimmed.map((pattern) => {
+    const same = byText(pattern);
+    if (!same) return { conditions: { text: [pattern] }, actions: { category } };
+    rules.push({ ...(rowOf.get(same.id) as Row) });
+    if (same.actions.category) replaced.push({ pattern, category: same.actions.category });
+    return { conditions: same.conditions, actions: { ...same.actions, transferAccountId: undefined, notTransfer: undefined, category } };
+  });
+  return { rules, createdRules: createRules(userId, inputs).created, replaced };
 };
 
 export const updateTransaction = (userId: string, id: string, patch: TransactionPatch): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "transactions", id);
   if (patch.accountId) rowById(db, "accounts", patch.accountId);
+  assertCategory(userId, patch.category);
   const next: Row = {};
   if (patch.accountId) next.account_id = patch.accountId;
   if (patch.date && patch.date !== before.date) {
@@ -202,7 +226,10 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
   }
   if (patch.amount !== undefined) next.amount = round2(patch.amount);
   if (next.amount !== undefined || next.date !== undefined || next.account_id !== undefined) next.balance_after = null;
-  if (patch.merchant) next.merchant = patch.merchant;
+  if (patch.merchant) {
+    next.merchant = patch.merchant;
+    if (patch.merchant !== before.merchant) next.merchant_edited = 1;
+  }
   if (patch.description) next.description = patch.description;
   if (patch.category) next.manual_category = patch.category;
   // The first edit of an imported row keeps what the statement said, or a later import would add it again.
@@ -251,7 +278,7 @@ export const addAccount = (userId: string, input: NewAccountInput): string => {
   });
 };
 
-export const updateAccount = (userId: string, id: string, patch: AccountPatch): Snapshot => {
+export const updateAccount = (userId: string, id: string, patch: AccountPatch, rates: Record<string, number> = {}): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "accounts", id);
   const next: Row = {};
@@ -265,11 +292,22 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch): 
     const flow = db
       .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ? AND date <= ?")
       .get(id, asOf) as { total: number };
-    next.balance = round2(patch.balance - Number(flow.total));
+    next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, rates));
     next.balance_date = null;
   }
   update(db, "accounts", id, next);
   return { accounts: [before] };
+};
+
+/** What rules add to a virtual account up to `asOf`: its balance counts it like its own rows. */
+const mirroredFlow = (userId: string, accountId: string, asOf: string, rates: Record<string, number>): number => {
+  const db = openUserDb(userId);
+  const accounts = db.prepare("SELECT id, type, currency FROM accounts").all() as unknown as Parameters<typeof applyRules>[1];
+  if (accounts.find((account) => account.id === accountId)?.type === "bank") return 0;
+  const rows = db.prepare("SELECT * FROM transactions").all() as unknown as Parameters<typeof applyRules>[2];
+  return applyRules(userId, accounts, rows, rates)
+    .mirrors.filter((row) => row.accountId === accountId && row.date <= asOf)
+    .reduce((sum, row) => sum + row.amount, 0);
 };
 
 /** Removes the account with its transactions and planned payments. */
@@ -289,7 +327,10 @@ export const deleteAccount = (userId: string, id: string): Snapshot => {
 export const addPlanned = (userId: string, items: readonly PlannedInput[], clearDemo = false): string[] => {
   requireNoDemo(userId, clearDemo);
   const db = openUserDb(userId);
-  for (const item of items) rowById(db, "accounts", item.accountId);
+  for (const item of items) {
+    rowById(db, "accounts", item.accountId);
+    assertCategory(userId, item.category);
+  }
   if (count(db, "planned_transactions") + items.length > LIMITS.planned) throw new EditError("limit");
   const rows = items.map((item) => ({ ...item, id: crypto.randomUUID() }));
   insertPlanned(userId, rows);
@@ -297,6 +338,7 @@ export const addPlanned = (userId: string, items: readonly PlannedInput[], clear
 };
 
 export const updatePlanned = (userId: string, id: string, patch: Partial<PlannedInput>): Snapshot => {
+  assertCategory(userId, patch.category);
   const db = openUserDb(userId);
   const before = rowById(db, "planned_transactions", id);
   if (patch.accountId) rowById(db, "accounts", patch.accountId);
@@ -323,7 +365,7 @@ export const deletePlanned = (userId: string, id: string): Snapshot => {
 /* ---------- Rules ---------- */
 
 export const deleteRule = (userId: string, id: string): Snapshot => {
-  const before = rowById(openUserDb(userId), "category_rules", id);
-  deleteCategoryRule(userId, id);
+  const before = rowById(openUserDb(userId), "rules", id);
+  deleteRules(userId, [id]);
   return { rules: [before] };
 };

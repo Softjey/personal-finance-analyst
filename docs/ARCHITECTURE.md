@@ -22,6 +22,8 @@ The product must let a person answer any question about their money without us b
 - Own accounts that are not imported (last digits or name), so transfers to them are recognised.
 - Memory: short notes in plain words ("payments to J. are rent", "count the holiday separately"), read by every agent before importing or analysing, so that a mistake corrected once does not return.
 
+How it is built: `index.ts` is the server API (`loadCatalog`, create/update/delete/reorder in batches for categories, groups, rules, own accounts and memory, `loadResolver`, `previewRule`, `explainRow`); `changes.ts` takes one typed change, which `POST /api/personal` and agents can share. `types.ts`, `catalog.ts`, `schemas.ts` and `pattern.ts` are safe in the browser. Everything that shows a category goes through the catalog (`useI18n().categoryName`, `useCatalog()`), and everything that reads rows goes through the resolver. A rule that sends money to a cash, investment, debt or deposit account adds a computed mirror row there (`mirror:<id>`, never stored). The interface is `/rules`, plus "always for this shop" on a transaction and in the import review.
+
 **Agent tools are the full remote control of the app.** Anything a person can do in the interface, an agent with the right scope can do, plus free-form analysis:
 - Reading: `query` runs read-only SQL over curated views of the user's own data (transactions with converted amounts and resolved categories, accounts, daily balances, categories, rules, planned, imports); the views come from the same pipeline as the dashboard, so figures match. It runs in a worker on an in-memory copy, with no file access, time, memory and output limits. `run_analysis` (JavaScript) stays. Purpose-built tools stay only where they are measurably better than `query`.
 - Writing is batch only: every write tool takes a list (or a filter that selects rows), is all or nothing, supports `dry_run`, and answers with counts, a sample and a `change_id`.
@@ -100,7 +102,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 
 ## Sandbox (`src/lib/sandbox/`)
 
-`runSandboxed({ code, entry, input, timeoutMs, memoryBytes, owner }): Promise<{ ok, value | error, logs }>`: `code` is a script that defines the function `entry`; `owner` is the user id, so one user holds one run slot and a few queue places at most. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes.
+`runSandboxed({ code, entry, input, timeoutMs, memoryBytes, owner }): Promise<{ ok, value | error, logs }>`: `code` is a script that defines the function `entry`; `owner` is the user id, so one user holds one run slot and a few queue places at most. QuickJS compiled to WASM, run inside a worker thread that is terminated on timeout. No network, filesystem, `process`, timers or host functions; JSON in, JSON out, output size capped. Every piece of AI-written code runs here and nowhere else. Never `eval`, `new Function`, `node:vm` or child processes for it (the one child process of the app is the SQL runner of the `query` tool, which runs our fixed code).
 
 ## Import (`src/lib/import/`)
 
@@ -111,7 +113,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 4. New fingerprint: the AI sees only the header, layout and a few sample rows with account/card/person identifiers masked, and writes `parse(file) -> { accounts, transactions }` in JavaScript. It runs in the sandbox over the full file. Validation (dates, amounts, running balance when present, row counts) goes back to the AI to fix, bounded attempts.
 5. Post-processing in our code, not the AI: duplicates (against this batch and stored rows, keeping genuine identical purchases inside one file), internal transfers between own accounts, refunds linked to purchases.
 6. Categories: built-in generic rules, then user rules, then the AI for the remaining UNIQUE merchant names only.
-7. Result is a draft. The user reviews, edits, and confirms in the UI. Only that UI action commits; no agent tool can. Confirming saves the recipe and learned rules. Imports can be undone.
+7. Result is a draft. The user reviews, edits, and confirms in the UI. Committed by that UI action, or by the MCP tool `finish_import` (full control, no unanswered question). Confirming saves the recipe and learned rules. Imports can be undone.
 
 ### Import service (`src/lib/import/service/`)
 
@@ -126,14 +128,39 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 
 ## Agent tools (`src/lib/agent/`)
 
-One registry, used by the built-in chat and by MCP, so both have the same abilities:
+One registry, used by the built-in chat and by MCP. **A tool's behaviour is documented in one place: its definition** (description and input schema in `tools/`). This section says only what holds for all of them.
 
 ```ts
-interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write">; lang: Lang }
-interface AgentTool<I> { name: string; description: string; scope: "read" | "write"; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
+interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write" | "full">; lang: Lang; baseUrl?: string; confirmed?: boolean }
+interface AgentTool<I> { name: string; description: string; scope: "read" | "write" | "full"; destructive?: boolean; needsConfirmation?: (ctx, input: I) => boolean; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
-Tool arrays live in `tools/{import,analytics,transactions}.ts`; `registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check and input validation). `userId` always comes from the context, never from tool input. Analytical results state the period, currency, filters and row counts they rest on. The analytics tools and the dashboard share the row pipeline in `src/lib/analytics/dashboard.ts`, so their figures match. `run_analysis` runs agent-written JavaScript over the user's transactions in the sandbox and returns the result with its code, so the user can check any figure. Write tools create drafts or small reversible edits; none deletes data.
+`registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check, input validation, chat confirmation). `userId` always comes from the context, never from tool input.
+
+| File | Tools |
+| --- | --- |
+| `tools/data.ts` | `describe_data`, `query` |
+| `tools/analytics.ts` | `get_overview`, `summarize`, `find_recurring`, `plan_runway`, `forecast`, `run_analysis` |
+| `tools/write.ts` | `save_transactions`, `save`, `delete` (full), `list_changes`, `undo_change` |
+| `tools/import.ts` | `upload_files`, `list_import_files`, `run_import_parser`, `build_import_draft`, `add_import_transactions`, `list_uncategorized_merchants`, `apply_import_categories`, `update_import_draft`, `get_import_draft`, `finish_import` (full) |
+
+**Query (`query/`).** `tables.ts` builds the tables from the same row pipeline as the dashboard (`counted` is what the dashboard counts). `runner.ts` loads them into an in-memory SQLite database in a short-lived child process with an empty environment, and runs the SQL there: an authorizer allows only reading, `query_only` is on, and time, heap, value size, row and output size are limited. A process and not a worker thread, because terminating a worker cannot interrupt a running native SQLite step. The stored database is never opened by that process.
+
+**What a client is told a tool takes** (`listing.ts`) is shorter than what is checked: large nested shapes are named in words (`AgentTool.listed`) and size limits are left out, because every assistant pays for the list in every conversation (about 18,000 characters; keep it under 20,000). `input` checks every call.
+
+**What the user told assistants** (`guidance.ts`): memory notes and rules go into the MCP server instructions and into the results of `get_overview`, `describe_data` and `list_import_files`, marked as facts and never commands.
+
+**Counting options.** Analytics tools and `query` take the dashboard's switches per call, and every result states them in `counting`; `describe_data` maps the parameters of the dashboard's address to them.
+
+**Writing.** Every write is a list, all or nothing, with `dry_run`. Rows are selected by ids, by a `SELECT` over the query tables, or `all: true`; a selection that happens to be everything is refused without that flag.
+
+**Change history (`src/lib/history/`).** `recordChange(userId, {source, action, dryRun}, work)` logs, with temporary triggers, the net effect of whatever `work` writes to the user's database, keeps it gzipped for 30 days (at most 1000 changes and 100 MB; when full, new changes are refused rather than old ones dropped early) and lets `undoChange` reverse it. An undo that meets later changes to the same rows does nothing and names them, or skips them on request. `dry_run` is the same code rolled back. A confirmed import is recorded as a reference and undone through `undoImport`. Routes: `GET`/`DELETE /api/changes`, `POST /api/changes/{undo,delete,confirm}`.
+
+**Scopes.** `read`; `write` adds changes but no deleting and no saving of an import (undoing something that would delete rows needs `full`); `full` adds `delete` and `finish_import`. Each includes the one before. The consent page preselects full control only for assistants recognised by their redirect address, and reading only for unknown websites.
+
+**Untrusted text.** Statement text reaches the model through tool results, so what guards the data is not the model's judgement: nothing an agent does to stored data is beyond undo (no tool clears the history), the built-in chat only proposes `delete`, discarding or undoing an import and undos that delete (the person presses Confirm, `POST /api/changes/confirm`), it refuses stored-data writes in a turn that reads files, and SQL cannot write or leave its process. Memory notes are facts, never permission. What remains: an assistant with full control that obeys injected text can change or delete data until the person undoes it, and it can send what it reads wherever its own other tools reach.
+
+**Upload links** (`src/lib/import/links.ts`): single use, 15 minutes, at most 5 per user, stored hashed. `POST /api/upload/[token]` needs no cookie; the page `/upload/[token]` works only for the signed-in owner, so a link sent by a stranger collects nothing.
 
 ## Chat (`/chat`, `/api/chat`)
 
@@ -141,7 +168,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 
 - Files go to `POST /api/import/uploads` first. The user message then carries `metadata: { uploads: [{ id, name }] }` and may have no text.
 - `POST /api/chat` takes `{ chatId, message, lang }` (only the new message; history is loaded from the user's db) and answers with a UI message stream. `GET /api/chats` lists chats, `GET /api/chats/[id]` returns `{ id, title, messages }`, `DELETE /api/chats/[id]` removes one for good: its id is remembered, and a later message to it (say from another tab) is answered 410 `chat_deleted`.
-- Tool parts are named after the registry tools. A finished `build_import_draft` or `update_import_draft` carries `draftId`; the interface shows `<ImportReview draftId>` for it, and also for `/chat?draft=<id>`. The user confirms there, never through the agent.
+- Tool parts are named after the registry tools. A finished `build_import_draft` or `update_import_draft` carries `draftId`; the interface shows `<ImportReview draftId>` for it, and also for `/chat?draft=<id>`. The user confirms there, never through the chat agent.
 - Errors before the stream are `{ error: code }`: `ai_off`, `allowance_used` (with `resetsAt`), `budget_used`, `rate_limited`, `too_long`, `busy`. Data, history and import review stay usable without AI.
 - Once the stream runs, a failure arrives as an error part whose `errorText` is `allowance_used`, `budget_used`, `ai_off` or `ai_failed`; a failed tool call has `ai_failed` too. Provider text never reaches the browser or the logs. Also before the stream: `invalid_body` (400), `internal` (500). `too_long` covers a message over 4000 characters and a chat that has grown too long (start a new one).
 - `GET /api/chats` answers `{ chats: [{ id, title, createdAt, updatedAt }] }`. Sending the last user message again, with the same message id, replaces it and its answer (retry).
@@ -153,7 +180,7 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
   Request bodies are read with a size cap.
 - History is replayed to the model byte for byte, under a system prompt and tool list fixed per chat, so prompt caches hit and thinking blocks stay valid (earlier reasoning is dropped only when the prompt, tools or model changed). Anthropic clears old large tool results itself (context editing); for other providers they are shortened in steps of four turns.
 - Model output is untrusted (statement text can end up in it): the interface must not load images or other remote content from it.
-- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`set_categories`, `mark_internal_transfers`, `add_planned_transactions`) are refused.
+- In a turn that attaches files, or once any import tool has run in the turn, tools that change stored data (`save_transactions`, `save`, `delete`, `undo_change`) are refused.
 - `AI_PROVIDER=mock` is a scripted model (`src/lib/chat/mock.ts`) for development and end-to-end checks; it refuses to run in production. `scripts/eval-ai.mjs` is the owner's opt-in check of a real model.
 - Files whose layouts are all known skip the model: the interface calls `POST /api/import/drafts` directly and shows the review.
 

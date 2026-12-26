@@ -34,8 +34,6 @@ export const coreStrings: Strings = {
     "error.retry": "Спробувати знову",
 
     // Filters
-    "filter.account": "Рахунок",
-    "filter.account.all": "Усі рахунки",
     "filter.kind": "Тип рахунку",
     "filter.kind.all": "Усі типи",
     "filter.currency": "Валюта",
@@ -60,8 +58,6 @@ export const coreStrings: Strings = {
     "control.period": "Період",
     "control.from": "Від",
     "control.to": "До",
-    "control.excludeCategories": "Прибрати категорії",
-    "control.clearSelection": "Скинути вибір",
     "period.allDates": "усі дати",
     "period.start": "початок",
 
@@ -79,13 +75,6 @@ export const coreStrings: Strings = {
     "period.custom": "Власний діапазон",
 
     // Weekdays (Sun..Sat)
-    "weekday.0": "Нд",
-    "weekday.1": "Пн",
-    "weekday.2": "Вт",
-    "weekday.3": "Ср",
-    "weekday.4": "Чт",
-    "weekday.5": "Пт",
-    "weekday.6": "Сб",
 
     // Stat cards
     "stat.income": "Дохід на місяць",
@@ -126,13 +115,9 @@ export const coreStrings: Strings = {
 
     // Charts
     "chart.loading": "Завантаження графіка…",
-    "chart.balance": "Баланс",
     "chart.income": "Доходи",
     "chart.expense": "Витрати",
     "chart.net": "Чистий",
-    "chart.amount": "Сума",
-    "chart.cumulative": "Накопичений потік",
-    "chart.ofExpenses": "{percent} від витрат",
 
     // New layout
     "nav.overview": "Огляд",
@@ -179,7 +164,6 @@ export const coreStrings: Strings = {
     "ov.structure.spentOfIncome": "Витрачено",
     "ov.structure.remains": "Лишається на рахунках",
     "ov.structure.remainsPct": "лишається {percent}",
-    "ov.crumb.all": "Усі витрати",
     "ov.structure.periodTotal": "{amount} за {count} міс.",
     "ov.coverage.partial": "Неповні місяці в періоді: {months}. Середнє за місяць приблизне.",
     "ov.coverage.missing": "Немає даних за частину періоду: {accounts}. Завантаж виписки цих рахунків.",
@@ -249,8 +233,6 @@ export const coreStrings: Strings = {
     "error.retry": "Try again",
 
     // Filters
-    "filter.account": "Account",
-    "filter.account.all": "All accounts",
     "filter.kind": "Account type",
     "filter.kind.all": "All types",
     "filter.currency": "Currency",
@@ -275,8 +257,6 @@ export const coreStrings: Strings = {
     "control.period": "Period",
     "control.from": "From",
     "control.to": "To",
-    "control.excludeCategories": "Exclude categories",
-    "control.clearSelection": "Clear selection",
     "period.allDates": "all dates",
     "period.start": "start",
 
@@ -294,13 +274,6 @@ export const coreStrings: Strings = {
     "period.custom": "Custom range",
 
     // Weekdays (Sun..Sat)
-    "weekday.0": "Sun",
-    "weekday.1": "Mon",
-    "weekday.2": "Tue",
-    "weekday.3": "Wed",
-    "weekday.4": "Thu",
-    "weekday.5": "Fri",
-    "weekday.6": "Sat",
 
     // Stat cards
     "stat.income": "Income per month",
@@ -341,13 +314,9 @@ export const coreStrings: Strings = {
 
     // Charts
     "chart.loading": "Loading chart...",
-    "chart.balance": "Balance",
     "chart.income": "Income",
     "chart.expense": "Expenses",
     "chart.net": "Net",
-    "chart.amount": "Amount",
-    "chart.cumulative": "Cumulative flow",
-    "chart.ofExpenses": "{percent} of expenses",
 
     // New layout
     "nav.overview": "Overview",
@@ -394,7 +363,6 @@ export const coreStrings: Strings = {
     "ov.structure.spentOfIncome": "Spent",
     "ov.structure.remains": "Left on accounts",
     "ov.structure.remainsPct": "{percent} left",
-    "ov.crumb.all": "All expenses",
     "ov.structure.periodTotal": "{amount} over {count} mo.",
     "ov.coverage.partial": "Partly covered months in this period: {months}. The monthly average is approximate.",
     "ov.coverage.missing": "No data for part of the period from: {accounts}. Upload their statements.",

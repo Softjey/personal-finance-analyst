@@ -1,11 +1,8 @@
 "use client";
 
-/**
- * The one place the filters and charts take a category's name, group and colour from, so categories a
- * person adds or renames only have to be wired in here.
- */
+/** A category's name, group and colour, from the person's own catalog. */
 import { useCallback } from "react";
-import { getCategoryColor, groupOf } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { useI18n } from "@/lib/i18n-context";
 
 export interface CategoryInfo {
@@ -17,5 +14,9 @@ export interface CategoryInfo {
 
 export function useCategoryInfo(): (id: string) => CategoryInfo {
   const { categoryName } = useI18n();
-  return useCallback((id: string) => ({ id, name: categoryName(id), group: groupOf(id), color: getCategoryColor(id) }), [categoryName]);
+  const catalog = useCatalog();
+  return useCallback(
+    (id: string) => ({ id, name: categoryName(id), group: catalog.groupOf(id), color: catalog.color(id) }),
+    [categoryName, catalog]
+  );
 }

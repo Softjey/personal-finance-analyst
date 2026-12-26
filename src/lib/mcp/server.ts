@@ -9,7 +9,7 @@ import {
   McpError,
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
+import { explainInput, listedSchema } from "@/lib/agent/listing";
 import { runTool, toolsFor } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { mcpInstructions, mcpPrompts } from "./guidance";
@@ -20,13 +20,15 @@ const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<
   const tool = toolsFor(ctx).find((item) => item.name === name);
   if (!tool) {
     return failure(
-      ctx.scopes.has("write")
+      ctx.scopes.has("full")
         ? "There is no tool with this name."
-        : "There is no such tool in this read-only connection. To change data, the user has to reconnect and allow changes."
+        : ctx.scopes.has("write")
+          ? "There is no such tool in this connection. To delete data or save an import, the user has to reconnect and allow full control."
+          : "There is no such tool in this read-only connection. To change data, the user has to reconnect and allow changes."
     );
   }
   const input = tool.input.safeParse(args ?? {});
-  if (!input.success) return failure(`Invalid input:\n${z.prettifyError(input.error)}`);
+  if (!input.success) return failure(`Invalid input:\n${explainInput(input.error)}`);
   try {
     // The raw arguments, so that runTool parses them once itself.
     const result = await runTool(ctx, name, args ?? {});
@@ -49,9 +51,8 @@ export const createMcpServer = (ctx: ToolContext): Server => {
     tools: toolsFor(ctx).map((tool) => ({
       name: tool.name,
       description: tool.description,
-      inputSchema: z.toJSONSchema(tool.input, { io: "input", unrepresentable: "any" }) as { type: "object" },
-      // No tool deletes data (docs/ARCHITECTURE.md), so none is destructive.
-      annotations: { readOnlyHint: tool.scope === "read", destructiveHint: false, openWorldHint: false },
+      inputSchema: listedSchema(tool),
+      annotations: tool.scope === "read" ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));

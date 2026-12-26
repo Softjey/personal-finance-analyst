@@ -253,7 +253,7 @@ describe("write tools and hostile text", () => {
   it("cannot change saved data once a turn without attachments has read a draft", async () => {
     const userId = await signIn();
     loadDemo(userId);
-    const change = { tool: "set_categories", input: { merchant: "market", category: "Shopping" } };
+    const change = { tool: "save", input: { rules: { create: [{ conditions: { text: ["market"] }, actions: { category: "Shopping" } }] } } };
     const { options } = scripted({ tool: "list_import_files", input: {} }, change);
     const output = (await send("look at my files", {}, options)).filter((part) => part.type === "tool-output-available").at(-1)!.output;
     expect(output).toMatchObject({ ok: false, error: "not_during_import" });
@@ -267,7 +267,7 @@ describe("write tools and hostile text", () => {
     loadDemo(userId);
     const [file] = await saveUploads(userId, [{ name: "a.csv", bytes: new TextEncoder().encode(statement) }]);
     if (!file.ok) throw new Error(file.error);
-    const { options } = scripted({ tool: "set_categories", input: { merchant: "a", category: "Shopping" } }, { tool: "set_categories", input: { merchant: "market", category: "Shopping" } });
+    const { options } = scripted({ tool: "save", input: { rules: { create: [{ conditions: { text: ["market"] }, actions: { category: "Shopping" } }] } } }, { tool: "save", input: { rules: { create: [{ conditions: { text: ["market"] }, actions: { category: "Shopping" } }] } } });
     const parts = await send("", { uploads: [{ id: file.id, name: "a.csv" }] }, options);
     const output = parts.filter((part) => part.type === "tool-output-available").at(-1)!.output;
     expect(output).toMatchObject({ ok: false, error: "not_during_import" });
@@ -276,7 +276,7 @@ describe("write tools and hostile text", () => {
   it("can set the currency the user asks for", async () => {
     const userId = await signIn();
     loadDemo(userId);
-    const { options } = scripted({ tool: "set_display_currency", input: { currency: "PLN" } }, { text: "Done." });
+    const { options } = scripted({ tool: "save", input: { settings: { displayCurrency: "PLN" } } }, { text: "Done." });
     await send("Show everything in zloty", {}, options);
     expect((await getDataset(userId)).displayCurrency).toBe("PLN");
   });

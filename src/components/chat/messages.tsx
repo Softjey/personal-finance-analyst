@@ -2,6 +2,8 @@
 
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { memo, useState } from "react";
+import { ConfirmStep } from "@/components/changes/confirm-step";
+import type { Counts } from "@/lib/history";
 import { useI18n } from "@/lib/i18n-context";
 import { hasDetails, preview } from "./logic";
 import { Markdown } from "./markdown";
@@ -22,6 +24,7 @@ function ToolStep({ tool, part, live }: { tool: string; part: ToolPart; live: bo
   const label = t(`chat.tool.${tool}`);
   const input = (part.input ?? {}) as Record<string, unknown>;
   const { code, ...rest } = input;
+  const pending = part.output as { needs_confirmation?: string; counts?: Counts } | undefined;
 
   return (
     <div className="chat-tool">
@@ -30,6 +33,7 @@ function ToolStep({ tool, part, live }: { tool: string; part: ToolPart; live: bo
         {running && "…"}
         {failed && <span className="negative"> · {t("chat.tool.failed")}</span>}
       </span>
+      {pending?.needs_confirmation && !live && <ConfirmStep id={pending.needs_confirmation} counts={pending.counts} />}
       {hasDetails(tool) && <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>{t("chat.how.title")}</summary>
         {/* Built only when opened: results can be large. */}

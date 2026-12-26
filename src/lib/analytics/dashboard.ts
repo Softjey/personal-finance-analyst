@@ -4,7 +4,7 @@
  * both call these, so their figures cannot drift apart.
  */
 import { endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
-import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
+import { rowGroup, TAX_CATEGORIES } from "@/lib/categories";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 
 export const PERIOD_OPTIONS = [
@@ -247,8 +247,10 @@ export const applyExclusions = (
   excludedCategories: ReadonlySet<string>
 ): BankTransaction[] =>
   rows.filter((row) => {
+    // A rule of the person leaves the row out of all analytics.
+    if (row.excluded) return false;
     if (excludeInternalTransfers && row.isInternalTransfer) return false;
-    return !excludedCategories.has(row.category) && !excludedCategories.has(groupOf(row.category));
+    return !excludedCategories.has(row.category) && !excludedCategories.has(rowGroup(row));
   });
 
 /**
@@ -258,7 +260,7 @@ export const applyExclusions = (
 export const withholdTaxes = (rows: BankTransaction[]): { rows: BankTransaction[]; taxTotal: number } => {
   const isBusinessIncome = (row: BankTransaction) => row.amount > 0 && row.accountKind === "Business" && !row.isInternalTransfer;
   const isBusinessTax = (row: BankTransaction) =>
-    row.amount < 0 && row.accountKind === "Business" && TAX_CATEGORIES.has(row.category);
+    row.amount < 0 && row.accountKind === "Business" && (TAX_CATEGORIES.has(row.category) || TAX_CATEGORIES.has(rowGroup(row)));
 
   const budget = new Map<string, number>();
   rows.forEach((row) => {

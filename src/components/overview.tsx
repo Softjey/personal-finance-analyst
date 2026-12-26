@@ -3,9 +3,9 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { useCatalog } from "@/lib/catalog-context";
 import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
-import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
 import { SHIFT_MONTHS } from "@/lib/analytics/windows";
 import { formatMoney, formatMonth, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
@@ -51,6 +51,7 @@ function useMoreBelow() {
 
 export function Overview() {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const f = useFinance();
   const currency = f.effectiveCurrency;
   const [base, setBase] = useState<ShareBase>("expense");
@@ -74,7 +75,7 @@ export function Overview() {
   const [picked, setPicked] = useState<string | null>(null);
   // What is no longer in view after a change of filters closes by itself.
   const open = picked && tree.some((node) => node.group === picked || node.kids.some((kid) => kid.category === picked)) ? picked : null;
-  const openGroup = open ? groupOf(open) : null;
+  const openGroup = open ? catalog.groupOf(open) : null;
   const denominator = base === "income" ? incomeTotal : expenseTotal;
   const remains = Math.max(incomeTotal - expenseTotal, 0);
 
@@ -87,12 +88,12 @@ export function Overview() {
     });
 
   const slices = useMemo(() => {
-    const list = tree.map((node, index) => ({ name: node.group, value: node.total, color: getCategoryColor(node.group, index) }));
+    const list = tree.map((node, index) => ({ name: node.group, value: node.total, color: catalog.color(node.group, index) }));
     if (base === "income" && remains > 0) {
       list.push({ name: t("ov.structure.remains"), value: Number(remains.toFixed(2)), color: "#16a34a" });
     }
     return list;
-  }, [tree, base, remains, t]);
+  }, [tree, base, remains, t, catalog]);
 
   // The other slices step back while one is open.
   const donut = openGroup ? slices.map((slice) => (slice.name === openGroup ? slice : { ...slice, color: `${slice.color}40` })) : slices;
@@ -245,7 +246,7 @@ export function Overview() {
             <span className="sub">{f.topCategory ? `${categoryName(f.topCategory.category)} · ${formatPercent(f.topCategory.share)}` : ""}</span>
           </div>
           <div className="bar">
-            <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: getCategoryColor(f.topCategory?.category ?? "") }} />
+            <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: catalog.color(f.topCategory?.category ?? "") }} />
           </div>
         </div>
       </section>
@@ -267,7 +268,7 @@ export function Overview() {
             </div>
             {movers.length === 0 && <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>}
             {movers.map((item) => {
-              const color = getCategoryColor(item.category);
+              const color = catalog.color(item.category);
               const up = item.change > 0;
               return (
                 <div key={item.category} className="mover-row">
@@ -349,7 +350,7 @@ export function Overview() {
           {open && <CategoryDetails name={open} onSelect={setPicked} />}
           <div className="cat-list cat-scroll" ref={listRef} hidden={Boolean(open)}>
             {tree.map((node, index) => {
-              const color = getCategoryColor(node.group, index);
+              const color = catalog.color(node.group, index);
               const hasKids = node.kids.length > 0;
               const isOpen = hasKids && expanded.has(node.group);
               const maxKid = Math.max(...node.kids.map((kid) => kid.value), 1);
@@ -389,7 +390,7 @@ export function Overview() {
                   {isOpen && (
                     <div className="kids">
                       {node.kids.map((kid) => {
-                        const kidColor = getCategoryColor(kid.category);
+                        const kidColor = catalog.color(kid.category);
                         return (
                           <button
                             key={kid.category}

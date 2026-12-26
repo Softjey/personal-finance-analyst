@@ -1,0 +1,154 @@
+/* "Categories and rules": lists that wrap on a phone, and the dialog of "always for this shop". */
+.personal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.personal-section h2,
+.rule-editor h3 {
+  margin: 0;
+}
+
+.personal-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 12px 24px;
+  align-items: start;
+}
+
+.personal-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.personal-item {
+  flex-wrap: wrap;
+}
+
+.personal-item > .edit-name {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.personal-item > .edit-form {
+  flex-basis: 100%;
+}
+
+.personal-item.off > .edit-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.personal-form textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.btn.small {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.rule-preview {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 8px;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+
+.rule-preview p {
+  margin: 4px 0;
+}
+
+.rule-conflict {
+  color: var(--bad);
+}
+
+.rule-sample {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.rule-sample li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rule-sample .edit-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rule-why {
+  margin: 8px 0 0;
+}
+
+.modal {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: inherit;
+  background: var(--surface);
+  overflow: auto;
+}
+
+.modal::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.modal h2 {
+  margin: 0 0 10px;
+}
+
+.rule-from-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.rule-from-row .rule-why {
+  margin: 0;
+}
+
+/* Sticks to the left like the edit form above it, so a phone does not have to scroll sideways. */
+.tx-table .edit-row .rule-from-row {
+  position: sticky;
+  left: 0;
+  width: calc(100cqi - 24px);
+}
+
+.card.personal-link {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Save and Cancel stay in reach under a long preview. */
+.modal .rule-editor > .chips {
+  position: sticky;
+  bottom: -20px;
+  width: 100%;
+  padding: 10px 0;
+  background: var(--surface);
+}

@@ -6,7 +6,7 @@ import { openUserDb, transaction } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { LIMITS } from "@/lib/dataset/edit";
 import { removeDemo } from "@/lib/demo/load";
-import type { TransactionCategory } from "@/types/bank";
+import { PERSONAL_LIMITS, ruleActionsSchema, ruleConditionsSchema } from "@/lib/personal/schemas";
 import { hasContent } from "./account";
 import { EXPORT_FORMAT, EXPORT_VERSION } from "./export";
 
@@ -24,7 +24,8 @@ const text = z.string().max(20_000);
 const day = z.iso.date();
 const money = z.number().min(-1e15).max(1e15);
 const time = z.number().int().min(0).max(1e14);
-const category = z.enum(Object.keys(CATEGORY_COLORS) as [TransactionCategory, ...TransactionCategory[]]);
+// Own categories have their own ids, so they are checked against the file in `consistent`.
+const category = z.string().min(1).max(64);
 /**
  * An array checked one item at a time, stopping at the first bad one. `z.array(item)` would collect an
  * issue for every field of every item, so a few megabytes of junk took gigabytes of memory.
@@ -101,6 +102,7 @@ const Export = z.strictObject({
         })
         .nullable(),
       notTransfer: z.boolean(),
+      merchantEdited: z.boolean().default(false),
       source: z.enum(["import", "manual", "agent", "demo"]),
       importId: id.nullable(),
       createdAt: time,
@@ -138,8 +140,52 @@ const Export = z.strictObject({
     }),
     10_000
   ),
-  // A rule remembers a whole merchant name, which in imported rows can be a long description.
-  categoryRules: list(z.strictObject({ id, pattern: text.trim().min(1), category, createdAt: time }), LIMITS.rules),
+  // Files made before the personal model have "contains" rules instead of `rules`.
+  categoryRules: list(z.strictObject({ id, pattern: text.trim().min(1), category, createdAt: time }), LIMITS.rules).default([]),
+  categories: list(
+    z.strictObject({
+      id: z.string().min(1).max(64),
+      name: z.string().max(40).nullable(),
+      group: z.string().max(64).nullable(),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+      hidden: z.boolean(),
+      replacedBy: z.string().max(64).nullable(),
+      removed: z.boolean(),
+      createdAt: time,
+    }),
+    PERSONAL_LIMITS.categories + 100
+  ).default([]),
+  categoryGroups: list(
+    z.strictObject({
+      id: z.string().min(1).max(64),
+      name: z.string().max(40).nullable(),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+      removed: z.boolean(),
+      createdAt: time,
+    }),
+    PERSONAL_LIMITS.groups + 100
+  ).default([]),
+  rules: list(
+    z.strictObject({
+      id,
+      position: z.number().int(),
+      enabled: z.boolean(),
+      conditions: ruleConditionsSchema,
+      actions: ruleActionsSchema,
+      createdBy: z.string().max(16),
+      createdAt: time,
+      updatedAt: time,
+    }),
+    LIMITS.rules
+  ).default([]),
+  ownAccounts: list(
+    z.strictObject({ id, name: z.string().min(1).max(80), digits: z.string().regex(/^\d{0,64}$/), createdAt: time }),
+    PERSONAL_LIMITS.ownAccounts
+  ).default([]),
+  memory: list(
+    z.strictObject({ id, text: z.string().min(1).max(500), createdBy: z.string().max(16), createdAt: time, updatedAt: time }),
+    PERSONAL_LIMITS.notes
+  ).default([]),
   recipes: list(
     z.strictObject({
       id,
@@ -170,15 +216,30 @@ export type AccountExport = z.infer<typeof Export>;
 
 const unique = (values: string[]): boolean => new Set(values).size === values.length;
 
+/** Every category a row or rule names is built in or comes with the file. */
+const knownCategories = (data: AccountExport): boolean => {
+  const known = new Set([...Object.keys(CATEGORY_COLORS), ...data.categories.map((item) => item.id)]);
+  const used = [
+    ...data.transactions.flatMap((row) => [row.category, row.manualCategory, row.categoryBeforeLink]),
+    ...data.planned.map((row) => row.category),
+    ...data.categoryRules.map((rule) => rule.category),
+    ...data.rules.map((rule) => rule.actions.category),
+    ...data.categories.map((item) => item.replacedBy),
+  ];
+  return used.every((value) => value === null || value === undefined || known.has(value));
+};
+
 const consistent = (data: AccountExport): boolean => {
   const accounts = new Set(data.accounts.map((account) => account.id));
   const transactions = new Set(data.transactions.map((row) => row.id));
   return (
-    [data.accounts, data.transactions, data.planned, data.imports, data.categoryRules, data.recipes, data.chats].every((rows) =>
+    [data.accounts, data.transactions, data.planned, data.imports, data.categoryRules, data.recipes, data.chats,
+      data.categories, data.categoryGroups, data.rules, data.ownAccounts, data.memory].every((rows) =>
       unique(rows.map((row) => row.id))
     ) &&
     unique(data.chats.flatMap((chat) => chat.messages.map((message) => message.id))) &&
     unique(data.categoryRules.map((rule) => rule.pattern)) &&
+    knownCategories(data) &&
     unique(data.recipes.map((recipe) => recipe.fingerprint)) &&
     [...data.transactions, ...data.planned].every((row) => accounts.has(row.accountId)) &&
     data.transactions.every((row) =>
@@ -236,13 +297,14 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     }
     const row = insert(
       "transactions",
-      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at"
+      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at,merchant_edited"
     );
     for (const t of data.transactions) {
       row.run(t.id, t.accountId, t.date, t.valueDate, t.seq, t.description, t.merchant, t.counterparty,
         t.counterpartyAccount, round2(t.amount), t.balanceAfter, t.category, t.manualCategory,
         t.isInternal ? 1 : 0, t.refundOf, t.externalId, t.transferOf, t.linkImportId, t.categoryBeforeLink,
-        t.original ? JSON.stringify(t.original) : null, t.notTransfer ? 1 : 0, t.source, t.importId, t.createdAt);
+        t.original ? JSON.stringify(t.original) : null, t.notTransfer ? 1 : 0, t.source, t.importId, t.createdAt,
+        t.merchantEdited ? 1 : 0);
     }
     const planned = insert("planned_transactions", "id,account_id,date,description,counterparty,amount,category,created_at");
     for (const p of data.planned) {
@@ -252,8 +314,29 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     for (const { createdAt, updatedAt, ...summary } of data.imports) {
       record.run(summary.id, summary.status, JSON.stringify(summary), createdAt, updatedAt);
     }
-    const rule = insert("category_rules", "id,pattern,category,created_at");
-    for (const r of data.categoryRules) rule.run(r.id, r.pattern, r.category, r.createdAt);
+    const category = insert("categories", "id,name,group_id,color,hidden,replaced_by,removed,created_at");
+    for (const c of data.categories) {
+      category.run(c.id, c.name, c.group, c.color, c.hidden ? 1 : 0, c.replacedBy, c.removed ? 1 : 0, c.createdAt);
+    }
+    const group = insert("category_groups", "id,name,color,removed,created_at");
+    for (const g of data.categoryGroups) group.run(g.id, g.name, g.color, g.removed ? 1 : 0, g.createdAt);
+    const rule = insert("rules", "id,position,enabled,conditions,actions,created_by,created_at,updated_at");
+    for (const r of data.rules) {
+      rule.run(r.id, r.position, r.enabled ? 1 : 0, JSON.stringify(r.conditions), JSON.stringify(r.actions), r.createdBy,
+        r.createdAt, r.updatedAt);
+    }
+    // Old files: newest first, after any rules of the new kind.
+    const lastPosition = Math.max(0, ...data.rules.map((r) => r.position));
+    [...data.categoryRules]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .forEach((r, index) => {
+        rule.run(r.id, lastPosition + index + 1, 1, JSON.stringify({ text: [r.pattern], anywhere: true }),
+          JSON.stringify({ category: r.category }), "migrated", r.createdAt, r.createdAt);
+      });
+    const own = insert("own_accounts", "id,name,digits,created_at");
+    for (const a of data.ownAccounts) own.run(a.id, a.name, a.digits, a.createdAt);
+    const note = insert("memory_notes", "id,text,created_by,created_at,updated_at");
+    for (const n of data.memory) note.run(n.id, n.text, n.createdBy, n.createdAt, n.updatedAt);
     const recipe = insert("recipes", "id,fingerprint,name,code,created_at,last_used_at");
     for (const r of data.recipes) recipe.run(r.id, r.fingerprint, r.name, r.code, r.createdAt, r.lastUsedAt);
     const chat = insert("chats", "id,title,created_at,updated_at");

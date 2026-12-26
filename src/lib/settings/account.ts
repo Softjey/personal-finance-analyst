@@ -11,7 +11,10 @@ export const hasContent = (userId: string): boolean =>
   openUserDb(userId)
     .prepare(
       `SELECT 1 FROM accounts WHERE is_demo = 0
-       UNION ALL SELECT 1 FROM chats UNION ALL SELECT 1 FROM category_rules UNION ALL SELECT 1 FROM recipes LIMIT 1`
+       UNION ALL SELECT 1 FROM chats UNION ALL SELECT 1 FROM recipes
+       UNION ALL SELECT 1 FROM rules WHERE is_demo = 0 UNION ALL SELECT 1 FROM own_accounts WHERE is_demo = 0
+       UNION ALL SELECT 1 FROM memory_notes WHERE is_demo = 0 UNION ALL SELECT 1 FROM categories WHERE is_demo = 0
+       UNION ALL SELECT 1 FROM category_groups WHERE is_demo = 0 LIMIT 1`
     )
     .get() !== undefined;
 

@@ -1,6 +1,8 @@
 /** Turns a draft's files and edits into what the review screen shows and what confirming writes. */
-import { categorize, matchRule, normalizeText, prepareRules } from "@/lib/categorize";
-import { listCategoryRules, type RowIdentity } from "@/lib/dataset/store";
+import { categorize, normalizeText } from "@/lib/categorize";
+import type { RowIdentity } from "@/lib/dataset/store";
+import { loadResolver } from "@/lib/personal/resolver";
+import type { RuleConditions } from "@/lib/personal/types";
 import type { Rates } from "@/lib/dataset/rates";
 import { findDuplicates, linkRefunds, linkTransfers, type TransferRow } from "@/lib/import/postprocess";
 import { accountKeys, dayNumber } from "@/lib/import/postprocess/normalize";
@@ -26,6 +28,8 @@ export interface ComputedRow extends DraftRow {
   unlinkedCategory: TransactionCategory;
   manualCategory: TransactionCategory | null;
   uncategorized: boolean;
+  /** The name a rule shows instead of the statement's; the stored one stays. */
+  displayMerchant?: string;
 }
 
 /** A change to an already stored row that confirming makes. */
@@ -310,23 +314,50 @@ const markRefunds = (rows: ComputedRow[], stored: Stored, relinks: Map<string, R
   }
 };
 
-const markCategories = (userId: string, data: DraftData, rows: ComputedRow[]): void => {
-  const rules = prepareRules([...[...data.rules].reverse(), ...listCategoryRules(userId)]);
+/** What an "always" rule made while reviewing a draft matches: the text anywhere in the row. */
+export const draftRuleConditions = (pattern: string): RuleConditions => ({ text: [pattern], anywhere: true });
+
+const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], stored: Stored): void => {
+  const resolver = loadResolver(userId, {
+    // Confirming replaces the demo, so its rules must not shape the real rows.
+    withoutDemo: stored.hasDemo,
+    extra: [...data.rules].reverse().map((rule, index) => ({
+      id: `draft:${index}`,
+      conditions: draftRuleConditions(rule.pattern),
+      actions: { category: rule.category },
+    })),
+  });
   for (const row of rows) {
     const edit = data.rows[row.id];
     const answered = data.merchants[row.merchantId];
     const base = answered ?? categorize({ description: row.description, merchant: row.merchant, amount: row.amount });
-    const rule = matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
+    const input = {
+      accountId: row.target,
+      currency: row.currency,
+      date: row.date,
+      amount: row.amount,
+      description: row.description,
+      merchant: row.merchant === "—" ? "" : row.merchant,
+      counterparty: row.counterparty ?? null,
+      counterpartyAccount: row.counterpartyAccount ?? null,
+      category: row.internal ? "Internal Transfer" : base,
+      manualCategory: null,
+      isInternal: row.internal,
+      notTransfer: edit?.internal === false,
+      merchantEdited: false,
+    };
+    const ruled = resolver.resolve(input);
     row.manualCategory =
       edit?.category ??
-      (edit?.internal === true ? "Internal Transfer" : edit?.internal === false && rule ? base : null);
-    const override = row.manualCategory ?? rule;
+      (edit?.internal === true ? "Internal Transfer" : edit?.internal === false && ruled.source === "rule" ? base : null);
+    const result = row.manualCategory ? resolver.resolve({ ...input, manualCategory: row.manualCategory }) : ruled;
     row.unlinkedCategory = base;
     row.storedCategory = row.internal ? "Internal Transfer" : base;
-    row.category = override ?? row.storedCategory;
-    if (override) row.internal = override === "Internal Transfer";
+    row.category = result.category;
+    row.internal = result.isInternal;
     row.uncategorized =
-      row.include !== false && !override && !row.internal && !answered && (base === "Other Expense" || base === "Other Income");
+      row.include !== false && result.source === "import" && !row.internal && !answered && (base === "Other Expense" || base === "Other Income");
+    if (result.merchant && result.merchant !== input.merchant) row.displayMerchant = result.merchant;
   }
 };
 
@@ -341,7 +372,7 @@ export const compute = (userId: string, data: DraftData, rates: Rates): Computed
     markDuplicates(data, rows, stored);
     markTransfers(userId, data, rows, groups, stored, rates, relinks);
     markRefunds(rows, stored, relinks);
-    markCategories(userId, data, rows);
+    markCategories(userId, data, rows, stored);
   }
   const accounts = groups.filter((group) => !group.mergedInto);
   const warnings = [...new Set(accounts.map((account) => account.currency))]

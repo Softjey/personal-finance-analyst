@@ -190,13 +190,13 @@ describe("MCP over OAuth", () => {
     expect(provider.authorizationUrl!.searchParams.get("resource")).toBe(MCP);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => [tool.name, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint])).toEqual([
-      ["who_am_i", true, false],
+      ["who_am_i", true, undefined],
       ["change", false, false],
     ]);
     const result = await client.callTool({ name: "who_am_i", arguments: {} });
     expect(result.content).toEqual([{ type: "text", text: JSON.stringify({ userId }) }]);
     expect(client.getInstructions()).toContain("English");
-    expect(listConnections(userId)).toMatchObject([{ kind: "app", name: "Test app", write: true }]);
+    expect(listConnections(userId)).toMatchObject([{ kind: "app", name: "Test app", access: "write" }]);
     const stored = JSON.stringify([
       openAppDb().prepare("SELECT * FROM oauth_tokens").all(),
       openAppDb().prepare("SELECT * FROM oauth_codes").all(),
@@ -451,7 +451,7 @@ describe("personal tokens", () => {
     });
 
   it("are scoped, shown once, and revocable only by their owner", async () => {
-    const body = { label: "Laptop", write: false, lang: "en" };
+    const body = { label: "Laptop", access: "read", lang: "en" };
     expect((await createToken(request("POST", body))).status).toBe(401);
     const owner = signedIn();
     expect((await createToken(request("POST", body, "https://evil.test"))).status).toBe(403);
@@ -464,7 +464,7 @@ describe("personal tokens", () => {
       })
     );
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["who_am_i"]);
-    expect(listConnections(owner)).toMatchObject([{ kind: "token", name: "Laptop", write: false }]);
+    expect(listConnections(owner)).toMatchObject([{ kind: "token", name: "Laptop", access: "read" }]);
     expect(listConnections(owner)[0].lastUsedAt).not.toBeNull();
     expect(JSON.stringify(openAppDb().prepare("SELECT * FROM oauth_tokens").all())).not.toContain(token);
 
@@ -488,7 +488,7 @@ describe("personal tokens", () => {
     expect((await rpc(token)).status).toBe(200);
 
     cookieJar.set("pfa_session", createSession(guest));
-    expect((await createToken(request("POST", { label: "New", write: false, lang: "en" }))).status).toBe(401);
+    expect((await createToken(request("POST", { label: "New", access: "read", lang: "en" }))).status).toBe(401);
     expect((await deleteConnection(request("DELETE", { id }))).status).toBe(200);
     expect((await rpc(token)).status).toBe(401);
   });
@@ -496,7 +496,7 @@ describe("personal tokens", () => {
   it("give each user only their own data", async () => {
     const make = async () => {
       const userId = signedIn();
-      const { token } = await (await createToken(request("POST", { label: "a", write: true, lang: "uk" }))).json();
+      const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
       return { userId, token };
     };
     const first = await make();
@@ -518,18 +518,18 @@ describe("personal tokens", () => {
 
   it("are limited per account, however many tokens it holds", async () => {
     signedIn();
-    const { token } = await (await createToken(request("POST", { label: "a", write: true, lang: "uk" }))).json();
+    const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
     let response = new Response();
     for (let attempt = 0; attempt < 121; attempt += 1) response = await rpc(token);
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBeTruthy();
-    const second = await (await createToken(request("POST", { label: "b", write: true, lang: "uk" }))).json();
+    const second = await (await createToken(request("POST", { label: "b", access: "write", lang: "uk" }))).json();
     expect((await rpc(second.token)).status).toBe(429);
   });
 
   it("does not read a huge body into memory", async () => {
     signedIn();
-    const huge = request("POST", { label: "x".repeat(100_000), write: false, lang: "en" });
+    const huge = request("POST", { label: "x".repeat(100_000), access: "read", lang: "en" });
     expect((await createToken(huge)).status).toBe(400);
     expect(huge.bodyUsed).toBe(true);
     expect((await deleteConnection(request("DELETE", { id: "x".repeat(100_000) }))).status).toBe(400);
@@ -537,7 +537,7 @@ describe("personal tokens", () => {
 
   it("answers GET with 405 and refuses oversized or broken bodies", async () => {
     signedIn();
-    const { token } = await (await createToken(request("POST", { label: "a", write: true, lang: "uk" }))).json();
+    const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
     const headers = { Authorization: `Bearer ${token}` };
     expect((await serve(MCP, { headers })).status).toBe(405);
     expect((await serve(MCP, { method: "POST", headers, body: "{" })).status).toBe(400);

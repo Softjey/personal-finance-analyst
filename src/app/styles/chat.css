@@ -464,3 +464,16 @@ button.chat-list-title:hover,
     bottom: 0;
   }
 }
+
+/* A proposed step waiting for the person's yes. */
+.chat-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.chat-confirm p {
+  margin: 0;
+}

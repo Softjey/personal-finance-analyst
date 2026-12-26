@@ -1,12 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
-import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
+import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
+import { RuleDialog } from "@/components/personal/rule-dialog";
+import type { RuleDraft } from "@/components/personal/rule-editor";
+import { Why } from "@/components/personal/why";
 import { TransactionForm } from "@/components/manual/transaction-form";
-import { getCategoryColor } from "@/lib/categories";
+import { shopConditions } from "@/lib/personal/pattern";
+import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
@@ -26,11 +31,16 @@ const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [string
 
 export function TransactionsView() {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const { change, busy } = useChange();
   const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
   const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
+  const router = useRouter();
+  const [asked, setAsked] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [rule, setRule] = useState<RuleDraft | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
   const currency = f.effectiveCurrency;
@@ -74,7 +84,7 @@ export function TransactionsView() {
 
   // Editing works on the stored row: the list may show it converted to another currency.
   const stored = useMemo(() => new Map(f.allTransactions.map((row) => [row.id, row])), [f.allTransactions]);
-  const selectable = shown.filter((row) => !row.isPlanned).map((row) => row.id);
+  const selectable = shown.filter((row) => !row.isPlanned && !row.mirrorOf).map((row) => row.id);
   // Rows filtered away or deleted drop out of the selection.
   const selected = selectable.filter((id) => picked.has(id));
   const toggle = (id: string) =>
@@ -84,21 +94,24 @@ export function TransactionsView() {
       return next;
     });
 
+  /** "Always for this shop": the rule is shown with what it would change before it is saved. */
+  const makeRule = (merchant: string, category: string) =>
+    accountOnly(() => setRule({ conditions: shopConditions(merchant), actions: { category } }));
+  // Not for a row without a name, nor for one named after its old category.
+  const named = (row: { merchant: string; category: string }) => !UNNAMED.has(row.merchant) && row.merchant !== categoryName(row.category);
+
   const changeCategory = (row: { id: string; merchant: string; category: string }, category: string) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: [row.id], category }),
       () => t("edit.category", { category: categoryName(category) }),
-      // Nor for one named after its old category.
-      UNNAMED.has(row.merchant) || row.merchant === categoryName(row.category) ? [] : [
-        {
-          label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
-          run: () =>
-            void change(
-              () => send("PATCH", "/api/transactions", { ids: [row.id], category, rememberMerchant: true }),
-              () => t("edit.ruleSaved", { merchant: row.merchant, category: categoryName(category) })
-            ),
-        },
-      ]
+      named(row)
+        ? [
+            {
+              label: t("edit.always", { merchant: row.merchant.length > 30 ? `${row.merchant.slice(0, 30)}…` : row.merchant }),
+              run: () => makeRule(row.merchant, category),
+            },
+          ]
+        : []
     );
 
   const bulk = (body: { category: string } | { internal: boolean }) =>
@@ -112,6 +125,33 @@ export function TransactionsView() {
       () => send("DELETE", "/api/transactions", { ids }),
       (result) => t("edit.deleted", { count: result.count ?? 0 })
     );
+
+  /** Several rows go as one change in the history, which keeps them for 30 days. */
+  const removeSelected = async () => {
+    setDeleting(true);
+    const result = (await send("POST", "/api/changes/delete", { ids: selected })) as Result & { changeId?: string; deleted?: number; ok: boolean };
+    setDeleting(false);
+    setAsked(false);
+    if (!result.ok || !result.changeId) {
+      showNotice({ text: t(result.error === "history_full" ? "changes.full" : "edit.failed"), bad: true });
+    } else {
+      const id = result.changeId;
+      showNotice({
+        text: t("changes.selected.done", { count: result.deleted ?? 0 }),
+        actions: [
+          {
+            label: t("edit.undo"),
+            run: () =>
+              void send("POST", "/api/changes/undo", { id }).then((undone) => {
+                showNotice(undone.ok && !undone.error ? { text: t("edit.undone") } : { text: t("edit.undoFailed"), bad: true });
+                router.refresh();
+              }),
+          },
+        ],
+      });
+    }
+    router.refresh();
+  };
 
   const addSection = !adding ? (
     <div>
@@ -209,12 +249,23 @@ export function TransactionsView() {
             <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: false }))}>
               {t("edit.unmarkInternal")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void remove(selected))}>
+            <button type="button" className="btn" disabled={busy || asked} onClick={() => accountOnly(() => setAsked(true))}>
               {t("edit.delete")}
             </button>
             <button type="button" className="btn" onClick={() => setPicked(new Set())}>
               {t("edit.clear")}
             </button>
+            {asked && (
+              <span className="bulk-confirm" role="alert">
+                <span>{t("changes.selected.question", { count: selected.length })}</span>
+                <button type="button" className="btn" disabled={deleting} onClick={() => void removeSelected()}>
+                  {t("edit.delete")}
+                </button>
+                <button type="button" className="btn" autoFocus onClick={() => setAsked(false)}>
+                  {t("settings.cancel")}
+                </button>
+              </span>
+            )}
           </div>
         )}
         <div className="table-wrap">
@@ -241,8 +292,9 @@ export function TransactionsView() {
             <tbody>
               {shown.map((transaction) => {
                 const source = stored.get(transaction.id) ?? transaction;
-                const color = getCategoryColor(source.category);
-                const locked = transaction.isPlanned;
+                const color = catalog.color(source.category);
+                // Computed rows (the other side of a transfer) change by changing what they mirror.
+                const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
                 return (
                   <Fragment key={transaction.id}>
                     <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
@@ -267,7 +319,7 @@ export function TransactionsView() {
                           disabled={locked}
                           onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
                         >
-                          <CategoryOptions />
+                          <CategoryOptions current={source.category} />
                         </select>
                         {transaction.isInternalTransfer && source.category !== "Internal Transfer" && <span className="sub"> {t("tx.internal")}</span>}
                       </td>
@@ -315,6 +367,14 @@ export function TransactionsView() {
                               requestAnimationFrame(() => document.getElementById(`edit-${transaction.id}`)?.focus());
                             }}
                           />
+                          <div className="rule-from-row">
+                            <Why id={transaction.id} />
+                            {named(transaction) && (
+                              <button type="button" className="btn" onClick={() => makeRule(transaction.merchant, source.category)}>
+                                {t("edit.always", { merchant: transaction.merchant.slice(0, 30) })}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )}
@@ -336,6 +396,7 @@ export function TransactionsView() {
 
       <PlannedSection />
       <RulesSection />
+      {rule && <RuleDialog initial={rule} onClose={() => setRule(null)} />}
       <Notices />
     </>
   );

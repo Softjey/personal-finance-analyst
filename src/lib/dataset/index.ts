@@ -1,9 +1,11 @@
 import { format, parseISO } from "date-fns";
 import { openUserDb } from "@/lib/db";
 import { isSupportedCurrency, PIVOT_CURRENCY, round2, toPivot } from "@/lib/currencies";
-import { matchRule, prepareRules } from "@/lib/categorize";
+import { applyRules } from "@/lib/personal/apply";
+import type { StoredRowColumns } from "@/lib/personal/resolver";
+import { loadCatalog } from "@/lib/personal/store";
 import { getRates, type Rates } from "@/lib/dataset/rates";
-import { getSetting, listCategoryRules } from "@/lib/dataset/store";
+import { getSetting } from "@/lib/dataset/store";
 import type { AccountKind, AccountSummary, AccountType, BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
 
 export const DISPLAY_CURRENCY_SETTING = "displayCurrency";
@@ -20,7 +22,7 @@ interface AccountRow {
   is_demo: number;
 }
 
-interface TransactionRow {
+interface TransactionRow extends StoredRowColumns {
   id: string;
   account_id: string;
   date: string;
@@ -34,6 +36,9 @@ interface TransactionRow {
   category: TransactionCategory;
   manual_category: TransactionCategory | null;
   is_internal: number;
+  not_transfer: number;
+  merchant_edited: number;
+  transfer_of: string | null;
   refund_of: string | null;
 }
 
@@ -67,18 +72,49 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
 
   const db = openUserDb(userId);
   const accountRows = db.prepare("SELECT * FROM accounts ORDER BY created_at, rowid").all() as unknown as AccountRow[];
-  if (accountRows.length === 0) return emptyDataset(rates);
+  if (accountRows.length === 0) {
+    const { categories, groups } = loadCatalog(userId);
+    return { ...emptyDataset(rates), catalog: { categories, groups } };
+  }
   const rows = db
     .prepare("SELECT * FROM transactions ORDER BY date, seq, rowid")
     .all() as unknown as TransactionRow[];
   const planned = db.prepare("SELECT * FROM planned_transactions ORDER BY date, rowid").all() as unknown as PlannedRow[];
-  const rules = prepareRules(listCategoryRules(userId));
+  const { catalog, resolved, mirrors } = applyRules(userId, accountRows, rows, rates);
 
-  const byAccount = new Map<string, TransactionRow[]>();
-  for (const row of rows) {
+  // Stored rows of each account, with the computed other sides of transfers among them by date.
+  type Entry = TransactionRow & { mirrorOf?: string };
+  const byAccount = new Map<string, Entry[]>();
+  const push = (row: Entry) => {
     const list = byAccount.get(row.account_id);
     if (list) list.push(row);
     else byAccount.set(row.account_id, [row]);
+  };
+  for (const row of rows) push(row);
+  if (mirrors.length > 0) {
+    const source = new Map(rows.map((row) => [row.id, row]));
+    const names = new Map(accountRows.map((account) => [account.id, account.name]));
+    for (const mirror of mirrors) {
+      const row = source.get(mirror.of)!;
+      const id = `mirror:${row.id}`;
+      // Named after the account the money moved from or to, as the person sees it from here.
+      const from = names.get(row.account_id)!;
+      push({
+        ...row,
+        id,
+        account_id: mirror.accountId,
+        amount: mirror.amount,
+        merchant: from,
+        counterparty: null,
+        counterparty_account: null,
+        refund_of: null,
+        mirrorOf: row.id,
+      });
+      resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(row.id)!.excluded, source: "rule" });
+    }
+    for (const id of new Set(mirrors.map((mirror) => mirror.accountId))) {
+      byAccount.get(id)!.sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
+    }
   }
 
   const transactions: BankTransaction[] = [];
@@ -138,17 +174,20 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     let running = startBalance;
     own.forEach((row, index) => {
       running = round2(running + row.amount);
-      const override = row.manual_category ?? matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
-      const category = override ?? row.category;
+      const { category, isInternal, merchant, excluded, note } = resolved.get(row.id)!;
       transactions.push({
-        ...build(account, row, running),
+        ...build(account, { ...row, merchant }, running),
         valueDate: bankDate(row.value_date ?? row.date),
         counterpartyAccount: row.counterparty_account,
         category,
-        isInternalTransfer: override ? override === "Internal Transfer" : row.is_internal === 1,
+        categoryGroup: catalog.groupOf(category),
+        isInternalTransfer: isInternal,
         isPlanned: false,
         order: index + 1,
         ...(row.refund_of ? { refundOf: row.refund_of } : {}),
+        ...(excluded ? { excluded } : {}),
+        ...(note ? { note } : {}),
+        ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });
     });
     account.currentBalance = running;
@@ -162,12 +201,13 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     if (!account) return;
     const balanceAfter = round2((projected.get(account.id) ?? account.currentBalance) + row.amount);
     projected.set(account.id, balanceAfter);
-    const category = row.category ?? (row.amount > 0 ? "Other Income" : "Other Expense");
+    const category = catalog.resolve(row.category ?? (row.amount > 0 ? "Other Income" : "Other Expense"), row.amount);
     transactions.push({
       ...build(account, { ...row, merchant: row.counterparty ?? row.description }, balanceAfter),
       valueDate: bankDate(row.date),
       counterpartyAccount: null,
       category,
+      categoryGroup: catalog.groupOf(category),
       isInternalTransfer: category === "Internal Transfer",
       isPlanned: true,
       order: 1_000_000 + index,
@@ -192,5 +232,6 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     ratesToPivot: rates,
     displayCurrency: isSupportedCurrency(saved) ? saved : isSupportedCurrency(common) ? common : PIVOT_CURRENCY,
     isDemo: accountRows.some((account) => account.is_demo === 1),
+    catalog: { categories: catalog.categories, groups: catalog.groups },
   };
 };

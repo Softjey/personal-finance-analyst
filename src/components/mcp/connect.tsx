@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ACCESS_LEVELS } from "@/lib/oauth/types";
 import { useFinance } from "@/lib/finance-context";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -327,7 +328,7 @@ function Connections({ connections }: { connections: Connection[] }) {
               <span className="sub" suppressHydrationWarning>
                 {[
                   t(`mcp.list.${item.kind}`),
-                  t(item.write ? "mcp.access.write" : "mcp.access.read"),
+                  t(`mcp.access.${item.access}`),
                   t("mcp.list.created", { date: date(item.createdAt) }),
                   item.lastUsedAt ? t("mcp.list.used", { date: date(item.lastUsedAt) }) : t("mcp.list.unused"),
                 ].join(" · ")}
@@ -420,7 +421,7 @@ function NewToken({ token, onCreated }: { token: string | null; onCreated: (crea
       const response = await fetch("/api/connections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: form.get("label"), write: form.get("access") === "write", lang }),
+        body: JSON.stringify({ label: form.get("label"), access: form.get("access"), lang }),
       });
       if (!response.ok) {
         setError(response.status === 409 ? "mcp.token.too_many" : "mcp.token.error");
@@ -444,7 +445,7 @@ function NewToken({ token, onCreated }: { token: string | null; onCreated: (crea
         </label>
         <fieldset className="mcp-access">
           <legend>{t("mcp.access.title")}</legend>
-          {(["read", "write"] as const).map((scope) => (
+          {ACCESS_LEVELS.map((scope) => (
             <label key={scope}>
               <input type="radio" name="access" value={scope} defaultChecked={scope === "read"} />
               <span>

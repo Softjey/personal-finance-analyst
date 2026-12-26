@@ -1,6 +1,6 @@
 /** Spending and income by month, category, merchant or account, with the shape of payments and comparisons. */
 import { addDays, addYears, parseISO } from "date-fns";
-import { groupOf } from "@/lib/categories";
+import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
 import type { BankDataset, BankTransaction } from "@/types/bank";
 import { daysBetween, isoDay } from "./dashboard";
@@ -30,7 +30,7 @@ const totalBy = (rows: BankTransaction[], key: (row: BankTransaction) => string)
 
 const KEYS: Record<"category" | "group" | "merchant" | "account", (row: BankTransaction) => string> = {
   category: (row) => row.category,
-  group: (row) => groupOf(row.category),
+  group: (row) => rowGroup(row),
   merchant: merchantOf,
   account: (row) => row.accountAlias,
 };

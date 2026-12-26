@@ -1,7 +1,7 @@
 /** Validation of an authorization request, shared by the consent page and its form handler. */
 import { getClient, matchesRedirect, type OAuthClient } from "./clients";
 import { CODE_CHALLENGE } from "./tokens";
-import { parseScopes, type Scope } from "./types";
+import { ACCESS_LEVELS, parseScopes, type Scope } from "./types";
 import { isOwnResource, resourceUrl } from "./urls";
 
 export const AUTHORIZE_PARAMS = [
@@ -61,7 +61,7 @@ export const parseAuthorization = (
       client,
       redirectUri,
       state,
-      scopes: asked.length ? asked : ["read", "write"],
+      scopes: asked.length ? asked : [...ACCESS_LEVELS],
       codeChallenge,
       resource: resourceUrl(base),
       params: AUTHORIZE_PARAMS.flatMap((name) => {
