@@ -68,3 +68,20 @@ export const formatSignedPercent = (value: number, fractionDigits = 1): string =
   if (value < 0) return `−${formatted}`;
   return formatted;
 };
+
+const dayText = (iso: string): string =>
+  new Intl.DateTimeFormat(activeLocale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+/** The short name of a chart bucket, for axes and column heads: a day, the first day of a week, a month, a quarter. */
+export const formatTick = (bucket: { key: string; from: string }, step: "day" | "week" | "month" | "quarter"): string => {
+  if (step === "month") return formatMonth(bucket.key);
+  if (step === "quarter") return `Q${bucket.key.slice(-1)} ${bucket.key.slice(0, 4)}`;
+  return dayText(bucket.from);
+};
+
+/** The full name of a bucket, for tooltips and tables. */
+export const formatBucket = (bucket: { key: string; from: string; to: string }, step: "day" | "week" | "month" | "quarter"): string => {
+  if (step === "day") return formatDate(bucket.from);
+  if (step === "week") return `${dayText(bucket.from)} – ${formatDate(bucket.to)}`;
+  return formatTick(bucket, step);
+};

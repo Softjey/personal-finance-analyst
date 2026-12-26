@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { format, getDay, getQuarter, getYear, parseISO } from "date-fns";
+import { format, getQuarter, getYear, parseISO } from "date-fns";
 import { formatDate } from "@/lib/format";
 import { settleClosing } from "@/lib/money";
-import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
+import type { AccountSummary, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
   computeRange,
@@ -12,14 +12,19 @@ import {
   modelRowsOf,
   monthlyTotals,
   netRefunds,
+  scopeCurrency,
   scopedAccounts,
   scopedRows,
   visibleAccounts,
   visibleRows,
   withholdTaxes,
+  type DateRange,
   type PeriodId,
   type ScopeFilter,
 } from "@/lib/analytics/dashboard";
+import { autoStep, balanceSeries, bucketsOf, shiftDays, spanDays, type Span } from "@/lib/analytics/steps";
+import { DEFAULT_FILTERS, isChosen, narrows, type Choice } from "@/lib/filters";
+import { useFilterState } from "@/lib/use-filters";
 import { periodStats } from "@/lib/analytics/coverage";
 import { categoryShifts, quarterBasis } from "@/lib/analytics/windows";
 import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
@@ -44,8 +49,6 @@ const quarterOf = (iso: string): { key: string; label: string } => {
   return { key: `${year}-Q${quarter}`, label: `Q${quarter} ${year}` };
 };
 
-const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
 const sortByDate = (rows: BankTransaction[]): BankTransaction[] =>
   [...rows].sort((a, b) =>
     a.bookingDateISO === b.bookingDateISO ? a.order - b.order : a.bookingDateISO.localeCompare(b.bookingDateISO)
@@ -56,22 +59,27 @@ export const safeDelta = (current: number, previous: number): number | null => {
   return (current - previous) / Math.abs(previous);
 };
 
-// Every time series is monthly: one bucket per calendar month.
-const bucketKey = (transaction: BankTransaction): { key: string; label: string } => ({
-  key: transaction.monthKey,
-  label: transaction.monthKey,
-});
-
 function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
+  const { filters, update, jump } = useFilterState();
+  const {
+    period,
+    from: customFrom,
+    to: customTo,
+    search: txSearch,
+    categories: categoryFilter,
+    investments: includeInvestments,
+    debts: includeDebts,
+    deposits: includeDeposits,
+    excludeTransfers: excludeInternalTransfers,
+    planned: includePlanned,
+    taxes: deductTaxes,
+  } = filters;
   // Investment portfolios (e.g. XTB) are excluded from capital unless explicitly included.
-  const [includeInvestments, setIncludeInvestments] = useState<boolean>(false);
   // Personal debts (what people owe me / I owe them) are part of capital unless switched off.
-  const [includeDebts, setIncludeDebts] = useState<boolean>(true);
   const hasInvestmentAccounts = useMemo(() => allAccounts.some((account) => account.isInvestment), [allAccounts]);
   const hasDebtAccounts = useMemo(() => allAccounts.some((account) => account.isDebt), [allAccounts]);
   // Deposits are blocked money with only a promise of return, so they stay out of capital by default.
-  const [includeDeposits, setIncludeDeposits] = useState<boolean>(false);
   const hasDepositAccounts = useMemo(() => allAccounts.some((account) => account.isDeposit), [allAccounts]);
   const accounts = useMemo(
     () => visibleAccounts(allAccounts, { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits }),
@@ -127,39 +135,29 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const currencyOptions = useMemo(() => [...new Set(accounts.map((account) => account.currency))], [accounts]);
   const kindOptions = useMemo(() => [...new Set(accounts.map((account) => account.kind))], [accounts]);
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string>("all");
-  const [pickedCurrency, setSelectedCurrency] = useState<string>("all");
-  const [pickedKind, setSelectedKind] = useState<"all" | AccountKind>("all");
-  // Editing or deleting accounts can remove the last one of a picked currency or type.
-  const selectedCurrency = currencyOptions.includes(pickedCurrency) ? pickedCurrency : "all";
-  const selectedKind = pickedKind !== "all" && kindOptions.includes(pickedKind) ? pickedKind : "all";
-  const [excludeInternalTransfers, setExcludeInternalTransfers] = useState<boolean>(true);
-  const [includePlanned, setIncludePlanned] = useState<boolean>(false);
-  const [period, setPeriod] = useState<PeriodId>("all");
-  const [customFrom, setCustomFrom] = useState<string>("");
-  const [customTo, setCustomTo] = useState<string>("");
-  const [selectedQuarterKey, setSelectedQuarterKey] = useState<string | null>(null);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  // A focused value may be a group ("Food & Drink") or a single category ("Groceries").
-  const inActive = useCallback(
-    (category: string): boolean => !activeCategory || category === activeCategory || groupOf(category) === activeCategory,
-    [activeCategory]
+  // Accounts that no longer exist, or are hidden by a toggle, drop out of the choice.
+  const accountFilter = useMemo<Choice>(() => {
+    const { mode, names } = filters.accounts;
+    const known = names.filter((id) => allAccounts.some((account) => account.id === id));
+    return names.length && !known.length ? { mode: "except", names: [] } : { mode, names: known };
+  }, [filters.accounts, allAccounts]);
+  /** Null when no accounts are picked by name. */
+  const selectedAccounts = useMemo(
+    () => (narrows(accountFilter) ? accounts.filter((account) => isChosen(accountFilter, account.id)) : null),
+    [accounts, accountFilter]
   );
-  const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set());
-  const [deductTaxes, setDeductTaxes] = useState<boolean>(false);
+  // Editing or deleting accounts can remove the last one of a picked currency or type.
+  const selectedCurrency = currencyOptions.includes(filters.currency) ? filters.currency : "all";
+  const selectedKind = kindOptions.find((kind) => kind === filters.kind) ?? "all";
+  const [selectedQuarterKey, setSelectedQuarterKey] = useState<string | null>(null);
   // A fixed payment due every month even without income (e.g. social security), in the base currency.
   // It counts towards the runway when business taxes are netted out of income and so leave expenses.
   const [mandatoryMonthly, setMandatoryMonthly] = useState<number>(0);
-  const [txSearch, setTxSearch] = useState<string>("");
-
-  const selectedAccount = useMemo(
-    () => accounts.find((account) => account.id === selectedAccountId) ?? null,
-    [accounts, selectedAccountId]
-  );
+  const selectedAccount = selectedAccounts?.length === 1 ? selectedAccounts[0] : null;
 
   const scope = useMemo<ScopeFilter>(
-    () => ({ account: selectedAccount, kind: selectedKind, currency: selectedCurrency }),
-    [selectedAccount, selectedKind, selectedCurrency]
+    () => ({ accounts: selectedAccounts, kind: selectedKind, currency: selectedCurrency }),
+    [selectedAccounts, selectedKind, selectedCurrency]
   );
   const filteredAccounts = useMemo(() => scopedAccounts(accounts, scope), [accounts, scope]);
 
@@ -170,8 +168,9 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     [includePlanned, transactions]
   );
 
-  // Amounts are restated in the base currency only in the "all currencies" view; a single selected account stays in its own currency.
-  const restateBase = selectedCurrency === "all" && !selectedAccount;
+  // Amounts are restated in the base currency unless the accounts in view share one.
+  const ownCurrency = scopeCurrency(scope);
+  const restateBase = ownCurrency === null;
 
   const scopedTransactions = useMemo(
     () => scopedRows(baseTransactions, scope, baseCurrency, ratesToPivot),
@@ -206,46 +205,24 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   const filteredTransactions = useMemo(() => inRange(scopedTransactions, range), [scopedTransactions, range]);
 
-  const handlePeriodChange = (value: PeriodId) => {
-    if (value === "custom") {
-      if (!customFrom) setCustomFrom(minDateISO);
-      if (!customTo) setCustomTo(maxDateISO);
-    }
-    setPeriod(value);
-  };
+  const handlePeriodChange = (value: PeriodId) =>
+    update(
+      value === "custom"
+        ? { period: value, from: customFrom || range.start || minDateISO, to: customTo || (range.end && range.end < maxDateISO ? range.end : maxDateISO) }
+        : { period: value }
+    );
 
-  const effectiveCurrency = selectedAccount
-    ? selectedAccount.currency
-    : selectedCurrency === "all"
-      ? baseCurrency
-      : selectedCurrency;
+  const effectiveCurrency = ownCurrency ?? baseCurrency;
 
-  // True when the "all currencies" view holds an account in another currency than the base —
+  // True when the shown view holds an account in another currency than the base —
   // in that case those amounts have been restated, so we surface the rate used.
-  const convertedToBase =
-    !selectedAccount && selectedCurrency === "all" && filteredAccounts.some((account) => account.currency !== baseCurrency);
+  const convertedToBase = restateBase && filteredAccounts.some((account) => account.currency !== baseCurrency);
 
-  // Categories present in the current scope, so the exclusion list only offers what exists.
-  // Taxes are intentionally left out here — they have their own dedicated toggle.
+  // Categories to offer: those of the accounts in view, whatever the period.
   const availableCategories = useMemo(
-    () =>
-      [...new Set(scopedTransactions.map((transaction) => transaction.category))]
-        .filter((category) => !TAX_CATEGORIES.has(category))
-        .sort((a, b) => a.localeCompare(b)),
+    () => [...new Set(scopedTransactions.map((transaction) => transaction.category as string))],
     [scopedTransactions]
   );
-
-  // Exclusion picker options as a tree: group → categories actually present in the current scope.
-  const categoryOptions = useMemo(() => {
-    const groups = new Map<string, Set<string>>();
-    availableCategories.forEach((category) => {
-      const group = groupOf(category);
-      groups.set(group, (groups.get(group) ?? new Set<string>()).add(category));
-    });
-    return [...groups.entries()]
-      .map(([group, kids]) => ({ group, kids: [...kids].filter((kid) => kid !== group).sort((a, b) => a.localeCompare(b)) }))
-      .sort((a, b) => a.group.localeCompare(b.group));
-  }, [availableCategories]);
 
   const hasTaxes = useMemo(
     () => scopedTransactions.some((t) => t.accountKind === "Business" && TAX_CATEGORIES.has(t.category)),
@@ -253,40 +230,27 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
   const hasBusinessAccounts = useMemo(() => allAccounts.some((account) => account.kind === "Business"), [allAccounts]);
 
-  // For analysis refunds are netted into their purchase; the bank rows themselves (balances, the
-  // Transactions list) stay untouched.
-  const { nettedTransactions, unusedRefunds } = useMemo(() => {
-    const unused: BankTransaction[] = [];
-    return { nettedTransactions: netRefunds(filteredTransactions, scopedTransactions, unused), unusedRefunds: unused };
-  }, [filteredTransactions, scopedTransactions]);
-  /** Refunds of earlier purchases that found no spending to lower: in no total, so the user is told. */
-  const leftOutRefunds = useMemo(
-    () => applyExclusions(unusedRefunds, excludeInternalTransfers, excludedCategories).reduce((sum, row) => sum + row.amount, 0),
-    [unusedRefunds, excludeInternalTransfers, excludedCategories]
-  );
-
-  const unwithheldTransactions = useMemo(
-    () => applyExclusions(nettedTransactions, excludeInternalTransfers, excludedCategories),
-    [excludeInternalTransfers, excludedCategories, nettedTransactions]
-  );
-
   const withholding = deductTaxes && hasBusinessAccounts;
-  const { analyzedTransactions, taxTotal } = useMemo(() => {
-    if (!withholding) return { analyzedTransactions: unwithheldTransactions, taxTotal: 0 };
-    const result = withholdTaxes(unwithheldTransactions);
-    return { analyzedTransactions: result.rows, taxTotal: result.taxTotal };
-  }, [withholding, unwithheldTransactions]);
-
-  const toggleExcludedCategory = (category: string) =>
-    setExcludedCategories((current) => {
-      const next = new Set(current);
-      if (next.has(category)) {
-        next.delete(category);
-      } else {
-        next.add(category);
-      }
-      return next;
-    });
+  /**
+   * The rows of a period as the figures count them: refunds netted into their purchase (the bank rows
+   * themselves, balances and the Transactions list stay untouched), transfers and the category filter
+   * applied, company taxes withheld.
+   */
+  const analyze = useCallback(
+    (window: DateRange) => {
+      const unused: BankTransaction[] = [];
+      const counted = (rows: BankTransaction[]) =>
+        applyExclusions(rows, excludeInternalTransfers, new Set()).filter((row) => isChosen(categoryFilter, row.category));
+      let rows = counted(netRefunds(inRange(scopedTransactions, window), scopedTransactions, unused));
+      let taxTotal = 0;
+      if (withholding) ({ rows, taxTotal } = withholdTaxes(rows));
+      /** Refunds of earlier purchases that found no spending to lower: in no total, so the user is told. */
+      const leftOutRefunds = counted(unused).reduce((sum, row) => sum + row.amount, 0);
+      return { rows, taxTotal, leftOutRefunds };
+    },
+    [scopedTransactions, excludeInternalTransfers, categoryFilter, withholding]
+  );
+  const { rows: analyzedTransactions, taxTotal, leftOutRefunds } = useMemo(() => analyze(range), [analyze, range]);
 
   const spendingTransactions = useMemo(
     () =>
@@ -323,19 +287,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   const monthlyData = useMemo(() => monthlyTotals(analyzedTransactions), [analyzedTransactions]);
 
-  const monthDeltas = useMemo(() => {
-    const last = monthlyData.at(-1) ?? null;
-    const prev = monthlyData.length >= 2 ? monthlyData[monthlyData.length - 2] : null;
-    if (!last || !prev) {
-      return { income: null, expense: null, net: null };
-    }
-    return {
-      income: safeDelta(last.income, prev.income),
-      expense: safeDelta(last.expense, prev.expense),
-      net: safeDelta(last.net, prev.net),
-    };
-  }, [monthlyData]);
-
   // Coverage and averages: the same function the agent tools use.
   const stats = useMemo(
     () => periodStats(filteredAccounts, rawTransactions, range, analyzedTransactions),
@@ -347,7 +298,9 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     expense: stats.averagedExpense,
     net: stats.averagedIncome - stats.averagedExpense,
   };
-  const partialMonths = stats.months.filter((month) => month.status !== "complete").map((month) => month.month);
+  const partialKey = stats.months.filter((month) => month.status !== "complete").map((month) => month.month).join();
+  // The same list while the months stay the same, so charts need not be rebuilt on every render.
+  const partialMonths = useMemo(() => (partialKey ? partialKey.split(",") : []), [partialKey]);
   const uncountedRows = analyzedTransactions.length - stats.averaged.length;
   /** Spending per month of a category or group, from the same rows as the averages. */
   const monthlySpendOf = useMemo(() => {
@@ -480,82 +433,28 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     };
   }, [quarterlyData, selectedQuarterKey, stats]);
 
-  const cashflowSeries = useMemo(() => {
-    const grouped = new Map<string, { label: string; income: number; expense: number }>();
+  /** What the time charts cover: the period, cut to the time there are rows for. */
+  const chartSpan = useMemo<Span | null>(() => {
+    const from = range.start ?? minDateISO;
+    const to = range.end && range.end < maxDateISO ? range.end : maxDateISO;
+    return from && from <= to ? { from, to } : null;
+  }, [range, minDateISO, maxDateISO]);
 
-    analyzedTransactions.forEach((transaction) => {
-      const { key, label } = bucketKey(transaction);
-      const current = grouped.get(key) ?? { label, income: 0, expense: 0 };
-      if (transaction.amount > 0) {
-        current.income += transaction.amount;
-      } else {
-        current.expense += Math.abs(transaction.amount);
-      }
-      grouped.set(key, current);
-    });
-
-    return [...grouped.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, value]) => ({
-        label: value.label,
-        income: Number(value.income.toFixed(2)),
-        expense: Number(value.expense.toFixed(2)),
-        net: Number((value.income - value.expense).toFixed(2)),
-      }));
-  }, [analyzedTransactions]);
-
-  const spendTrend = useMemo(
-    () => cashflowSeries.map((item) => ({ label: item.label, value: item.expense })),
-    [cashflowSeries]
-  );
-
+  // The balance day by day (week by week over more than two years), carried over quiet days.
   const balanceHistory = useMemo(() => {
-    const sorted = sortByDate(balanceRows);
+    if (!chartSpan) return [];
     // Opening balances are restated in the base currency in the all-currencies view, like the amounts below.
     const startBalance = filteredAccounts.reduce(
       (sum, account) => sum + (restateBase ? account.startBalance * rateToBase(account.currency) : account.startBalance),
       0
     );
-    const byDay = new Map<string, number>();
-    let runningBalance = startBalance;
-
-    sorted.forEach((transaction) => {
-      runningBalance += transaction.amount;
-      byDay.set(transaction.bookingDateISO, Number(runningBalance.toFixed(2)));
-    });
-
-    return [...byDay.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .filter(([date]) => {
-        if (range.start && date < range.start) return false;
-        if (range.end && date > range.end) return false;
-        return true;
-      })
-      .map(([date, balance]) => ({
-        date,
-        label: format(parseISO(date), "dd.MM.yy"),
-        balance,
-      }));
-  }, [balanceRows, filteredAccounts, range, restateBase, rateToBase]);
-
-  const cumulativeFlow = useMemo(() => {
-    const byBucket = new Map<string, { label: string; net: number }>();
-
-    analyzedTransactions.forEach((transaction) => {
-      const { key, label } = bucketKey(transaction);
-      const current = byBucket.get(key) ?? { label, net: 0 };
-      current.net += transaction.amount;
-      byBucket.set(key, current);
-    });
-
-    return [...byBucket.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .reduce<{ label: string; cumulative: number }[]>((acc, [, value]) => {
-        const previous = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
-        acc.push({ label: value.label, cumulative: Number((previous + value.net).toFixed(2)) });
-        return acc;
-      }, []);
-  }, [analyzedTransactions]);
+    const buckets = bucketsOf(chartSpan, spanDays(chartSpan) > 750 ? "week" : "day");
+    const { opening, closing } = balanceSeries(startBalance, balanceRows, buckets);
+    const points = buckets.map((bucket, index) => ({ date: bucket.to, balance: Number(closing[index].toFixed(2)) }));
+    // One day is a line from where it began to where it ended, not a dot.
+    if (points.length === 1) points.unshift({ date: shiftDays(chartSpan.from, -1), balance: Number(opening.toFixed(2)) });
+    return points.map((point) => ({ ...point, label: formatDate(point.date) }));
+  }, [chartSpan, balanceRows, filteredAccounts, restateBase, rateToBase]);
 
   const expenseByCategory = useMemo(() => {
     const grouped = new Map<string, { value: number; count: number }>();
@@ -580,16 +479,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .sort((a, b) => b.value - a.value);
   }, [spendingTransactions, totals.expense]);
 
-  const donutData = useMemo(
-    () => expenseByCategory.slice(0, 9).map((item) => ({ category: item.category, value: item.value, share: item.share })),
-    [expenseByCategory]
-  );
-
   const spendByMerchant = useMemo(() => {
     const grouped = new Map<string, number>();
 
     spendingTransactions.forEach((transaction) => {
-      if (!inActive(transaction.category)) return;
       const key = transaction.merchant.trim() || "Unknown merchant";
       grouped.set(key, (grouped.get(key) ?? 0) + Math.abs(transaction.amount));
     });
@@ -601,43 +494,14 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 12);
-  }, [spendingTransactions, inActive]);
-
-  const weekdaySpending = useMemo(() => {
-    const totalsByDay = new Map<number, number>();
-
-    spendingTransactions.forEach((transaction) => {
-      const day = getDay(parseISO(transaction.bookingDateISO));
-      totalsByDay.set(day, (totalsByDay.get(day) ?? 0) + Math.abs(transaction.amount));
-    });
-
-    return WEEKDAY_ORDER.map((day) => ({
-      weekday: t(`weekday.${day}`),
-      value: Number((totalsByDay.get(day) ?? 0).toFixed(2)),
-    }));
-  }, [spendingTransactions, t]);
+  }, [spendingTransactions]);
 
   const topCategory = expenseByCategory[0] ?? null;
-  const biggestSingleExpense = useMemo(
-    () => spendingTransactions.reduce<BankTransaction | null>((max, t) => (!max || t.amount < max.amount ? t : max), null),
-    [spendingTransactions]
-  );
-
-  const focusedSpending = useMemo(
-    () => (activeCategory ? spendingTransactions.filter((t) => inActive(t.category)) : spendingTransactions),
-    [activeCategory, inActive, spendingTransactions]
-  );
-
-  const biggestExpenses = useMemo(
-    () => [...focusedSpending].sort((a, b) => a.amount - b.amount).slice(0, 12),
-    [focusedSpending]
-  );
-
   const recentTransactions = useMemo(() => {
     const query = txSearch.trim().toLowerCase();
     return [...filteredTransactions]
       .filter((transaction) => {
-        if (!inActive(transaction.category)) return false;
+        if (!isChosen(categoryFilter, transaction.category)) return false;
         if (!query) return true;
         return (
           transaction.description.toLowerCase().includes(query) ||
@@ -649,39 +513,12 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .sort((a, b) =>
         a.bookingDateISO === b.bookingDateISO ? b.order - a.order : b.bookingDateISO.localeCompare(a.bookingDateISO)
       );
-  }, [filteredTransactions, inActive, txSearch, categoryName]);
-
-  const toggleCategory = (category: string) =>
-    setActiveCategory((current) => (current === category ? null : category));
+  }, [filteredTransactions, categoryFilter, txSearch, categoryName]);
 
   const periodLabel =
     !range.start && !range.end
       ? t("period.allDates")
       : `${formatDate(range.start ?? (minDateISO || t("period.start")))} → ${formatDate(range.end ?? maxDateISO)}`;
-
-  // Per-category spending over time, bucketed by month (drives the category line chart).
-  const categoryTrend = useMemo(() => {
-    const buckets = new Map<string, string>();
-    const byCategory = new Map<string, Map<string, number>>();
-
-    spendingTransactions.forEach((transaction) => {
-      const { key, label } = bucketKey(transaction);
-      buckets.set(key, label);
-      const series = byCategory.get(transaction.category) ?? new Map<string, number>();
-      series.set(key, (series.get(key) ?? 0) + Math.abs(transaction.amount));
-      byCategory.set(transaction.category, series);
-    });
-
-    const keys = [...buckets.keys()].sort((a, b) => a.localeCompare(b));
-    const categories = [...byCategory.entries()]
-      .map(([category, series]) => {
-        const values = keys.map((key) => Number((series.get(key) ?? 0).toFixed(2)));
-        return { category, group: groupOf(category), values, total: values.reduce((sum, value) => sum + value, 0) };
-      })
-      .sort((a, b) => b.total - a.total);
-
-    return { buckets: keys.map((key) => ({ key, label: buckets.get(key) ?? key })), categories };
-  }, [spendingTransactions]);
 
   // Expense groups with their categories, biggest first (drives the expandable breakdown).
   const expenseTree = useMemo(() => {
@@ -740,12 +577,10 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         else expense += Math.abs(transaction.amount);
       });
 
-      let running = account.startBalance;
-      const monthEnd = new Map<string, number>();
-      rows.forEach((transaction) => {
-        running += transaction.amount;
-        monthEnd.set(transaction.monthKey, Number(running.toFixed(2)));
-      });
+      // From the account's first row on: before it there is nothing to draw.
+      const first = rows[0]?.bookingDateISO;
+      const span = first && chartSpan && first <= chartSpan.to ? { from: first > chartSpan.from ? first : chartSpan.from, to: chartSpan.to } : null;
+      const series = span ? balanceSeries(account.startBalance, rows, bucketsOf(span, autoStep(span))).closing : [];
 
       return {
         account,
@@ -758,49 +593,70 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         totalCount: rows.length,
         lastDate: rows.at(-1)?.bookingDateISO ?? null,
         balanceBase: account.currentBalance * rateToBase(account.currency),
-        series: [...monthEnd.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value),
+        series: series.map((value) => Number(value.toFixed(2))),
       };
     });
-  }, [modelRows, includePlanned, allAccounts, range, rateToBase]);
+  }, [modelRows, includePlanned, allAccounts, range, chartSpan, rateToBase]);
 
   // Which expense categories moved most: the last 3 months of data against the 3 before them.
   const categoryMovers = useMemo(() => {
-    const sparkMonths = [...new Set(spendingTransactions.map((transaction) => transaction.monthKey))].sort().slice(-6);
+    if (!chartSpan) return [];
+    // The last six calendar months of the period, quiet ones as zero.
+    const months = bucketsOf(chartSpan, "month").slice(-6);
     return categoryShifts(stats).map((item) => ({
       ...item,
-      spark: sparkMonths.map((month) =>
+      spark: months.map((month) =>
         spendingTransactions.reduce(
           (total, transaction) =>
-            transaction.monthKey === month && groupOf(transaction.category) === item.category ? total - transaction.amount : total,
+            transaction.monthKey === month.key && groupOf(transaction.category) === item.category ? total - transaction.amount : total,
           0
         )
       ),
     }));
-  }, [stats, spendingTransactions]);
+  }, [stats, spendingTransactions, chartSpan]);
+
+  const setAccountFilter = (accounts: Choice) => update({ accounts });
+  /** Buttons that lead to another page: replace, so Back does not return to a half-made view. */
+  const setSelectedAccountId = (id: string) =>
+    update({ accounts: id === "all" ? DEFAULT_FILTERS.accounts : { mode: "only", names: [id] } }, "replace");
+  const setCategoryFilter = (categories: Choice) => update({ categories });
+  const resetFilters = () => update(DEFAULT_FILTERS);
+  const setIncludeInvestments = (investments: boolean) => update({ investments });
+  const setIncludeDebts = (debts: boolean) => update({ debts });
+  const setIncludeDeposits = (deposits: boolean) => update({ deposits });
+  const setExcludeInternalTransfers = (excludeTransfers: boolean) => update({ excludeTransfers });
+  const setIncludePlanned = (planned: boolean) => update({ planned });
+  const setDeductTaxes = (taxes: boolean) => update({ taxes });
+  const setSelectedCurrency = (currency: string) => update({ currency });
+  const setSelectedKind = (kind: string) => update({ kind });
+  const setCustomFrom = (from: string) => update({ from });
+  const setCustomTo = (to: string) => update({ to });
+  const setTxSearch = (search: string) => update({ search }, "replace");
 
   return {
     isDemo,
     /** Every stored and planned row, unfiltered and in its account currency: what editing works on. */
     allTransactions: rawTransactions,
-    categoryOptions, expenseTree,
+    filters, updateFilters: update, jumpTo: jump, resetFilters, analyze,
+    expenseTree,
     accountStats,
     categoryMovers,
     accounts, allAccounts, ratesToBase, rateToBase, baseCurrency, setBaseCurrency, kindOptions, currencyOptions,
-    selectedAccountId, setSelectedAccountId, selectedCurrency, setSelectedCurrency, selectedKind, setSelectedKind,
+    selectedAccounts, accountFilter, setAccountFilter, setSelectedAccountId, selectedCurrency, setSelectedCurrency, selectedKind, setSelectedKind,
     selectedAccount, filteredAccounts, filteredTransactions, analyzedTransactions,
     excludeInternalTransfers, setExcludeInternalTransfers, includePlanned, setIncludePlanned, plannedCount,
     includeInvestments, setIncludeInvestments, hasInvestmentAccounts, investmentsTotal,
     includeDebts, setIncludeDebts, hasDebtAccounts, debtsTotal,
     includeDeposits, setIncludeDeposits, hasDepositAccounts, depositsTotal,
     deductTaxes: withholding, setDeductTaxes, hasTaxes, taxTotal, mandatoryMonthly, setMandatoryMonthly,
-    period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, minDateISO, maxDateISO, periodLabel,
+    period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, chartSpan, minDateISO, maxDateISO, periodLabel,
     selectedQuarterKey, setSelectedQuarterKey,
-    activeCategory, setActiveCategory, toggleCategory, excludedCategories, setExcludedCategories, toggleExcludedCategory, availableCategories,
+    categoryFilter, setCategoryFilter, hasCategoryFilter: narrows(categoryFilter), availableCategories,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
-    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, monthDeltas, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
-    bestIncomeMonth, quarterlyData, quarterComparison, cashflowSeries, spendTrend, balanceHistory, cumulativeFlow,
-    expenseByCategory, donutData, spendByMerchant, weekdaySpending, topCategory, biggestSingleExpense, biggestExpenses,
-    recentTransactions, spendingTransactions, incomeTransactions, categoryTrend,
+    totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
+    bestIncomeMonth, quarterlyData, quarterComparison, balanceHistory,
+    expenseByCategory, spendByMerchant, topCategory,
+    recentTransactions, spendingTransactions, incomeTransactions,
   };
 }
 

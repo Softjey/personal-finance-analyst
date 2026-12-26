@@ -1,0 +1,65 @@
+"use client";
+
+/** The step of a page's time charts: chosen to fit the period, switchable, remembered per page. */
+import { useCallback, useSyncExternalStore } from "react";
+import { autoStep, stepsFor, type Span, type Step } from "@/lib/analytics/steps";
+import { useI18n } from "@/lib/i18n-context";
+
+const CHANGED = "pfa-step";
+
+const subscribe = (notify: () => void) => {
+  window.addEventListener(CHANGED, notify);
+  return () => window.removeEventListener(CHANGED, notify);
+};
+
+export function useStep(page: string, span: Span | null) {
+  const key = `pfa-step-${page}`;
+  const stored = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null
+  );
+  const options = span ? stepsFor(span) : [];
+  // A remembered step that does not fit this period waits for one it does.
+  const chosen = options.find((option) => option === stored) ?? null;
+  const step: Step = chosen ?? (span ? autoStep(span) : "month");
+  const choose = useCallback(
+    (next: Step | null) => {
+      try {
+        if (next) localStorage.setItem(key, next);
+        else localStorage.removeItem(key);
+      } catch {
+        return;
+      }
+      window.dispatchEvent(new Event(CHANGED));
+    },
+    [key]
+  );
+  return { step, chosen, options, choose };
+}
+
+export function StepControl({ step, chosen, options, choose }: ReturnType<typeof useStep>) {
+  const { t } = useI18n();
+  if (options.length < 2) return null;
+  return (
+    <div className="step-control">
+      <div className="seg" role="group" aria-label={t("step.label")}>
+        <button type="button" className={chosen ? "" : "on"} aria-pressed={!chosen} onClick={() => choose(null)}>
+          {t("step.auto")}
+          {!chosen && `: ${t(`step.${step}`).toLowerCase()}`}
+        </button>
+        {options.map((option) => (
+          <button key={option} type="button" className={chosen === option ? "on" : ""} aria-pressed={chosen === option} onClick={() => choose(option)}>
+            {t(`step.${option}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

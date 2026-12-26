@@ -1520,7 +1520,7 @@ tr.internal-row td {
 /* Wide screens: one tidy row — period, account, type, currency. */
 @media (min-width: 1200px) {
   .filter-grid {
-    grid-template-columns: 1fr 1.45fr 1.5fr 1fr 1fr;
+    grid-template-columns: 1fr 1.3fr 1.2fr 1fr 1.5fr;
   }
 
   .filter-grid .seg {
@@ -1530,11 +1530,11 @@ tr.internal-row td {
 
 /* Accounts only choose a period: the panel is as wide as what is in it. */
 @media (min-width: 901px) {
-  .filter-bar:not(:has(.filter-extra)) {
+  .filter-bar:not(:has(.fmenu-button)) {
     align-self: flex-start;
   }
 
-  .filter-bar:not(:has(.filter-extra)) .filter-grid {
+  .filter-bar:not(:has(.fmenu-button)) .filter-grid {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 168px;
@@ -1571,51 +1571,10 @@ tr.internal-row td {
   background: #f8f9fb;
 }
 
-.filter-extra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  align-items: center;
-}
-
-.filter-extra .picker {
-  max-width: none;
-  flex: 1 1 320px;
-}
-
-/* A wide screen has room for the categories beside the four selects. A custom period adds two
-   date fields, so then the categories keep their own row. */
+/* A custom period adds two date fields: even rows instead of a stray one. */
 @media (min-width: 1200px) {
-  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr);
-    gap: 10px;
-    align-items: start;
-  }
-
-  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) .filter-grid {
-    grid-template-columns: 1fr 1.35fr 1.35fr 0.95fr;
-  }
-
-  .filter-bar:has(.filter-extra > *):not(:has(input[type="date"], .picker-chip)) :is(.filter-extra, .picker, .picker-box) {
-    min-width: 0;
-    min-height: 51px;
-  }
-
-  .filter-extra .picker input {
-    min-width: 0;
-  }
-
-  /* The list may be wider than its box; it opens towards the middle of the page. With choices
-     made, the box takes a row of its own again, so that the choices sit side by side. */
-  .filter-bar:not(:has(input[type="date"], .picker-chip)) .filter-extra .picker-list {
-    left: auto;
-    min-width: max(100%, 280px);
-  }
-
-  /* Six controls: two even rows instead of five and a stray one. */
   .filter-grid:has(input[type="date"]) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -1624,11 +1583,6 @@ tr.internal-row td {
   align-items: center;
   gap: 10px;
   margin-left: auto;
-}
-
-.filter-extra .picker-box {
-  background: #f8f9fb;
-  border-color: var(--line);
 }
 
 /* Keyboard users must see which filter or search box they are in. */

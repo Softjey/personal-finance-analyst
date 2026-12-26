@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { CashflowPanel } from "@/components/cashflow-panel";
+import { CategoryDetails } from "@/components/category-details";
 import { getCategoryColor, groupOf } from "@/lib/categories";
 import { useFinance } from "@/lib/finance-context";
 import { SHIFT_MONTHS } from "@/lib/analytics/windows";
@@ -18,7 +20,6 @@ const ChartLoader = () => {
 const loading = () => <ChartLoader />;
 
 const CapitalChart = dynamic(() => import("@/components/charts").then((m) => m.CapitalChart), { ssr: false, loading });
-const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.CashflowChart), { ssr: false, loading });
 const StructureDonut = dynamic(() => import("@/components/charts").then((m) => m.StructureDonut), { ssr: false, loading });
 
 type ShareBase = "expense" | "income";
@@ -66,12 +67,14 @@ export function Overview() {
   const incomeTotal = f.totals.income;
   const remainsName = t("ov.structure.remains");
 
-  // Expandable breakdown: groups by default, a group's categories on demand (arrow) or by drilling in (click).
+  // Expandable breakdown: groups by default, a group's categories on demand (arrow). A click on a slice or
+  // a row opens its details here; it filters nothing.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const tree = f.expenseTree;
-  const activeGroup = f.activeCategory ? groupOf(f.activeCategory) : null;
-  const drillNode = activeGroup ? tree.find((node) => node.group === activeGroup) ?? null : null;
-  const drilled = Boolean(drillNode && drillNode.kids.length > 0);
+  const [picked, setPicked] = useState<string | null>(null);
+  // What is no longer in view after a change of filters closes by itself.
+  const open = picked && tree.some((node) => node.group === picked || node.kids.some((kid) => kid.category === picked)) ? picked : null;
+  const openGroup = open ? groupOf(open) : null;
   const denominator = base === "income" ? incomeTotal : expenseTotal;
   const remains = Math.max(incomeTotal - expenseTotal, 0);
 
@@ -84,19 +87,20 @@ export function Overview() {
     });
 
   const slices = useMemo(() => {
-    if (drillNode && drilled) {
-      return drillNode.kids.map((kid) => ({ name: kid.category, value: kid.value, color: getCategoryColor(kid.category) }));
-    }
-    const base_ = tree.map((node, index) => ({ name: node.group, value: node.total, color: getCategoryColor(node.group, index) }));
+    const list = tree.map((node, index) => ({ name: node.group, value: node.total, color: getCategoryColor(node.group, index) }));
     if (base === "income" && remains > 0) {
-      base_.push({ name: t("ov.structure.remains"), value: Number(remains.toFixed(2)), color: "#16a34a" });
+      list.push({ name: t("ov.structure.remains"), value: Number(remains.toFixed(2)), color: "#16a34a" });
     }
-    return base_;
-  }, [tree, drillNode, drilled, base, remains, t]);
+    return list;
+  }, [tree, base, remains, t]);
+
+  // The other slices step back while one is open.
+  const donut = openGroup ? slices.map((slice) => (slice.name === openGroup ? slice : { ...slice, color: `${slice.color}40` })) : slices;
 
   const selectSlice = (name: string) => {
     if (name === t("ov.structure.remains")) return;
-    f.toggleCategory(name);
+    setHoverRow(null);
+    setPicked(name);
   };
 
   const hoveredSliceRaw = slices.find((slice) => slice.name === hovered) ?? null;
@@ -109,6 +113,9 @@ export function Overview() {
     onMouseEnter: () => setHoverRow({ name, value, share }),
     onMouseLeave: () => setHoverRow(null),
   });
+  const openValue = tree.find((node) => node.group === openGroup);
+  const openSlice = open && openValue ? { name: open, value: open === openGroup ? openValue.total : openValue.kids.find((kid) => kid.category === open)?.value ?? 0 } : null;
+  const center = hoveredSlice ?? (openSlice ? { ...openSlice, share: denominator > 0 ? openSlice.value / denominator : 0 } : null);
   const spentOfIncome = incomeTotal > 0 ? expenseTotal / incomeTotal : null;
   const maxGroup = Math.max(...tree.map((node) => node.total), 1);
   const movers = f.categoryMovers.slice(0, 5);
@@ -228,8 +235,8 @@ export function Overview() {
         </div>
         <div className="strip-cell">
           <div className="eyebrow">{t("stat.bestIncome")}</div>
-          <div className={`kpi-value ${tone(f.bestIncomeMonth?.income ?? 0)}`}>{f.bestIncomeMonth ? formatMoney(f.bestIncomeMonth.income, currency) : "—"}</div>
-          <span className="sub">{formatMonth(f.bestIncomeMonth?.month ?? "")}</span>
+          <div className={`kpi-value ${tone(f.bestIncomeMonth?.income ?? 0)}`}>{f.bestIncomeMonth?.income ? formatMoney(f.bestIncomeMonth.income, currency) : "—"}</div>
+          <span className="sub">{f.bestIncomeMonth?.income ? formatMonth(f.bestIncomeMonth.month) : ""}</span>
         </div>
         <div className="strip-cell" style={{ borderRight: 0 }}>
           <div className="eyebrow">{t("stat.topCategory")}</div>
@@ -246,17 +253,7 @@ export function Overview() {
       {/* CASHFLOW + MOVERS | STRUCTURE */}
       <section className="grid-12" style={{ alignItems: "stretch" }}>
         <div className="stack span-8">
-          <article className="card">
-            <div className="card-head">
-              <div>
-                <h2>{t("panel.cashflow")}</h2>
-                <div className="sub">{t("ov.cashflow.sub")}</div>
-              </div>
-            </div>
-            <div className="chart-box">
-              <CashflowChart data={f.cashflowSeries} currency={currency} />
-            </div>
-          </article>
+          <CashflowPanel />
 
           <article className="card">
             <div className="card-head">
@@ -295,29 +292,6 @@ export function Overview() {
           <div className="card-head" style={{ marginBottom: 0 }}>
             <div>
               <h2>{t("panel.breakdown")}</h2>
-              <div className="crumbs">
-                <button type="button" className={f.activeCategory ? "crumb link" : "crumb"} onClick={() => f.setActiveCategory(null)}>
-                  {t("ov.crumb.all")}
-                </button>
-                {activeGroup && (
-                  <>
-                    <span className="sub">›</span>
-                    <button
-                      type="button"
-                      className={f.activeCategory && f.activeCategory !== activeGroup ? "crumb link" : "crumb"}
-                      onClick={() => f.setActiveCategory(activeGroup)}
-                    >
-                      {categoryName(activeGroup)}
-                    </button>
-                  </>
-                )}
-                {f.activeCategory && f.activeCategory !== activeGroup && (
-                  <>
-                    <span className="sub">›</span>
-                    <span className="crumb">{categoryName(f.activeCategory)}</span>
-                  </>
-                )}
-              </div>
             </div>
             <Link href="/categories" className="sub text-link">
               {t("ov.structure.timeline")}
@@ -332,32 +306,19 @@ export function Overview() {
             </button>
           </div>
           <div className="donut-wrap">
-            <StructureDonut data={slices} onHover={setHovered} onSelect={selectSlice} />
+            <StructureDonut data={donut} onHover={setHovered} onSelect={selectSlice} />
             <div className="donut-center">
-              {hoveredSlice ? (
+              {center ? (
                 <>
                   <div className="eyebrow" style={{ fontSize: 10, maxWidth: 130 }}>
-                    {categoryName(hoveredSlice.name)}
+                    {categoryName(center.name)}
                   </div>
                   <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
-                    {hoveredSlice.name === remainsName ? formatMoney(Math.max(f.avgMonthlyNet, 0), currency) : monthly(hoveredSlice.name)}
+                    {center.name === remainsName ? formatMoney(Math.max(f.avgMonthlyNet, 0), currency) : monthly(center.name)}
                   </div>
                   <div className="sub" style={{ fontSize: 11.5 }}>
-                    {formatPercent(hoveredSlice.share)}
-                    {months > 1 && ` · ${formatMoney(hoveredSlice.value, currency)}`}
-                  </div>
-                </>
-              ) : drilled && drillNode ? (
-                <>
-                  <div className="eyebrow" style={{ fontSize: 10, maxWidth: 130 }}>
-                    {categoryName(drillNode.group)}
-                  </div>
-                  <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
-                    {monthly(drillNode.group)}
-                  </div>
-                  <div className="sub" style={{ fontSize: 11.5 }}>
-                    {formatPercent(denominator > 0 ? drillNode.total / denominator : 0)}
-                    {months > 1 && ` · ${formatMoney(drillNode.total, currency)}`}
+                    {formatPercent(center.share)}
+                    {months > 1 && ` · ${formatMoney(center.value, currency)}`}
                   </div>
                 </>
               ) : (
@@ -370,9 +331,7 @@ export function Overview() {
                       ? spentOfIncome === null
                         ? "—"
                         : formatPercent(spentOfIncome)
-                      : drilled && drillNode
-                        ? monthly(drillNode.group)
-                        : formatMoney(f.avgMonthlySpend, currency)}
+                      : formatMoney(f.avgMonthlySpend, currency)}
                   </div>
                   <div className="sub" style={{ fontSize: 12 }}>
                     {base === "income"
@@ -387,16 +346,16 @@ export function Overview() {
               )}
             </div>
           </div>
-          <div className="cat-list cat-scroll" ref={listRef}>
+          {open && <CategoryDetails name={open} onSelect={setPicked} />}
+          <div className="cat-list cat-scroll" ref={listRef} hidden={Boolean(open)}>
             {tree.map((node, index) => {
               const color = getCategoryColor(node.group, index);
               const hasKids = node.kids.length > 0;
-              const isOpen = hasKids && (expanded.has(node.group) || activeGroup === node.group);
-              const rowActive = f.activeCategory === node.group;
+              const isOpen = hasKids && expanded.has(node.group);
               const maxKid = Math.max(...node.kids.map((kid) => kid.value), 1);
               return (
                 <div key={node.group}>
-                  <div className={`grow ${rowActive ? "active" : ""}`}>
+                  <div className="grow">
                     <button
                       type="button"
                       className={`chev ${hasKids ? "" : "none"}`}
@@ -409,7 +368,7 @@ export function Overview() {
                     <button
                       type="button"
                       className="gbtn"
-                      onClick={() => f.toggleCategory(node.group)}
+                      onClick={() => selectSlice(node.group)}
                       {...rowHover(node.group, node.total, denominator > 0 ? node.total / denominator : 0)}
                     >
                       <div className="row-top">
@@ -435,8 +394,8 @@ export function Overview() {
                           <button
                             key={kid.category}
                             type="button"
-                            className={`kid ${f.activeCategory === kid.category ? "active" : ""}`}
-                            onClick={() => f.toggleCategory(kid.category)}
+                            className="kid"
+                            onClick={() => selectSlice(kid.category)}
                             {...rowHover(kid.category, kid.value, denominator > 0 ? kid.value / denominator : 0)}
                           >
                             <div className="row-top" style={{ fontSize: 12.5 }}>
@@ -463,8 +422,6 @@ export function Overview() {
           </div>
         </article>
       </section>
-
-      {/* MERCHANTS / LARGEST / WEEKDAY */}
     </>
   );
 }
