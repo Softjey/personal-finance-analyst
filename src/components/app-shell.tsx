@@ -116,6 +116,8 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const sheet = sheetOn === pathname;
   const setSheet = (open: boolean) => setSheetOn(open ? pathname : null);
   const start = showsStart({ onData, hasData, href: current.href, add });
+  // Accounts without a single row (all deleted, or only entered by hand): one explanation, not zeros and blank charts.
+  const noRows = showDashboard && f.allTransactions.length === 0 && (current.href === "/" || current.href === "/categories");
 
   // Escape closes the sheet wherever the focus is, also still on the button that opened it.
   useEffect(() => {
@@ -305,7 +307,23 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
           </p>
         )}
 
-        {showDashboard && (<>
+        {noRows && (
+          <section className="card no-rows">
+            <h2>{t("empty.rows.title")}</h2>
+            {f.totals.currentBalance !== 0 && <p>{t("empty.rows.balance", { amount: formatMoney(f.totals.currentBalance, f.effectiveCurrency) })}</p>}
+            <p className="sub">{t("empty.rows.body")}</p>
+            <div className="chips">
+              <Link href="/import" className="btn primary">
+                {t("period.add")}
+              </Link>
+              <Link href="/settings#history" className="btn">
+                {t("empty.rows.undo")}
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {showDashboard && !noRows && (<>
         <section className="filter-bar" aria-label={t("a11y.filters")}>
           <div className="filter-grid">
             {!onRecurring && (
@@ -441,8 +459,8 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         {rateNote("desktop-only")}
         </>)}
 
-            {children}
-            {rateNote("mobile-only")}
+            {!noRows && children}
+            {!noRows && rateNote("mobile-only")}
           </>
         )}
         <AppFooter />

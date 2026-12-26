@@ -411,12 +411,15 @@ export function TransactionsView() {
             <thead>
               <tr>
                 <th className="pick-col">
+                  <label className="pick-all">
                   <input
                     type="checkbox"
                     aria-label={t("edit.selectAll")}
                     checked={selectable.length > 0 && selected.length === selectable.length}
                     onChange={(event) => setPicked(new Set(event.target.checked ? selectable : []))}
                   />
+                    <span aria-hidden="true">{t("edit.selectAll")}</span>
+                  </label>
                 </th>
                 <th>{t("th.date")}</th>
                 <th>{t("th.merchant")}</th>
@@ -487,7 +490,7 @@ export function TransactionsView() {
                         {transaction.amount >= 0 ? "+" : "−"}
                         {formatMoney(Math.abs(transaction.amount), transaction.currency)}
                       </td>
-                      <td className="num-col num after-col">{formatMoney(transaction.balanceAfter, transaction.currency)}</td>
+                      <td className="num-col num after-col" data-label={t("th.balanceAfter")}>{formatMoney(transaction.balanceAfter, transaction.currency)}</td>
                       <td className="act-col">
                         {!locked && (
                           <span className="row-actions">

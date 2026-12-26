@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChangeHistory } from "@/components/changes/history";
 import { DemoSettings } from "@/components/demo-button";
 import { useFinance } from "@/lib/finance-context";
@@ -130,6 +130,7 @@ function Export() {
 const IMPORT_ERRORS = ["not_empty", "invalid_file", "unsupported_version", "too_big", "busy"];
 
 function Import() {
+  const file = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ accounts: number; transactions: number } | null>(null);
@@ -155,10 +156,11 @@ function Import() {
 
   return (
     <Card title="settings.import.title" body="settings.import.body">
-      <label className="field settings-input">
-        <span>{t("settings.import.file")}</span>
-        <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => void upload(event.target)} />
-      </label>
+      {/* The browser's own file field speaks the browser's language, not the page's. */}
+      <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>
+        {t("settings.import.pick")}
+      </button>
+      <input ref={file} type="file" hidden accept=".json,application/json" onChange={(event) => void upload(event.target)} />
       {busy && <p role="status">{t("settings.import.busyText")}</p>}
       {done && <p role="status">{t("settings.import.done", done)}</p>}
       <Failure message={error} />

@@ -334,6 +334,11 @@
   background: transparent;
 }
 
+/* The words beside "select all" and the balance are for the phone, where the table has no headings. */
+.pick-all span {
+  display: none;
+}
+
 /* The width of a common laptop screen: tighten the table so that the delete button stays in view. */
 @container (min-width: 901px) and (max-width: 1000px) {
   .tx-table th,
@@ -363,7 +368,20 @@
 
   .tx-table thead th.pick-col {
     display: block;
+    width: auto;
     padding: 4px 0;
+  }
+  .pick-all {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .pick-all span {
+    display: inline;
+  }
+  .tx-table .after-col::before {
+    content: attr(data-label) ": ";
   }
 
   .tx-table tbody tr {

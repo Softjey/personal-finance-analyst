@@ -252,7 +252,7 @@ export function Overview() {
             <h2 id="period-total-title">{t("ov.total")}</h2>
             <div className="sub">{f.periodLabel}</div>
           </div>
-          <Link href={f.jumpTo("/transactions", {})} className="chip accent">
+          <Link href="/transactions" className="chip accent">
             {t("nav.transactions")} →
           </Link>
         </div>

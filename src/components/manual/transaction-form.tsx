@@ -6,7 +6,7 @@ import { CategoryOptions, Field, MIN_DATE, today } from "@/components/manual/fie
 import { useOtherSideOffer } from "@/components/manual/other-side";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatInput } from "@/lib/format";
 import { labelName, uniqueLabels } from "@/lib/labels";
 import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
@@ -39,7 +39,7 @@ export function TransactionForm({
   const [accountId, setAccountId] = useState(row?.accountId ?? (planned ? f.allAccounts[0]?.id : cash?.id) ?? NEW_CASH);
   const [currency, setCurrency] = useState(f.baseCurrency);
   const [income, setIncome] = useState(row ? row.amount > 0 : false);
-  const [amount, setAmount] = useState(row ? String(Math.abs(row.amount)) : "");
+  const [amount, setAmount] = useState(row ? formatInput(Math.abs(row.amount)) : "");
   const [date, setDate] = useState(row?.bookingDateISO ?? today());
   // The clean name, as the list shows it; only a change to it is saved.
   const shownName = row ? merchantName(row) : "";

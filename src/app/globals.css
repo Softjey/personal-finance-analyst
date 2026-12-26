@@ -1784,3 +1784,15 @@ tr.internal-row td {
   .demo-banner .chips .btn { flex: 1; width: auto; min-width: 0; white-space: normal; text-align: center; }
   .main:has(.demo-banner) .page-head .way-action { display: none; }
 }
+
+.chat-add {
+  align-self: flex-start;
+}
+
+.no-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 640px;
+}

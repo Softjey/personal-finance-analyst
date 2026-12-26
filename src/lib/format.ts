@@ -77,6 +77,10 @@ export const formatNumber = (value: number): string =>
 export const formatShort = (value: number): string =>
   new Intl.NumberFormat(activeLocale, value < 1000 ? { maximumFractionDigits: 0 } : { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
+/** An amount as a form field shows it: the language's decimal sign and no grouping. */
+export const formatInput = (value: number): string =>
+  new Intl.NumberFormat(activeLocale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value);
+
 export const formatPercent = (value: number, fractionDigits = 1): string =>
   new Intl.NumberFormat(activeLocale, {
     style: "percent",
