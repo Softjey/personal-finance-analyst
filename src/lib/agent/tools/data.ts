@@ -1,7 +1,7 @@
 /** Free-form reading: the schema of the user's data and read-only SQL over it. */
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
-import { basisOf } from "@/lib/analytics/view";
+import { basisWithCautions } from "@/lib/analytics/review";
 import { knownLabels } from "@/lib/dataset/edit";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
@@ -34,7 +34,10 @@ const describe = tool({
           .categories.filter((item) => !item.removed && !item.hidden)
           .map((item) => item.name ?? item.id),
         labels: knownLabels(userId),
-        merchants: list("SELECT merchant, COUNT(*) AS rows FROM transactions GROUP BY 1 ORDER BY 2 DESC LIMIT 30"),
+        // The most frequent, as "name (rows)".
+        merchants: list("SELECT merchant || ' (' || COUNT(*) || ')' AS name FROM transactions GROUP BY merchant ORDER BY COUNT(*) DESC LIMIT 30").map(
+          (row) => (row as { name: string }).name
+        ),
       },
       counting:
         "Every result states `counting`. To match what the person sees, pass the switches of their dashboard address: no parameter means the default. planned=1 -> includePlanned; investments=1 -> includeInvestments; debts=0 -> includeDebts: false; deposits=1 -> includeDeposits; taxes=1 -> withholdTaxes (company taxes netted against company income); nointernal=0 -> includeInternalTransfers; period, from, to, currency, kind -> accountKind; account -> account; not -> excludeCategories.",
@@ -82,7 +85,7 @@ const query = tool({
       { maxRows: max_rows }
     );
     const built = snapshot as Snapshot | null;
-    const { period, currency, warnings, counting } = basisOf(built!.view);
+    const { period, currency, warnings, counting } = basisWithCautions(built!.view);
     return { period, currency, counting, ...(warnings || built!.notes.length ? { warnings: [...(warnings ?? []), ...built!.notes] } : {}), results };
   },
 });
