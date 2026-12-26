@@ -39,20 +39,32 @@ const INCOME = compile([
   "SALARY", "PAYROLL", "DIVIDEND", "WYNAGRODZEN", "ЗАРПЛАТ", "ЗАРОБІТНА", "АВАНС$", "ДИВІДЕНД",
 ]);
 
+/** Legal forms of the companies that pay salaries and invoices. */
+const COMPANY = /(?<![\p{L}\p{N}])(?:SP\. ?Z ?O\.? ?O|S\.A\.|S\.R\.O|LTD|LLC|INC|GMBH|S\.?L\.?|ТОВ)(?![\p{L}\p{N}])/u;
+
+/** Money that comes back is not earned. */
+const RETURNED = compile(["ZWROT", "REFUND", "RETURN", "ПОВЕРНЕН", "STORNO", "CASHBACK", "КЕШБЕК"]);
+
 /** Money going out, first match wins: the specific lists come before the broad ones. */
 const RULES: [TransactionCategory, RegExp][] = (
   [
     ["Friends", ["TRANSFER TO A MOBILE PHONE", "TRANSFER TO THE PHON", "NA TELEFON", "ПЕРЕКАЗ ЗА НОМЕРОМ"]],
-    ["Cash & ATM", ["ATM$", "CASH WITHDRAWAL", "BANKOMAT", "WYPLATA GOTOWKI", "БАНКОМАТ", "ЗНЯТТЯ ГОТІВКИ"]],
+    ["Cash & ATM", [
+      "CASH MACHINE", "GELDAUTOMAT", "CAJERO", "ВИДАЧА ГОТІВКИ",
+      "ATM$", "CASH WITHDRAWAL", "BANKOMAT", "WYPLATA GOTOWKI", "БАНКОМАТ", "ЗНЯТТЯ ГОТІВКИ"]],
     ["Bank Fees", [
+      "MONTHLY ACCOUNT FEE", "MONTHLY SERVICE FEE", "MAINTENANCE FEE", "KONTOFUEHRUNG", "KONTOFÜHRUNG", "COMISION", "OPLATA ZA PROWADZENIE",
       "COMMISSION", "BANK FEE", "CARD FEE", "SERVICE CHARGE", "OPLATA ZA TRANSAKCJE", "PROWIZJA", "PRZEWALUTOWANIE",
       "KOSZT PRZELEWU", "OPLATA ZA KARTE", "OPLATA MIESIECZNA", "КОМІСІЯ", "ПЛАТА ЗА ОБСЛУГОВУВАННЯ",
     ]],
     ["Donations", [
       "DONATION", "UNICEF", "RED CROSS", "CARITAS", "WOSP", "ПОВЕРНИСЬ ЖИВИМ", "SAVE LIFE", "UNITED24", "БЛАГОДІЙН",
     ]],
-    ["Housing", ["RENT$", "CZYNSZ", "NAJMU", "ADMINISTRACYJNY", "MORTGAGE", "ОРЕНДА", "КВАРТПЛАТ", "ОСББ"]],
+    ["Housing", [
+      "MIETE$", "ALQUILER", "NAJEMNE",
+      "RENT$", "CZYNSZ", "NAJMU", "ADMINISTRACYJNY", "MORTGAGE", "ОРЕНДА", "КВАРТПЛАТ", "ОСББ"]],
     ["Home & Household", [
+      "ACTION$", "АВРОРА", "НОВА ЛІНІЯ", "BAUHAUS", "HORNBACH",
       "IKEA", "JYSK", "LEROY MERLIN", "LEROYMERLIN", "CASTORAMA", "OBI$", "AGATA MEBLE", "BRICOMARCHE", "DEALZ",
       "TEDI", "PEPCO", "ЕПІЦЕНТР", "EPICENTR", "HOME DEPOT",
     ]],
@@ -65,11 +77,13 @@ const RULES: [TransactionCategory, RegExp][] = (
       "ГАЗ$", "ГАЗМЕРЕЖ", "ВОДОКАНАЛ", "КОМУНАЛЬН", "YASNO",
     ]],
     ["Healthcare", [
+      "FARMACIA", "LEKARNA", "DR.MAX", "DR MAX", "ПОДОРОЖНИК", "АНЦ$", "CVS$", "WALGREENS", "GEMINI APTEKA", "DOZ.PL",
       "APTEKA", "PHARMACY", "DOCTOR", "DENTAL", "LUXMED", "MEDICOVER", "SUPER-PHARM", "MASAZ", "АПТЕКА", "КЛІНІКА",
       "СТОМАТОЛОГ",
     ]],
     ["Vending", ["VENDING", "AUTOMAT$", "AUTOMATY$", "ZAKUP W AUTOMACIE", "DELIKOMAT", "АВТОМАТ$", "АВТОМАТИ$"]],
     ["Groceries", [
+      "DINO$", "POLOMARKET", "TOPAZ", "CHATA POLSKA", "SPOZYWCZ", "МЕГАМАРКЕТ", "ЕКОМАРКЕТ", "ЕКО МАРКЕТ", "ПРОДУКТИ", "КОЛО МАРКЕТ", "СІМ23", "ФУДМАРКЕТ", "SAINSBURY", "ASDA$", "MORRISONS", "WAITROSE", "CO-OP FOOD", "TRADER JOE", "WHOLE FOODS", "SAFEWAY", "KROGER", "COSTCO", "MERCADONA", "CONSUM$", "DIA$", "FOOD STORE", "PENNY$", "GLOBUS",
       "LIDL", "BIEDRONKA", "STOKROTKA", "AUCHAN", "CARREFOUR", "ZABKA", "ZAPPKA", "LEWIATAN", "ALDI", "SPAR$",
       "EUROSPAR", "LECLERC", "INTERMARCHE", "NETTO", "KAUFLAND", "TESCO", "BILLA", "REWE", "EDEKA", "WALMART",
       "DELIKATESY", "SKLEP SPOZ", "SUPERMARKET", "GROCER", "TGTG", "TOO GOOD TO GO", "АТБ$", "СІЛЬПО", "SILPO",
@@ -77,10 +91,12 @@ const RULES: [TransactionCategory, RegExp][] = (
     ]],
     ["Food Delivery", ["WOLT", "GLOVO", "UBER EATS", "UBEREATS", "BOLT FOOD", "PYSZNE", "DELIVEROO", "RAKETA"]],
     ["Coffee & Bakery", [
+      "PRET A MANGER", "GREGGS", "DUNKIN",
       "STARBUCKS", "SBX$", "COSTA", "COFFEE", "CAFE", "CAFFE", "KAWIARNIA", "CUKIERNIA", "PIEKARNIA", "BAKERY",
       "CROISSANT", "LODZIARNI", "BUBBLE TEA", "AROMA KAVA", "LVIV CROISSANTS", "КАВ'ЯРНЯ", "КАВА$", "ПЕКАРНЯ",
     ]],
     ["Fast Food", [
+      "NANDO", "CHIPOTLE", "WENDY'S", "TACO BELL", "ДОМІНО",
       "MCDONALD", "KFC", "BURGER KING", "SUBWAY", "PIZZA HUT", "DOMINO", "KEBAB", "KEBAP", "DONER", "PIZZ",
       "ZAPIEKAN", "МАКДОНАЛЬДЗ", "ПІЦЦА", "ПУЗАТА ХАТА",
     ]],
@@ -93,6 +109,7 @@ const RULES: [TransactionCategory, RegExp][] = (
       "STEAMGAMES", "PLAYSTATION", "NINTENDO", "TICKET", "КІНОТЕАТР", "MULTIPLEX",
     ]],
     ["Transport", [
+      "UKLON", "УКЛОН", "TFL", "DEUTSCHE BAHN", "DB VERTRIEB", "BVG$", "RENFE", "REPSOL", "CEPSA", "BENZINA", "ARAL$", "UPG$", "KLO$", "АЗС", "MPK$", "ZTM$", "MOL$", "AMIC",
       "UBER", "BOLT", "FREENOW", "ORLEN", "SHELL", "LOTOS", "CIRCLE K", "PALIW", "PKP", "JAKDOJADE", "KOLEO",
       "SKM$", "NEXTBIKE", "FLIXBUS", "FLIX", "PARKING", "WOG$", "OKKO", "SOCAR", "УКРЗАЛІЗНИЦЯ", "UKRZALIZN",
       "МЕТРОПОЛІТЕН", "ТАКСІ",
@@ -122,6 +139,7 @@ const RULES: [TransactionCategory, RegExp][] = (
     ["Taxes & Gov", ["URZAD", "GOVERNMENT", "COURT FEE", "ДПС$", "ДЕРЖАВН", "ШТРАФ"]],
     ["Insurance", ["INSURANCE", "PZU", "UBEZPIECZ", "СТРАХУВАН"]],
     ["Personal Care", [
+      "DM-DROGERIE", "DM DROGERIE", "BOOTS$", "WATSONS", "ВОТСОНС",
       "BARBER", "FRYZJER", "SALON FRYZ", "ROSSMANN", "HEBE", "NOTINO", "DOUGLAS", "SEPHORA", "EVA$", "PROSTOR", "ПЕРУКАРНЯ",
     ]],
     ["Clothing & Shoes", [
@@ -148,7 +166,12 @@ export interface CategorizeInput {
 export const categorize = ({ description, merchant, amount, isInternalTransfer }: CategorizeInput): TransactionCategory => {
   if (isInternalTransfer) return "Internal Transfer";
   const text = normalizeText(`${description} ${merchant ?? ""}`);
-  if (amount > 0) return INCOME.test(text) ? "Income" : "Other Income";
+  if (amount > 0) {
+    if (INCOME.test(text)) return "Income";
+    // A company that pays in and is no known shop is most likely an employer or a client.
+    const sender = normalizeText(merchant || description);
+    return COMPANY.test(sender) && !RETURNED.test(text) && !RULES.some(([, pattern]) => pattern.test(sender)) ? "Income" : "Other Income";
+  }
   return RULES.find(([, pattern]) => pattern.test(text))?.[0] ?? "Other Expense";
 };
 
