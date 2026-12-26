@@ -3,7 +3,6 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "@/lib/auth/session";
-import { openUserDb } from "@/lib/db";
 import { USER_MIGRATIONS } from "@/lib/db/migrations";
 import { userDbPath } from "@/lib/db/paths";
 import { setCategory, updateAccount, updateTransaction } from "@/lib/dataset/edit";
