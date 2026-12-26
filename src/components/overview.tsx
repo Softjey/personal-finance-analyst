@@ -8,6 +8,7 @@ import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
 import { MonthCard } from "@/components/month-card";
 import { TopPayments } from "@/components/top-payments";
+import { shiftDays } from "@/lib/analytics/steps";
 import { isoDay, monthOfPeriod } from "@/lib/analytics/dashboard";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatMonth, formatMonthLong, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
@@ -134,7 +135,7 @@ export function Overview() {
   const maxGroup = Math.max(...tree.map((node) => node.total), 1);
   const movers = f.categoryMovers.slice(0, 5);
   const listRef = useMoreBelow();
-  const firstLabel = f.balanceHistory[0]?.label ?? "";
+
   const lastLabel = f.balanceHistory.at(-1)?.label ?? "";
 
   // One month is that month, not an average "per month".
@@ -144,7 +145,15 @@ export function Overview() {
 
   // A period that is over shows the capital it ended with, as its chart does.
   const past = Boolean(f.range.end && f.range.end < isoDay(new Date()));
-  const balances = f.balanceHistory.map((point) => point.balance);
+  // The line starts from the balance before the period, so its shape agrees with the change shown. A
+  // one-day history already does.
+  const line = useMemo(() => {
+    const history = f.balanceHistory;
+    if (!f.chartSpan || history.length < 2 || history[0].date < f.chartSpan.from) return history;
+    const date = shiftDays(f.chartSpan.from, -1);
+    return [{ date, label: formatDate(date), balance: f.periodBalance.opening }, ...history];
+  }, [f.balanceHistory, f.chartSpan, f.periodBalance.opening]);
+  const balances = line.map((point) => point.balance);
   const lowest = Math.min(...balances);
   const highest = Math.max(...balances);
 
@@ -190,17 +199,17 @@ export function Overview() {
               {f.deductTaxes && f.mandatoryMonthly > 0 && ` (${t("hint.runwayMandatory", { amount: formatMoney(f.mandatoryMonthly, f.baseCurrency) })})`}
             </div>
           )}
-          {f.balanceHistory.length > 1 && (
+          {line.length > 1 && (
             <div className="sub on-dark chart-range">
               <span>{t("hero.lowest", { amount: formatMoney(lowest, currency) })}</span>
               <span>{t("hero.highest", { amount: formatMoney(highest, currency) })}</span>
             </div>
           )}
           <div className="chart-box short" style={{ height: 110 }}>
-            <CapitalChart data={f.balanceHistory} currency={currency} />
+            <CapitalChart data={line} currency={currency} />
           </div>
           <div className="sub on-dark chart-range">
-            <span>{firstLabel}</span>
+            <span>{line[0]?.label ?? ""}</span>
             <span>{lastLabel}</span>
           </div>
         </div>

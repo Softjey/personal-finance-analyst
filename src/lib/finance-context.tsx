@@ -474,8 +474,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     const buckets = bucketsOf(chartSpan, spanDays(chartSpan) > 750 ? "week" : "day");
     const { opening, closing } = balanceSeries(startBalance, balanceRows, buckets);
     const points = buckets.map((bucket, index) => ({ date: bucket.to, balance: Number(closing[index].toFixed(2)) }));
-    // The line starts from the balance before the period, so its shape agrees with the change shown.
-    points.unshift({ date: shiftDays(chartSpan.from, -1), balance: Number(opening.toFixed(2)) });
+    // One day is a line from where it began to where it ended, not a dot.
+    if (points.length === 1) points.unshift({ date: shiftDays(chartSpan.from, -1), balance: Number(opening.toFixed(2)) });
     return points.map((point) => ({ ...point, label: formatDate(point.date) }));
   }, [chartSpan, balanceRows, filteredAccounts, restateBase, rateToBase]);
 
