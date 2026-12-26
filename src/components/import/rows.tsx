@@ -1,7 +1,7 @@
 /** The draft's rows: search, filters, pages, and the changes a row can get. */
 import { useEffect, useState } from "react";
 import { CategoryOptions, Field, MIN_DATE } from "@/components/manual/fields";
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { chipStyle } from "@/lib/color";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { DraftEdit, DraftPage, DraftSummary } from "@/lib/import/service";
@@ -17,11 +17,12 @@ type Row = DraftPage["rows"][number];
 
 function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: (edit: DraftEdit) => void }) {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const [expanded, setExpanded] = useState(false);
   // The category just chosen for this row, to offer it for the whole merchant.
   const [chosen, setChosen] = useState<TransactionCategory | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const color = getCategoryColor(row.category);
+  const color = catalog.color(row.category);
   const name = row.merchant === "—" ? row.description : row.merchant;
   const skipped = row.include === false;
 

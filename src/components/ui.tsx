@@ -1,6 +1,6 @@
 "use client";
 
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { chipStyle } from "@/lib/color";
 import { formatSignedPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
@@ -25,7 +25,7 @@ export function TrendBadge({ delta, invert = false }: { delta: number | null | u
 
 export function CategoryChip({ category, suffix }: { category: string; suffix?: string }) {
   const { categoryName } = useI18n();
-  const color = getCategoryColor(category);
+  const color = useCatalog().color(category);
   return (
     <span className="cat-chip" style={chipStyle(color)}>
       {categoryName(category)}

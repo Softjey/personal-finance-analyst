@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { useI18n } from "@/lib/i18n-context";
 import { CloseIcon } from "@/components/icons";
 
@@ -16,6 +16,7 @@ interface CategoryPickerProps {
 /** Autocomplete multi-select: type to filter, Enter/click to add, chips to remove. */
 export function CategoryPicker({ groups, selected, onToggle, onClear }: CategoryPickerProps) {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -51,7 +52,7 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
       <div className="picker-box" onClick={() => inputRef.current?.focus()}>
         {[...selected].map((category) => (
           <span key={category} className="picker-chip">
-            <span className="dot" style={{ background: getCategoryColor(category) }} />
+            <span className="dot" style={{ background: catalog.color(category) }} />
             {categoryName(category)}
             <button
               type="button"
@@ -127,7 +128,7 @@ export function CategoryPicker({ groups, selected, onToggle, onClear }: Category
               onMouseEnter={() => setHighlight(index)}
               onClick={() => pick(option.name)}
             >
-              <span className="dot" style={{ background: getCategoryColor(option.name) }} />
+              <span className="dot" style={{ background: catalog.color(option.name) }} />
               {categoryName(option.name)}
             </li>
           ))}

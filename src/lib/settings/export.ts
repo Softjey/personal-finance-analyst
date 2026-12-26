@@ -13,7 +13,6 @@ import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { getSetting } from "@/lib/dataset/store";
 import { translate, type Lang } from "@/lib/i18n";
 import type { ImportRecord } from "@/lib/import/service";
-import type { TransactionCategory } from "@/types/bank";
 
 export const EXPORT_FORMAT = "personal-finance-analyst";
 export const EXPORT_VERSION = 1;

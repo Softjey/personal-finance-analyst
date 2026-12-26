@@ -7,7 +7,7 @@ import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fi
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { TransactionForm } from "@/components/manual/transaction-form";
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
@@ -27,6 +27,7 @@ const UNNAMED = new Set(Object.values(translations).flatMap((strings) => [string
 
 export function TransactionsView() {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const { change, busy } = useChange();
   const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
@@ -78,7 +79,7 @@ export function TransactionsView() {
 
   // Editing works on the stored row: the list may show it converted to another currency.
   const stored = useMemo(() => new Map(f.allTransactions.map((row) => [row.id, row])), [f.allTransactions]);
-  const selectable = shown.filter((row) => !row.isPlanned).map((row) => row.id);
+  const selectable = shown.filter((row) => !row.isPlanned && !row.mirrorOf).map((row) => row.id);
   // Rows filtered away or deleted drop out of the selection.
   const selected = selectable.filter((id) => picked.has(id));
   const toggle = (id: string) =>
@@ -283,8 +284,9 @@ export function TransactionsView() {
             <tbody>
               {shown.map((transaction) => {
                 const source = stored.get(transaction.id) ?? transaction;
-                const color = getCategoryColor(source.category);
-                const locked = transaction.isPlanned;
+                const color = catalog.color(source.category);
+                // Computed rows (the other side of a transfer) change by changing what they mirror.
+                const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
                 return (
                   <Fragment key={transaction.id}>
                     <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
@@ -309,7 +311,7 @@ export function TransactionsView() {
                           disabled={locked}
                           onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
                         >
-                          <CategoryOptions />
+                          <CategoryOptions current={source.category} />
                         </select>
                         {transaction.isInternalTransfer && source.category !== "Internal Transfer" && <span className="sub"> {t("tx.internal")}</span>}
                       </td>

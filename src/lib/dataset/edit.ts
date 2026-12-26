@@ -192,10 +192,12 @@ export const saveRules = (
   const trimmed = [...new Set(patterns.map((pattern) => pattern.trim().slice(0, 2000)).filter(Boolean))];
   const existing = listRules(userId);
   const byText = (pattern: string) =>
-    existing.find((rule) => {
-      const { text, anywhere: _, wholeWords: __, ...rest } = rule.conditions;
-      return Object.keys(rest).length === 0 && text?.length === 1 && fold(text[0]) === fold(pattern);
-    });
+    existing.find(
+      ({ conditions }) =>
+        Object.keys(conditions).every((key) => ["text", "anywhere", "wholeWords"].includes(key)) &&
+        conditions.text?.length === 1 &&
+        fold(conditions.text[0]) === fold(pattern)
+    );
   if (count(db, "rules") + trimmed.filter((pattern) => !byText(pattern)).length > LIMITS.rules) throw new EditError("limit");
   const rules: Row[] = [];
   const replaced: { pattern: string; category: string }[] = [];
@@ -205,8 +207,7 @@ export const saveRules = (
     if (!same) return { conditions: { text: [pattern] }, actions: { category } };
     rules.push({ ...(rowOf.get(same.id) as Row) });
     if (same.actions.category) replaced.push({ pattern, category: same.actions.category });
-    const { transferAccountId: _, notTransfer: __, ...kept } = same.actions;
-    return { conditions: same.conditions, actions: { ...kept, category } };
+    return { conditions: same.conditions, actions: { ...same.actions, transferAccountId: undefined, notTransfer: undefined, category } };
   });
   return { rules, createdRules: createRules(userId, inputs).created, replaced };
 };

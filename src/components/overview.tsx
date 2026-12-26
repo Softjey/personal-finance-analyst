@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { getCategoryColor, groupOf } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { SHIFT_MONTHS } from "@/lib/analytics/windows";
 import { formatMoney, formatMonth, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
@@ -50,6 +50,7 @@ function useMoreBelow() {
 
 export function Overview() {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const f = useFinance();
   const currency = f.effectiveCurrency;
   const [base, setBase] = useState<ShareBase>("expense");
@@ -69,7 +70,7 @@ export function Overview() {
   // Expandable breakdown: groups by default, a group's categories on demand (arrow) or by drilling in (click).
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const tree = f.expenseTree;
-  const activeGroup = f.activeCategory ? groupOf(f.activeCategory) : null;
+  const activeGroup = f.activeCategory ? catalog.groupOf(f.activeCategory) : null;
   const drillNode = activeGroup ? tree.find((node) => node.group === activeGroup) ?? null : null;
   const drilled = Boolean(drillNode && drillNode.kids.length > 0);
   const denominator = base === "income" ? incomeTotal : expenseTotal;
@@ -85,14 +86,14 @@ export function Overview() {
 
   const slices = useMemo(() => {
     if (drillNode && drilled) {
-      return drillNode.kids.map((kid) => ({ name: kid.category, value: kid.value, color: getCategoryColor(kid.category) }));
+      return drillNode.kids.map((kid) => ({ name: kid.category, value: kid.value, color: catalog.color(kid.category) }));
     }
-    const base_ = tree.map((node, index) => ({ name: node.group, value: node.total, color: getCategoryColor(node.group, index) }));
+    const base_ = tree.map((node, index) => ({ name: node.group, value: node.total, color: catalog.color(node.group, index) }));
     if (base === "income" && remains > 0) {
       base_.push({ name: t("ov.structure.remains"), value: Number(remains.toFixed(2)), color: "#16a34a" });
     }
     return base_;
-  }, [tree, drillNode, drilled, base, remains, t]);
+  }, [tree, drillNode, drilled, base, remains, t, catalog]);
 
   const selectSlice = (name: string) => {
     if (name === t("ov.structure.remains")) return;
@@ -238,7 +239,7 @@ export function Overview() {
             <span className="sub">{f.topCategory ? `${categoryName(f.topCategory.category)} · ${formatPercent(f.topCategory.share)}` : ""}</span>
           </div>
           <div className="bar">
-            <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: getCategoryColor(f.topCategory?.category ?? "") }} />
+            <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: catalog.color(f.topCategory?.category ?? "") }} />
           </div>
         </div>
       </section>
@@ -270,7 +271,7 @@ export function Overview() {
             </div>
             {movers.length === 0 && <p className="sub">{t(f.averageMonths < SHIFT_MONTHS ? "catview.movers.short" : "catview.movers.none")}</p>}
             {movers.map((item) => {
-              const color = getCategoryColor(item.category);
+              const color = catalog.color(item.category);
               const up = item.change > 0;
               return (
                 <div key={item.category} className="mover-row">
@@ -389,7 +390,7 @@ export function Overview() {
           </div>
           <div className="cat-list cat-scroll" ref={listRef}>
             {tree.map((node, index) => {
-              const color = getCategoryColor(node.group, index);
+              const color = catalog.color(node.group, index);
               const hasKids = node.kids.length > 0;
               const isOpen = hasKids && (expanded.has(node.group) || activeGroup === node.group);
               const rowActive = f.activeCategory === node.group;
@@ -430,7 +431,7 @@ export function Overview() {
                   {isOpen && (
                     <div className="kids">
                       {node.kids.map((kid) => {
-                        const kidColor = getCategoryColor(kid.category);
+                        const kidColor = catalog.color(kid.category);
                         return (
                           <button
                             key={kid.category}

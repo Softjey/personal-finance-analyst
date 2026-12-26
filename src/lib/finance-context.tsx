@@ -22,7 +22,8 @@ import {
 } from "@/lib/analytics/dashboard";
 import { periodStats } from "@/lib/analytics/coverage";
 import { categoryShifts, quarterBasis } from "@/lib/analytics/windows";
-import { groupOf, TAX_CATEGORIES } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
+import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
 import { rateBetween } from "@/lib/currencies";
 
@@ -64,6 +65,7 @@ const bucketKey = (transaction: BankTransaction): { key: string; label: string }
 
 function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
+  const { groupOf } = useCatalog();
   // Investment portfolios (e.g. XTB) are excluded from capital unless explicitly included.
   const [includeInvestments, setIncludeInvestments] = useState<boolean>(false);
   // Personal debts (what people owe me / I owe them) are part of capital unless switched off.
@@ -143,7 +145,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // A focused value may be a group ("Food & Drink") or a single category ("Groceries").
   const inActive = useCallback(
     (category: string): boolean => !activeCategory || category === activeCategory || groupOf(category) === activeCategory,
-    [activeCategory]
+    [activeCategory, groupOf]
   );
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set());
   const [deductTaxes, setDeductTaxes] = useState<boolean>(false);
@@ -230,9 +232,9 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const availableCategories = useMemo(
     () =>
       [...new Set(scopedTransactions.map((transaction) => transaction.category))]
-        .filter((category) => !TAX_CATEGORIES.has(category))
+        .filter((category) => !TAX_CATEGORIES.has(category) && !TAX_CATEGORIES.has(groupOf(category)))
         .sort((a, b) => a.localeCompare(b)),
-    [scopedTransactions]
+    [scopedTransactions, groupOf]
   );
 
   // Exclusion picker options as a tree: group → categories actually present in the current scope.
@@ -245,11 +247,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     return [...groups.entries()]
       .map(([group, kids]) => ({ group, kids: [...kids].filter((kid) => kid !== group).sort((a, b) => a.localeCompare(b)) }))
       .sort((a, b) => a.group.localeCompare(b.group));
-  }, [availableCategories]);
+  }, [availableCategories, groupOf]);
 
   const hasTaxes = useMemo(
-    () => scopedTransactions.some((t) => t.accountKind === "Business" && TAX_CATEGORIES.has(t.category)),
-    [scopedTransactions]
+    () => scopedTransactions.some((t) => t.accountKind === "Business" && (TAX_CATEGORIES.has(t.category) || TAX_CATEGORIES.has(groupOf(t.category)))),
+    [scopedTransactions, groupOf]
   );
   const hasBusinessAccounts = useMemo(() => allAccounts.some((account) => account.kind === "Business"), [allAccounts]);
 
@@ -359,7 +361,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       }
     });
     return (name: string): number => (byName.get(name) ?? 0) / stats.averageMonths;
-  }, [stats]);
+  }, [stats, groupOf]);
   const avgMonthlyNet = avgMonthlyIncome - avgMonthlySpend;
 
   // Balance at the start and end of the selected period; the change includes transfers, as money really moved.
@@ -442,7 +444,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
           netDelta: previous ? safeDelta(net, previous.income - previous.expense) : null,
         };
       });
-  }, [analyzedTransactions]);
+  }, [analyzedTransactions, groupOf]);
 
   // Explains the gap between the selected quarter (default: latest) and the one before it:
   // which expense categories drove the change, biggest absolute swing first.
@@ -681,7 +683,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .sort((a, b) => b.total - a.total);
 
     return { buckets: keys.map((key) => ({ key, label: buckets.get(key) ?? key })), categories };
-  }, [spendingTransactions]);
+  }, [spendingTransactions, groupOf]);
 
   // Expense groups with their categories, biggest first (drives the expandable breakdown).
   const expenseTree = useMemo(() => {
@@ -709,7 +711,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
                 .sort((a, b) => b.value - a.value),
       }))
       .sort((a, b) => b.total - a.total);
-  }, [spendingTransactions]);
+  }, [spendingTransactions, groupOf]);
 
   // Per-account figures for the Accounts tab: independent of the account/currency filters, honours the period.
   const accountStats = useMemo(() => {
@@ -776,7 +778,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         )
       ),
     }));
-  }, [stats, spendingTransactions]);
+  }, [stats, spendingTransactions, groupOf]);
 
   return {
     isDemo,
