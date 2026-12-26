@@ -1,4 +1,4 @@
-import type { BuiltInCategory, CategoryGroup, TransactionCategory } from "@/types/bank";
+import type { BuiltInCategory, CategoryGroup } from "@/types/bank";
 
 /**
  * Stable colour per category so that every chart, legend and table cell
@@ -53,7 +53,7 @@ export const groupOf = (category: string): string =>
   (CATEGORY_GROUPS as Record<string, string | undefined>)[category] ?? category;
 
 /** Which group each expense category rolls up into. Income / transfer categories are not grouped. */
-export const CATEGORY_GROUPS: Partial<Record<TransactionCategory, CategoryGroup>> = {
+export const CATEGORY_GROUPS: Partial<Record<BuiltInCategory, CategoryGroup>> = {
   Housing: "Housing",
   Utilities: "Bills & Utilities",
   "Phone & Internet": "Bills & Utilities",
