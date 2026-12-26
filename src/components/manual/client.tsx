@@ -81,6 +81,9 @@ export function useChange() {
           not_found: "edit.gone",
           rate_limited: "edit.rateLimited",
           limit: "edit.limit",
+          invalid: "rules.error.invalid",
+          duplicate: "rules.error.duplicate",
+          protected: "rules.error.protected",
         };
         showNotice({ text: t(keys[result.error ?? ""] ?? "edit.failed"), bad: true });
         // Already removed in another tab: show what is there now.

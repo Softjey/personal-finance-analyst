@@ -7,6 +7,7 @@ import "./styles/mcp.css";
 import "./styles/settings.css";
 import "./styles/transactions.css";
 import "./styles/categories.css";
+import "./styles/personal.css";
 import "./styles/lang.css";
 import { fontVariables } from "./fonts";
 import { LangSync } from "@/components/lang-sync";

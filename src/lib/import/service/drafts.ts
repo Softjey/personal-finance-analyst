@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CATEGORY_COLORS } from "@/lib/categories";
+import { rulePattern } from "@/lib/personal/pattern";
 import { loadCatalog } from "@/lib/personal/store";
 import { openUserDb, transaction } from "@/lib/db";
 import { getRates } from "@/lib/dataset/rates";
@@ -456,13 +457,6 @@ export const getDraft = async (userId: string, draftId: string, options: PageOpt
     refs,
     duplicateOf: Object.fromEntries(page.flatMap((row) => (row.duplicateOf ? [[row.id, row.duplicateOf]] : []))),
   };
-};
-
-/** The part of a merchant text that later rows will contain too: its longest stretch without digits. */
-const rulePattern = (merchant: string): string | null => {
-  const parts = merchant.split(/\d+/).map((part) => part.replace(/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu, ""));
-  const longest = parts.sort((a, b) => b.length - a.length)[0] ?? "";
-  return longest.length >= 3 ? longest.slice(0, 80) : null;
 };
 
 /** Applies the user's (or the assistant's) changes. All of them or, when one refers to nothing, none. */
