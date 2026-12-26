@@ -36,6 +36,13 @@ const text = z.string().trim().max(300);
 export const label = z.string().max(200).transform(labelName).pipe(z.string().min(1));
 const labels = z.array(label).max(LABEL_LIMITS.onRow);
 
+/** What a repayment is for: one earlier payment or a category; `amount` when not all of the row is. */
+const backAmount = z.number().min(0.01).max(MAX_AMOUNT).optional();
+export const moneyBack = z.union([
+  z.strictObject({ refundOf: id, amount: backAmount }),
+  z.strictObject({ category, amount: backAmount }),
+]);
+
 export const newTransaction = z.object({
   accountId: id,
   date: pastDate,
@@ -56,6 +63,8 @@ export const transactionPatch = z.object({
   internal: z.boolean().optional(),
   /** Every label the row should carry. */
   labels: labels.optional(),
+  /** null: not money back after all. */
+  moneyBack: moneyBack.nullable().optional(),
 });
 
 export const bulkPatch = z.union([
@@ -99,6 +108,7 @@ export const newPlanned = plannedFields.extend({ clearDemo: z.boolean().optional
 export const plannedPatch = plannedFields.partial();
 
 export type NewTransactionInput = z.infer<typeof newTransaction>;
+export type MoneyBackInput = z.infer<typeof moneyBack>;
 export type TransactionPatch = z.infer<typeof transactionPatch>;
 export type NewAccountInput = z.infer<typeof newAccount>;
 export type AccountPatch = z.infer<typeof accountPatch>;

@@ -15,6 +15,7 @@ import {
   deletePlanned,
   deleteTransactions,
   labelRows,
+  setMoneyBack,
   setCategory,
   setInternal,
   updateAccount,
@@ -144,6 +145,8 @@ const set = z
     internal: z.boolean().optional().describe("true: a transfer between own accounts. false also unlinks."),
     transferWith: id.optional().describe("Link one row with this one as two sides of a transfer."),
     refundOf: id.nullable().optional().describe("Purchase this row refunds; null unlinks."),
+    moneyBackCategory: categoryRef.nullable().optional().describe("Money paid back that lowers this category."),
+    moneyBackAmount: z.number().min(0.01).max(1e12).nullable().optional().describe("How much of the row is money back."),
     addLabels: z.array(label).max(LABEL_LIMITS.onRow).optional(),
     removeLabels: z.array(label).max(LABEL_LIMITS.onRow).optional(),
   })
@@ -159,7 +162,7 @@ const transactionsListed = z.object({
     .array(z.object({ select: z.looseObject({}), set: z.looseObject({}) }))
     .optional()
     .describe(
-      `select: ${selectionText}. set any of: category, merchant, description, date, amount, accountId (move), internal (own transfer; false unlinks), transferWith (id of the other side), refundOf (purchase id or null), addLabels, removeLabels (string[], the person's own labels like a holiday or the car).`
+      `select: ${selectionText}. set any of: category, merchant, description, date, amount, accountId (move), internal (own transfer; false unlinks), transferWith (id of the other side), refundOf (purchase id or null), moneyBackCategory (money paid back lowers that category), moneyBackAmount (when only part is), addLabels, removeLabels (string[], the person's own labels like a holiday or the car).`
     ),
   dry_run: z.boolean().optional(),
 });
@@ -209,7 +212,7 @@ const link = (userId: string, first: string, second: string): void => {
 };
 
 const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>): void => {
-  const { category: chosen, internal, transferWith, refundOf, addLabels, removeLabels, ...fields } = values;
+  const { category: chosen, internal, transferWith, refundOf, moneyBackCategory, moneyBackAmount, addLabels, removeLabels, ...fields } = values;
   if (Object.keys(fields).length) for (const item of ids) updateTransaction(userId, item, fields);
   if (chosen) setCategory(userId, ids, categoryId(userId, chosen));
   if (addLabels?.length || removeLabels?.length) labelRows(userId, ids, addLabels, removeLabels);
@@ -228,6 +231,17 @@ const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>)
     }
     const update = openUserDb(userId).prepare("UPDATE transactions SET refund_of = ? WHERE id = ?");
     for (const item of ids) update.run(refundOf, item);
+    const clear = openUserDb(userId).prepare("UPDATE transactions SET money_back_category = NULL WHERE id = ?");
+    if (refundOf !== null) for (const item of ids) clear.run(item);
+  }
+  if (moneyBackCategory !== undefined) {
+    for (const item of ids) {
+      setMoneyBack(userId, item, moneyBackCategory === null ? null : { category: categoryId(userId, moneyBackCategory) });
+    }
+  }
+  if (moneyBackAmount !== undefined) {
+    const update = openUserDb(userId).prepare("UPDATE transactions SET money_back = ? WHERE id = ?");
+    for (const item of ids) update.run(moneyBackAmount, item);
   }
 };
 

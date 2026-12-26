@@ -17,13 +17,13 @@ import { fold } from "@/lib/personal/match";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
 import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
-import type { AccountPatch, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
+import type { AccountPatch, MoneyBackInput, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
 
 /** Ceilings for what can be added by hand, far above real use; they only stop a script filling the disk. */
 export const LIMITS = { accounts: 100, transactions: 100_000, planned: 1000, rules: 500 };
 
-export type EditErrorCode = "not_found" | "demo_data" | "limit";
+export type EditErrorCode = "not_found" | "demo_data" | "limit" | "invalid";
 
 export class EditError extends Error {
   constructor(readonly code: EditErrorCode) {
@@ -148,6 +148,29 @@ export const labelRows = (userId: string, ids: readonly string[], add: readonly 
     }
   });
   return { transactions: before };
+};
+
+/**
+ * Says what money that came in was paid back for, so it lowers that spending and is not income; null
+ * takes that back. Only the part given by `amount` when it is not all of it.
+ */
+export const setMoneyBack = (userId: string, id: string, back: MoneyBackInput | null): Snapshot => {
+  const db = openUserDb(userId);
+  const before = rowById(db, "transactions", id);
+  if (back) {
+    const amount = before.amount as number;
+    if (amount <= 0 || effectiveState(userId)(before).internal) throw new EditError("invalid");
+    if ("refundOf" in back) {
+      const purchase = rowById(db, "transactions", back.refundOf);
+      if ((purchase.amount as number) >= 0 || (purchase.date as string) > (before.date as string)) throw new EditError("invalid");
+    } else assertCategory(userId, back.category);
+  }
+  update(db, "transactions", id, {
+    refund_of: back && "refundOf" in back ? back.refundOf : null,
+    money_back_category: back && "category" in back ? back.category : null,
+    money_back: back?.amount !== undefined && back.amount < (before.amount as number) ? round2(back.amount) : null,
+  });
+  return { transactions: [before] };
 };
 
 /** Marks or unmarks rows as money moved between own accounts. */
@@ -283,6 +306,7 @@ export const updateTransaction = (userId: string, id: string, patch: Transaction
     labelRows(userId, [id], patch.labels, labels.filter((name) => !hasLabel(patch.labels!, name)));
   }
   if (patch.internal !== undefined) setInternal(userId, [id], patch.internal);
+  if (patch.moneyBack !== undefined) setMoneyBack(userId, id, patch.moneyBack);
   return { transactions: [before] };
 };
 

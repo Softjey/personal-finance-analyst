@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
+import { MoneyBack, MoneyBackNote } from "@/components/manual/money-back";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
 import { shopText } from "@/components/manual/shop-text";
@@ -50,6 +51,7 @@ export function TransactionsView() {
   const [type, setType] = useState<TypeFilter>("all");
   const [limit, setLimit] = useState<number>(PAGE);
 
+  const [refunding, setRefunding] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const labels = useMemo(
@@ -398,6 +400,8 @@ export function TransactionsView() {
                 // Computed rows (the other side of a transfer) change by changing what they mirror.
                 const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
                 const name = merchantName(transaction);
+                // Money that came in and may be somebody paying back.
+                const incoming = !locked && source.amount > 0 && !transaction.isInternalTransfer;
                 return (
                   <Fragment key={transaction.id}>
                     <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
@@ -413,6 +417,14 @@ export function TransactionsView() {
                         </div>
                         {/* What the bank wrote, when the name is not the same words. */}
                         {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="sub tx-name-sub">{transaction.description}</div>}
+                        {incoming && (
+                          <MoneyBackNote
+                            row={source}
+                            purchase={source.refundOf ? stored.get(source.refundOf) : undefined}
+                            busy={busy}
+                            onUnlink={() => accountOnly(() => void change(() => send("PATCH", `/api/transactions/${transaction.id}`, { moneyBack: null }), () => t("edit.saved")))}
+                          />
+                        )}
                         {transaction.labels && (
                           <div className="tx-labels">
                             {transaction.labels.map((item) => (
@@ -445,6 +457,23 @@ export function TransactionsView() {
                       <td className="act-col">
                         {!locked && (
                           <span className="row-actions">
+                            {incoming && !source.refundOf && !source.refundCategory && (
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                aria-label={`${t("back.button")}: ${name}`}
+                                aria-expanded={refunding === transaction.id}
+                                title={t("back.button")}
+                                onClick={() =>
+                                  accountOnly(() => {
+                                    setEditing(null);
+                                    setRefunding(refunding === transaction.id ? null : transaction.id);
+                                  })
+                                }
+                              >
+                                <span aria-hidden="true">↩</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="icon-btn"
@@ -470,6 +499,13 @@ export function TransactionsView() {
                         )}
                       </td>
                     </tr>
+                    {refunding === transaction.id && incoming && (
+                      <tr className="edit-row">
+                        <td colSpan={8}>
+                          <MoneyBack row={source} onClose={() => setRefunding(null)} />
+                        </td>
+                      </tr>
+                    )}
                     {editing === transaction.id && (
                       <tr className="edit-row">
                         <td colSpan={8}>
@@ -482,6 +518,18 @@ export function TransactionsView() {
                           />
                           <div className="rule-from-row">
                             <Why id={transaction.id} />
+                            {incoming && !source.refundOf && !source.refundCategory && (
+                              <button
+                                type="button"
+                                className="btn"
+                                onClick={() => {
+                                  setEditing(null);
+                                  setRefunding(transaction.id);
+                                }}
+                              >
+                                {t("back.button")}
+                              </button>
+                            )}
                             {named(transaction) && (
                               <button type="button" className="btn" onClick={() => makeRule(transaction, source.category)}>
                                 {t("edit.always", { merchant: short(transaction) })}

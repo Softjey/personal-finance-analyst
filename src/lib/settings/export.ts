@@ -140,6 +140,8 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
           notTransfer: row.not_transfer === 1,
           merchantEdited: row.merchant_edited === 1,
           labels: (row.labels as string | null) ?? null,
+          moneyBackCategory: (row.money_back_category as string | null) ?? null,
+          moneyBack: (row.money_back as number | null) ?? null,
           source: row.source,
           importId: row.import_id,
           createdAt: row.created_at,

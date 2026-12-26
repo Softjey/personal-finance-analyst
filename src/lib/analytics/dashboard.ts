@@ -203,9 +203,20 @@ export const netRefunds = (
     return netted;
   };
   const rows: BankTransaction[] = [];
-  const earlierPurchases: { refund: BankTransaction; original: BankTransaction }[] = [];
+  /** Money back that lowers the spending of a category: of an earlier purchase, or one the person named. */
+  const earlierPurchases: { refund: BankTransaction; original: Pick<BankTransaction, "category" | "isInternalTransfer">; back: number }[] = [];
   input.forEach((row) => {
     const original = row.refundOf ? all.get(row.refundOf) : undefined;
+    // The part paid back; what is left of the row is ordinary income.
+    const back = row.amount * (row.refundShare ?? 1);
+    const keepRest = (netted: number) => {
+      if (row.amount - netted > 0.005) rows.push({ ...row, amount: row.amount - netted });
+    };
+    if (row.refundCategory && row.amount > 0 && !row.isInternalTransfer) {
+      earlierPurchases.push({ refund: row, original: { category: row.refundCategory, isInternalTransfer: false }, back });
+      keepRest(back);
+      return;
+    }
     // A row the user marked as an own transfer (or whose purchase they did) is no longer a refund of it.
     if (
       !original ||
@@ -218,19 +229,20 @@ export const netRefunds = (
     }
     if (!present.has(original.id)) {
       // A purchase made after the period says nothing about it.
-      if (original.bookingDateISO <= row.bookingDateISO) earlierPurchases.push({ refund: row, original });
-      else rows.push(row);
+      if (original.bookingDateISO <= row.bookingDateISO) {
+        earlierPurchases.push({ refund: row, original, back });
+        keepRest(back);
+      } else rows.push(row);
       return;
     }
-    const netted = reduce(original, row.amount);
     // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
-    if (row.amount - netted > 0.005) rows.push({ ...row, amount: row.amount - netted });
+    keepRest(reduce(original, back));
   });
-  for (const { refund, original } of earlierPurchases) {
+  for (const { refund, original, back } of earlierPurchases) {
     const spending = input
       .filter((row) => row.amount < 0 && row.category === original.category && row.isInternalTransfer === original.isInternalTransfer)
       .sort((a, b) => Number(b.monthKey === refund.monthKey) - Number(a.monthKey === refund.monthKey) || b.bookingDateISO.localeCompare(a.bookingDateISO));
-    let left = refund.amount;
+    let left = back;
     for (const row of spending) {
       if (left <= 0.005) break;
       left -= reduce(row, left);

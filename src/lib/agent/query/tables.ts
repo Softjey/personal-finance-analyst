@@ -50,6 +50,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["transfer_of", "TEXT", "id of the other side"],
       ["is_planned", "INTEGER"],
       ["refund_of", "TEXT", "id of the refunded purchase"],
+      ["money_back_category", "TEXT", "category that money paid back lowers, without one purchase"],
       ["source", "TEXT", "import, manual, agent or demo"],
       ["import_id", "TEXT"],
     ],
@@ -201,6 +202,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
       extra?.transfer_of ?? null,
       row.isPlanned ? 1 : 0,
       row.refundOf ?? null,
+      row.refundCategory ? named(catalog, row.refundCategory) : null,
       extra?.source ?? null,
       extra?.import_id ?? null,
     ];

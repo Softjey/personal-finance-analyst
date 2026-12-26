@@ -40,6 +40,8 @@ interface TransactionRow extends StoredRowColumns {
   merchant_edited: number;
   transfer_of: string | null;
   refund_of: string | null;
+  money_back_category: TransactionCategory | null;
+  money_back: number | null;
 }
 
 interface PlannedRow {
@@ -108,6 +110,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         counterparty: null,
         counterparty_account: null,
         refund_of: null,
+        money_back_category: null,
+        money_back: null,
         mirrorOf: row.id,
       });
       resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(row.id)!.excluded, source: "rule" });
@@ -185,6 +189,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         isPlanned: false,
         order: index + 1,
         ...(row.refund_of ? { refundOf: row.refund_of } : {}),
+        ...(row.money_back_category && row.amount > 0 ? { refundCategory: catalog.resolve(row.money_back_category, -row.amount) } : {}),
+        ...(row.money_back !== null && row.money_back !== undefined && row.money_back < row.amount ? { refundShare: row.money_back / row.amount } : {}),
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
         ...(labels ? { labels } : {}),
