@@ -5,7 +5,7 @@ import { getUserId } from "@/lib/auth";
 import { requireAccountPage } from "@/lib/auth/page";
 import { listDrafts, listUploads } from "@/lib/import/service";
 import { listConnections } from "@/lib/oauth/tokens";
-import { baseUrl, isPublicUrl, resourceUrl } from "@/lib/oauth/urls";
+import { baseUrl, chatgptPluginUrl, isPublicUrl, resourceUrl } from "@/lib/oauth/urls";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,7 @@ export default async function Page() {
       own={{
         url,
         publicUrl: isPublicUrl(url),
+        chatgptPlugin: chatgptPluginUrl(),
         connected: connections.map((item) => item.assistant),
         initialAssistant: toAssistant(jar.get(ASSISTANT_COOKIE)?.value ?? connections.find((item) => item.assistant)?.assistant),
         initialStatus: {

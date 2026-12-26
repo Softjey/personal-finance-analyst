@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVE_MS, ASSISTANTS, handoff, phaseOf, toAssistant, toWay, waitingFiles, type ImportStatus } from "./logic";
+import { ASSISTANTS } from "@/components/mcp/catalog";
+import { ACTIVE_MS, handoff, phaseOf, toAssistant, toWay, waitingFiles, type ImportStatus } from "./logic";
 
 const status = (patch: Partial<ImportStatus> = {}): ImportStatus => ({ uploads: [], drafts: [], questions: 0, connections: [], ...patch });
 const file = { id: "u1", name: "a.csv", rowCount: 3 };
@@ -8,7 +9,7 @@ describe("the handoff to an assistant", () => {
   const request = "Імпортуй & перевір?";
 
   it("carries the request only in documented links, fully encoded", () => {
-    for (const assistant of ASSISTANTS) {
+    for (const { id: assistant } of ASSISTANTS) {
       const { web, app } = handoff(assistant, request);
       expect(web ?? "").not.toContain(encodeURIComponent(request));
       if (app) expect(new URL(app).searchParams.get(assistant === "codex" ? "prompt" : assistant === "cursor" ? "text" : "q")).toBe(request);
@@ -41,5 +42,6 @@ describe("what the page says is happening", () => {
     expect(toWay("own")).toBe("own");
     expect(toWay("x")).toBeNull();
     expect(toAssistant("nobody")).toBe("claude");
+    expect(toAssistant("gemini")).toBe("gemini");
   });
 });

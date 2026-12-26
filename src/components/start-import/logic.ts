@@ -1,4 +1,6 @@
 /** The import page without React: the handoff to an assistant and what the page says is happening. */
+import { askLink } from "@/components/mcp/ask-link";
+import { ASSISTANTS } from "@/components/mcp/catalog";
 import type { AssistantId } from "@/lib/oauth/assistants";
 
 export const WAYS = ["own", "ours"] as const;
@@ -6,18 +8,8 @@ export type Way = (typeof WAYS)[number];
 export const WAY_COOKIE = "pfa-import-way";
 export const ASSISTANT_COOKIE = "pfa-import-assistant";
 
-export const ASSISTANTS: readonly AssistantId[] = ["claude", "chatgpt", "claude-code", "codex", "cursor", "vscode"];
-export const ASSISTANT_NAMES: Record<AssistantId, string> = {
-  claude: "Claude",
-  chatgpt: "ChatGPT",
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  cursor: "Cursor",
-  vscode: "VS Code",
-};
-
 export const toWay = (value: unknown): Way | null => (WAYS.includes(value as Way) ? (value as Way) : null);
-export const toAssistant = (value: unknown): AssistantId => (ASSISTANTS.includes(value as AssistantId) ? (value as AssistantId) : "claude");
+export const toAssistant = (value: unknown): AssistantId => ASSISTANTS.find((item) => item.id === value)?.id ?? "claude";
 
 export interface Handoff {
   /** A web page to open after copying the request: it cannot take the text itself. */
@@ -26,28 +18,21 @@ export interface Handoff {
   app?: string;
 }
 
-/**
- * How to get the request to each assistant. Only documented links carry text:
- * Claude desktop (support.claude.com, article 14729294), Claude Code (code.claude.com/docs/en/deep-links),
- * Codex (learn.chatgpt.com/docs/reference/commands), Cursor (cursor.com/docs/reference/deeplinks).
- */
-export const handoff = (assistant: AssistantId, request: string): Handoff => {
-  const text = encodeURIComponent(request);
-  switch (assistant) {
-    case "claude":
-      return { web: "https://claude.ai/new", app: `claude://claude.ai/new?q=${text}` };
-    case "chatgpt":
-      return { web: "https://chatgpt.com/" };
-    case "claude-code":
-      return { app: `claude-cli://open?q=${text}` };
-    case "codex":
-      return { app: `codex://threads/new?prompt=${text}` };
-    case "cursor":
-      return { app: `https://cursor.com/link/prompt?text=${text}` };
-    case "vscode":
-      return {};
-  }
+/** Where a new chat starts in each web assistant. */
+const HOME: Partial<Record<AssistantId, string>> = {
+  claude: "https://claude.ai/new",
+  chatgpt: "https://chatgpt.com/",
+  gemini: "https://gemini.google.com/app",
+  grok: "https://grok.com/",
+  perplexity: "https://www.perplexity.ai/",
+  mistral: "https://chat.mistral.ai/",
 };
+
+/** How to get the request to each assistant. Only documented links (`askLink`) carry the text. */
+export const handoff = (assistant: AssistantId, request: string): Handoff => ({
+  web: HOME[assistant],
+  app: askLink(assistant, request) ?? undefined,
+});
 
 export interface ImportStatus {
   uploads: { id: string; name: string; rowCount: number }[];

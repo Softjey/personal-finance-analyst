@@ -7,19 +7,21 @@ import { FileTray, PickFiles } from "@/components/chat/files";
 import { clearFiles, useChatStore } from "@/components/chat/store";
 import { CloseIcon } from "@/components/icons";
 import { ImportReview } from "@/components/import/import-review";
+import { AssistantAction } from "@/components/mcp/assistant-action";
 import { BrandMark } from "@/components/mcp/brand-mark";
-import { cliCommand, installLink } from "@/components/mcp/connect";
+import { ASSISTANTS, assistantInfo, type AssistantInfo } from "@/components/mcp/catalog";
 import { CopyBlock } from "@/components/mcp/copy-block";
 import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 import type { AssistantId } from "@/lib/oauth/assistants";
-import { ASSISTANT_COOKIE, ASSISTANT_NAMES, ASSISTANTS, handoff, phaseOf, waitingFiles, type ImportStatus, type Phase } from "./logic";
+import { ASSISTANT_COOKIE, handoff, phaseOf, waitingFiles, type ImportStatus, type Phase } from "./logic";
 import { remember } from "./remember";
 
 export interface OwnAiProps {
   url: string;
   /** False for localhost and plain http, which cloud assistants cannot reach. */
   publicUrl: boolean;
+  chatgptPlugin: string | null;
   connected: (AssistantId | null)[];
   initialAssistant: AssistantId;
   initialStatus: ImportStatus;
@@ -44,7 +46,7 @@ const useReviewed = () =>
     () => null
   );
 
-export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStatus }: OwnAiProps) {
+export function OwnAi({ url, publicUrl, chatgptPlugin, connected, initialAssistant, initialStatus }: OwnAiProps) {
   const { t } = useI18n();
   const router = useRouter();
   const [assistant, setAssistant] = useState(initialAssistant);
@@ -111,9 +113,9 @@ export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStat
     remember(ASSISTANT_COOKIE, next);
   };
 
-  const name = ASSISTANT_NAMES[assistant];
+  const { name, cloud } = assistantInfo(assistant);
   const linked = connected.includes(assistant);
-  const unreachable = !publicUrl && (assistant === "claude" || assistant === "chatgpt");
+  const unreachable = !publicUrl && cloud;
   const waiting = waitingFiles(status);
   // Files sent from this tab already have their line in the tray.
   const inTray = new Set(files.map((file) => file.upload?.id));
@@ -121,6 +123,16 @@ export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStat
   const phase: Phase = phaseOf(status, now);
   const request = t("way.request");
   const links = handoff(assistant, request);
+
+  // The popular ones, and whatever this person already uses.
+  const shownFirst = ({ id, main }: AssistantInfo) => main || id === assistant || connected.includes(id);
+  const option = ({ id, name: label }: AssistantInfo) => (
+    <button key={id} type="button" className={`way-assistant ${id === assistant ? "on" : ""}`} aria-pressed={id === assistant} onClick={() => choose(id)}>
+      <BrandMark assistant={id} />
+      <span>{label}</span>
+      {connected.includes(id) && <span className="way-check" aria-label={t("mcp.connected")}>✓</span>}
+    </button>
+  );
 
   const remove = async (id: string) => {
     await fetch(`/api/import/uploads/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
@@ -132,14 +144,12 @@ export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStat
       <section className="card way-step" aria-labelledby="way-pick">
         <h2 id="way-pick">{t("way.step.pick")}</h2>
         <div className="way-assistants" role="group" aria-labelledby="way-pick">
-          {ASSISTANTS.map((id) => (
-            <button key={id} type="button" className={`way-assistant ${id === assistant ? "on" : ""}`} aria-pressed={id === assistant} onClick={() => choose(id)}>
-              <BrandMark assistant={id} />
-              <span>{ASSISTANT_NAMES[id]}</span>
-              {connected.includes(id) && <span className="way-check" aria-label={t("mcp.connected")}>✓</span>}
-            </button>
-          ))}
+          {ASSISTANTS.filter((info) => shownFirst(info)).map(option)}
         </div>
+        <details className="mcp-more">
+          <summary>{t("mcp.others")}</summary>
+          <div className="way-assistants">{ASSISTANTS.filter((info) => !shownFirst(info)).map(option)}</div>
+        </details>
       </section>
 
       <section className="card way-step" aria-labelledby="way-connect">
@@ -149,7 +159,9 @@ export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStat
         ) : unreachable ? (
           <p className="mcp-warning">{t("mcp.local", { name })}</p>
         ) : (
-          <ConnectOne assistant={assistant} url={url} />
+          <div className="mcp">
+            <AssistantAction key={assistant} assistant={assistant} url={url} chatgptPlugin={chatgptPlugin} />
+          </div>
         )}
         <p className="sub">
           <Link href="/connect" className="way-link">
@@ -214,40 +226,6 @@ export function OwnAi({ url, publicUrl, connected, initialAssistant, initialStat
       {shown && <ImportReview draftId={shown.id} onDone={() => setReviewed(null)} />}
       {shown?.saved && <NextSteps onAnother={() => setReviewed(null)} />}
     </div>
-  );
-}
-
-/** One assistant's way to connect, with the same links and commands as the Connect page. */
-function ConnectOne({ assistant, url }: { assistant: AssistantId; url: string }) {
-  const { t } = useI18n();
-  const name = ASSISTANT_NAMES[assistant];
-  if (assistant === "claude" || assistant === "cursor" || assistant === "vscode") {
-    return (
-      <a className="btn primary way-action" href={installLink(assistant, url)} {...(assistant === "claude" && { target: "_blank", rel: "noreferrer" })}>
-        {t("mcp.action.add", { name })}
-      </a>
-    );
-  }
-  if (assistant === "chatgpt") {
-    return (
-      <>
-        <CopyBlock text={url} label={t("mcp.url")} />
-        <a className="btn primary way-action" href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
-          {t("way.open", { name })}
-        </a>
-        <ol>
-          <li>{t("mcp.chatgpt.1")}</li>
-          <li>{t("mcp.chatgpt.2")}</li>
-          <li>{t("mcp.chatgpt.3")}</li>
-        </ol>
-      </>
-    );
-  }
-  return (
-    <>
-      <CopyBlock text={cliCommand(assistant, url)} label={name} action={t("mcp.action.copyCommand")} />
-      <p className="sub">{t("mcp.action.command")}</p>
-    </>
   );
 }
 

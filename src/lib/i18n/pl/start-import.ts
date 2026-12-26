@@ -19,7 +19,6 @@ export const startImportPl: Dictionary = {
   "way.step.connect": "2. Połącz {name}",
   "way.connected": "{name} połączony",
   "way.connect.more": "Inne sposoby i zarządzanie dostępem",
-  "way.open": "Otwórz {name}",
   "way.step.files": "3. Dodaj tu wyciągi",
   "way.files.body": "Pliki trafiają do Twojej prywatnej przestrzeni i czekają tam 7 dni. W czacie asystenta niczego nie załączaj.",
   "way.files.waiting": "Pliki czekające na import",
