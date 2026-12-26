@@ -3,6 +3,7 @@
 /** What is paid again and again: its yearly cost, price changes, what stopped, and what is coming. */
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { Notices, useAccountOnly } from "@/components/manual/client";
 import { PlannedSection } from "@/components/manual/planned";
 import { Dot } from "@/components/ui";
 import { isoDay } from "@/lib/analytics/dashboard";
@@ -21,6 +22,7 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
   const catalog = useCatalog();
   const f = useFinance();
   const router = useRouter();
+  const accountOnly = useAccountOnly();
   const currency = f.effectiveCurrency;
   const [hidden, setHidden] = useState(saved);
   const [failed, setFailed] = useState(false);
@@ -90,7 +92,7 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
         {money(item.amount)}
         {item.next && <span className="sub">{t("regular.perYear", { amount: money(item.perYear) })}</span>}
       </span>
-      <button type="button" className="chip regular-hide" onClick={() => void setHiddenKey(item.key, action === "hide")}>
+      <button type="button" className="chip regular-hide" onClick={() => accountOnly(() => void setHiddenKey(item.key, action === "hide"))}>
         {t(action === "hide" ? "regular.hide" : "regular.unhide")}
       </button>
     </li>
@@ -186,6 +188,7 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
       )}
 
       <PlannedSection open />
+      <Notices />
     </div>
   );
 }
