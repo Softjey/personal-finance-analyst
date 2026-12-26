@@ -14,7 +14,7 @@ export const PERSONAL_LIMITS = {
 const id = z.string().regex(/^[\w: &.-]{1,64}$/);
 const name = z.string().trim().min(1).max(40);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const textList = z.array(z.string().trim().min(1).max(200)).min(1).max(30);
+const textList = z.array(z.string().trim().min(1).max(500)).min(1).max(30);
 const day = z.iso.date();
 const amount = z.number().min(0).max(1e12);
 

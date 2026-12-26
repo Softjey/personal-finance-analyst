@@ -7,3 +7,7 @@ export * from "./types";
 export * from "./schemas";
 export { buildCatalogData, createCatalog, PROTECTED_CATEGORIES, type Catalog } from "./catalog";
 export * from "./store";
+export { createMatcher, type MatchRow } from "./match";
+export { createResolver, fromStored, loadResolver, type ActiveRule, type Resolved, type ResolveRow, type Resolver, type StoredRowColumns } from "./resolver";
+export { mirrorRows, type Mirror } from "./virtual";
+export { explainRow, previewRule, type Conflict, type Explanation, type PreviewRow, type RulePreview } from "./preview";

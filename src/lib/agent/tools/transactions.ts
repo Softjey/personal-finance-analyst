@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
-import { matchRule, prepareRules } from "@/lib/categorize";
+import { previewRule } from "@/lib/personal/preview";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { getSetting, setSetting } from "@/lib/dataset/store";
@@ -44,7 +44,7 @@ const report = (userId: string, ids: string[], change: () => Snapshot) => {
     notFound: requested.filter((id) => !current.some((row) => row.id === id)),
     previous,
     current,
-    replacedRules: snapshot.rules?.map(({ pattern, category: was }) => ({ pattern, category: was })) ?? [],
+    replacedRules: snapshot.replaced ?? [],
   };
 };
 
@@ -52,15 +52,6 @@ const report = (userId: string, ids: string[], change: () => Snapshot) => {
 const setCategoriesInput = z
   .strictObject({ ids: rowIds.optional(), merchant: z.string().trim().min(2).max(100).optional(), category })
   .refine((input) => (input.ids === undefined) !== (input.merchant === undefined), "Give either ids or merchant");
-
-/** How many stored rows a "contains" rule with this text covers. */
-const countMatches = (userId: string, merchant: string): number => {
-  const rule = prepareRules([{ pattern: merchant, category: "" }]);
-  const rows = openUserDb(userId)
-    .prepare("SELECT merchant, description, counterparty FROM transactions")
-    .all() as Row[];
-  return rows.filter((row) => matchRule(rule, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`) !== null).length;
-};
 
 const setCategories: AgentTool<z.infer<typeof setCategoriesInput>> = {
   name: "set_categories",
@@ -77,8 +68,8 @@ const setCategories: AgentTool<z.infer<typeof setCategoriesInput>> = {
     const saved = saveRules(userId, [merchant], next);
     return {
       rule: { pattern: merchant, category: next },
-      matchingTransactions: countMatches(userId, merchant),
-      replacedRules: saved.rules.map(({ pattern, category: was }) => ({ pattern, category: was })),
+      matchingTransactions: previewRule(userId, { conditions: { text: [merchant] }, actions: { category: next } }).matched,
+      replacedRules: saved.replaced,
     };
   },
 };

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { openUserDb, transaction } from "@/lib/db";
 import { round2 } from "@/lib/currencies";
+import { createRules, listRules } from "@/lib/personal/store";
 import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
 
 export interface NewAccount {
@@ -65,13 +66,6 @@ export interface NewPlannedTransaction {
   amount: number;
   category?: TransactionCategory | null;
   counterparty?: string | null;
-}
-
-export interface CategoryRule {
-  id: string;
-  /** Case-insensitive "contains" text. */
-  pattern: string;
-  category: TransactionCategory;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -184,22 +178,25 @@ export const insertPlanned = (userId: string, rows: readonly NewPlannedTransacti
 export const setTransactionCategory = (userId: string, id: string, category: TransactionCategory | null): boolean =>
   openUserDb(userId).prepare("UPDATE transactions SET manual_category = ? WHERE id = ?").run(category, id).changes > 0;
 
-export const listCategoryRules = (userId: string): CategoryRule[] =>
-  (openUserDb(userId)
-    .prepare("SELECT id, pattern, category FROM category_rules ORDER BY created_at DESC, rowid DESC")
-    .all() as unknown as CategoryRule[]).map((rule) => ({ ...rule }));
+export interface CategoryRule {
+  id: string;
+  /** The text the row contains. */
+  pattern: string;
+  category: TransactionCategory;
+}
 
-/** Applies to past and future rows, because categories are resolved when the dataset is read. */
+/** The plain "text -> category" rules among the person's rules; the full model is in `lib/personal`. */
+export const listCategoryRules = (userId: string): CategoryRule[] =>
+  listRules(userId).flatMap(({ id, conditions, actions }) => {
+    const pattern = conditions.text?.[0];
+    return pattern && actions.category ? [{ id, pattern, category: actions.category }] : [];
+  });
+
+/** "Rows containing this text anywhere are that category"; replaces the rule for the same text. */
 export const saveCategoryRule = (userId: string, pattern: string, category: TransactionCategory): void => {
   const trimmed = pattern.trim();
   if (!trimmed) throw new Error("Empty rule pattern");
-  openUserDb(userId)
-    .prepare("INSERT OR REPLACE INTO category_rules (id, pattern, category, created_at) VALUES (?, ?, ?, ?)")
-    .run(randomUUID(), trimmed, category, Date.now());
-};
-
-export const deleteCategoryRule = (userId: string, id: string): void => {
-  openUserDb(userId).prepare("DELETE FROM category_rules WHERE id = ?").run(id);
+  createRules(userId, [{ conditions: { text: [trimmed], anywhere: true }, actions: { category } }]);
 };
 
 export const getSetting = <T>(userId: string, key: string): T | null => {

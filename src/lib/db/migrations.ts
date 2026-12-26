@@ -294,6 +294,7 @@ export const USER_MIGRATIONS: readonly string[] = [
     json_object('text', json_array(pattern), 'anywhere', json('true')),
     json_object('category', category), 'migrated', created_at, created_at
   FROM category_rules;
+  DROP TABLE category_rules;
   -- A pending undo of the last manual change may refer to the dropped table.
   DELETE FROM settings WHERE key = 'undo';
   `,

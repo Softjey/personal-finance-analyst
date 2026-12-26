@@ -6,7 +6,10 @@ import { generateDemo } from "./generate";
 
 /** Removes demo accounts with everything in them; the user's own data stays. */
 export const removeDemo = (userId: string): void => {
-  openUserDb(userId).prepare("DELETE FROM accounts WHERE is_demo = 1").run();
+  const db = openUserDb(userId);
+  for (const table of ["accounts", "rules", "own_accounts", "memory_notes", "categories", "category_groups"]) {
+    db.prepare(`DELETE FROM ${table} WHERE is_demo = 1`).run();
+  }
   // An earlier undo could otherwise bring removed demo rows back, next to real ones.
   forgetUndo(userId);
 };

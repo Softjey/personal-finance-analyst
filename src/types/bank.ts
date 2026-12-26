@@ -1,3 +1,5 @@
+import type { CatalogData } from "@/lib/personal/types";
+
 /** The categories every account starts with. */
 export type BuiltInCategory =
   | "Income"
@@ -123,6 +125,14 @@ export interface BankTransaction {
   order: number;
   /** Set on a refund row to the id of the purchase it reverses. */
   refundOf?: string;
+  /** Group of the category, as this person arranged it. */
+  categoryGroup?: string;
+  /** A rule keeps the row in balances but out of income, spending and charts. */
+  excluded?: boolean;
+  /** Note a rule puts on the row. */
+  note?: string;
+  /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
+  mirrorOf?: string;
 }
 
 export interface BankDataset {
@@ -134,4 +144,6 @@ export interface BankDataset {
   displayCurrency: string;
   /** True while any demo account exists. */
   isDemo: boolean;
+  /** Categories and groups as this person has them. */
+  catalog?: CatalogData;
 }

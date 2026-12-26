@@ -1,7 +1,7 @@
 import { getUserId } from "@/lib/auth";
-import { listCategoryRules } from "@/lib/dataset/store";
+import { listRules } from "@/lib/personal/store";
 
 export async function GET() {
   const userId = await getUserId();
-  return Response.json({ rules: userId ? listCategoryRules(userId) : [] });
+  return Response.json({ rules: userId ? listRules(userId) : [] });
 }
