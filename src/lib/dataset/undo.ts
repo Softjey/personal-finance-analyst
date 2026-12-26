@@ -18,6 +18,8 @@ export interface Snapshot {
   rules?: Row[];
   /** Ids of rules the change created; undo removes them. */
   createdRules?: string[];
+  /** Which text rules got another category, and the one they had. */
+  replaced?: { pattern: string; category: string }[];
 }
 
 /** Replaces any earlier undo and returns the token that restores this one. */
@@ -56,9 +58,8 @@ export const undo = (userId: string, token: string): boolean => {
     const owned = (rows: Row[] = []) => rows.filter((row) => hasAccount.get(row.account_id) !== undefined);
     upsert("transactions", owned(snapshot.transactions));
     upsert("planned_transactions", owned(snapshot.planned));
-    for (const ruleId of snapshot.createdRules ?? []) db.prepare("DELETE FROM category_rules WHERE id = ?").run(ruleId);
-    for (const rule of snapshot.rules ?? []) db.prepare("DELETE FROM category_rules WHERE pattern = ?").run(rule.pattern);
-    upsert("category_rules", snapshot.rules);
+    for (const ruleId of snapshot.createdRules ?? []) db.prepare("DELETE FROM rules WHERE id = ?").run(ruleId);
+    upsert("rules", snapshot.rules);
   });
   forgetUndo(userId);
   return true;

@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { requireSameOrigin } from "@/lib/auth/origin";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { LIMITS } from "@/lib/dataset/edit";
-import { createAccount, insertTransactions, listCategoryRules, saveCategoryRule } from "@/lib/dataset/store";
+import { createAccount, insertTransactions } from "@/lib/dataset/store";
+import { createRules, listRules } from "@/lib/personal/store";
 import { forgetUndo } from "@/lib/dataset/undo";
 import { getRates } from "@/lib/dataset/rates";
 import { removeDemo } from "@/lib/demo/load";
 import { addLayouts, chronological, type AccountGroup } from "./accounts";
-import { compute, type Computed, type ComputedRow } from "./compute";
+import { compute, type Computed, type ComputedRow, draftRuleConditions } from "./compute";
 import { loadRecord, summarize } from "./drafts";
 import type { StoredAccount } from "./stored";
 import { ImportError, shortNumbers, type DraftData } from "./types";
@@ -255,12 +256,14 @@ export const commitDraft = async (userId: string, draftId: string, revision: str
          ON CONFLICT(fingerprint) DO UPDATE SET code = excluded.code, last_used_at = excluded.last_used_at`
       ).run(randomUUID(), source.fingerprint, source.name, source.code, Date.now(), Date.now());
     }
-    // Reading costs rows times rules: past the limit new rules are dropped, changed ones still saved.
-    const patterns = new Set(listCategoryRules(userId).map((rule) => rule.pattern));
+    // Past the limit new rules are dropped, changed ones still saved.
+    const taught = new Set(listRules(userId).map((rule) => JSON.stringify(rule.conditions)));
     for (const rule of data.rules) {
-      if (!patterns.has(rule.pattern) && patterns.size >= LIMITS.rules) continue;
-      patterns.add(rule.pattern);
-      saveCategoryRule(userId, rule.pattern, rule.category);
+      const conditions = draftRuleConditions(rule.pattern);
+      const key = JSON.stringify(conditions);
+      if (!taught.has(key) && taught.size >= LIMITS.rules) continue;
+      taught.add(key);
+      createRules(userId, [{ conditions, actions: { category: rule.category } }]);
     }
     for (const source of data.sources) {
       if (source.uploadId) db.prepare("DELETE FROM uploads WHERE id = ?").run(source.uploadId);

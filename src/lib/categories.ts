@@ -1,10 +1,10 @@
-import type { CategoryGroup, TransactionCategory } from "@/types/bank";
+import type { BuiltInCategory, CategoryGroup } from "@/types/bank";
 
 /**
  * Stable colour per category so that every chart, legend and table cell
  * uses the same hue for the same category.
  */
-export const CATEGORY_COLORS: Record<TransactionCategory, string> = {
+export const CATEGORY_COLORS: Record<BuiltInCategory, string> = {
   Income: "#16a34a",
   "Other Income": "#65a30d",
   "Internal Transfer": "#64748b",
@@ -52,8 +52,11 @@ export const CATEGORY_COLORS: Record<TransactionCategory, string> = {
 export const groupOf = (category: string): string =>
   (CATEGORY_GROUPS as Record<string, string | undefined>)[category] ?? category;
 
+/** The group of a row's category, as this person arranged it (the dataset sets it). */
+export const rowGroup = (row: { category: string; categoryGroup?: string }): string => row.categoryGroup ?? groupOf(row.category);
+
 /** Which group each expense category rolls up into. Income / transfer categories are not grouped. */
-export const CATEGORY_GROUPS: Partial<Record<TransactionCategory, CategoryGroup>> = {
+export const CATEGORY_GROUPS: Partial<Record<BuiltInCategory, CategoryGroup>> = {
   Housing: "Housing",
   Utilities: "Bills & Utilities",
   "Phone & Internet": "Bills & Utilities",
@@ -123,7 +126,7 @@ export const TAX_CATEGORIES: ReadonlySet<string> = new Set([
   "Accounting",
 ]);
 
-const FALLBACK_PALETTE = [
+export const FALLBACK_PALETTE = [
   "#0369a1",
   "#0d9488",
   "#7c3aed",
@@ -139,6 +142,6 @@ const FALLBACK_PALETTE = [
 ];
 
 export const getCategoryColor = (category: string, index = 0): string =>
-  CATEGORY_COLORS[category as TransactionCategory] ??
+  CATEGORY_COLORS[category as BuiltInCategory] ??
   GROUP_COLORS[category as CategoryGroup] ??
   FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];

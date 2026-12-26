@@ -6,11 +6,11 @@
  * The salt and hashes of account numbers stay behind too: with both, whoever holds the file could test
  * guesses of a number. After a move the first import asks once which account a statement belongs to.
  */
-import { matchRule, prepareRules } from "@/lib/categorize";
+import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { isSupportedCurrency } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
-import { getSetting, listCategoryRules } from "@/lib/dataset/store";
+import { getSetting } from "@/lib/dataset/store";
 import { translate, type Lang } from "@/lib/i18n";
 import type { ImportRecord } from "@/lib/import/service";
 import type { TransactionCategory } from "@/types/bank";
@@ -24,7 +24,11 @@ type Table =
   | "accounts"
   | "transactions"
   | "planned_transactions"
-  | "category_rules"
+  | "rules"
+  | "categories"
+  | "category_groups"
+  | "own_accounts"
+  | "memory_notes"
   | "recipes"
   | "chats"
   | "messages"
@@ -77,7 +81,11 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     accounts: lastRowid(userId, "accounts"),
     transactions: lastRowid(userId, "transactions"),
     planned: lastRowid(userId, "planned_transactions"),
-    rules: lastRowid(userId, "category_rules"),
+    rules: lastRowid(userId, "rules"),
+    categories: lastRowid(userId, "categories"),
+    groups: lastRowid(userId, "category_groups"),
+    ownAccounts: lastRowid(userId, "own_accounts"),
+    memory: lastRowid(userId, "memory_notes"),
     recipes: lastRowid(userId, "recipes"),
     chats: lastRowid(userId, "chats"),
     messages: lastRowid(userId, "messages"),
@@ -131,6 +139,7 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
           categoryBeforeLink: row.category_before_link,
           original: row.original ? (JSON.parse(String(row.original)) as object) : null,
           notTransfer: row.not_transfer === 1,
+          merchantEdited: row.merchant_edited === 1,
           source: row.source,
           importId: row.import_id,
           createdAt: row.created_at,
@@ -152,12 +161,50 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
         }
       : null
   );
-  yield `],"categoryRules":[`;
-  yield* items(rows(userId, "category_rules", max.rules), (row) => ({
+  yield `],"categories":[`;
+  yield* items(rows(userId, "categories", max.categories, "is_demo = 0"), (row) => ({
     id: row.id,
-    pattern: row.pattern,
-    category: row.category,
+    name: row.name,
+    group: row.group_id,
+    color: row.color,
+    hidden: row.hidden === 1,
+    replacedBy: row.replaced_by,
+    removed: row.removed === 1,
     createdAt: row.created_at,
+  }));
+  yield `],"categoryGroups":[`;
+  yield* items(rows(userId, "category_groups", max.groups, "is_demo = 0"), (row) => ({
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    removed: row.removed === 1,
+    createdAt: row.created_at,
+  }));
+  yield `],"rules":[`;
+  yield* items(rows(userId, "rules", max.rules, "is_demo = 0"), (row) => ({
+    id: row.id,
+    position: row.position,
+    enabled: row.enabled === 1,
+    conditions: JSON.parse(String(row.conditions)) as object,
+    actions: JSON.parse(String(row.actions)) as object,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+  yield `],"ownAccounts":[`;
+  yield* items(rows(userId, "own_accounts", max.ownAccounts, "is_demo = 0"), (row) => ({
+    id: row.id,
+    name: row.name,
+    digits: row.digits,
+    createdAt: row.created_at,
+  }));
+  yield `],"memory":[`;
+  yield* items(rows(userId, "memory_notes", max.memory, "is_demo = 0"), (row) => ({
+    id: row.id,
+    text: row.text,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }));
   // What each confirmed import did, so that it can still be undone.
   yield `],"imports":[`;
@@ -229,7 +276,7 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
   const separator = lang === "en" ? "," : ";";
   const cell = (value: unknown) => textCell(value, separator);
   const accounts = realAccounts(userId);
-  const rules = prepareRules(listCategoryRules(userId));
+  const resolver = loadResolver(userId);
   const max = lastRowid(userId, "transactions");
 
   yield `\uFEFF${COLUMNS.map((column) => cell(translate(lang, `settings.csv.${column}`))).join(separator)}\r\n`;
@@ -248,11 +295,9 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
     const lines = page.flatMap((row) => {
       const account = accounts.get(String(row.account_id));
       if (!account) return [];
-      const override =
-        (row.manual_category as TransactionCategory | null) ??
-        matchRule(rules, `${row.merchant} ${row.description} ${row.counterparty ?? ""}`);
-      const category = override ?? (row.category as TransactionCategory);
-      const internal = override ? override === "Internal Transfer" : row.is_internal === 1;
+      const { category, isInternal: internal, merchant } = resolver.resolve(
+        fromStored(row as unknown as StoredRowColumns, String(account.currency))
+      );
       const amount = Number(row.amount).toFixed(2);
       return [
         [
@@ -260,8 +305,8 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
           cell(account.name),
           lang === "en" ? amount : amount.replace(".", ","),
           cell(account.currency),
-          cell(translate(lang, `category.${category}`)),
-          cell(row.merchant),
+          cell(resolver.catalog.customName(category) ?? translate(lang, `category.${category}`)),
+          cell(merchant),
           cell(row.description),
           cell(row.counterparty),
           row.value_date ?? row.date,

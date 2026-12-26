@@ -40,7 +40,7 @@ afterEach(() => {
   temp.cleanup();
 });
 
-const TABLES = ["accounts", "transactions", "planned_transactions", "category_rules", "recipes", "chats", "messages", "uploads", "import_drafts"];
+const TABLES = ["accounts", "transactions", "planned_transactions", "rules", "categories", "category_groups", "own_accounts", "memory_notes", "recipes", "chats", "messages", "uploads", "import_drafts"];
 const dump = (userId: string) =>
   JSON.stringify(TABLES.map((table) => openUserDb(userId).prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()));
 

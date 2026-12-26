@@ -296,7 +296,7 @@ const publicRow = (row: ComputedRow): DraftRow => ({
   currency: row.currency,
   description: row.description,
   counterparty: row.counterparty,
-  merchant: row.merchant,
+  merchant: row.displayMerchant ?? row.merchant,
   merchantId: row.merchantId,
   category: row.category,
   include: row.include,
