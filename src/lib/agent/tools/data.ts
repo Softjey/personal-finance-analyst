@@ -1,7 +1,7 @@
 /** Free-form reading: the schema of the user's data and read-only SQL over it. */
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
-import { basisOf } from "@/lib/analytics/view";
+import { basisWithCautions } from "@/lib/analytics/review";
 import { knownLabels } from "@/lib/dataset/edit";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
@@ -82,7 +82,7 @@ const query = tool({
       { maxRows: max_rows }
     );
     const built = snapshot as Snapshot | null;
-    const { period, currency, warnings, counting } = basisOf(built!.view);
+    const { period, currency, warnings, counting } = basisWithCautions(built!.view);
     return { period, currency, counting, ...(warnings || built!.notes.length ? { warnings: [...(warnings ?? []), ...built!.notes] } : {}), results };
   },
 });

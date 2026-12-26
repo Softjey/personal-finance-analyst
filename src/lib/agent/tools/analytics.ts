@@ -7,6 +7,7 @@ import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { accountData } from "@/lib/analytics/coverage";
 import { daysBetween, isoDay, PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
 import { forecast } from "@/lib/analytics/forecast";
+import { basisWithCautions, reviewData } from "@/lib/analytics/review";
 import { recurringReport } from "@/lib/analytics/recurring";
 import { runwayReport } from "@/lib/analytics/runway";
 import {
@@ -21,7 +22,7 @@ import {
   totalsOf,
   typicalMonth,
 } from "@/lib/analytics/summary";
-import { basisOf, buildView, convert } from "@/lib/analytics/view";
+import { buildView, convert } from "@/lib/analytics/view";
 import type { AgentTool } from "../types";
 import { withGuidance } from "../guidance";
 import { runAnalysis } from "./analytics-run";
@@ -134,7 +135,7 @@ const overview = tool(
     });
     const uncategorized = view.analyzed.filter((row) => row.category === "Other Expense" || row.category === "Online Payments");
     return withGuidance(userId, {
-      basis: basisOf(view),
+      basis: basisWithCautions(view),
       today: isoDay(new Date()),
       capital: round2(view.balance),
       runwayMonths: view.avgMonthlyExpense > 0 ? round2(Math.max(view.balance, 0) / view.avgMonthlyExpense) : null,
@@ -181,7 +182,7 @@ const summarize = tool(
     const { groupBy = "none", direction = "expense", compare: against, monthlyGuess, smallUnder, limit = 12, ...rest } = input;
     const view = buildView(data, rest);
     return {
-      basis: basisOf(view),
+      basis: basisWithCautions(view),
       totals: totalsOf(view),
       typicalMonth: typicalMonth(view, direction),
       ...(groupBy === "month" ? { months: monthRows(view) } : {}),
@@ -202,7 +203,7 @@ const recurring = tool(
   async (userId, input) => {
     const { limit = 15, ...rest } = input;
     const view = buildView(await dataset(userId), rest);
-    return { basis: basisOf(view), ...recurringReport(view, limit) };
+    return { basis: basisWithCautions(view), ...recurringReport(view, limit) };
   }
 );
 
@@ -225,7 +226,7 @@ const runway = tool(
   async (userId, input) => {
     const { cuts, extraMonthlyIncome, extraMonthlyExpense, months, ...rest } = input;
     const view = buildView(await dataset(userId), rest);
-    return { basis: basisOf(view), ...runwayReport(view, { cuts, extraMonthlyIncome, extraMonthlyExpense, months }) };
+    return { basis: basisWithCautions(view), ...runwayReport(view, { cuts, extraMonthlyIncome, extraMonthlyExpense, months }) };
   }
 );
 
@@ -239,7 +240,7 @@ const predict = tool(
     const view = buildView(data, { ...rest, includePlanned: false });
     const planned = buildView(data, { ...rest, includePlanned: true }).analyzed.filter((row) => row.isPlanned);
     return {
-      basis: basisOf(view),
+      basis: basisWithCautions(view),
       ...forecast(view.months, months),
       ...(planned.length
         ? {
@@ -251,6 +252,17 @@ const predict = tool(
           }
         : {}),
     };
+  }
+);
+
+const check = tool(
+  "check_data",
+  "What a total does not show: own transfers counted as spending, money in that may be paid back, double charges, price changes, started and stopped payments, new payees, missing months, planned rows already paid, unsorted payees. Call it first for open questions (what matters, what am I missing, before year end, a saving plan, can I trust the figures) and when a warning points here.",
+  filters,
+  async (userId, input) => {
+    const data = await dataset(userId);
+    const view = buildView(data, input);
+    return withGuidance(userId, { basis: basisWithCautions(view), ...reviewData(view, data) });
   }
 );
 
@@ -269,4 +281,4 @@ const analysis = tool(
   }
 );
 
-export const analyticsTools: AgentTool<unknown>[] = [overview, summarize, recurring, runway, predict, analysis];
+export const analyticsTools: AgentTool<unknown>[] = [overview, check, summarize, recurring, runway, predict, analysis];

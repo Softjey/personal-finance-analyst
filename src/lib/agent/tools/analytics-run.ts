@@ -1,7 +1,8 @@
 /** `run_analysis`: agent-written JavaScript over the user's rows, in the sandbox. */
 import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
-import { bankView, basisOf, type View, type ViewFilters } from "@/lib/analytics/view";
+import { basisWithCautions } from "@/lib/analytics/review";
+import { bankView, type View, type ViewFilters } from "@/lib/analytics/view";
 import { clip, merchantOf } from "@/lib/analytics/summary";
 import { runSandboxed } from "@/lib/sandbox";
 
@@ -38,7 +39,7 @@ export const runAnalysis = async (userId: string, dashboardView: View, code: str
     })),
   };
   const outcome = await runSandboxed({ code, entry: "analyze", input, owner: userId });
-  const common = { basis: basisOf(view, rows.length), rowSet: raw ? "bank rows as imported" : "dashboard rows", code };
+  const common = { basis: basisWithCautions(view, rows.length), rowSet: raw ? "bank rows as imported" : "dashboard rows", code };
   const logs = outcome.logs.slice(0, 20).map((line) => clip(line, 300));
   if (!outcome.ok) return { ...common, error: outcome.error, line: outcome.line, logs };
   if ((JSON.stringify(outcome.value)?.length ?? 0) > MAX_RESULT_CHARS) {
