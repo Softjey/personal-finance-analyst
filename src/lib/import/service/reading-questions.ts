@@ -1,4 +1,5 @@
 /** The doubts of a draft's files as questions, their answers, and what is remembered of them. */
+import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import type { AccountGroup } from "./accounts";
 import { groupKey } from "./accounts";
@@ -71,13 +72,30 @@ export const readingQuestions = (
   return [...questions.values()];
 };
 
+/** A restored export may hold anything. */
+const answerSchema = z.object({
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  dateOrder: z.enum(["dmy", "mdy"]).optional(),
+  signs: z.enum(["spending", "income", "as_read"]).optional(),
+  incomePayees: z.array(z.string()).optional(),
+});
+
+const parsedAnswer = (json: string): ReadingAnswer | undefined => {
+  try {
+    return answerSchema.safeParse(JSON.parse(json)).data;
+  } catch {
+    return undefined;
+  }
+};
+
 /** What was said about these layouts before. */
 export const rememberedAnswers = (userId: string, data: DraftData): void => {
   const find = openUserDb(userId).prepare("SELECT answers FROM recipes WHERE fingerprint = ?");
   for (const source of data.sources) {
     if (!source.doubts || !source.fingerprint || data.readings?.[source.fingerprint]) continue;
     const row = find.get(source.fingerprint) as { answers: string | null } | undefined;
-    if (row?.answers) data.readings = { ...data.readings, [source.fingerprint]: JSON.parse(row.answers) as ReadingAnswer };
+    const answer = row?.answers ? parsedAnswer(row.answers) : undefined;
+    if (answer) data.readings = { ...data.readings, [source.fingerprint]: answer };
   }
 };
 

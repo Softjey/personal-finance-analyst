@@ -21,6 +21,7 @@ const KNOWN_WARNINGS = new Set(["ambiguous_dates", "all_amounts_positive", "zero
 
 export const hasAttention = (summary: DraftSummary): boolean =>
   summary.questions.accounts.length + summary.questions.duplicates + summary.questions.transfers > 0 ||
+  summary.reading.length > 0 ||
   summary.warnings.length + summary.fileWarnings.length > 0;
 
 const describe = (row: Pick<DraftRef, "date" | "amount" | "currency" | "description">): string =>
@@ -32,6 +33,49 @@ function Question({ children, answers }: { children: ReactNode; answers: ReactNo
       <div className="imp-question-text">{children}</div>
       <div className="imp-answers">{answers}</div>
     </li>
+  );
+}
+
+const CURRENCIES = ["PLN", "EUR", "USD", "UAH", "GBP", "CHF", "CZK"];
+
+/** What the files do not say: each guess with its answers, the one in use marked. */
+function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
+  const { t } = useI18n();
+  return (
+    <>
+      <h3>{t("imp.q.reading")}</h3>
+      <ul className="imp-list">
+        {summary.reading.map((question) => {
+          const { kind, example, suggested } = question;
+          const options =
+            kind === "currency"
+              ? [...new Set([suggested, ...(question.found ?? []), ...(question.answer ? [question.answer] : []), ...CURRENCIES])]
+              : kind === "date_order"
+                ? ["dmy", "mdy"]
+                : ["spending", "income", "as_read"];
+          const chosen = question.answer;
+          return (
+            <Question
+              key={question.id}
+              answers={options.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`btn ${(chosen ?? suggested) === option ? "primary" : ""}`}
+                  aria-pressed={chosen === option}
+                  onClick={() => onEdit({ type: "reading", id: question.id, answer: option })}
+                >
+                  {kind === "currency" ? option : t(`imp.q.reading.${option}`)}
+                </button>
+              ))}
+            >
+              {t(`imp.q.reading.${question.reason}`, { file: isolate(question.files.join(", ")) })}
+              {example && <div className="sub">{`${formatDate(example.date)} · ${formatMoney(example.amount, example.currency)}`}</div>}
+            </Question>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -81,6 +125,8 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
           ))}
         </ul>
       )}
+
+      {summary.reading.length > 0 && <Reading summary={summary} onEdit={onEdit} />}
 
       {questions.length > 0 && (
         <>

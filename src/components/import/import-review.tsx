@@ -289,7 +289,7 @@ function Review({ draftId, onDone }: ImportReviewProps) {
     );
   }
 
-  const blocking = summary.questions.accounts.length + summary.questions.duplicates;
+  const blocking = summary.questions.accounts.length + summary.questions.duplicates + summary.questions.reading;
   const busy = saving === "saving" || saving === "reconnecting";
 
   return (

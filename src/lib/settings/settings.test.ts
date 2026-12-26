@@ -49,7 +49,7 @@ const seed = (userId = createUser(), transactions = 2) => {
   setSetting(userId, "hiddenRegular", ["landlord"]);
   setSetting(userId, "undo", { token: "UNDO-SECRET" });
   const db = openUserDb(userId);
-  db.prepare("INSERT INTO recipes VALUES ('r1', 'fp', 'Test bank', 'function parse() {}', 1, NULL)").run();
+  db.prepare("INSERT INTO recipes VALUES ('r1', 'fp', 'Test bank', 'function parse() {}', 1, NULL, NULL)").run();
   db.prepare("INSERT INTO chats VALUES ('c1', 'Привіт', 1, 2)").run();
   db.prepare("INSERT INTO messages VALUES ('m1', 'c1', 'user', 'Скільки?', 1)").run();
   db.prepare(
