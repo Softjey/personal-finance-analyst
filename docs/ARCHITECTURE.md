@@ -165,6 +165,14 @@ The Vercel AI SDK UI message protocol, so server and interface can change separa
 - `rateLimit(key, limit, windowMs)` is the general limiter for uploads, sign-in attempts and OAuth.
 - When the allowance ends only AI stops; the UI offers MCP or the reset date. No key configured: the app works without AI and says so. Costs: `docs/COSTS.md`.
 
+## Start of an import (`/import`, `src/components/start-import/`, `src/lib/banks/`)
+
+Every "Upload statements" link and the "Add statement" entry lead to `/import` (account required). It asks once whether the person has their own AI; the answer and the chosen assistant are kept in the cookies `pfa-import-way` and `pfa-import-assistant`.
+
+- Own AI: connect (the links and commands of `/connect`), upload to the person's space, then open or copy a ready request. Only documented deep links carry the text. `GET /api/start-import` (session only, polled) answers the waiting files, drafts, open questions and connections; the draft is reviewed in place with `ImportReview`, so only the person confirms.
+- Our assistant: an honest description, the allowance notice, and `/chat`.
+- Bank guides: plain data in `src/lib/banks/`. A step is an `@token` translated in `lib/i18n/banks.ts` or a menu name copied as the bank writes it. Each guide carries its sources and a grade (`official`, `reported`, `unconfirmed`); an unconfirmed one uses general steps only. Move `CHECKED_ON` only after reading the sources again.
+
 ## MCP (`/api/mcp`)
 
 Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to the token's scopes. What the assistant is told (instructions, prompts) is set in `src/lib/mcp/guidance.ts`.

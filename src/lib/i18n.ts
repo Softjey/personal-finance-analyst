@@ -1,5 +1,6 @@
 import { aiStrings } from "./i18n/ai";
 import { authStrings } from "./i18n/auth";
+import { bankStrings } from "./i18n/banks";
 import { categoryStrings } from "./i18n/categories";
 import { categoryViewStrings } from "./i18n/category-view";
 import { chatStrings } from "./i18n/chat";
@@ -10,6 +11,7 @@ import { langStrings } from "./i18n/lang";
 import { mcpStrings } from "./i18n/mcp";
 import { aiPl } from "./i18n/pl/ai";
 import { authPl } from "./i18n/pl/auth";
+import { bankPl } from "./i18n/pl/banks";
 import { categoryPl } from "./i18n/pl/categories";
 import { categoryViewPl } from "./i18n/pl/category-view";
 import { chatPl } from "./i18n/pl/chat";
@@ -19,8 +21,10 @@ import { importPl } from "./i18n/pl/import";
 import { langPl } from "./i18n/pl/lang";
 import { mcpPl } from "./i18n/pl/mcp";
 import { settingsPl } from "./i18n/pl/settings";
+import { startImportPl } from "./i18n/pl/start-import";
 import { transactionsPl } from "./i18n/pl/transactions";
 import { settingsStrings } from "./i18n/settings";
+import { startImportStrings } from "./i18n/start-import";
 import { transactionsStrings } from "./i18n/transactions";
 import { DEFAULT_LANG } from "./i18n/detect";
 import type { Dictionary, Lang, Strings } from "./i18n/types";
@@ -55,9 +59,9 @@ export const LANG_LOCALE: Record<Lang, string> = {
   pl: "pl-PL",
 };
 
-const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings];
+const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, startImportStrings, bankStrings];
 
-const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl];
+const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, startImportPl, bankPl];
 
 export const translations: Record<Lang, Dictionary> = {
   uk: Object.assign({}, ...modules.map((module) => module.uk)),

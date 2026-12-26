@@ -34,6 +34,14 @@ export function Welcome({
       <section className="card chat-welcome-card">
         <h2>{t("chat.welcome.title")}</h2>
         <p className="sub">{t("chat.welcome.body")}</p>
+        <p className="sub">
+          <Link href="/import" className="chat-link">
+            {t("way.welcome.link")}
+          </Link>{" · "}
+          <Link href="/import#banks" className="chat-link">
+            {t("way.welcome.banks")}
+          </Link>
+        </p>
         <div className="chat-drop">
           <strong>{t("chat.drop.title")}</strong>
           <PickFiles className="btn primary chat-big">{t("chat.drop.pick")}</PickFiles>
