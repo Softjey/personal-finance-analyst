@@ -14,7 +14,7 @@ import { createAccountId, useTempDataDir } from "@/test-utils";
  * and must never read cookies, so another site gains nothing by calling them. Adding a route here
  * needs that to be true.
  */
-const COOKIELESS = new Set(["api/mcp", "api/oauth/register", "api/oauth/revoke", "api/oauth/token"]);
+const COOKIELESS = new Set(["api/mcp", "api/oauth/register", "api/oauth/revoke", "api/oauth/token", "api/upload/[token]"]);
 
 const jar = new Map<string, string>();
 let cookieReads = 0;

@@ -13,7 +13,7 @@ export const MAX_RESULT_CHARS = 60_000;
  * statement content, which is untrusted text: one that attaches files, or one after any import tool
  * has run. What the user asks about an import belongs in the draft.
  */
-const STORED_DATA_WRITES: ReadonlySet<string> = new Set(["set_categories", "mark_internal_transfers", "add_planned_transactions"]);
+const STORED_DATA_WRITES: ReadonlySet<string> = new Set(["save_transactions", "save", "delete", "undo_change"]);
 
 /** Every import tool shows the model something taken from a file. */
 const READS_STATEMENTS: ReadonlySet<string> = new Set(importTools.map((item) => item.name));

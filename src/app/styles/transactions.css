@@ -447,3 +447,12 @@
     font-size: 16px !important;
   }
 }
+
+/* The second question before several rows are deleted. */
+.bulk-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}

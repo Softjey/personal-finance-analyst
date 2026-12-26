@@ -3,7 +3,7 @@
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { AuthorizationProblem } from "@/lib/oauth/authorize";
-import type { Scope } from "@/lib/oauth/types";
+import { ACCESS_LEVELS, type Scope } from "@/lib/oauth/types";
 
 export type ConsentProps =
   | { problem: AuthorizationProblem }
@@ -14,6 +14,8 @@ export type ConsentProps =
       loopback: boolean;
       /** A website that is not one of the assistants we know: the likeliest phishing. */
       unknownSite: boolean;
+      /** One of the assistants we recognise by where access goes. */
+      known: boolean;
       scopes: Scope[];
       params: [string, string][];
       data: "empty" | "demo" | "ready";
@@ -44,9 +46,10 @@ export function Consent(props: ConsentProps) {
 
 function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
   const { t, lang } = useI18n();
-  const canWrite = props.scopes.includes("write");
-  // An unknown website only reads unless the user says otherwise.
-  const preselected = canWrite && !props.unknownSite ? "write" : "read";
+  const offered = ACCESS_LEVELS.filter((level) => props.scopes.includes(level));
+  // Full control for assistants we recognise, only reading for an unknown website.
+  const wanted: Scope = props.unknownSite ? "read" : props.known ? "full" : "write";
+  const preselected = offered.includes(wanted) ? wanted : offered[offered.length - 1];
 
   return (
     <section className="card">
@@ -77,7 +80,7 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
         <input type="hidden" name="lang" value={lang} />
         <fieldset className="mcp-access">
           <legend>{t("mcp.access.title")}</legend>
-          {(canWrite ? (["read", "write"] as const) : (["read"] as const)).map((scope) => (
+          {offered.map((scope) => (
             <label key={scope}>
               <input type="radio" name="access" value={scope} defaultChecked={scope === preselected} />
               <span>

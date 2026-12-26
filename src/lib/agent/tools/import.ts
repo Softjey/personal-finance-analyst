@@ -1,4 +1,7 @@
-/** Import over chat and MCP. These only prepare drafts: confirming exists in the app alone. */
+/**
+ * Import over chat and MCP. These prepare drafts; `finish_import` confirms one (full control, no open
+ * question, never the built-in chat, where the person presses the button under the review).
+ */
 import { z } from "zod";
 import {
   appendInputSchema,
@@ -7,25 +10,34 @@ import {
   buildDraft,
   CATEGORIES,
   draftEditSchema,
+  commitDraft,
+  discardDraft,
   getDraft,
-  ImportError,
+  getDraftSummary,
   listDrafts,
   listUncategorizedMerchants,
   listUploads,
   runParser,
+  saveUploads,
+  SERVICE_LIMITS,
   shortNumbers,
+  undoImport,
   updateDraft,
   uploadSample,
   type DraftSummary,
 } from "@/lib/import/service";
+import { noteImport, recordChange } from "@/lib/history";
+import { createUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
+import { diskLow } from "@/lib/http/guard";
 import type { AgentTool, ToolContext } from "../types";
+import { tool as define, ToolError } from "./tool";
 
 const SAMPLES_PER_CALL = 5;
 const QUESTION_ROWS = 10;
 
 const review = (draftId?: string) => ({
   review: draftId ? `/chat?draft=${draftId}` : "/chat",
-  note: "Nothing is saved until the user confirms in the app. You cannot confirm.",
+  note: "Nothing is saved until confirmed: by the user in the app, or with finish_import if you have it and the user asks.",
 });
 
 /** The counts and questions of a draft, without the lists an agent does not need. */
@@ -47,34 +59,99 @@ const compact = (summary: DraftSummary) => ({
   canConfirm: summary.canConfirm,
 });
 
-const failure = (error: unknown) => {
-  if (error instanceof ImportError) return { ok: false, error: error.code, ...error.details };
-  throw error;
-};
-
 const tool = <I>(
   name: string,
   scope: "read" | "write",
   description: string,
   input: z.ZodType<I>,
   run: (ctx: ToolContext, input: I) => Promise<object>
-): AgentTool<unknown> => ({
-  name,
-  scope,
-  description,
-  input: input as z.ZodType<unknown>,
-  execute: async (ctx, value) => {
-    try {
-      return await run(ctx, value as I);
-    } catch (error) {
-      return failure(error);
-    }
-  },
-});
+): AgentTool<unknown> => define({ name, scope, description, input, run });
 
 const id = z.string().max(80);
 
+const uploadInput = z.strictObject({
+  files: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(200).describe("With the extension: csv, tsv, txt, xls, xlsx or pdf."),
+        text: z.string().max(1_000_000).optional(),
+        base64: z.string().max(1_400_000).optional().describe("For xls, xlsx, pdf, or text not in UTF-8."),
+      })
+    )
+    .min(1)
+    .max(SERVICE_LIMITS.filesPerRequest)
+    .optional(),
+  link: z.boolean().optional().describe("Get a one-time upload link instead, for big files."),
+});
+
+const uploadFiles = define({
+  name: "upload_files",
+  description:
+    "Hand over statement files to import: their content, or ask for a single-use link to `curl` a file to, or for the user to drop files on. Then list_import_files.",
+  scope: "write",
+  input: uploadInput,
+  async run(ctx, { files, link }) {
+    if (Boolean(files) === Boolean(link)) throw new ToolError("invalid", "Give either files or link: true.");
+    if (diskLow()) throw new ToolError("busy", "The server cannot take files right now.");
+    if (link) {
+      if (!ctx.baseUrl) throw new ToolError("invalid", "The user can attach files to the chat directly.");
+      const token = createUploadLink(ctx.userId);
+      return {
+        page: `${ctx.baseUrl}/upload/${token}`,
+        curl: `curl -F "files=@statement.csv" ${ctx.baseUrl}/api/upload/${token}`,
+        note: `Works once, for ${UPLOAD_LINK_MINUTES} minutes. Repeat -F for several files. The page is for a person, the curl command for a terminal.`,
+      };
+    }
+    const inputs = files!.map((file) => {
+      if ((file.text === undefined) === (file.base64 === undefined)) {
+        throw new ToolError("invalid", `Give text or base64 for ${file.name}.`);
+      }
+      return { name: file.name, bytes: new Uint8Array(Buffer.from(file.text ?? file.base64!, file.text === undefined ? "base64" : "utf8")) };
+    });
+    const results = await saveUploads(ctx.userId, inputs);
+    return { files: results.map((item) => ({ ...item, name: shortNumbers(item.name) })) };
+  },
+});
+
+const finishImport = define({
+  name: "finish_import",
+  description:
+    "Confirm a draft (saves it; every question must be answered by the user first), discard a draft, or undo a confirmed import. Only when the user asks.",
+  scope: "full",
+  destructive: true,
+  needsConfirmation: (_, { action }) => action !== "confirm",
+  input: z.strictObject({ action: z.enum(["confirm", "discard", "undo"]), id: z.string().max(80), dry_run: z.boolean().optional() }),
+  async run(ctx, { action, id: target, dry_run }) {
+    const { userId, source } = ctx;
+    if (action === "undo") {
+      const done = recordChange(userId, { source, action: "undo_import", dryRun: dry_run }, () => undoImport(userId, target));
+      return { ok: true, ...(dry_run ? { dry_run: true } : { change_id: done.changeId }), counts: done.counts };
+    }
+    if (action === "discard") {
+      if (!dry_run) discardDraft(userId, target);
+      return { ok: true, ...(dry_run ? { dry_run: true } : {}) };
+    }
+    if (source === "chat") throw new ToolError("confirm_in_app", "The user confirms with the button of the import review.");
+    const summary = await getDraftSummary(userId, target);
+    const { accounts, duplicates, transfers } = summary.questions;
+    if (!summary.canConfirm || accounts.length || duplicates || transfers) {
+      return {
+        ok: false,
+        error: "open_questions",
+        hint: "Ask the user, answer with update_import_draft, then confirm.",
+        ...compact(summary),
+      };
+    }
+    if (dry_run) return { ok: true, dry_run: true, ...compact(summary) };
+    const record = await commitDraft(userId, target, summary.revision);
+    const changeId = noteImport(userId, source, target, record.added);
+    return { ok: true, change_id: changeId, importId: target, added: record.added, skipped: record.skipped, accounts: record.accounts };
+  },
+});
+
 export const importTools: AgentTool<unknown>[] = [
+  uploadFiles,
+  finishImport,
   tool(
     "list_import_files",
     "read",

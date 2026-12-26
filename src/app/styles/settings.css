@@ -156,3 +156,26 @@
     padding-bottom: 8px;
   }
 }
+
+/* ---------- History of changes ---------- */
+.change-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow: auto;
+}
+.change-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.change-list li > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}

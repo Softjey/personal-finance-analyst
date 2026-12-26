@@ -20,9 +20,11 @@ const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<
   const tool = toolsFor(ctx).find((item) => item.name === name);
   if (!tool) {
     return failure(
-      ctx.scopes.has("write")
+      ctx.scopes.has("full")
         ? "There is no tool with this name."
-        : "There is no such tool in this read-only connection. To change data, the user has to reconnect and allow changes."
+        : ctx.scopes.has("write")
+          ? "There is no such tool in this connection. To delete data or save an import, the user has to reconnect and allow full control."
+          : "There is no such tool in this read-only connection. To change data, the user has to reconnect and allow changes."
     );
   }
   const input = tool.input.safeParse(args ?? {});
@@ -50,8 +52,7 @@ export const createMcpServer = (ctx: ToolContext): Server => {
       name: tool.name,
       description: tool.description,
       inputSchema: z.toJSONSchema(tool.input, { io: "input", unrepresentable: "any" }) as { type: "object" },
-      // No tool deletes data (docs/ARCHITECTURE.md), so none is destructive.
-      annotations: { readOnlyHint: tool.scope === "read", destructiveHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: tool.scope === "read", destructiveHint: Boolean(tool.destructive), openWorldHint: false },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));

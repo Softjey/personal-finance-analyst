@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createSecret, hashSecret } from "@/lib/auth/session";
 import { openAppDb, transaction, type Database } from "@/lib/db";
 import { assistantOf, type AssistantId } from "./assistants";
-import { OAuthError, parseScopes, toLang, type Scope, type TokenLang } from "./types";
+import { levelOf, OAuthError, parseScopes, toLang, type Scope, type TokenLang } from "./types";
 
 export const CODE_TTL_MS = 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
@@ -298,7 +298,7 @@ export interface Connection {
   name: string;
   /** The assistant it came from, when we can tell. Personal tokens have none. */
   assistant: AssistantId | null;
-  write: boolean;
+  access: Scope;
   createdAt: number;
   lastUsedAt: number | null;
 }
@@ -318,12 +318,12 @@ export const listConnections = (userId: string, now = Date.now()): Connection[] 
       kind: row.kind === "personal" ? ("token" as const) : ("app" as const),
       name: (row.kind === "personal" ? row.label : row.name) ?? "",
       assistant: row.kind === "personal" ? null : assistantOf(row.name ?? "", JSON.parse(row.redirect_uris ?? "[]") as string[]),
-      write: false,
+      access: "read" as Scope,
       createdAt: row.created_at,
       lastUsedAt: null,
     };
     // Rows are oldest first, so the newest live refresh token decides what the connection may do.
-    if (row.used_at === null) found.write = parseScopes(row.scopes).includes("write");
+    if (row.used_at === null) found.access = levelOf(parseScopes(row.scopes));
     if (row.last_used_at !== null) found.lastUsedAt = Math.max(found.lastUsedAt ?? 0, row.last_used_at);
     byGrant.set(row.grant_id, found);
   }

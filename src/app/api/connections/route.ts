@@ -5,10 +5,10 @@ import { getUserId, requireAccountId, requireSameOrigin, signInRequired } from "
 import { cleanName } from "@/lib/oauth/clients";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { createPersonalToken, revokeConnection } from "@/lib/oauth/tokens";
-import { OAuthError } from "@/lib/oauth/types";
+import { ACCESS_LEVELS, OAuthError, scopesOf } from "@/lib/oauth/types";
 import { limitWrites } from "@/lib/http/guard";
 
-const NewToken = z.object({ label: z.string().max(200), write: z.boolean(), lang: z.enum(LANGS) });
+const NewToken = z.object({ label: z.string().max(200), access: z.enum(ACCESS_LEVELS), lang: z.enum(LANGS) });
 const Revoke = z.object({ id: z.string().min(1).max(100) });
 
 const error = (code: string, status: number) => Response.json({ error: code }, { status });
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   try {
     const created = createPersonalToken({
       userId,
-      scopes: body.data.write ? ["read", "write"] : ["read"],
+      scopes: scopesOf(body.data.access),
       lang: body.data.lang,
       label: cleanName(body.data.label) || "Token",
     });

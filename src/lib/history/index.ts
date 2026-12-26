@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { forgetUndo } from "@/lib/dataset/undo";
+import { undoImport } from "@/lib/import/service/commit";
 
 export const HISTORY_DAYS = 30;
 export const HISTORY_LIMITS = { changes: 1000, bytes: 100 * 1024 * 1024 };
@@ -21,6 +22,11 @@ const TTL_MS = HISTORY_DAYS * 24 * 60 * 60 * 1000;
 const TRACKED = [
   "accounts",
   "category_rules",
+  "category_groups",
+  "categories",
+  "own_accounts",
+  "rules",
+  "memory_notes",
   "settings",
   "deleted_chats",
   "chats",
@@ -62,10 +68,12 @@ interface Columns {
 
 const columnsOf = (db: Database, table: string): Columns => {
   const info = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; pk: number }[];
-  return { key: info.find((column) => column.pk === 1)!.name, names: info.map((column) => column.name) };
+  return { key: info.find((column) => column.pk === 1)?.name ?? "", names: info.map((column) => column.name) };
 };
 
-const trackedTables = (db: Database): [string, Columns][] => TRACKED.map((table) => [table, columnsOf(db, table)]);
+// Those the schema has.
+const trackedTables = (db: Database): [string, Columns][] =>
+  TRACKED.map((table): [string, Columns] => [table, columnsOf(db, table)]).filter(([, columns]) => columns.names.length > 0);
 
 const startLog = (db: Database, tables: [string, Columns][]): void => {
   // So that rows dropped by INSERT OR REPLACE are logged too.
@@ -112,6 +120,7 @@ const readLog = (db: Database): Entry[] => {
 
 const NAMES: Record<string, string> = {
   category_rules: "rules",
+  memory_notes: "memory",
   planned_transactions: "planned",
   import_drafts: "imports",
 };
@@ -182,13 +191,14 @@ export const recordChange = <T>(
   const db = openUserDb(userId);
   try {
     return transaction(db, () => {
-      startLog(db, trackedTables(db));
+      const tables = trackedTables(db);
+      startLog(db, tables);
       const result = work();
       const entries = readLog(db);
       const outcome: Recorded<T> = { result, changeId: null, counts: countsOf(entries), sample: sampleOf(entries) };
       if (meta.dryRun) throw new Rollback(outcome);
       // The triggers go before the history itself is written.
-      for (const table of TRACKED) {
+      for (const [table] of tables) {
         for (const event of ["insert", "update", "delete"]) db.exec(`DROP TRIGGER temp._log_${table}_${event}`);
       }
       db.exec("DROP TABLE temp._log");
@@ -214,6 +224,28 @@ export const recordChange = <T>(
     throw error;
   }
 };
+
+/**
+ * An import confirmed by an assistant. Its rows are not copied here: taking it back is undoing the
+ * import, which `undoChange` does.
+ */
+export const noteImport = (userId: string, source: Source, importId: string, added: number): string => {
+  const db = openUserDb(userId);
+  const data = gzipSync("[]");
+  const id = randomUUID();
+  room(db, data.length);
+  db.prepare("INSERT INTO changes (id, created_at, source, action, counts, data) VALUES (?, ?, ?, ?, ?, ?)").run(
+    id,
+    Date.now(),
+    source,
+    `${IMPORT_ACTION}${importId}`,
+    JSON.stringify({ transactions: { added } }),
+    data
+  );
+  return id;
+};
+
+const IMPORT_ACTION = "import:";
 
 export const listChanges = (userId: string, now = Date.now()): Change[] =>
   (
@@ -247,6 +279,7 @@ export type UndoResult =
 
 interface Saved {
   id: string;
+  action: string;
   data: Uint8Array;
   undone_at: number | null;
   undoes: string | null;
@@ -255,7 +288,7 @@ interface Saved {
 
 const load = (userId: string, id: string): Saved | undefined =>
   openUserDb(userId)
-    .prepare("SELECT id, data, undone_at, undoes, rowid AS rid FROM changes WHERE id = ? AND created_at > ?")
+    .prepare("SELECT id, action, data, undone_at, undoes, rowid AS rid FROM changes WHERE id = ? AND created_at > ?")
     .get(id, Date.now() - TTL_MS) as Saved | undefined;
 
 const entriesOf = (saved: Saved): Entry[] => JSON.parse(gunzipSync(saved.data).toString("utf8")) as Entry[];
@@ -263,7 +296,7 @@ const entriesOf = (saved: Saved): Entry[] => JSON.parse(gunzipSync(saved.data).t
 /** True when taking this change back deletes rows. */
 export const undoDeletes = (userId: string, id: string): boolean => {
   const saved = load(userId, id);
-  return saved !== undefined && entriesOf(saved).some(([table, , before]) => !before && table !== "deleted_chats" && table !== "settings");
+  return saved !== undefined && (saved.action.startsWith(IMPORT_ACTION) || entriesOf(saved).some(([table, , before]) => !before && table !== "deleted_chats" && table !== "settings"));
 };
 
 /** Later changes, still in force, that wrote one of these rows. */
@@ -354,7 +387,9 @@ export const undoChange = (
   if (saved.undone_at !== null) return { ok: false, error: "already_undone" };
   try {
     const outcome = recordChange(userId, { source, action: "undo", dryRun, undoes: id }, () => {
-      const skipped = revert(openUserDb(userId), entriesOf(saved), skipConflicts);
+      let skipped: Conflict[] = [];
+      if (saved.action.startsWith(IMPORT_ACTION)) undoImport(userId, saved.action.slice(IMPORT_ACTION.length));
+      else skipped = revert(openUserDb(userId), entriesOf(saved), skipConflicts);
       const mark = openUserDb(userId).prepare("UPDATE changes SET undone_at = ? WHERE id = ?");
       mark.run(Date.now(), id);
       // Undoing an undo puts the first change back in force.

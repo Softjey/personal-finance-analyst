@@ -2,35 +2,8 @@ import { limitByIp } from "@/lib/ai/rate-limit";
 import { getUserId, requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { listUploads, saveUploads, SERVICE_LIMITS, sweepExpired } from "@/lib/import/service";
 import { fail, respond } from "../http";
+import { readUploadForm } from "../form";
 import { claimSlot, diskFull, diskLow } from "@/lib/http/guard";
-
-/** Multipart field names and boundaries on top of the files themselves. */
-const FORM_OVERHEAD = 64 * 1024;
-
-/** Reads the form, stopping as soon as the body is larger than allowed, declared or not. */
-const readForm = async (request: Request): Promise<FormData | "too_large" | null> => {
-  const limit = SERVICE_LIMITS.requestBytes + FORM_OVERHEAD;
-  if (Number(request.headers.get("content-length") ?? 0) > limit) return "too_large";
-  if (!request.body) return null;
-  let size = 0;
-  let exceeded = false;
-  const counted = request.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit) {
-          exceeded = true;
-          controller.error(new Error("too large"));
-        } else controller.enqueue(chunk);
-      },
-    })
-  );
-  try {
-    return await new Response(counted, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
-  } catch {
-    return exceeded ? "too_large" : null;
-  }
-};
 
 const SLOTS = { total: 6, perIp: 3 };
 
@@ -54,7 +27,7 @@ export async function POST(request: Request) {
 }
 
 const receive = async (request: Request, userId: string): Promise<Response> => {
-  const form = await readForm(request);
+  const form = await readUploadForm(request);
   if (form === "too_large") return fail("too_large");
   const files = form?.getAll("files").filter((item): item is File => typeof item !== "string") ?? [];
   if (files.length === 0) return fail("invalid");

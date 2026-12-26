@@ -198,7 +198,7 @@ const writeRows = (
   return included.length;
 };
 
-/** Refuses anything but the request of the confirm route itself, so no agent tool can commit. */
+/** Refuses anything but the request of the confirm route itself. */
 const assertUiRequest = (request: Request, draftId: string): void => {
   const fromRoute =
     request?.method === "POST" &&
@@ -214,6 +214,14 @@ const assertUiRequest = (request: Request, draftId: string): void => {
  */
 export const confirmDraft = async (request: Request, userId: string, draftId: string, revision: string): Promise<ImportRecord> => {
   assertUiRequest(request, draftId);
+  return commitDraft(userId, draftId, revision);
+};
+
+/**
+ * The same without the person's click: the confirm route, and `finish_import` of a connection the
+ * person gave full control, with no question left open.
+ */
+export const commitDraft = async (userId: string, draftId: string, revision: string): Promise<ImportRecord> => {
   const rates = await getRates();
   const db = openUserDb(userId);
   // Synchronous from the status check to the commit, so parallel confirms cannot both write.

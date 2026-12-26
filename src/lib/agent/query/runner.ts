@@ -35,7 +35,8 @@ export const QUERY_LIMITS = {
   heapBytes: 384 * 1024 * 1024,
   parallel: 2,
   waiting: 16,
-  perUser: 1,
+  /** Calls of one user running or queued. */
+  perUser: 4,
 };
 
 // Plain JavaScript given to `node -e`, so that no file has to be traced into the server build.
@@ -93,22 +94,30 @@ process.stdin.on("end", () => {
 });
 `;
 
-type Slot = { active: number; waiting: (() => void)[]; users: Set<string> };
-const slot = ((globalThis as { __querySlots?: Slot }).__querySlots ??= { active: 0, waiting: [], users: new Set() });
+type Slot = { active: number; waiting: (() => void)[]; users: Map<string, { count: number; tail: Promise<void> }> };
+const slot: Slot = ((globalThis as { __querySlots?: Slot }).__querySlots ??= { active: 0, waiting: [], users: new Map() });
 
 export class QueryBusyError extends Error {
   constructor() {
-    super("Another query is still running. Try again in a few seconds.");
+    super("Too many queries are waiting. Try again in a few seconds.");
   }
 }
 
+/** One query process per user at a time (the others of that user queue), and a few for the server. */
 const acquire = async (userId: string): Promise<() => void> => {
-  if (slot.users.has(userId) || slot.waiting.length >= QUERY_LIMITS.waiting) throw new QueryBusyError();
-  slot.users.add(userId);
+  const user = slot.users.get(userId) ?? { count: 0, tail: Promise.resolve() };
+  if (user.count >= QUERY_LIMITS.perUser || slot.waiting.length >= QUERY_LIMITS.waiting) throw new QueryBusyError();
+  slot.users.set(userId, user);
+  user.count++;
+  const before = user.tail;
+  let finished!: () => void;
+  user.tail = new Promise<void>((resolve) => (finished = resolve));
+  await before;
   if (slot.active >= QUERY_LIMITS.parallel) await new Promise<void>((resolve) => slot.waiting.push(resolve));
   else slot.active++;
   return () => {
-    slot.users.delete(userId);
+    if (--user.count === 0) slot.users.delete(userId);
+    finished();
     // The place passes to the next in line.
     const next = slot.waiting.shift();
     if (next) next();
@@ -119,10 +128,11 @@ const acquire = async (userId: string): Promise<() => void> => {
 const TIMEOUT = `Stopped after ${QUERY_LIMITS.timeoutMs / 1000} seconds. Make the query cheaper: filter before joining, avoid cross joins and endless recursion.`;
 const CRASHED = "The query could not be completed; it probably needs too much memory.";
 
-const execute = (tables: QueryTable[], queries: string[], maxRows: number): Promise<QueryResult[]> =>
+const execute = (tables: QueryTable[], queries: string[], maxRows: number, outputChars: number): Promise<QueryResult[]> =>
   new Promise((resolve) => {
     const child = spawn(process.execPath, ["--max-old-space-size=768", "--disable-warning=ExperimentalWarning", "-e", SOURCE], {
-      env: {},
+      // Nothing of the server's environment (keys, paths) reaches the process.
+      env: { NODE_ENV: "production" },
       stdio: ["pipe", "pipe", "ignore"],
     });
     const results: QueryResult[] = [];
@@ -156,14 +166,19 @@ const execute = (tables: QueryTable[], queries: string[], maxRows: number): Prom
     child.on("error", done);
     child.on("close", done);
     child.stdin.end(
-      JSON.stringify({ tables, queries, maxRows, limits: { ...QUERY_LIMITS } })
+      JSON.stringify({ tables, queries, maxRows, limits: { ...QUERY_LIMITS, outputChars } })
     );
   });
 
-export const runSql = async (userId: string, tables: () => Promise<QueryTable[]>, queries: string[], maxRows: number): Promise<QueryResult[]> => {
+export const runSql = async (
+  userId: string,
+  tables: () => Promise<QueryTable[]>,
+  queries: string[],
+  { maxRows = QUERY_LIMITS.defaultRows, outputChars = QUERY_LIMITS.outputChars }: { maxRows?: number; outputChars?: number } = {}
+): Promise<QueryResult[]> => {
   const release = await acquire(userId);
   try {
-    return await execute(await tables(), queries, Math.min(maxRows, QUERY_LIMITS.rows));
+    return await execute(await tables(), queries, maxRows, outputChars);
   } finally {
     release();
   }

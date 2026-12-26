@@ -36,6 +36,7 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
     redirectHost: redirect.host,
     loopback: local,
     unknownSite: !local && !known,
+    known,
     scopes: request.scopes,
     params: request.params,
     data: !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",

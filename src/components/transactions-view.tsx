@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
-import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
+import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { PlannedSection } from "@/components/manual/planned";
 import { RulesSection } from "@/components/manual/rules";
@@ -31,6 +32,9 @@ export function TransactionsView() {
   const [adding, setAdding] = useState(false);
   const add = useAddEntry(() => setAdding(true), "/transactions");
   const [editing, setEditing] = useState<string | null>(null);
+  const router = useRouter();
+  const [asked, setAsked] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const f = useFinance();
   const currency = f.effectiveCurrency;
@@ -112,6 +116,33 @@ export function TransactionsView() {
       () => send("DELETE", "/api/transactions", { ids }),
       (result) => t("edit.deleted", { count: result.count ?? 0 })
     );
+
+  /** Several rows go as one change in the history, which keeps them for 30 days. */
+  const removeSelected = async () => {
+    setDeleting(true);
+    const result = (await send("POST", "/api/changes/delete", { ids: selected })) as Result & { changeId?: string; deleted?: number; ok: boolean };
+    setDeleting(false);
+    setAsked(false);
+    if (!result.ok || !result.changeId) {
+      showNotice({ text: t(result.error === "history_full" ? "changes.full" : "edit.failed"), bad: true });
+    } else {
+      const id = result.changeId;
+      showNotice({
+        text: t("changes.selected.done", { count: result.deleted ?? 0 }),
+        actions: [
+          {
+            label: t("edit.undo"),
+            run: () =>
+              void send("POST", "/api/changes/undo", { id }).then((undone) => {
+                showNotice(undone.ok && !undone.error ? { text: t("edit.undone") } : { text: t("edit.undoFailed"), bad: true });
+                router.refresh();
+              }),
+          },
+        ],
+      });
+    }
+    router.refresh();
+  };
 
   const addSection = !adding ? (
     <div>
@@ -209,12 +240,23 @@ export function TransactionsView() {
             <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: false }))}>
               {t("edit.unmarkInternal")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void remove(selected))}>
+            <button type="button" className="btn" disabled={busy || asked} onClick={() => accountOnly(() => setAsked(true))}>
               {t("edit.delete")}
             </button>
             <button type="button" className="btn" onClick={() => setPicked(new Set())}>
               {t("edit.clear")}
             </button>
+            {asked && (
+              <span className="bulk-confirm" role="alert">
+                <span>{t("changes.selected.question", { count: selected.length })}</span>
+                <button type="button" className="btn" disabled={deleting} onClick={() => void removeSelected()}>
+                  {t("edit.delete")}
+                </button>
+                <button type="button" className="btn" autoFocus onClick={() => setAsked(false)}>
+                  {t("settings.cancel")}
+                </button>
+              </span>
+            )}
           </div>
         )}
         <div className="table-wrap">

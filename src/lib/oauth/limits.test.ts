@@ -120,7 +120,7 @@ describe("what the user is told about a connection", () => {
 
   it("shows write access as long as the app can still get it", () => {
     const { userId } = rotate("read");
-    expect(listConnections(userId)).toMatchObject([{ write: true }]);
+    expect(listConnections(userId)).toMatchObject([{ access: "write" }]);
   });
 
   it("keeps the creation and last-use dates through token rotation", () => {
