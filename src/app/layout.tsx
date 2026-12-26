@@ -10,6 +10,7 @@ import "./styles/categories.css";
 import "./styles/personal.css";
 import "./styles/lang.css";
 import "./styles/filters.css";
+import "./styles/start-import.css";
 import { fontVariables } from "./fonts";
 import { LangSync } from "@/components/lang-sync";
 import { translate } from "@/lib/i18n";

@@ -10,7 +10,7 @@ export const signInHref = (target: string, mode?: "signin" | "signup"): string =
 /** A link to something that needs an account: a visitor without one creates it on the way. */
 export const accountHref = (signedIn: boolean, target: string): string => (signedIn ? target : signInHref(target, "signup"));
 
-export const UPLOAD_PATH = "/chat";
+export const UPLOAD_PATH = "/import";
 export const ADD_ACCOUNT_PATH = "/accounts?add=1";
 
 /**

@@ -52,6 +52,11 @@ const ICONS: Record<string, ReactNode> = {
       <circle cx="6.5" cy="6.5" r="1" />
     </svg>
   ),
+  import: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 12V3M5.5 6.5 9 3l3.5 3.5M3 12v3h12v-3" />
+    </svg>
+  ),
   chat: (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 4h12v8H9l-4 3v-3H3z" />
@@ -77,6 +82,7 @@ const DATA_NAV = [
 ] as const;
 
 const APP_NAV = [
+  { href: "/import", key: "import" },
   { href: "/rules", key: "rules" },
   { href: "/chat", key: "chat" },
   { href: "/connect", key: "connect" },
@@ -257,6 +263,11 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </p>
             )}
           </div>
+          {showDashboard && (
+            <Link href="/import" className="btn primary way-action">
+              {t("nav.import")}
+            </Link>
+          )}
         </header>
 
         {showDashboard && f.emptySince && (
@@ -267,7 +278,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               <button type="button" className="chip accent" onClick={() => f.handlePeriodChange(`m:${f.emptySince!.slice(0, 7)}`)}>
                 {t("period.show", { month: formatMonth(f.emptySince.slice(0, 7)) })}
               </button>{" "}
-              <Link href="/chat" className="chip">
+              <Link href="/import" className="chip">
                 {t("period.add")}
               </Link>
             </span>
@@ -392,7 +403,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
       <nav className="mobile-nav" aria-label={t("a11y.sections")}>
         {/* Five fit on a phone; connect and settings are linked from the top. */}
-        {NAV.filter((item) => item.href !== "/rules" && item.href !== "/connect" && item.href !== "/settings").map((item) => (
+        {NAV.filter((item) => !["/rules", "/import", "/connect", "/settings"].includes(item.href)).map((item) => (
           <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>
             {ICONS[item.key]}
             {t(`nav.${item.key}`)}
