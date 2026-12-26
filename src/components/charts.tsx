@@ -21,7 +21,7 @@ import {
   YAxis,
   type PieSectorShapeProps,
 } from "recharts";
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { formatMoney, formatMoneyCompact, formatMonth, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -190,13 +190,14 @@ export function CategoryDonut({
   activeCategory: string | null;
   onSelectAction?: (category: string) => void;
 }) {
+  const catalog = useCatalog();
   const renderSector = (props: PieSectorShapeProps) => {
     const category = (props.payload as { category?: string } | undefined)?.category ?? "";
     const dimmed = activeCategory !== null && activeCategory !== category;
     return (
       <Sector
         {...props}
-        fill={getCategoryColor(category, props.index ?? 0)}
+        fill={catalog.color(category, props.index ?? 0)}
         fillOpacity={dimmed ? 0.25 : 1}
         style={{ cursor: onSelectAction ? "pointer" : "default", outline: "none" }}
       />

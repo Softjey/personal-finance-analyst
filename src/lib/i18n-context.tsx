@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCatalog } from "@/lib/catalog-context";
 import { setFormatLocale } from "@/lib/format";
 import { DEFAULT_LANG, isLang, LANG_LOCALE, toLang, translate, translations, type Lang, type TranslateParams } from "@/lib/i18n";
 import { LANG_COOKIE } from "@/lib/i18n/detect";
@@ -88,9 +89,11 @@ export function useI18n(): I18nContextValue {
   if (!context) {
     throw new Error("useI18n must be used within a LanguageProvider");
   }
+  const catalog = useCatalog();
+  const categoryName = useCallback((id: string) => catalog.customName(id) ?? context.categoryName(id), [catalog, context]);
   // The formatters' locale is one per process. A server renders many visitors at once and may pause
   // between components, so every component that formats sets it again, right before it does: nothing
   // else runs between this call and the end of the component.
   setFormatLocale(LANG_LOCALE[context.lang]);
-  return context;
+  return useMemo(() => ({ ...context, categoryName }), [context, categoryName]);
 }

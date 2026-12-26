@@ -4,25 +4,23 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoButton } from "@/components/demo-button";
 import { useAccount } from "@/lib/account-context";
-import { CATEGORY_COLORS, groupOf } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { ADD_ACCOUNT_PATH, signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
-import type { TransactionCategory } from "@/types/bank";
 
-const CATEGORIES = Object.keys(CATEGORY_COLORS) as TransactionCategory[];
-const GROUPS = [...new Set(CATEGORIES.map(groupOf))];
-
-/** Options for a category `<select>`, grouped the way the dashboard groups them. */
-export function CategoryOptions() {
+/** Options for a category `<select>`, grouped the way the person groups them. `current` stays listed even when hidden. */
+export function CategoryOptions({ current }: { current?: string }) {
   const { categoryName } = useI18n();
-  return GROUPS.map((group) => {
-    const members = CATEGORIES.filter((category) => groupOf(category) === group);
-    const options = members.map((category) => (
-      <option key={category} value={category}>
-        {categoryName(category)}
+  const catalog = useCatalog();
+  const offered = catalog.categories.filter((item) => item.id === current || (!item.hidden && !item.removed));
+  return [...new Set(offered.map((item) => item.group))].map((group) => {
+    const members = offered.filter((item) => item.group === group);
+    const options = members.map((item) => (
+      <option key={item.id} value={item.id}>
+        {categoryName(item.id)}
       </option>
     ));
-    return members.length === 1 ? (
+    return members.length === 1 && members[0].id === group ? (
       options
     ) : (
       <optgroup key={group} label={categoryName(group)}>

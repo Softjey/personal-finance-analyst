@@ -36,7 +36,7 @@ const conditionsShape = z.strictObject({
 });
 
 export const ruleConditionsSchema = conditionsShape.refine(
-  ({ wholeWords: _, anywhere: __, ...rest }) => Object.keys(rest).length > 0,
+  (conditions) => Object.keys(conditions).some((key) => key !== "wholeWords" && key !== "anywhere"),
   "At least one condition is needed"
 );
 

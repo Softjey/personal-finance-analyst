@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCategoryColor, groupOf } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { SHIFT_MONTHS } from "@/lib/analytics/windows";
 import { formatDate, formatMoney, formatMonth, formatPercent } from "@/lib/format";
@@ -71,6 +71,7 @@ function useScrollToEnd(content: string) {
 
 export function CategoriesView() {
   const { t, categoryName } = useI18n();
+  const catalog = useCatalog();
   const f = useFinance();
   const router = useRouter();
   const currency = f.effectiveCurrency;
@@ -117,15 +118,15 @@ export function CategoriesView() {
       if (open.has(group.group) && group.kids.length > 0) {
         group.kids.forEach((kid) => {
           if (!kidOff.has(kid.category)) {
-            rows.push({ key: kid.category, label: kid.category, values: kid.values, color: getCategoryColor(kid.category), dashed: true });
+            rows.push({ key: kid.category, label: kid.category, values: kid.values, color: catalog.color(kid.category), dashed: true });
           }
         });
       } else {
-        rows.push({ key: group.group, label: group.group, values: group.values, color: getCategoryColor(group.group, order), dashed: false });
+        rows.push({ key: group.group, label: group.group, values: group.values, color: catalog.color(group.group, order), dashed: false });
       }
     });
     return rows;
-  }, [groups, enabledGroups, open, kidOff]);
+  }, [groups, enabledGroups, open, kidOff, catalog]);
 
   const series = visible.map((row) => ({ category: categoryName(row.label), color: row.color, values: row.values, dashed: row.dashed }));
   const hasData = buckets.length > 0 && groups.length > 0;
@@ -142,13 +143,13 @@ export function CategoriesView() {
 
   // Drill-down card: the biggest transactions and merchants inside one group (respects period/filters).
   const drillGroup =
-    [drillChoice, f.activeCategory ? groupOf(f.activeCategory) : null].find((name) => name && groups.some((item) => item.group === name)) ??
+    [drillChoice, f.activeCategory ? catalog.groupOf(f.activeCategory) : null].find((name) => name && groups.some((item) => item.group === name)) ??
     groups[0]?.group ??
     null;
 
   const drill = useMemo(() => {
     if (!drillGroup) return { subcategories: [], transactions: [], merchants: [], total: 0 };
-    const rows = f.spendingTransactions.filter((transaction) => groupOf(transaction.category) === drillGroup);
+    const rows = f.spendingTransactions.filter((transaction) => catalog.groupOf(transaction.category) === drillGroup);
     const byMerchant = new Map<string, { value: number; count: number }>();
     const bySub = new Map<string, number>();
     rows.forEach((transaction) => {
@@ -168,7 +169,7 @@ export function CategoriesView() {
         .slice(0, 10),
       total: rows.reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0),
     };
-  }, [f.spendingTransactions, drillGroup]);
+  }, [f.spendingTransactions, drillGroup, catalog]);
 
   return (
     <>
@@ -238,7 +239,7 @@ export function CategoriesView() {
           <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 560, overflowY: "auto" }}>
             {groups.map((group, order) => {
               const on = enabledGroups.has(group.group);
-              const color = getCategoryColor(group.group, order);
+              const color = catalog.color(group.group, order);
               const isOpen = open.has(group.group) && group.kids.length > 0;
               return (
                 <div key={group.group}>
@@ -283,7 +284,7 @@ export function CategoriesView() {
                                 if (!on) setChosen(flip(enabledGroups, group.group));
                                 setKidOff(flip(kidOff, kid.category));
                               }}
-                              style={{ accentColor: getCategoryColor(kid.category) }}
+                              style={{ accentColor: catalog.color(kid.category) }}
                             />
                             <span className="catview-text">
                               <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
@@ -345,7 +346,7 @@ export function CategoriesView() {
                   <div key={item.name}>
                     <div className="row-top">
                       <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Dot color={getCategoryColor(item.name)} />
+                        <Dot color={catalog.color(item.name)} />
                         {categoryName(item.name)}
                       </span>
                       <span className="num" style={{ fontWeight: 600 }}>
@@ -354,7 +355,7 @@ export function CategoriesView() {
                       </span>
                     </div>
                     <div className="bar">
-                      <i style={{ width: `${drill.total > 0 ? (item.value / drill.total) * 100 : 0}%`, background: getCategoryColor(item.name) }} />
+                      <i style={{ width: `${drill.total > 0 ? (item.value / drill.total) * 100 : 0}%`, background: catalog.color(item.name) }} />
                     </div>
                   </div>
                 ))}
@@ -475,7 +476,7 @@ export function CategoriesView() {
           {f.categoryMovers.slice(0, 7).map((item) => (
             <div key={item.category} className="list-row">
               <span className="name">
-                <Dot color={getCategoryColor(item.category)} />
+                <Dot color={catalog.color(item.category)} />
                 {categoryName(item.category)}
               </span>
               <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
@@ -533,7 +534,7 @@ export function CategoriesView() {
             {f.quarterComparison.drivers.slice(0, 6).map((driver) => (
               <div key={driver.category} className="driver">
                 <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
-                  <Dot color={getCategoryColor(driver.category)} />
+                  <Dot color={catalog.color(driver.category)} />
                   {categoryName(driver.category)}
                 </span>
                 <span className={`num ${driver.change > 0 ? "negative" : "positive"}`} style={{ fontSize: 22, fontWeight: 600 }}>

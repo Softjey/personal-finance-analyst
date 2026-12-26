@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import type { AccountKind } from "@/types/bank";
-import { getCategoryColor } from "@/lib/categories";
+import { useCatalog } from "@/lib/catalog-context";
 import { CategoryPicker } from "@/components/category-picker";
 import {
   PERIOD_OPTIONS,
@@ -82,6 +82,7 @@ const NAV = [...DATA_NAV, ...APP_NAV];
 export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
   const pathname = usePathname();
   const { t, lang, setLang, categoryName } = useI18n();
+  const catalog = useCatalog();
   const f = useFinance();
 
   const current = NAV.find((item) => item.href === pathname) ?? NAV[0];
@@ -381,7 +382,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             )}
             {f.activeCategory && (
               <button type="button" className="chip accent" onClick={() => f.setActiveCategory(null)}>
-                <span className="dot" style={{ background: getCategoryColor(f.activeCategory) }} />
+                <span className="dot" style={{ background: catalog.color(f.activeCategory) }} />
                 {t("chip.activeCategory", { category: categoryName(f.activeCategory) })}
               </button>
             )}
