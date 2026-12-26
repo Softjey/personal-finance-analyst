@@ -57,7 +57,6 @@ export const corePl: Dictionary = {
   "control.to": "Do",
   "control.excludeCategories": "Wyklucz kategorie",
   "control.clearSelection": "Wyczyść wybór",
-  "chip.activeCategory": "Kategoria: {category} ✕",
   "period.allDates": "wszystkie daty",
   "period.start": "początek",
 
@@ -156,7 +155,7 @@ export const corePl: Dictionary = {
   "page.summary": "Rachunki: {accounts}/{total} · Transakcje: {inPeriod} · Wliczone do sum: {analyzed} · Okres: {period}",
   "hero.capital": "Majątek teraz",
   "hero.hover": "dotknij wykresu lub najedź na niego",
-  "ov.cashflow.sub": "według okresów · linia to bilans",
+  "ov.cashflow.sub": "linia to przepływ netto · kliknij słupek, żeby się przyjrzeć",
   "ov.movers": "Gdzie zmieniają się wydatki",
   "ov.movers.sub": "Średnia miesięczna: ostatnie 3 mies. w porównaniu z 3 wcześniejszymi",
   "ov.movers.open": "Pełny wykres →",

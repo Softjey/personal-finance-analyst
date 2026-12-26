@@ -62,7 +62,6 @@ export const coreStrings: Strings = {
     "control.to": "До",
     "control.excludeCategories": "Прибрати категорії",
     "control.clearSelection": "Скинути вибір",
-    "chip.activeCategory": "Категорія: {category} ✕",
     "period.allDates": "усі дати",
     "period.start": "початок",
 
@@ -170,7 +169,7 @@ export const coreStrings: Strings = {
     "page.summary": "Рахунків: {accounts}/{total} · Операцій: {inPeriod} · Враховано в підрахунках: {analyzed} · Період: {period}",
     "hero.capital": "Капітал зараз",
     "hero.hover": "торкнись або наведи на графік",
-    "ov.cashflow.sub": "за періодами · лінія — чистий потік",
+    "ov.cashflow.sub": "лінія — чистий потік · натисни на стовпчик, щоб розглянути його",
     "ov.movers": "Як змінюються витрати",
     "ov.movers.sub": "Середнє на місяць: останні 3 міс. проти попередніх 3",
     "ov.movers.open": "Повний графік →",
@@ -278,7 +277,6 @@ export const coreStrings: Strings = {
     "control.to": "To",
     "control.excludeCategories": "Exclude categories",
     "control.clearSelection": "Clear selection",
-    "chip.activeCategory": "Category: {category} ✕",
     "period.allDates": "all dates",
     "period.start": "start",
 
@@ -386,7 +384,7 @@ export const coreStrings: Strings = {
     "page.summary": "Accounts: {accounts}/{total} · Transactions: {inPeriod} · Counted in totals: {analyzed} · Period: {period}",
     "hero.capital": "Capital now",
     "hero.hover": "tap or hover the chart",
-    "ov.cashflow.sub": "by period · line is net flow",
+    "ov.cashflow.sub": "line is net flow · click a bar to look closer",
     "ov.movers": "Where spending is shifting",
     "ov.movers.sub": "Monthly average: last 3 months vs the 3 before",
     "ov.movers.open": "Full chart →",

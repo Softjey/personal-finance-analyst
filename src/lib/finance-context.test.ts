@@ -51,7 +51,9 @@ describe("hidden deposit", () => {
   it("still shows its own history on the Accounts tab", async () => {
     const { model, deposit } = await seed(100);
     const stats = model.accountStats.find((item) => item.account.id === deposit);
-    expect(stats).toMatchObject({ totalCount: 2, internalIn: 500, expense: 100, series: [500, 400] });
+    expect(stats).toMatchObject({ totalCount: 2, internalIn: 500, expense: 100 });
+    // A month of data is drawn by day, the balance carried over the days without movements.
+    expect(stats?.series).toEqual([...Array(31).fill(500), 400]);
   });
 });
 
