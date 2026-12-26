@@ -10,13 +10,14 @@ import { fakeDriver, type FakeQuality } from "./lib/agent/fake.ts";
 import { prepareVersion, startSandbox } from "./lib/app.ts";
 import { runPool } from "./lib/pool.ts";
 import { formatComparison, formatReport } from "./lib/report.ts";
-import { readLines, RESULTS, resultStore, splitOf, toolCounts, type Split } from "./lib/results.ts";
+import { readLines, regradeAll, RESULTS, resultStore, splitOf, toolCounts, type Split } from "./lib/results.ts";
 import type { AgentDriver, EvalCase } from "./lib/types.ts";
 
 const USAGE = `node evals/run.ts run [--ref HEAD | --folder dir] [--label name] [--suite analytics|import|actions|all]
     [--short] [--levels 1,2,3,4,5,6] [--split dev|heldout|all] [--only id,id] [--reps 3] [--parallel 3] [--max-runs 1000]
     [--agent claude|fake|fake-wrong|fake-nonsense|builtin] [--judge] [--with-files] [--timeout 600]
 node evals/run.ts report <label>
+node evals/run.ts regrade <label>
 node evals/run.ts compare <before-label> <after-label>
 node evals/run.ts list [--suite ...]`;
 
@@ -145,9 +146,18 @@ const resultDir = (label: string | undefined): string => {
   return dir;
 };
 
+// After a grader is corrected: the same replies, graded again, without a model.
+const regrade = (label: string | undefined) => {
+  const dir = resultDir(label);
+  const cases = new Map(analyticsCases({ judge: false, timeoutMs: 0, maxTurns: 0 }).map((c) => [c.id, c]));
+  console.log(`${regradeAll(dir, (id, transcript) => cases.get(id)?.regrade?.(transcript))} grades changed`);
+  finish(dir);
+};
+
 const main = async () => {
   const [command, ...rest] = positionals;
   if (command === "run") await run();
+  else if (command === "regrade") regrade(rest[0]);
   else if (command === "report") finish(resultDir(rest[0]));
   else if (command === "compare") console.log(formatComparison(rest[0], readLines(resultDir(rest[0])), rest[1], readLines(resultDir(rest[1]))));
   else if (command === "list") for (const c of casesFor()) console.log(`${c.suite}\t${splitOf(c.id)}\t${c.short ? "short" : ""}\t${c.id}`);

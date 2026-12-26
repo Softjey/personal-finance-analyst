@@ -123,4 +123,6 @@ export interface EvalCase {
   /** Part of the quick run. */
   short: boolean;
   run: (sandbox: Sandbox, driver: AgentDriver) => Promise<Attempt>;
+  /** Grades a saved transcript again, where the grade depends on the replies alone. */
+  regrade?: (transcript: unknown[]) => Grade;
 }

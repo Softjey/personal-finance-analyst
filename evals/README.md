@@ -6,6 +6,7 @@ Does a change to the MCP tools or prompts make the assistant better? Run the sam
 npm run eval -- run --ref main --label before --short
 npm run eval -- run --folder . --label after --short
 npm run eval -- compare before after
+npm run eval -- regrade before   # after a grader fix: same replies, no model
 ```
 
 `--ref` takes any git ref, `--folder` a working copy. Each version is built once into `~/.cache/pfa-evals` and started with an empty temporary `DATA_DIR`, its clock set to 2026-12-10; each attempt gets a new synthetic user and a personal MCP token. Results go to `evals/results/<label>/` (`report.md`, `results.jsonl`, one transcript per attempt).
@@ -31,7 +32,7 @@ npm run eval -- compare before after
 
 **Without a model** (seconds, free): `--agent fake` is a scripted agent that answers from the truth (it must score 100%), `fake-wrong` and `fake-nonsense` must not. `--agent builtin --suite import` types in what a perfect reader would see and does nothing else, which measures the app's own duplicate, transfer, refund and category code. The app has no reader of its own for an unknown layout, so reading itself is only measured with an agent.
 
-**Running.** `--short` takes 16 analytics cases (every level) and 15 per other suite, one attempt each; `--levels 3,5` picks levels; the full run takes every case 3 times (`--reps`). `--parallel 3`, `--max-runs` caps the attempts of one command, `--only id,id`, `--with-files` also gives the import agent the files and the Read tool. Run the same command again to resume. Only outages are retried, and are counted apart.
+**Running.** `--short` takes 27 analytics cases (every level, mostly L3-L6) and 15 per other suite, one attempt each; `--levels 3,5` picks levels; the full run takes every case 3 times (`--reps`). `--parallel 3`, `--max-runs` caps the attempts of one command, `--only id,id`, `--with-files` also gives the import agent the files and the Read tool. Run the same command again to resume. Only outages are retried, and are counted apart.
 
 **Reading results.** Score is the share of weighted checks passed, with a 95% bootstrap interval over cases. Tokens, seconds, tool calls and words per answer are reported and compared case by case too. `compare` pairs the versions case by case and says **better**, **worse** or **cannot tell** (interval includes zero, or fewer than 10 cases). About 30% of cases are held out by a hash of their name: reports give only their totals. While improving, do not open `transcripts/heldout/` or look up those cases (`list` shows which they are). Use the full run to accept a change.
 

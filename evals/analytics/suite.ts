@@ -67,6 +67,11 @@ const caseOf = (question: Question, options: AnalyticsOptions): EvalCase => ({
   lang: question.lang,
   level: question.depth ?? 0,
   short: SHORT_QUESTIONS.includes(question.id),
+  regrade: (transcript) => {
+    const house = households[question.house];
+    const texts = (transcript as { type?: string; result?: unknown }[]).filter((event) => event.type === "result").map((event) => String(event.result ?? ""));
+    return gradeTurns([question, ...(question.then ?? [])].map((turn, i) => gradeAnswer(texts[i] ?? "", turn.expect(truth(house)))));
+  },
   run: async (sandbox: Sandbox, driver: AgentDriver) => {
     const depth = question.depth ?? 0;
     const house = households[question.house];
