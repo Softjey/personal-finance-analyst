@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AccountFilter, CategoryFilterMenu, FilterChips } from "@/components/filter-bar-menus";
 import {
   PERIOD_OPTIONS,
@@ -116,6 +116,14 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const sheet = sheetOn === pathname;
   const setSheet = (open: boolean) => setSheetOn(open ? pathname : null);
   const start = showsStart({ onData, hasData, href: current.href, add });
+
+  // Escape closes the sheet wherever the focus is, also still on the button that opened it.
+  useEffect(() => {
+    if (!sheet) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setSheetOn(null);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [sheet]);
 
   const modelToggles = (
     <>
@@ -366,7 +374,6 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               className={`filter-more ${sheet ? "open" : ""}`}
               role="group"
               aria-label={t("filters.button")}
-              onKeyDown={(event) => event.key === "Escape" && setSheet(false)}
             >
               {!onAccounts && (
                 <>
