@@ -25,9 +25,43 @@ describe("assistantOf", () => {
   });
 });
 
+/** One documented or observed registration per cloud assistant (docs/ASSISTANTS.md). */
+const CLOUD = {
+  gemini: ["", "-sandbox", "-test"].flatMap((host) =>
+    ["r", "a"].map((kind) => `https://oauth-redirect${host}.googleusercontent.com/${kind}/user_bound_custom-mcp-52daa21ec0e98956`)
+  ),
+  grok: ["https://grok.com/connectors-oauth-exchange-code/"],
+  perplexity: ["https://www.perplexity.ai/rest/connections/oauth_callback"],
+  mistral: ["https://callback.mistral.ai/v1/integrations_auth/oauth2_callback"],
+} as const;
+
 const known = (uri: string, state: string | null = null) => isKnownAssistant(new URL(uri), state);
 
 describe("callbacks that pass consent without a warning", () => {
+  it("cover the other cloud assistants, which are then labelled", () => {
+    for (const [id, uris] of Object.entries(CLOUD)) {
+      for (const uri of uris) expect(known(uri), uri).toBe(true);
+      expect(assistantOf("Anything", uris)).toBe(id);
+    }
+    expect(known("https://antigravity.google/oauth-callback")).toBe(true);
+    expect(assistantOf("Antigravity", ["https://antigravity.google/oauth-callback"])).toBe("antigravity");
+  });
+
+  it("do not include what anyone can get on the same hosts", () => {
+    for (const uri of [
+      // A Google Cloud project's own account-linking address: project ids cannot hold an underscore.
+      "https://oauth-redirect.googleusercontent.com/r/someones-project-123",
+      "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1/../evil",
+      "https://oauth-redirect.googleusercontent.com.evil.example/r/user_bound_custom-mcp-1",
+      "https://grok.com/connectors-oauth-exchange-code/extra",
+      "https://www.perplexity.ai/search",
+      "https://mistral.ai/v1/integrations_auth/oauth2_callback",
+      "http://grok.com/connectors-oauth-exchange-code/",
+    ]) {
+      expect(known(uri), uri).toBe(false);
+    }
+  });
+
   it("are the documented ones", () => {
     for (const uri of [
       "https://claude.ai/api/mcp/auth_callback",
