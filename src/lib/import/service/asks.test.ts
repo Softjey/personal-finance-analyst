@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "@/lib/auth/session";
 import { getDataset } from "@/lib/dataset";
 import { updateTransaction } from "@/lib/dataset/edit";
+import { createAccount } from "@/lib/dataset/store";
 import { useTempDataDir } from "@/test-utils";
 import { appendTransactions, confirmDraft, getDraft, getDraftSummary, updateDraft } from "./index";
 import { confirmRequest } from "./test-statements";
@@ -93,6 +94,35 @@ describe("one account exported twice", () => {
     const summary = await send("a", MONTH);
     expect(summary.questions).toEqual({ accounts: [], duplicates: 0, transfers: 0 });
     expect(summary.warnings).toEqual([]);
+  });
+});
+
+describe("a new statement beside two accounts without numbers", () => {
+  const accounts = () => ["Konto osobiste", "Oszczędności"].map((name) => createAccount(user, { name, currency: "PLN" }));
+
+  it("asks which account it is instead of making a third", async () => {
+    const [first, second] = accounts();
+    const summary = await send("a", MONTH, "eKonto oszczędnościowe mBank");
+    expect(summary.accounts[0]).toMatchObject({ status: "question", question: "number_missing" });
+    expect(summary.accounts[0].candidates.map((candidate) => candidate.accountId).sort()).toEqual([first, second].sort());
+    expect(summary.canConfirm).toBe(false);
+
+    const answered = await updateDraft(user, summary.id, [{ type: "account", id: summary.accounts[0].id, target: { accountId: second } }]);
+    expect(answered.accounts[0]).toMatchObject({ status: "matched", accountId: second });
+    const separate = await updateDraft(user, summary.id, [{ type: "account", id: summary.accounts[0].id, target: "new" }]);
+    expect(separate.accounts[0].status).toBe("new");
+    expect(separate.canConfirm).toBe(true);
+  });
+
+  it("suggests the one that already holds the same rows", async () => {
+    const [first, second] = accounts();
+    const earlier = await send("march", MONTH, "Konto osobiste");
+    await updateDraft(user, earlier.id, [{ type: "account", id: earlier.accounts[0].id, target: { accountId: second } }]);
+    await confirm(earlier.id);
+
+    const again = await send("april", [...MONTH.slice(1), ["2026-04-02", "Shop four", -40]], "Something else");
+    expect(again.accounts[0].suggested).toEqual({ accountId: second });
+    expect(again.accounts[0].accountId).not.toBe(first);
   });
 });
 
