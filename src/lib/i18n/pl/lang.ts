@@ -7,5 +7,4 @@ export const langPl: Dictionary = {
   "notFound.home": "Strona główna",
   "a11y.sections": "Sekcje",
   "a11y.filters": "Filtry",
-  "a11y.stats": "Najważniejsze liczby",
 };

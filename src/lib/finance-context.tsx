@@ -373,11 +373,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // Nothing to live on is zero months, not a negative number of them.
   const runwayMonths = runwayBurn > 0 ? Math.max(totals.currentBalance, 0) / runwayBurn : null;
 
-  const bestIncomeMonth = useMemo(
-    () => monthlyData.reduce<(typeof monthlyData)[number] | null>((max, m) => (!max || m.income > max.income ? m : max), null),
-    [monthlyData]
-  );
-
   // Per-quarter income/expense/net with quarter-over-quarter deltas. We keep a per-category
   // expense breakdown on each quarter so we can later explain *why* a quarter moved.
   const quarterlyData = useMemo(() => {
@@ -523,7 +518,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .slice(0, 12);
   }, [spendingTransactions]);
 
-  const topCategory = expenseByCategory[0] ?? null;
   const recentTransactions = useMemo(() => {
     const query = txSearch.trim().toLowerCase();
     return [...filteredTransactions]
@@ -681,8 +675,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     dataMonths,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
     totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, comparableMonths: stats.comparableMonths, leftOut: stats.leftOut, comparedMonths, emptySince, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
-    bestIncomeMonth, quarterlyData, quarterComparison, balanceHistory,
-    expenseByCategory, spendByMerchant, topCategory,
+    quarterlyData, quarterComparison, balanceHistory,
+    expenseByCategory, spendByMerchant,
     recentTransactions, spendingTransactions, incomeTransactions,
   };
 }

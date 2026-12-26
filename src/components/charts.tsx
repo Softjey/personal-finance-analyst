@@ -216,8 +216,9 @@ export function CapitalChart({ data, currency }: { data: BalancePoint[]; currenc
         <XAxis dataKey="label" hide />
         <YAxis hide domain={["dataMin", "dataMax"]} />
         <Tooltip content={<DarkTooltip currency={currency} />} cursor={{ stroke: "#ffffff", strokeOpacity: 0.35, strokeDasharray: "3 3" }} />
+        {/* A balance holds until the next payment moves it: steps, not slopes. */}
         <Area
-          type="linear"
+          type="stepAfter"
           dataKey="balance"
           stroke="#34d399"
           strokeWidth={2.5}
@@ -265,6 +266,32 @@ export function CategoryLines({
     });
     return row;
   });
+
+  // One category is money per stretch, not a trend between stretches: bars.
+  if (series.length === 1) {
+    const [only] = series;
+    return (
+      <ResponsiveContainer>
+        <ComposedChart
+          data={rows}
+          margin={{ top: 8, right: 16, left: 4, bottom: 8 }}
+          onClick={(state) => {
+            const index = Number(state?.activeTooltipIndex);
+            if (Number.isFinite(index)) onSelectIndex(index);
+          }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
+          <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
+          <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
+          <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
+          {selectedIndex !== null && labels[selectedIndex] !== undefined && (
+            <ReferenceLine x={labels[selectedIndex]} stroke="#0f766e" strokeDasharray="4 4" />
+          )}
+          <Bar dataKey={only.category} name={only.category} fill={only.color} radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    );
+  }
 
   return (
     <ResponsiveContainer>

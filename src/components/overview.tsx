@@ -7,8 +7,10 @@ import { useCatalog } from "@/lib/catalog-context";
 import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
 import { MonthCard } from "@/components/month-card";
+import { TopPayments } from "@/components/top-payments";
+import { isoDay } from "@/lib/analytics/dashboard";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney, formatMonth, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatMonth, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { Dot, Sparkline } from "@/components/ui";
 import { ChevronIcon } from "@/components/icons";
@@ -127,6 +129,12 @@ export function Overview() {
   const firstLabel = f.balanceHistory[0]?.label ?? "";
   const lastLabel = f.balanceHistory.at(-1)?.label ?? "";
 
+  // A period that is over shows the capital it ended with, as its chart does.
+  const past = Boolean(f.range.end && f.range.end < isoDay(new Date()));
+  const balances = f.balanceHistory.map((point) => point.balance);
+  const lowest = Math.min(...balances);
+  const highest = Math.max(...balances);
+
   // A wallet / portfolio has only a balance: show that instead of a dashboard full of zeros.
   if (f.selectedAccount && f.selectedAccount.transactionCount === 0) {
     const account = f.selectedAccount;
@@ -152,26 +160,35 @@ export function Overview() {
       <section className="grid-12">
         <div className="card dark span-5" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div className="eyebrow" style={{ color: "#98a2b3" }}>
-            {t("hero.capital")}
+            {past ? t("hero.capitalOn", { date: formatDate(f.range.end!) }) : t("hero.capital")}
           </div>
-          <div className="hero-value">{formatMoney(f.totals.currentBalance, currency)}</div>
+          <div className="hero-value">{formatMoney(past ? f.periodBalance.closing : f.totals.currentBalance, currency)}</div>
           <div className="chips">
             <span className={`chip ${isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "good" : "bad"}`}>
               {isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "▲" : "▼"} {signed(f.periodBalance.change, currency)}
             </span>
-            {f.runwayMonths !== null && (
-              <span className="chip" style={{ background: "rgba(255,255,255,0.08)", color: "#cbd5e1" }}>
-                ≈ {t("unit.months", { count: formatNumber(Number(f.runwayMonths.toFixed(1))) })}
-              </span>
-            )}
           </div>
+          <div className="sub on-dark">
+            {t("hero.change", { from: formatMoney(f.periodBalance.opening, currency), to: formatMoney(f.periodBalance.closing, currency) })}
+          </div>
+          {f.runwayMonths !== null && !past && (
+            <div className="sub on-dark">
+              {t("hero.enough", { count: formatNumber(Number(f.runwayMonths.toFixed(1))) })}
+              {f.deductTaxes && f.mandatoryMonthly > 0 && ` (${t("hint.runwayMandatory", { amount: formatMoney(f.mandatoryMonthly, f.baseCurrency) })})`}
+            </div>
+          )}
+          {f.balanceHistory.length > 1 && (
+            <div className="sub on-dark chart-range">
+              <span>{t("hero.lowest", { amount: formatMoney(lowest, currency) })}</span>
+              <span>{t("hero.highest", { amount: formatMoney(highest, currency) })}</span>
+            </div>
+          )}
           <div className="chart-box short" style={{ height: 110 }}>
             <CapitalChart data={f.balanceHistory} currency={currency} />
           </div>
-          <div className="sub" style={{ color: "#98a2b3", display: "flex", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ whiteSpace: "nowrap" }}>{firstLabel}</span>
-            <span style={{ textAlign: "center" }}>{t("hero.hover")}</span>
-            <span style={{ whiteSpace: "nowrap" }}>{lastLabel}</span>
+          <div className="sub on-dark chart-range">
+            <span>{firstLabel}</span>
+            <span>{lastLabel}</span>
           </div>
         </div>
 
@@ -206,57 +223,33 @@ export function Overview() {
 
       {(whole || f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
         <p className="note" role="note">
+          {/* One child: the note lays its children side by side. */}
+          <span>
           {whole && t("ov.average", { count: f.comparableMonths.length, months: formatMonths(f.comparableMonths) })}
           {f.leftOut.map((item) => ` ${t("ov.leftOut", { month: formatMonth(item.after.slice(0, 7)), account: item.account })}`)}
           {!whole && f.partialMonths.length > 0 &&
             t("ov.coverage.partial", {
               months: `${f.partialMonths.slice(0, 6).map(formatMonth).join(", ")}${f.partialMonths.length > 6 ? " …" : ""}`,
             })}
-          {f.missingAccounts.length > 0 && ` ${t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}`}
+          {f.missingAccounts.length > 0 && (
+            <>
+              {" "}
+              {t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}{" "}
+              <Link href="/import" className="text-link">
+                {t("ov.coverage.upload")}
+              </Link>
+            </>
+          )}
           {!whole && f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
           {f.shortDays !== null && ` ${t("ov.coverage.short", { count: f.shortDays })}`}
           {f.leftOutRefunds > 0 && ` ${t("ov.coverage.refunds", { amount: formatMoney(f.leftOutRefunds, currency) })}`}
+          </span>
         </p>
       )}
 
       <MonthCard picked={month} onPick={setMonth} />
 
-      {/* ALL OTHER KEY STATS */}
-      <section className="card stats-strip" aria-label={t("a11y.stats")}>
-        <div className="strip-cell">
-          <div className="eyebrow">{t("stat.balanceChange")}</div>
-          <div className={`kpi-value ${tone(f.periodBalance.change)}`}>{signed(f.periodBalance.change, currency)}</div>
-          <span className="sub">
-            {formatMoney(f.periodBalance.opening, currency)} → {formatMoney(f.periodBalance.closing, currency)}
-          </span>
-        </div>
-        <div className="strip-cell">
-          <div className="eyebrow">{t("stat.runway")}</div>
-          <div className="kpi-value">
-            {f.runwayMonths === null ? "—" : t("unit.months", { count: formatNumber(Number(f.runwayMonths.toFixed(1))) })}
-          </div>
-          <span className="sub">
-            {f.deductTaxes && f.mandatoryMonthly > 0
-              ? t("hint.runwayMandatory", { amount: formatMoney(f.mandatoryMonthly, f.baseCurrency) })
-              : t("hint.runway")}
-          </span>
-        </div>
-        <div className="strip-cell">
-          <div className="eyebrow">{t("stat.bestIncome")}</div>
-          <div className={`kpi-value ${tone(f.bestIncomeMonth?.income ?? 0)}`}>{f.bestIncomeMonth?.income ? formatMoney(f.bestIncomeMonth.income, currency) : "—"}</div>
-          <span className="sub">{f.bestIncomeMonth?.income ? formatMonth(f.bestIncomeMonth.month) : ""}</span>
-        </div>
-        <div className="strip-cell" style={{ borderRight: 0 }}>
-          <div className="eyebrow">{t("stat.topCategory")}</div>
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-            <div className="kpi-value">{f.topCategory ? monthly(f.topCategory.category) : "—"}</div>
-            <span className="sub">{f.topCategory ? `${categoryName(f.topCategory.category)} · ${formatPercent(f.topCategory.share)}` : ""}</span>
-          </div>
-          <div className="bar">
-            <i style={{ width: `${(f.topCategory?.share ?? 0) * 100}%`, background: catalog.color(f.topCategory?.category ?? "") }} />
-          </div>
-        </div>
-      </section>
+      <TopPayments />
 
       {/* CASHFLOW + MOVERS | STRUCTURE */}
       <section className="grid-12" style={{ alignItems: "stretch" }}>
