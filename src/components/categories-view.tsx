@@ -230,7 +230,8 @@ export function CategoriesView() {
                 <span key={item.name}>
                   <Dot color={item.color} />
                   {categoryName(item.name)} <b className="num">{formatMoney(item.value, currency)}</b>
-                  {index > 0 && (
+                  {/* "No change" next to the value would read as a second, unexplained amount. */}
+                  {index > 0 && Math.abs(item.delta) >= 0.005 && (
                     <span className={partial ? "catview-neutral" : item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
                       {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
                       {formatMoney(Math.abs(item.delta), currency)}
