@@ -64,5 +64,15 @@ describe("upgrading from the released version", () => {
     expect(verifyBearer(token, "https://app.example/api/mcp")).toMatchObject({ userId, scopes: ["read", "write"] });
     undoImport(userId, "i1");
     expect(openUserDb(userId).prepare("SELECT COUNT(*) AS n FROM transactions").get()).toEqual({ n: 2 });
+
+    // Starting again changes nothing.
+    closeAll();
+    expect(listRules(userId)).toHaveLength(1);
+
+    // Rolled back, the released version still finds what it reads.
+    closeAll();
+    const rolledBack = openDatabase(userDbPath(userId), USER_MIGRATIONS.slice(0, RELEASED.user));
+    expect(rolledBack.prepare("SELECT pattern, category FROM category_rules").all()).toEqual([{ pattern: "lidl", category: "Groceries" }]);
+    rolledBack.close();
   });
 });

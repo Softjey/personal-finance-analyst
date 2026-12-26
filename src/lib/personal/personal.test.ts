@@ -3,7 +3,6 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "@/lib/auth/session";
-import { openUserDb } from "@/lib/db";
 import { USER_MIGRATIONS } from "@/lib/db/migrations";
 import { userDbPath } from "@/lib/db/paths";
 import { setCategory, updateAccount, updateTransaction } from "@/lib/dataset/edit";
@@ -279,7 +278,6 @@ describe("migration", () => {
       t4: ["Shopping", false],
     });
     expect(listCategoryRules(old).map((item) => item.pattern)).toEqual(["kiosk", "blue", "lagoon"]);
-    expect(openUserDb(old).prepare("SELECT name FROM sqlite_master WHERE name = 'category_rules'").get()).toBeUndefined();
   });
 });
 

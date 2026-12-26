@@ -27,12 +27,14 @@ export const QUERY_LIMITS = {
   defaultRows: 200,
   /** JSON characters of all results of one call. */
   outputChars: 50_000,
-  /** One string or blob value. */
-  valueChars: 1_000_000,
+  /** One string or blob value. With `columns` this bounds the memory one result row can take. */
+  valueChars: 100_000,
+  /** Columns of a result (or table). */
+  columns: 100,
   timeoutMs: 5000,
   /** Loading the data into the child, before the time limit starts. */
   loadTimeoutMs: 20_000,
-  heapBytes: 384 * 1024 * 1024,
+  heapBytes: 192 * 1024 * 1024,
   parallel: 2,
   waiting: 16,
   /** Calls of one user running or queued. */
@@ -57,7 +59,7 @@ process.stdin.on("end", () => {
   }
   db.exec("COMMIT");
   db.exec("PRAGMA hard_heap_limit = " + limits.heapBytes + "; PRAGMA temp_store = MEMORY; PRAGMA query_only = ON");
-  Object.assign(db.limits, { length: limits.valueChars, sqlLength: limits.sqlChars, attach: 0, exprDepth: 100,
+  Object.assign(db.limits, { length: limits.valueChars, sqlLength: limits.sqlChars, attach: 0, exprDepth: 100, column: limits.columns,
     compoundSelect: 50, likePatternLength: 1000, functionArg: 32 });
   const denied = new Set(["load_extension", "fts3_tokenizer"]);
   db.setAuthorizer((code, first, second) =>
@@ -88,7 +90,7 @@ process.stdin.on("end", () => {
     } catch (error) {
       const message = String((error && error.message) || error);
       send({ error: /not authorized|prohibited/i.test(message) ? "Not allowed: only reading the listed tables with SELECT." :
-        /out of memory|too big/i.test(message) ? "The query needs too much memory. Narrow it (fewer joined rows, shorter strings)." : message.slice(0, 300) });
+        /out of memory|too big|too many columns/i.test(message) ? "The query needs too much memory. Narrow it (fewer joined rows, shorter strings)." : message.slice(0, 300) });
     }
   }
 });
