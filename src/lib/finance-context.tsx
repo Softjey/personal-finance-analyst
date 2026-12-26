@@ -196,6 +196,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
 
   const today = isoDay(new Date());
+  /** Every month with a real payment in scope, newest first: the single months of the period list. */
+  const dataMonths = useMemo(
+    () => [...new Set(scopedTransactions.filter((row) => !row.isPlanned && row.bookingDateISO <= today).map((row) => row.monthKey))].sort().reverse(),
+    [scopedTransactions, today]
+  );
   const range = useMemo(
     () => computeRange(period, today, customFrom, customTo),
     [period, today, customFrom, customTo]
@@ -673,6 +678,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, chartSpan, minDateISO, maxDateISO, periodLabel,
     selectedQuarterKey, setSelectedQuarterKey,
     categoryFilter, setCategoryFilter, hasCategoryFilter: narrows(categoryFilter), availableCategories,
+    dataMonths,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
     totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, comparableMonths: stats.comparableMonths, leftOut: stats.leftOut, comparedMonths, emptySince, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
     bestIncomeMonth, quarterlyData, quarterComparison, balanceHistory,

@@ -10,7 +10,7 @@ import {
   type PeriodId,
 } from "@/lib/finance-context";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
-import { formatMoney, formatNumber, formatDate, formatMonth } from "@/lib/format";
+import { formatMoney, formatNumber, formatDate, formatMonth, formatMonthLong } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -291,12 +291,24 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
               <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
-                {monthOfPeriod(f.period) && <option value={f.period}>{formatMonth(monthOfPeriod(f.period)!)}</option>}
-                {PERIOD_OPTIONS.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {t(`period.${option.id}`)}
-                  </option>
-                ))}
+                <optgroup label={t("period.group.ranges")}>
+                  {PERIOD_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {t(`period.${option.id}`)}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={t("period.group.months")}>
+                  {/* A month from the address that has no rows here still has to be shown as chosen. */}
+                  {(monthOfPeriod(f.period) && !f.dataMonths.includes(monthOfPeriod(f.period)!)
+                    ? [monthOfPeriod(f.period)!, ...f.dataMonths]
+                    : f.dataMonths
+                  ).map((month) => (
+                    <option key={month} value={`m:${month}`}>
+                      {formatMonthLong(month)}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
 

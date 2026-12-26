@@ -204,4 +204,6 @@ export const corePl: Dictionary = {
   "month.noHistory": "Porównanie ze zwykłym miesiącem pojawi się, gdy wcześniej będą trzy pełne miesiące.",
   "month.partial": "Wyciągi nie obejmują całego miesiąca, więc go nie porównujemy.",
   "month.all": "Wszystkie transakcje: {month}",
+  "period.group.months": "Miesiąc",
+  "period.group.ranges": "Zakresy",
 };

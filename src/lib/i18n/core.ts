@@ -218,6 +218,8 @@ export const coreStrings: Strings = {
     "month.noHistory": "Порівняння зі звичним місяцем з’явиться, коли перед цим буде три повні місяці.",
     "month.partial": "У виписках цей місяць неповний, тому ми його не порівнюємо.",
     "month.all": "Усі операції: {month}",
+    "period.group.months": "Місяць",
+    "period.group.ranges": "Проміжки",
   },
   en: {
     "nav.chat": "Chat",
@@ -436,5 +438,7 @@ export const coreStrings: Strings = {
     "month.noHistory": "The comparison with your usual month appears once there are three full months before this one.",
     "month.partial": "Your statements do not cover this whole month, so it is not compared.",
     "month.all": "All transactions: {month}",
+    "period.group.months": "Month",
+    "period.group.ranges": "Ranges",
   },
 };
