@@ -12,6 +12,29 @@ The contract every part of the app follows. Change it here first, then in code.
 
 Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), recharts. Added: `node:sqlite` (no native deps, Node 24+), `zod`, `vitest`, Vercel AI SDK (chat, provider-neutral), `quickjs-emscripten` (sandbox), `@modelcontextprotocol/sdk`. One process, one persistent disk, one Docker image.
 
+## Round 3 decisions (binding; fold into the sections above as they are built)
+
+The product must let a person answer any question about their money without us building a new block, mostly with the AI they already pay for. Our own chat is the fallback for people without one.
+
+**Personal model (`src/lib/personal/`).** What makes the app fit one person, stored in their database, editable in the interface and by agents, exported and imported with the account:
+- Categories: built-in ones can be renamed, regrouped, recoloured or hidden, and new ones and groups added. A category has a stable id; ids of built-in ones stay. No code outside this module may assume a closed list.
+- Rules: ordered; conditions on merchant, description, counterparty, counterparty account, account, currency, direction, amount range and dates (all given ones must match; text matching starts at a word and ignores case and diacritics); actions: category, clean merchant name, "transfer to/from my account X" (also cash, investment, debt and deposit accounts, whose balance then follows), "not a transfer", "leave out of analytics", note. Rules are resolved on read, so they apply to past and future rows and to import drafts. Manual edits of one row win over rules, rules over import values. Old `category_rules` rows migrate.
+- Own accounts that are not imported (last digits or name), so transfers to them are recognised.
+- Memory: short notes in plain words ("payments to J. are rent", "count the holiday separately"), read by every agent before importing or analysing, so that a mistake corrected once does not return.
+
+**Agent tools are the full remote control of the app.** Anything a person can do in the interface, an agent with the right scope can do, plus free-form analysis:
+- Reading: `query` runs read-only SQL over curated views of the user's own data (transactions with converted amounts and resolved categories, accounts, daily balances, categories, rules, planned, imports); the views come from the same pipeline as the dashboard, so figures match. It runs in a worker on an in-memory copy, with no file access, time, memory and output limits. `run_analysis` (JavaScript) stays. Purpose-built tools stay only where they are measurably better than `query`.
+- Writing is batch only: every write tool takes a list (or a filter that selects rows), is all or nothing, supports `dry_run`, and answers with counts, a sample and a `change_id`.
+- Deleting is possible: rows, accounts, imports, everything. Every change by an agent or in bulk is kept as an undoable change for 30 days (`list_changes`, `undo_change`, and "History of changes" in the interface). Deleting the account itself stays in the interface.
+- Imports from start to end: hand over files (content or a short-lived upload link), read, ask, fix, categorise, confirm, undo.
+- Scopes: `read`, `write` (as now: no deleting, no confirming), and new `full`. Existing connections keep what the person granted; the consent page offers full control as the default for assistants we recognise and says plainly what it means.
+
+**Asking.** An import never guesses silently: whatever is ambiguous (which account, transfer or purchase, sign, date order, currency, unknown person) becomes a question in the draft with suggested answers. Agents must ask the person and may continue only with the answer; answers that would come up again are saved as rules or memory.
+
+**Filters and charts.** A click on a chart never changes filters of the whole app: it opens details in place. The category filter works both ways (only these / all except these) and closes like any menu. Every time chart has a step that fits its period (day, week, month, quarter; chosen automatically, switchable), so no period is drawn as a single point.
+
+**Evaluation (`evals/`).** Two frameworks with one runner, comparing versions of tools and prompts on the same synthetic data: analytics (questions with computed true answers) and import (statements of many banks with exact expected accounts, rows, transfers, duplicates and categories). Code checks grade; a model grades only wording. Results are stored per version with score, cost, time and number of calls, and a comparison states whether a difference exceeds the noise. No change of tools or prompts is accepted because it "looks better".
+
 ## Storage and isolation (`src/lib/db/`)
 
 `DATA_DIR` (default `./data`, git-ignored) holds:
