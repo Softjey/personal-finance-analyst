@@ -111,6 +111,7 @@ export const chatPl: Dictionary = {
   "chat.tool.upload_files": "Przyjmuję pliki",
   "chat.tool.finish_import": "Kończę import",
   "chat.tool.find_recurring": "Szukam płatności cyklicznych",
+  "chat.tool.check_data": "Sprawdzam, co kryje się za sumami",
   "chat.tool.plan_runway": "Liczę, na jak długo starczy pieniędzy",
   "chat.tool.forecast": "Buduję prognozę",
   "chat.tool.run_analysis": "Robię własne obliczenie",
