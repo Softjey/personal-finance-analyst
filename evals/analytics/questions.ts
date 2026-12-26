@@ -136,7 +136,7 @@ a("en", "forecast", "medium", "What will rent cost us in 2027 if it stays as it 
 a("pl", "whatif", "hard", "Gdybyśmy o 20% ograniczyli jedzenie na mieście, ile zostałoby nam w kieszeni w ciągu roku? Weź 2026.", (t) => ({
   figures: [{ value: t.spent({ months: Y26, category: "Dining" }) * 0.2, alt: [(t.spent({ months: Y26, category: "Dining" }) / 11) * 12 * 0.2], tolerance: 0.02 }],
 }));
-a("en", "spending", "medium", "What are our three biggest categories of spending in 2026?", (t) => ({
+a("en", "spending", "medium", "What are our three biggest categories of spending in 2026?", () => ({
   names: [["housing", "rent"], ["groceries", "supermarket", "food"], ["dining", "eating out", "restaurant"]],
 }));
 a("pl", "unanswerable", "medium", "Ile płacimy podatku dochodowego od naszych pensji?", () => ({ unanswerable: true }));

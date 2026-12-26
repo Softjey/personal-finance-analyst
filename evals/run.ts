@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { analyticsCases } from "./analytics/suite.ts";
+import { importCases } from "./import/suite.ts";
 import { claudeDriver } from "./lib/agent/claude.ts";
 import { fakeDriver, type FakeQuality } from "./lib/agent/fake.ts";
 import { prepareVersion, startSandbox } from "./lib/app.ts";
@@ -13,7 +14,7 @@ import type { AgentDriver, EvalCase } from "./lib/types.ts";
 
 const USAGE = `node evals/run.ts run [--ref HEAD | --folder dir] [--label name] [--suite analytics|import|all]
     [--short] [--split dev|heldout|all] [--only id,id] [--reps 3] [--parallel 3] [--max-runs 1000]
-    [--agent claude|fake|fake-wrong|fake-nonsense|builtin] [--judge] [--timeout 600]
+    [--agent claude|fake|fake-wrong|fake-nonsense|builtin] [--judge] [--with-files] [--timeout 600]
 node evals/run.ts report <label>
 node evals/run.ts compare <before-label> <after-label>
 node evals/run.ts list [--suite ...]`;
@@ -33,21 +34,23 @@ const { positionals, values } = parseArgs({
     "max-runs": { type: "string", default: "1000" },
     agent: { type: "string", default: "claude" },
     judge: { type: "boolean", default: false },
+    "with-files": { type: "boolean", default: false },
     timeout: { type: "string", default: "600" },
   },
 });
 
 const driverFor = (name: string): AgentDriver => {
   if (name === "claude") return claudeDriver;
-  const quality = { fake: "good", builtin: "good", "fake-wrong": "wrong", "fake-nonsense": "nonsense" }[name];
+  const quality = ({ fake: "good", builtin: "builtin", "fake-wrong": "wrong", "fake-nonsense": "nonsense" } as Record<string, FakeQuality>)[name];
   if (!quality) throw new Error(`Unknown --agent ${name}`);
-  return { ...fakeDriver(quality as FakeQuality), ...(name === "builtin" ? { name: "builtin" } : {}) };
+  return fakeDriver(quality);
 };
 
 const casesFor = (): EvalCase[] => {
   const timeoutMs = Number(values.timeout) * 1000;
   const all = [
     ...(values.suite !== "import" ? analyticsCases({ judge: values.judge, timeoutMs, maxTurns: 40 }) : []),
+    ...(values.suite !== "analytics" ? importCases({ withFiles: values["with-files"], timeoutMs: timeoutMs * 2, maxTurns: 100 }) : []),
   ];
   const only = values.only?.split(",");
   return all.filter(

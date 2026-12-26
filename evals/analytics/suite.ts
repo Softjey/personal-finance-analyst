@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { EVAL_NOW, type Sandbox } from "../lib/app.ts";
-import type { FakeScript } from "../lib/agent/fake.ts";
+import type { FakeQuality, FakeScript } from "../lib/agent/fake.ts";
 import type { AgentDriver, EvalCase, Lang } from "../lib/types.ts";
 import type { Expect } from "./expect.ts";
 import { gradeAnswer } from "./grade.ts";
@@ -25,7 +25,7 @@ export const expectationOf = (question: Question): Expect => question.expect(tru
 const figuresOf = (expect: Expect): number[] => (expect.figures ?? []).map((f) => (typeof f === "number" ? f : f.value));
 
 /** A scripted answer of a given quality, to test the harness and the grader without a model. */
-export const scriptedAnswer = (expect: Expect, quality: "good" | "wrong" | "nonsense"): string => {
+export const scriptedAnswer = (expect: Expect, quality: FakeQuality): string => {
   if (quality === "nonsense") return "Purple elephants enjoy quiet mornings. 42 thousand of them.";
   const off = quality === "wrong";
   const figures = expect.unanswerable ? (off ? [1234] : []) : figuresOf(expect).map((v) => Math.round((off ? v * 1.31 + 3 : v) * 100) / 100);

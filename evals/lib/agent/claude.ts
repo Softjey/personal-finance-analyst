@@ -17,6 +17,8 @@ export const agentEnv = (): NodeJS.ProcessEnv => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|ANTHROPIC|AI_)/.test(key)));
   return {
     ...env,
+    // The owner's own subscription token for unattended runs (`claude setup-token`), if they set one.
+    ...(process.env.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN } : {}),
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
     ENABLE_CLAUDEAI_MCP_SERVERS: "false",
@@ -36,6 +38,8 @@ export const claudeArgs = (request: AgentRequest, mcpConfig: string): string[] =
   "--permission-mode", "dontAsk",
   "--setting-sources", "",
   "--disable-slash-commands",
+  // Keeps the file tools, when a case needs them, inside the run's own folder.
+  ...(request.builtinTools.length ? ["--restricted"] : []),
   "--system-prompt", request.systemPrompt,
   ...(request.resume ? ["--resume", request.resume] : []),
 ];
@@ -49,7 +53,7 @@ const usageOf = (usage: Event | undefined): Usage => ({
   cacheWrite: usage?.cache_creation_input_tokens ?? 0,
 });
 
-const AUTH = /not logged in|please run \/login|authentication_error|oauth token (has )?(expired|revoked)|invalid api key|401/i;
+const AUTH = /not logged in|failed to authenticate|auth login|please run \/login|authentication_error|oauth token (has )?(expired|revoked)|invalid api key|401/i;
 const OUTAGE = /overloaded|rate.?limit|429|5\d\d|timeout|ECONN|network|fetch failed|usage limit|limit reached|socket/i;
 
 /** Turns the events of one run into a reply, or says whose fault the failure is. */
