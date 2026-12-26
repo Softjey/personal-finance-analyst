@@ -254,13 +254,16 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
         {showDashboard && f.emptySince && (
           <p className="note" role="status">
-            {t("period.empty", { period: f.periodLabel, date: formatDate(f.emptySince) })}{" "}
-            <button type="button" className="chip accent" onClick={() => f.handlePeriodChange(`m:${f.emptySince!.slice(0, 7)}`)}>
-              {t("period.show", { month: formatMonth(f.emptySince.slice(0, 7)) })}
-            </button>{" "}
-            <Link href="/chat" className="chip">
-              {t("period.add")}
-            </Link>
+            {/* One child: the note lays its children side by side. */}
+            <span>
+              {t("period.empty", { period: f.periodLabel, date: formatDate(f.emptySince) })}{" "}
+              <button type="button" className="chip accent" onClick={() => f.handlePeriodChange(`m:${f.emptySince!.slice(0, 7)}`)}>
+                {t("period.show", { month: formatMonth(f.emptySince.slice(0, 7)) })}
+              </button>{" "}
+              <Link href="/chat" className="chip">
+                {t("period.add")}
+              </Link>
+            </span>
           </p>
         )}
 
