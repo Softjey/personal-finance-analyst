@@ -112,7 +112,7 @@ export interface Sandbox {
   url: string;
   mcpUrl: string;
   /** A new account, with the data of an account export when given. */
-  createUser: (options?: { data?: object; lang?: "uk" | "en" | "pl" }) => Promise<User>;
+  createUser: (options?: { data?: object; lang?: "uk" | "en" | "pl"; access?: "write" | "full" }) => Promise<User>;
   stop: () => Promise<void>;
 }
 
@@ -160,7 +160,7 @@ export const startSandbox = async (version: Version): Promise<Sandbox> => {
   process.once("exit", kill);
 
   let users = 0;
-  const createUser: Sandbox["createUser"] = async ({ data, lang = "en" } = {}) => {
+  const createUser: Sandbox["createUser"] = async ({ data, lang = "en", access = "write" } = {}) => {
     users += 1;
     const address = `10.${(users >> 16) & 255}.${(users >> 8) & 255}.${users & 255}`;
     let cookie = "";
@@ -179,7 +179,9 @@ export const startSandbox = async (version: Version): Promise<Sandbox> => {
       });
       const session = response.headers.getSetCookie().find((value) => !/=;|Max-Age=0/i.test(value));
       if (session) cookie = session.split(";")[0];
-      const body = await response.json().catch(() => null);
+      // JSON, or the text itself for a downloaded CSV.
+      const type = response.headers.get("content-type") ?? "";
+      const body = await (type.includes("json") ? response.json() : response.text()).catch(() => null);
       if (!response.ok) {
         // A refused request is a mistake of the harness or a change in the app; only an outage is retried.
         const Failure = response.status >= 500 || response.status === 429 ? InfraError : FatalError;
@@ -192,7 +194,8 @@ export const startSandbox = async (version: Version): Promise<Sandbox> => {
       json: { email: `eval-${users}-${randomBytes(4).toString("hex")}@example.test`, password: randomBytes(18).toString("base64url") },
     });
     if (data) await api("/api/account/import", { method: "POST", json: data });
-    const { token } = await api("/api/connections", { method: "POST", json: { label: "eval", write: true, lang } });
+    const { token } = await api("/api/connections", { method: "POST", // Old versions read `write`, newer ones `access`; each ignores the other.
+      json: { label: "eval", write: true, access, lang } });
     return { token, api, mcp: mcpClient(`${url}/api/mcp`, token) };
   };
 

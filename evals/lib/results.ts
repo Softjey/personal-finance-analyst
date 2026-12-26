@@ -20,6 +20,10 @@ export interface Line {
   suite: Suite;
   area: string;
   lang: string;
+  /** Analytics only: how deep the question goes. */
+  level?: number;
+  /** Words per answer. */
+  words?: number;
   split: Split;
   grade: Grade;
   usage: Usage;

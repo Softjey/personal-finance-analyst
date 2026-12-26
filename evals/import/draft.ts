@@ -8,6 +8,7 @@ export interface DraftAccount {
   id: string;
   number: string;
   currency: string;
+  kind?: string;
   closingBalance?: number;
 }
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { EVAL_NOW, type Sandbox, type User } from "../lib/app.ts";
 import type { FakeScript } from "../lib/agent/fake.ts";
 import { addUsage, noUsage, type AgentDriver, type AgentReply, type EvalCase } from "../lib/types.ts";
+import { wordsOf } from "../analytics/suite.ts";
 import { cases, SHORT_IMPORTS, type ImportCase, type Stored } from "./cases.ts";
 import { readDrafts } from "./draft.ts";
 import { gradeImport, type Asked } from "./grade.ts";
@@ -34,10 +35,10 @@ const storedExport = (stored: Stored): object => {
     exportedAt: "2026-10-20T00:00:00.000Z",
     settings: {},
     accounts: stored.accounts.map(({ id, name, currency, number }) => ({ id, name, number: number ?? "", currency, kind: "Unknown", type: "bank", balance: null, balanceDate: null, sourceKey: null, importId: null, createdAt })),
-    transactions: stored.rows.map((row, seq) => ({ id: `s${seq}`, ...row, seq, valueDate: null, counterparty: null, counterpartyAccount: null, balanceAfter: null, manualCategory: null, isInternal: false, refundOf: null, externalId: null, transferOf: null, linkImportId: null, categoryBeforeLink: null, original: null, notTransfer: false, source: "import", importId: null, createdAt })),
+    transactions: stored.rows.map((row, seq) => ({ id: `s${seq}`, manualCategory: null, ...row, seq, valueDate: null, counterparty: null, counterpartyAccount: null, balanceAfter: null, isInternal: false, refundOf: null, externalId: null, transferOf: null, linkImportId: null, categoryBeforeLink: null, original: null, notTransfer: false, source: "import", importId: null, createdAt })),
     planned: [],
     imports: [],
-    categoryRules: [],
+    categoryRules: (stored.rules ?? []).map((rule, i) => ({ id: `r${i}`, ...rule, createdAt })),
     recipes: [],
     chats: [],
   };
@@ -73,7 +74,7 @@ export const runImport = async (item: ImportCase, sandbox: Sandbox, driver: Agen
     const asked: Asked = { topics: [], other: 0 };
     const replies: AgentReply[] = [];
     const transcript: unknown[] = [];
-    let prompt = PROMPTS[item.lang] + (options.withFiles ? COPIES : "");
+    let prompt = PROMPTS[item.lang] + (item.prompt ? ` ${item.prompt}` : "") + (options.withFiles ? COPIES : "");
     let resume: string | undefined;
     for (let turn = 0; turn <= MAX_TURNS_OF_PERSON; turn += 1) {
       const reply = await driver.run({ ...request, prompt, resume }, context);
@@ -99,6 +100,7 @@ export const runImport = async (item: ImportCase, sandbox: Sandbox, driver: Agen
       turns: replies.reduce((sum, r) => sum + r.turns, 0),
       transcript,
       answer: replies.at(-1)!.text,
+      words: Math.round(replies.reduce((sum, r) => sum + wordsOf(r.text), 0) / replies.length),
     };
   } finally {
     rmSync(cwd, { recursive: true, force: true });

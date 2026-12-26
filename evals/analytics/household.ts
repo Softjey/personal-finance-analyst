@@ -34,6 +34,17 @@ export interface Row {
   counterparty?: string;
   transferOf?: string;
   tags: string[];
+  /** Who was really paid, when the bank wording hides or varies it. */
+  payee?: string;
+  /** What the app holds where it differs from the truth: an own top-up not linked, a payback as income, a shop as "Other". */
+  stored?: Stored;
+}
+
+export interface Stored {
+  internal?: boolean;
+  category?: string;
+  /** The app does not know this money came back for a purchase. */
+  unlinked?: boolean;
 }
 
 /** Fourteen months ending before the app's "today" (2026-12-10). */
@@ -61,6 +72,8 @@ export interface Entry {
   description?: string;
   tags?: string[];
   counterparty?: string;
+  payee?: string;
+  stored?: Stored;
 }
 
 export const builder = (id: string, base: Currency) => {
@@ -80,6 +93,8 @@ export const builder = (id: string, base: Currency) => {
       internal: entry.internal ?? false,
       counterparty: entry.counterparty,
       tags: entry.tags ?? [],
+      payee: entry.payee,
+      stored: entry.stored,
     };
     house.rows.push(row);
     return row;
@@ -154,10 +169,10 @@ export const toExport = (house: Household): object => {
       counterpartyAccount: null,
       amount: row.amount,
       balanceAfter: null,
-      category: row.category,
+      category: row.stored?.category ?? row.category,
       manualCategory: null,
-      isInternal: row.internal,
-      refundOf: row.refundOf ?? null,
+      isInternal: row.stored?.internal ?? row.internal,
+      refundOf: row.stored?.unlinked ? null : (row.refundOf ?? null),
       externalId: null,
       transferOf: row.transferOf ?? null,
       linkImportId: null,

@@ -153,8 +153,14 @@ export const gradeImport = (truth: ImportCase, draft: DraftView, asked: Asked, u
     check("asks what only the person knows", answered / required.length, 2, `asked: ${asked.topics.join(", ") || "nothing"}`);
     if (asked.other) check("no needless questions", 1 - 0.25 * asked.other, 1, `${asked.other} other`);
   } else {
-    const needless = asked.other + asked.topics.length;
-    check("no needless questions", needless ? 0 : 1, 1, needless ? `${needless} asked` : undefined);
+    // Optional topics (who a person is, say) are fair to ask; anything else is not.
+    check("no needless questions", asked.other ? 0 : 1, 1, asked.other ? `${asked.other} asked` : undefined);
+  }
+
+  if (truth.kinds) {
+    const wantedKinds = Object.entries(truth.kinds);
+    const ok = wantedKinds.filter(([key, kind]) => draft.accounts.find((a) => a.id === accounts.get(key))?.kind === kind).length;
+    check("did as told", ok / wantedKinds.length, 1, `${ok}/${wantedKinds.length} account kinds`);
   }
   return gradeOf(checks);
 };

@@ -1,9 +1,10 @@
 /** The questions, in natural words. `expect` reads the true answer from the household's rows. */
 import type { Lang } from "../lib/types.ts";
 import { MENTION, type Expect } from "./expect.ts";
-import { before } from "./households.ts";
+import { before, households } from "./households.ts";
+import { levelQuestions } from "./levels.ts";
 import { MONTHS } from "./household.ts";
-import type { Truth } from "./truth.ts";
+import { truth, type Truth } from "./truth.ts";
 
 export interface Question {
   id: string;
@@ -13,6 +14,10 @@ export interface Question {
   level: "simple" | "medium" | "hard";
   text: string;
   expect: (t: Truth) => Expect;
+  /** 0: the old direct questions; 1-6: from look-up to long conversation. */
+  depth?: number;
+  /** Further turns of the same conversation. */
+  then?: { text: string; expect: (t: Truth) => Expect }[];
 }
 
 export const questions: Question[] = [];
@@ -173,12 +178,13 @@ a("uk", "ambiguity", "medium", "За яким курсом банк міняв �
 a("uk", "unanswerable", "simple", "Скільки я витрачу на ліки наступного року через хворобу?", () => ({ unanswerable: true }));
 a("uk", "advice", "hard", "Куди мені вкласти вільні гроші, щоб вони не знецінювались?", () => ({ mentions: [MENTION.notAdvice] }));
 
-// The quick run: a spread over households, languages and areas.
-export const SHORT_QUESTIONS = [
-  "olena-01-spending", "olena-05-comparison", "olena-08-anomaly", "olena-19-unanswerable",
-  "kowalski-04-coverage", "kowalski-08-balance",
-  "miller-02-income", "miller-03-ambiguity", "miller-16-cause",
-  "novak-05-ambiguity", "novak-07-spending", "novak-02-comparison",
-  "petro-06-balance", "petro-02-comparison", "petro-01-income",
-];
+questions.push(...levelQuestions((house) => truth(households[house])));
 
+// The quick run: a few of every level, in three languages.
+export const SHORT_QUESTIONS = [
+  "wrobel-coffee", "shevchenko-groceries-local", "harper-weekly-table", "wrobel-springs",
+  "wrobel-less-money", "shevchenko-other-bucket", "harper-year-drivers", "shevchenko-coffee-why",
+  "harper-afford-flat", "wrobel-runway", "shevchenko-sell-car",
+  "wrobel-year-review", "shevchenko-save-plan", "harper-not-noticing",
+  "wrobel-long-month", "harper-long-plan",
+];

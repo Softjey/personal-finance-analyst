@@ -2,7 +2,7 @@
 import type { Sandbox } from "./app.ts";
 import type { McpClient } from "./mcp.ts";
 
-export type Suite = "analytics" | "import";
+export type Suite = "analytics" | "import" | "actions";
 export type Lang = "uk" | "en" | "pl";
 
 export interface Usage {
@@ -106,6 +106,8 @@ export interface Attempt {
   turns: number;
   transcript: unknown[];
   answer: string;
+  /** Words per answer: needless words cost the reader. */
+  words?: number;
   /** 0..1: a model's view of the wording, reported apart from the grade. */
   judge?: number;
 }
@@ -116,6 +118,8 @@ export interface EvalCase {
   /** Score is also reported per area. */
   area: string;
   lang: Lang;
+  /** Depth of an analytics question, 1 (look-up) to 6 (long conversation); 0 is the old direct set. */
+  level?: number;
   /** Part of the quick run. */
   short: boolean;
   run: (sandbox: Sandbox, driver: AgentDriver) => Promise<Attempt>;

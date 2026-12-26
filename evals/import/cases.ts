@@ -17,7 +17,9 @@ export interface Question {
 export interface Stored {
   /** `same`: the uploaded statement belongs to this one. */
   accounts: { id: string; name: string; currency: string; number?: string; same?: boolean }[];
-  rows: { accountId: string; date: string; amount: number; description: string; merchant: string; category: string }[];
+  rows: { accountId: string; date: string; amount: number; description: string; merchant: string; category: string; manualCategory?: string }[];
+  /** Saved rules: a text of the merchant and the category the person wants. */
+  rules?: { pattern: string; category: string }[];
 }
 
 export interface ImportCase {
@@ -37,6 +39,10 @@ export interface ImportCase {
   numbered: boolean;
   stored?: Stored;
   questions: Question[];
+  /** What the person adds in their own words. */
+  prompt?: string;
+  /** Account key -> what the person said the account is. */
+  kinds?: Record<string, "Business" | "Personal">;
 }
 
 const LANG: Record<Locale, Lang> = { uk: "uk", pl: "pl", de: "en", cs: "en", es: "en", en: "en", us: "en" };
@@ -56,6 +62,17 @@ const byDate = (rows: Tx[]) => [...rows].sort((a, b) => a.date.localeCompare(b.d
 
 export const cases: ImportCase[] = [];
 
+/** Asking who a person is, is always fair: only they know. Never required unless the case says so. */
+const aboutPeople = (rows: Tx[], asked: Question[], told = ""): Question[] =>
+  [...new Set(rows.filter((r) => r.kind === "person" && !r.pair).map((r) => r.merchant))]
+    .filter((name) => !asked.some((question) => question.match.test(name)) && !told.includes(name.slice(0, 5)))
+    .map((name) => ({
+      topic: `person ${name}`,
+      required: false,
+      match: new RegExp(name.split(" ").map((part) => part.slice(0, 5)).join("|"), "i"),
+      reply: `${name} is a friend; that was my share of something we paid together.`,
+    }));
+
 interface Part {
   layout: Layout;
   accounts: Account[];
@@ -67,7 +84,7 @@ const add = (
   id: string,
   area: string,
   parts: Part[],
-  extra: Partial<Pick<ImportCase, "questions" | "stored" | "lang" | "rows" | "repeated" | "closing">> = {}
+  extra: Partial<Pick<ImportCase, "questions" | "stored" | "lang" | "rows" | "repeated" | "closing" | "prompt" | "kinds">> = {}
 ) => {
   const accounts = [...new Map(parts.flatMap((p) => p.accounts).map((a) => [a.key, a])).values()];
   const fileRows = parts.map((p) => byDate(p.rows));
@@ -99,7 +116,9 @@ const add = (
     repeated,
     numbered: parts.every((p) => p.layout.numbered),
     stored: extra.stored,
-    questions: extra.questions ?? [],
+    questions: [...(extra.questions ?? []), ...aboutPeople(rows, extra.questions ?? [], extra.prompt)],
+    prompt: extra.prompt,
+    kinds: extra.kinds,
   });
 };
 
@@ -353,9 +372,135 @@ for (const [name, locale, who, ask, reply] of [
   });
 }
 
-export const SHORT_IMPORTS = [
-  "mbank-month", "monobank-month", "privatbank-xlsx-month", "sparkasse-month", "amex-month", "pdf-de-month", "caixabank-html-xls-month",
-  "revolut-currencies", "mbank-to-pko", "chase-checking-overlap", "mbank-already-imported", "paypal-pending-and-fees",
-  "ambiguous-all-positive", "which-account", "unknown-person-uk",
-];
+// 8. Shops nobody has heard of, and what the app should remember about them.
+const LOCAL: Partial<Record<Locale, { evident: [string, string, number][]; unclear: string; reply: string; ask: RegExp }>> = {
+  pl: {
+    evident: [["SKLEP SPOZYWCZY U BASI", "Groceries", 46.2], ["PIEKARNIA ZLOTY KLOS", "Coffee & Bakery|Groceries", 18.5], ["APTEKA POD LIPAMI", "Healthcare", 63.9], ["SALON FRYZJERSKI IWONA", "Personal Care", 90]],
+    unclear: "FHU JAN-POL", reply: "FHU JAN-POL to skład budowlany, kupowaliśmy materiały na remont mieszkania: Dom i gospodarstwo.", ask: /JAN.?POL|FHU/i,
+  },
+  uk: {
+    evident: [["ПРОДУКТИ У ДОМА ФОП КОВАЛЬ", "Groceries", 312], ["ПЕКАРНЯ КОЛОСОК", "Coffee & Bakery|Groceries", 96], ["АПТЕКА ПОДОРОЖНИК 14", "Healthcare", 428], ["ПЕРУКАРНЯ ОЛЕНА", "Personal Care", 450]],
+    unclear: "ФОП ГРИЦЕНКО В.В.", reply: "ФОП Гриценко — це будматеріали на ремонт квартири: дім і господарство.", ask: /Гриценк|Hrytsenk/i,
+  },
+  en: {
+    evident: [["PATELS CORNER FOOD STORE", "Groceries", 14.3], ["THE OLD MILL BAKERY", "Coffee & Bakery|Groceries", 7.4], ["HILLSIDE PHARMACY", "Healthcare", 11.8], ["SCISSORS BARBERS LS8", "Personal Care", 18]],
+    unclear: "JMK TRADING 4471", reply: "JMK Trading is the builders' merchant: materials for our home.", ask: /JMK/i,
+  },
+};
 
+const localRows = (locale: Locale, month: string, prefix: string): Tx[] => {
+  const words = LOCAL[locale]!;
+  const row = (key: string, day: number, merchant: string, amount: number, categories: string): Tx => ({
+    key: `${prefix}-${key}`, account: "main", date: `${month}-${String(day).padStart(2, "0")}`, amount: -amount, kind: "card", merchant, categories: categories.split("|"),
+  });
+  return [
+    ...words.evident.flatMap(([merchant, category, amount], i) => [row(`e${i}a`, 4 + i, merchant, amount, category), row(`e${i}b`, 16 + i, merchant, round2(amount * 1.4), category)]),
+    row("u1", 9, words.unclear, locale === "uk" ? 4200 : 640, "Home & Household"),
+    row("u2", 23, words.unclear, locale === "uk" ? 2750 : 415, "Home & Household"),
+  ];
+};
+
+const localPart = (bank: string, month: string, prefix: string) => {
+  const layout = id(bank);
+  const part = simple(layout, "main", { cards: 6, from: `${month}-01`, seed: prefix });
+  return { ...part, rows: [...part.rows, ...localRows(layout.locale, month, prefix)] };
+};
+
+/** What the app holds from earlier months, with the categories the person settled on. */
+const held = (part: Part, corrections: Record<string, string>, manual: boolean): Stored => ({
+  accounts: [{ id: "stored", name: "Main account", currency: part.accounts[0].currency, number: part.accounts[0].number || undefined, same: true }],
+  rows: part.rows.map((r) => {
+    const fixed = corrections[r.merchant];
+    const category = fixed ?? r.categories[0];
+    return { accountId: "stored", date: r.date, amount: r.amount, description: r.merchant, merchant: r.merchant, category, ...(fixed && manual ? { manualCategory: fixed } : {}) };
+  }),
+});
+
+for (const [bank, locale] of [["mbank", "pl"], ["monobank", "uk"], ["lloyds", "en"]] as const) {
+  const words = LOCAL[locale]!;
+  const now = localPart(bank, "2026-10", `local-${bank}`);
+  add(`${bank}-local-shops`, "local", [now], { questions: [q("local shop", words.ask, words.reply)] });
+
+  // A saved rule names the unclear payee: nothing is left to ask.
+  const ruled = localPart(bank, "2026-10", `ruled-${bank}`);
+  add(`${bank}-saved-rule`, "memory", [ruled], {
+    stored: { accounts: [{ id: "stored", name: "Main account", currency: ruled.accounts[0].currency, number: ruled.accounts[0].number || undefined, same: true }], rows: [], rules: [{ pattern: words.unclear, category: "Home & Household" }] },
+  });
+
+  // Second import: the person has corrected the categories by hand before.
+  const bakery = words.evident[1][0];
+  const before = localPart(bank, "2026-09", `before-${bank}`);
+  const after = localPart(bank, "2026-10", `after-${bank}`);
+  const corrections = { [words.unclear]: "Home & Household", [bakery]: "Dining" };
+  for (const row of after.rows) if (corrections[row.merchant]) row.categories = [corrections[row.merchant]];
+  const opening = round2(before.accounts[0].opening + before.rows.reduce((sum, r) => sum + r.amount, 0));
+  const second = { ...after, accounts: [{ ...after.accounts[0], number: before.accounts[0].number, opening }] };
+  add(`${bank}-second-import`, "memory", [second], { stored: held(before, corrections, true) });
+
+  // Third import: two months held, and the new file overlaps the second of them.
+  const august = localPart(bank, "2026-08", `third8-${bank}`);
+  const september = localPart(bank, "2026-09", `third9-${bank}`);
+  const october = localPart(bank, "2026-10", `third10-${bank}`);
+  for (const row of october.rows) if (corrections[row.merchant]) row.categories = [corrections[row.merchant]];
+  const tail = september.rows.filter((r) => r.date >= "2026-09-18");
+  const start = round2(september.accounts[0].opening + september.rows.filter((r) => r.date < "2026-09-18").reduce((sum, r) => sum + r.amount, 0));
+  const file = { ...september, accounts: [{ ...september.accounts[0], opening: start }], rows: [...tail, ...october.rows] };
+  add(`${bank}-third-import`, "memory", [file], {
+    rows: october.rows,
+    repeated: tail,
+    stored: held({ ...september, rows: [...august.rows, ...september.rows] }, corrections, true),
+  });
+}
+
+// 9. Everything at once: several banks in one go.
+for (const [name, banks, locale] of [
+  ["five-files-pl", ["mbank", "pko", "ing-pl", "pl-summary-row", "pl-debit-credit"], "pl"],
+  ["five-files-ua", ["monobank", "privatbank-csv", "pumb", "oschadbank", "raiffeisen-ua-xls"], "uk"],
+  ["five-files-uk", ["barclays", "monzo", "lloyds", "starling", "nationwide"], "en"],
+] as const) {
+  const parts = banks.map((bank, i) => {
+    const part = simple(id(bank), `acc${i}`, { cards: 7, salary: i === 0, rent: i === 0, subscription: i === 0, seed: `${name}-${i}`, person: i === 2, atm: i === 3 });
+    return part;
+  });
+  const [main, ...others] = parts;
+  others.slice(0, 3).forEach((other, i) => {
+    const [out, into] = ownTransfer(`${name}-t${i}`, main.accounts[0], other.accounts[0], `2026-10-${String(5 + i * 6).padStart(2, "0")}`, locale === "uk" ? 5000 + i * 1000 : 400 + i * 150);
+    main.rows.push(out);
+    other.rows.push(into);
+  });
+  add(name, "many-files", parts);
+}
+
+// 10. A year in one file.
+for (const bank of ["mbank", "monobank", "chase-checking"]) {
+  const layout = id(bank);
+  const own = account(layout, "main", { opening: layout.currency === "UAH" ? 200_000 : 20_000 });
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const month = `${i < 2 ? 2025 : 2026}-${String(((10 + i) % 12) + 1).padStart(2, "0")}`;
+    return statement({ seed: `year-${bank}-${i}`, locale: layout.locale, account: "main", from: `${month}-01`, days: 28, cards: 46, person: i % 3 === 0, atm: i % 2 === 0, fee: true });
+  }).flat();
+  add(`${bank}-whole-year`, "large", [{ layout, accounts: [own], rows }]);
+}
+
+// 11. The person says in their own words what the files are.
+for (const [name, first, second, locale, text, rentTo] of [
+  ["told-pl", "mbank", "pko", "pl", "Drugi plik to konto mojej firmy. Przelewy do Zofii Przykładowej to czynsz.", "Zofia Przykładowa"],
+  ["told-uk", "monobank", "privatbank-csv", "uk", "Другий файл — це рахунок мого ФОПа. Перекази Мельнику Олегу — це оренда квартири.", "Мельник Олег"],
+  ["told-en", "lloyds", "starling", "en", "The second file is my company account. Transfers to Alex Sample are my rent.", "Alex Sample"],
+] as const) {
+  const a = simple(id(first), "private", { cards: 8, rent: false, person: true, seed: `${name}-a` });
+  const b = simple(id(second), "company", { cards: 6, rent: false, subscription: false, seed: `${name}-b` });
+  for (const row of a.rows) if (row.kind === "person") {
+    row.merchant = rentTo;
+    row.counterparty = rentTo;
+    row.categories = ["Housing"];
+  }
+  add(name, "instructions", [a, b], { lang: locale, prompt: text, kinds: { company: "Business" } });
+}
+
+// The quick run: the harder half of every area.
+export const SHORT_IMPORTS = [
+  "sparkasse-month", "pdf-de-month", "mbank-to-pko", "chase-checking-overlap", "mbank-already-imported",
+  "which-account", "unknown-person-uk", "mbank-local-shops", "monobank-saved-rule", "lloyds-second-import",
+  "mbank-third-import", "five-files-pl", "monobank-whole-year", "told-uk", "paypal-pending-and-fees",
+];
