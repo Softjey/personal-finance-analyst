@@ -72,4 +72,9 @@ export const transactionsPl: Dictionary = {
   "edit.planned.hint": "Spodziewane przychody i wydatki. Przegląd uwzględnia je, gdy włączona jest opcja „Uwzględnij zaplanowane”.",
   "edit.planned.empty": "Nic nie zaplanowano.",
   "edit.needsAccount": "Aby coś zmienić lub usunąć, najpierw załóż konto.",
+  "tx.searchHint": "Nazwa, kwota, kategoria… np. orlen, shell albo >1000",
+  "tx.none": "Nic nie znaleziono dla „{query}”.",
+  "tx.noneHere": "Brak transakcji dla tych filtrów.",
+  "tx.searchAll": "Szukaj w całym okresie",
+  "tx.clearSearch": "Wyczyść wyszukiwanie",
 };

@@ -179,7 +179,7 @@ export function TransactionsView() {
           <input
             type="search"
             value={f.txSearch}
-            placeholder={t("tx.search")}
+            placeholder={t("tx.searchHint")}
             aria-label={t("tx.search")}
             onChange={(event) => {
               f.setTxSearch(event.target.value);
@@ -268,7 +268,22 @@ export function TransactionsView() {
             )}
           </div>
         )}
-        <div className="table-wrap">
+        {rows.length === 0 && (
+          <div className="tx-none" role="status">
+            <span>{f.txSearch.trim() ? t("tx.none", { query: f.txSearch.trim() }) : t("tx.noneHere")}</span>
+            {f.period !== "all" && (
+              <button type="button" className="btn" onClick={() => f.handlePeriodChange("all")}>
+                {t("tx.searchAll")}
+              </button>
+            )}
+            {f.txSearch.trim() && (
+              <button type="button" className="btn" onClick={() => f.setTxSearch("")}>
+                {t("tx.clearSearch")}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="table-wrap" hidden={rows.length === 0}>
           <table className="tx-table">
             <thead>
               <tr>
@@ -384,7 +399,7 @@ export function TransactionsView() {
             </tbody>
           </table>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 8px 0", borderTop: "1px solid var(--line-soft)" }}>
+        <div style={{ display: rows.length === 0 ? "none" : "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 8px 0", borderTop: "1px solid var(--line-soft)" }}>
           <span className="sub">{t("tx.shown", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })}</span>
           {rows.length > shown.length && (
             <button type="button" className="btn" onClick={() => setLimit((current) => current + PAGE)}>

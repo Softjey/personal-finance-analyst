@@ -456,3 +456,12 @@
   gap: 8px;
   width: 100%;
 }
+
+.tx-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 8px;
+  color: var(--muted);
+}

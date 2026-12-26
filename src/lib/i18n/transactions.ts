@@ -74,6 +74,11 @@ export const transactionsStrings: Strings = {
     "edit.planned.title": "Заплановані платежі",
     "edit.planned.hint": "Очікувані доходи й витрати. На огляді вони враховуються, коли ввімкнено «Враховувати заплановані».",
     "edit.planned.empty": "Нічого не заплановано.",
+    "tx.searchHint": "Назва, сума, категорія… напр. orlen, shell або >1000",
+    "tx.none": "За запитом «{query}» нічого не знайдено.",
+    "tx.noneHere": "За цими фільтрами операцій немає.",
+    "tx.searchAll": "Шукати за весь час",
+    "tx.clearSearch": "Очистити пошук",
   },
   en: {
     "edit.addTransaction": "Add transaction",
@@ -147,5 +152,10 @@ export const transactionsStrings: Strings = {
     "edit.planned.title": "Planned payments",
     "edit.planned.hint": "Income and expenses you expect. The overview counts them when “Include planned” is on.",
     "edit.planned.empty": "Nothing planned.",
+    "tx.searchHint": "Name, amount, category… e.g. orlen, shell or >1000",
+    "tx.none": "Nothing found for “{query}”.",
+    "tx.noneHere": "No transactions match these filters.",
+    "tx.searchAll": "Search all time",
+    "tx.clearSearch": "Clear search",
   },
 };
