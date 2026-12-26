@@ -223,6 +223,9 @@ export const recordChange = <T>(
   }
 };
 
+/** To be asked before something that `noteImport` will record, so that it is not saved and then refused. */
+export const assertHistoryRoom = (userId: string): void => room(openUserDb(userId), 1024);
+
 /**
  * An import confirmed by an assistant. Its rows are not copied here: taking it back is undoing the
  * import, which `undoChange` does.
