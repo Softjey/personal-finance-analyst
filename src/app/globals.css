@@ -1770,3 +1770,4 @@ tr.internal-row td {
 .top-lists h2 { margin: 0 0 6px; }
 @media (max-width: 900px) { .top-lists { grid-template-columns: 1fr; } }
 .acc-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; color: var(--bad); }
+.card.dark .eyebrow { color: #98a2b3; }

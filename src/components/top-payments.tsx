@@ -58,10 +58,13 @@ export function TopPayments() {
           {largest.map((row) => line(row.id, merchantOf(row), `${formatDate(row.bookingDateISO)} · ${categoryName(row.category)}`, -row.amount))}
         </ul>
       </article>
+      {/* With one payment everywhere the second list would repeat the first. */}
+      {places.some(([, place]) => place.count > 1) && (
       <article className="card">
         <h2>{t("top.places")}</h2>
         <ul className="rank-list">{places.map(([name, place]) => line(name, name, t("top.times", { count: place.count }), place.sum))}</ul>
       </article>
+      )}
     </section>
   );
 }

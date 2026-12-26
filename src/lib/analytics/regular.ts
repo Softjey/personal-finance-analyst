@@ -17,6 +17,8 @@ const PRICE_CHANGE = 0.05;
 const AHEAD = 30;
 /** A planned payment this close to an expected one of the same payee is the same payment. */
 const SAME_PAYMENT_DAYS = 7;
+/** Payments of an account silent this long are listed, but nothing is promised about the coming days. */
+const FORECAST_STALE_DAYS = 62;
 
 const DAYS = { weekly: 7, biweekly: 14, monthly: 30, quarterly: 91, yearly: 365 } as const;
 
@@ -41,6 +43,13 @@ export interface Coming {
   amount: number;
   planned: boolean;
 }
+
+/** Long overdue dates are moved forward; those a few days late are still expected. */
+const upcoming = (date: string, days: number, today: string): string => {
+  let next = date;
+  while (daysBetween(next, today) - 1 > SAME_PAYMENT_DAYS) next = isoDay(addDays(parseISO(next), days));
+  return next;
+};
 
 export const sectionOf = (row: Pick<BankTransaction, "category" | "categoryGroup">): Section => {
   const group = rowGroup(row);
@@ -83,7 +92,9 @@ export const regularPayments = (rows: BankTransaction[], planned: BankTransactio
     const amounts = own.map((row) => -row.amount);
     const window = Math.min(3, Math.floor(amounts.length / 2));
     let priceChange: RegularPayment["priceChange"] = null;
-    if (!split && window >= 2) {
+    const section = sectionOf(lastRow);
+    // A shop visited every month has no price; only things billed have one.
+    if (!split && window >= 2 && section !== "other") {
       const from = median(amounts.slice(0, window));
       const to = median(amounts.slice(-window));
       // A price is a step between two steady amounts; a bill that swings every month has no price.
@@ -97,14 +108,15 @@ export const regularPayments = (rows: BankTransaction[], planned: BankTransactio
       key: split ? `${item.key}|${item.amount.toFixed(2)}` : item.key,
       merchant: item.merchant,
       category: item.category,
-      section: sectionOf(lastRow),
+      section,
       cadence: item.cadence,
       amount: item.amount,
       perYear: round2(item.perMonth * 12),
       last: item.last,
-      next: active ? item.next : null,
+      next: active ? upcoming(item.next, days, today) : null,
+      fresh: daysBetween(ends.get(lastRow.accountId) ?? until, today) - 1 <= FORECAST_STALE_DAYS,
       priceChange,
-    } satisfies RegularPayment;
+    } satisfies RegularPayment & { fresh: boolean };
   });
 
   const gone = new Set(hidden);
@@ -117,11 +129,9 @@ export const regularPayments = (rows: BankTransaction[], planned: BankTransactio
     .map((row) => ({ date: row.bookingDateISO, merchant: merchantOf(row), amount: round2(-row.amount), planned: true }));
   const plannedOnes = [...coming];
   for (const item of active) {
+    if (!item.fresh) continue;
     const days = DAYS[item.cadence];
-    let date = item.next!;
-    // Long overdue dates are moved forward, those a few days late are still expected now.
-    while (daysBetween(date, today) - 1 > SAME_PAYMENT_DAYS) date = isoDay(addDays(parseISO(date), days));
-    for (; date <= horizon; date = isoDay(addDays(parseISO(date), days))) {
+    for (let date = item.next!; date <= horizon; date = isoDay(addDays(parseISO(date), days))) {
       const due = date < today ? today : date;
       const known = plannedOnes.some(
         (other) => normalizeText(other.merchant) === normalizeText(item.merchant) && Math.abs(daysBetween(other.date, due) - 1) <= SAME_PAYMENT_DAYS
