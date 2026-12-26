@@ -112,7 +112,6 @@ export const personalPl: Dictionary = {
   "rules.why.import": "Kategoria pochodzi z importu.",
   "rules.why.replaced": "Było „{category}”, ale ta kategoria jest ukryta.",
   "rules.always": "Utwórz regułę",
-  "rules.link": "Kategorie i reguły",
   "rules.error.invalid": "Sprawdź pola: coś jest wypełnione błędnie.",
   "rules.error.duplicate": "Taka nazwa już istnieje.",
   "rules.error.protected": "Tej kategorii nie można ukryć ani usunąć.",

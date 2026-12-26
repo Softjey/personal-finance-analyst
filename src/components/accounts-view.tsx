@@ -1,10 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { addDays, parseISO } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { AccountForm } from "@/components/manual/account-form";
 import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
 import { DemoNotice, useAddEntry } from "@/components/manual/fields";
+import { accountData, type AccountData } from "@/lib/analytics/coverage";
+import { isoDay } from "@/lib/analytics/dashboard";
 import { useFinance, type FinanceModel } from "@/lib/finance-context";
 import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -16,6 +20,36 @@ type Group = AccountType;
 
 // What is left of adding and subtracting cents counts as zero: no sign, no colour.
 const isZero = (value: number) => Math.abs(value) < 0.005;
+
+/** An account whose newest statement is older than this is missing data. */
+const STALE_DAYS = 35;
+
+/** What a bank account's statements cover, and what is missing from them. */
+function DataDates({ data }: { data: AccountData }) {
+  const { t } = useI18n();
+  const after = isoDay(addDays(parseISO(data.to), 1));
+  const stale = !data.closed && isoDay(addDays(parseISO(data.to), STALE_DAYS)) < isoDay(new Date());
+  return (
+    <div className="sub">
+      {t("acc.data", { from: formatDate(data.from), to: formatDate(data.to) })}
+      {(data.holes.length > 0 || stale) && (
+        <div className="acc-missing">
+          <span>
+            {t("acc.missing", {
+              what: [
+                ...data.holes.map((hole) => `${formatDate(hole.from)} – ${formatDate(hole.to)}`),
+                ...(stale ? [t("acc.missingSince", { date: formatDate(after) })] : []),
+              ].join(", "),
+            })}
+          </span>
+          <Link href="/import" className="chip accent">
+            {t("period.add")}
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AccountsView() {
   const { t } = useI18n();
@@ -48,6 +82,11 @@ export function AccountsView() {
     result.debt.sort((a, b) => Math.abs(b.balanceBase) - Math.abs(a.balanceBase) || b.balanceBase - a.balanceBase);
     return result;
   }, [f.accountStats]);
+
+  const dataOf = useMemo(
+    () => new Map(accountData(f.allAccounts, f.allTransactions).map((item) => [item.account.id, item])),
+    [f.allAccounts, f.allTransactions]
+  );
 
   const totalBase = f.accountStats
     .filter((item) => item.account.type !== "investment" && item.account.type !== "deposit")
@@ -82,7 +121,7 @@ export function AccountsView() {
     <>
       {!adding ? (
         <div>
-          <button type="button" className="btn primary" onClick={add}>
+          <button type="button" className="btn" onClick={add}>
             + {t("edit.addAccount")}
           </button>
         </div>
@@ -182,6 +221,7 @@ export function AccountsView() {
                           {t("acc.ops", { count: item.count })}
                           {item.lastDate ? ` · ${t("acc.last", { date: formatDate(item.lastDate) })}` : ""}
                         </div>
+                        {dataOf.has(account.id) && <DataDates data={dataOf.get(account.id)!} />}
                       </>
                     ) : (
                       <p className="sub">{t("acc.noHistory")}</p>

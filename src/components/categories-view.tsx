@@ -108,6 +108,7 @@ export function CategoriesView() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<{ key: string } | null>(null);
   const [drillChoice, setDrillChoice] = useState<string | null>(null);
+  const [compare, setCompare] = useState<"months" | "quarter">("months");
 
   const enabledGroups = useMemo(() => chosen ?? new Set(groups.slice(0, DEFAULT_ON).map((item) => item.group)), [chosen, groups]);
   const picked = buckets.findIndex((bucket) => bucket.key === selected?.key);
@@ -155,8 +156,10 @@ export function CategoriesView() {
     .sort((a, b) => b.value - a.value);
 
   // Drill-down card: the biggest transactions and merchants inside one group (respects period/filters).
+  // Rent is the biggest for most people and says nothing new ten times over, so the next one opens first.
   const drillGroup =
     groups.find((item) => item.group === drillChoice)?.group ??
+    groups.find((item) => item.group !== "Housing")?.group ??
     groups[0]?.group ??
     null;
 
@@ -183,6 +186,9 @@ export function CategoriesView() {
       total: rows.reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0),
     };
   }, [f.spendingTransactions, drillGroup, catalog]);
+
+  const quarters = f.quarterlyData.length >= 2 ? f.quarterComparison : null;
+  const byQuarter = compare === "quarter" && Boolean(quarters?.previous);
 
   return (
     <>
@@ -279,7 +285,10 @@ export function CategoriesView() {
                       className={`chev ${group.kids.length ? "" : "none"}`}
                       aria-label={categoryName(group.group)}
                       aria-expanded={isOpen}
-                      onClick={() => setOpen(flip(open, group.group))}
+                      onClick={() => {
+                        setOpen(flip(open, group.group));
+                        setDrillChoice(group.group);
+                      }}
                     >
                       <ChevronIcon />
                     </button>
@@ -287,7 +296,10 @@ export function CategoriesView() {
                       <input
                         type="checkbox"
                         checked={on}
-                        onChange={() => setChosen(flip(enabledGroups, group.group))}
+                        onChange={() => {
+                          setChosen(flip(enabledGroups, group.group));
+                          if (!enabledGroups.has(group.group)) setDrillChoice(group.group);
+                        }}
                         style={{ accentColor: color }}
                         aria-label={categoryName(group.group)}
                       />
@@ -436,7 +448,7 @@ export function CategoriesView() {
       )}
 
       <section className="grid-12" style={{ alignItems: "start" }}>
-        <article className="card span-8" style={{ overflow: "hidden" }}>
+        <article className="card span-12" style={{ overflow: "hidden" }}>
           <div className="card-head">
             <div>
               <h2>{t("cat.heat")}</h2>
@@ -502,79 +514,93 @@ export function CategoriesView() {
           </div>
         </article>
 
-        <article className="card span-4 catview-movers">
-          <div className="card-head">
-            <div>
-              <h2>{t("cat.movers")}</h2>
-              {f.comparedMonths && (
-                <div className="sub">
-                  {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
-                </div>
-              )}
-            </div>
-          </div>
-          {f.categoryMovers.length === 0 && (
-            <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>
-          )}
-          {f.categoryMovers.slice(0, 7).map((item) => (
-            <div key={item.category} className="list-row">
-              <span className="name">
-                <Dot color={catalog.color(item.category)} />
-                {categoryName(item.category)}
-              </span>
-              <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
-                {item.change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
-              </span>
-            </div>
-          ))}
-        </article>
       </section>
 
-      {f.quarterlyData.length >= 2 && f.quarterComparison?.previous && (
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2>{t("panel.quarter")}</h2>
+      {/* One comparison, two lengths. */}
+      <section className="card catview-movers">
+        <div className="card-head">
+          <div>
+            <h2>{t("cat.movers")}</h2>
+            {!byQuarter && f.comparedMonths && (
               <div className="sub">
-                {t("quarter.changed", { from: f.quarterComparison.previous.label, to: f.quarterComparison.current.label })}
-                {f.quarterComparison.perMonth && ` · ${t("quarter.per_month")}`}
+                {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
               </div>
+            )}
+            {byQuarter && quarters?.previous && (
+              <div className="sub">
+                {t("quarter.changed", { from: quarters.previous.label, to: quarters.current.label })}
+                {quarters.perMonth && ` · ${t("quarter.per_month")}`}
+              </div>
+            )}
+          </div>
+          {quarters?.previous && (
+            <div className="seg" role="group" aria-label={t("cat.movers")}>
+              <button type="button" className={byQuarter ? "" : "on"} aria-pressed={!byQuarter} onClick={() => setCompare("months")}>
+                {t("cat.compare.months")}
+              </button>
+              <button type="button" className={byQuarter ? "on" : ""} aria-pressed={byQuarter} onClick={() => setCompare("quarter")}>
+                {t("cat.compare.quarter")}
+              </button>
             </div>
+          )}
+        </div>
+
+        {!byQuarter && (
+          <>
+            {f.categoryMovers.length === 0 && (
+              <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>
+            )}
+            {f.categoryMovers.slice(0, 7).map((item) => (
+              <div key={item.category} className="list-row">
+                <span className="name">
+                  <Dot color={catalog.color(item.category)} />
+                  {categoryName(item.category)}
+                </span>
+                <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
+                  {item.change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
+                </span>
+              </div>
+            ))}
+          </>
+        )}
+
+        {byQuarter && quarters?.previous && (
+          <>
             <div className="chips catview-quarters">
-              {f.quarterlyData.map((quarter) => (
+              {/* The first quarter has none before it. */}
+              {f.quarterlyData.slice(1).map((quarter) => (
                 <button
                   key={quarter.key}
                   type="button"
-                  className={`chip ${f.quarterComparison?.current.key === quarter.key ? "accent" : ""}`}
+                  className={`chip ${quarters.current.key === quarter.key ? "accent" : ""}`}
+                  aria-pressed={quarters.current.key === quarter.key}
                   onClick={() => f.setSelectedQuarterKey(quarter.key)}
                 >
                   {quarter.label}
                 </button>
               ))}
             </div>
-          </div>
-
           <div style={{ display: "flex", flexWrap: "wrap", gap: 32, marginBottom: 16 }}>
             <div>
-              <div className="eyebrow">{f.quarterComparison.previous.label}</div>
-              <div className="kpi-value">{formatMoney(f.quarterComparison.previous.expense, currency)}</div>
+              <div className="eyebrow">{quarters.previous.label}</div>
+              <div className="kpi-value">{formatMoney(quarters.previous.expense, currency)}</div>
             </div>
             <div>
-              <div className="eyebrow">{f.quarterComparison.current.label}</div>
-              <div className="kpi-value">{formatMoney(f.quarterComparison.current.expense, currency)}</div>
+              <div className="eyebrow">{quarters.current.label}</div>
+              <div className="kpi-value">{formatMoney(quarters.current.expense, currency)}</div>
             </div>
             <div style={{ alignSelf: "flex-end" }}>
-              <TrendBadge delta={f.quarterComparison.current.expenseDelta} invert />
+              <TrendBadge delta={quarters.current.expenseDelta} invert />
             </div>
             <div style={{ alignSelf: "flex-end" }}>
               <span className="sub">
-                {f.quarterComparison.current.savingsRate === null ? "" : `${t("th.savings")}: ${formatPercent(f.quarterComparison.current.savingsRate)}`}
+                {quarters.current.savingsRate === null ? "" : `${t("th.savings")}: ${formatPercent(quarters.current.savingsRate)}`}
               </span>
             </div>
           </div>
 
           <div className="quarter-grid">
-            {f.quarterComparison.drivers.slice(0, 6).map((driver) => (
+            {quarters.drivers.slice(0, 6).map((driver) => (
               <div key={driver.category} className="driver">
                 <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
                   <Dot color={catalog.color(driver.category)} />
@@ -590,8 +616,9 @@ export function CategoriesView() {
               </div>
             ))}
           </div>
-        </section>
-      )}
+          </>
+        )}
+      </section>
     </>
   );
 }

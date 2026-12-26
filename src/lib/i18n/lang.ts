@@ -9,7 +9,6 @@ export const langStrings: Strings = {
     "notFound.home": "На головну",
     "a11y.sections": "Розділи",
     "a11y.filters": "Фільтри",
-    "a11y.stats": "Основні показники",
   },
   en: {
     "meta.description": "Upload your bank statements. AI shows where your money goes.",
@@ -18,6 +17,5 @@ export const langStrings: Strings = {
     "notFound.home": "Go to the start page",
     "a11y.sections": "Sections",
     "a11y.filters": "Filters",
-    "a11y.stats": "Key figures",
   },
 };

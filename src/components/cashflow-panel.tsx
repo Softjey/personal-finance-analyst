@@ -18,7 +18,7 @@ const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.
 
 const FINER: Record<Step, Step | null> = { day: null, week: "day", month: "week", quarter: "month" };
 
-export function CashflowPanel() {
+export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }) {
   const { t } = useI18n();
   const f = useFinance();
   const router = useRouter();
@@ -41,15 +41,19 @@ export function CashflowPanel() {
   }, [span, step, f.analyzedTransactions, f.partialMonths, t]);
 
   const selected = picked?.of === f.chartSpan ? data.find((bucket) => bucket.key === picked.key) ?? null : null;
-  const select = (key: string) => setPicked({ of: f.chartSpan, key });
+  const select = (key: string) => {
+    setPicked({ of: f.chartSpan, key });
+    const from = data.find((bucket) => bucket.key === key)?.from;
+    if (from) onMonth?.(from.slice(0, 7));
+  };
   const finer = selected && selected.from !== selected.to ? FINER[step] : null;
 
   return (
     <article className="card">
       <div className="card-head">
         <div>
-          <h2>{t("panel.cashflow")}</h2>
-          <div className="sub">{t("ov.cashflow.sub")}</div>
+          <h2>{t(step === "day" ? "panel.spendingDays" : "panel.cashflow")}</h2>
+          <div className="sub">{t(step === "day" ? "ov.cashflow.days" : "ov.cashflow.sub")}</div>
         </div>
         {!zoom && <StepControl {...control} />}
         {zoom && (
@@ -66,7 +70,7 @@ export function CashflowPanel() {
         )}
       </div>
       <div className="chart-box">
-        <CashflowChart data={data} currency={currency} selected={selected?.key ?? null} onSelect={select} />
+        <CashflowChart data={data} currency={currency} selected={selected?.key ?? null} onSelect={select} byDay={step === "day"} />
       </div>
       {data.some((bucket) => bucket.partial) && <p className="sub">{t("step.partialNote")}</p>}
       {selected && (

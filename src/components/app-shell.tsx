@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AccountFilter, CategoryFilterMenu, FilterChips } from "@/components/filter-bar-menus";
 import {
   PERIOD_OPTIONS,
@@ -22,6 +22,11 @@ import { GuestPrompt } from "@/components/settings/guest-prompt";
 import { AccountNav } from "@/components/auth/account-nav";
 
 const ICONS: Record<string, ReactNode> = {
+  recurring: (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.5 7.5A5.5 5.5 0 0 0 4.3 6M3.5 10.5A5.5 5.5 0 0 0 13.7 12M4 2.5V6h3.500M14 15.500V12h-3.500" />
+    </svg>
+  ),
   overview: (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="2" y="2" width="6" height="6" rx="1.5" />
@@ -74,22 +79,26 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
+/** The six entries an ordinary person sees; the rest is one step further, under "More". */
 const DATA_NAV = [
   { href: "/", key: "overview" },
   { href: "/categories", key: "categories" },
   { href: "/transactions", key: "transactions" },
+  { href: "/recurring", key: "recurring" },
   { href: "/accounts", key: "accounts" },
 ] as const;
 
-const APP_NAV = [
+const CHAT_NAV = [{ href: "/chat", key: "chat" }] as const;
+
+const MORE_NAV = [
   { href: "/import", key: "import" },
   { href: "/rules", key: "rules" },
-  { href: "/chat", key: "chat" },
   { href: "/connect", key: "connect" },
   { href: "/settings", key: "settings" },
 ] as const;
 
-const NAV = [...DATA_NAV, ...APP_NAV];
+const NAV = [...DATA_NAV, ...CHAT_NAV, ...MORE_NAV];
+const PHONE_NAV = ["/", "/categories", "/transactions", "/recurring", "/chat"].map((href) => NAV.find((item) => item.href === href)!);
 
 export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
   const pathname = usePathname();
@@ -102,45 +111,19 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const showDashboard = onData && hasData;
   const onAccounts = current.key === "accounts";
   const add = useSearchParams().get("add");
+  // The filter sheet of a phone; it closes when the page changes.
+  const [sheetOn, setSheetOn] = useState<string | null>(null);
+  const sheet = sheetOn === pathname;
+  const setSheet = (open: boolean) => setSheetOn(open ? pathname : null);
   const start = showsStart({ onData, hasData, href: current.href, add });
 
   const modelToggles = (
     <>
-          <label className="toggle-row">
-            <input
-              type="checkbox"
-              checked={f.excludeInternalTransfers}
-              onChange={(event) => f.setExcludeInternalTransfers(event.target.checked)}
-            />
-            {t("filter.excludeTransfers")}
-          </label>
-          {f.hasTaxes && (
-            <label className="toggle-row" title={t("filter.deductTaxes.title")}>
-              <input type="checkbox" checked={f.deductTaxes} onChange={(event) => f.setDeductTaxes(event.target.checked)} />
-              {t("filter.deductTaxes")}
-            </label>
-          )}
-          {f.deductTaxes && (
-            <label className="field" title={t("filter.mandatory.title")} style={{ marginLeft: 6 }}>
-              <span>{t("filter.mandatory")}</span>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={f.mandatoryMonthly}
-                onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))}
-              />
-            </label>
-          )}
           {f.hasInvestmentAccounts && (
             <label className="toggle-row" title={t("filter.includeInvestments.title")}>
-              <input
-                type="checkbox"
-                checked={f.includeInvestments}
-                onChange={(event) => f.setIncludeInvestments(event.target.checked)}
-              />
+              <input type="checkbox" checked={f.includeInvestments} onChange={(event) => f.setIncludeInvestments(event.target.checked)} />
               <span>
-                {t("filter.includeInvestments")}
+                {t("money.investments")}
                 <span className="toggle-amount">{formatMoney(f.investmentsTotal, f.baseCurrency)}</span>
               </span>
             </label>
@@ -149,7 +132,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             <label className="toggle-row" title={t("filter.includeDebts.title")}>
               <input type="checkbox" checked={f.includeDebts} onChange={(event) => f.setIncludeDebts(event.target.checked)} />
               <span>
-                {t("filter.includeDebts")}
+                {t("money.debts")}
                 <span className={`toggle-amount ${f.debtsTotal >= 0 ? "positive" : "negative"}`}>
                   {f.debtsTotal >= 0 ? t("filter.includeDebts.owedToMe") : t("filter.includeDebts.iOwe")}{" "}
                   {formatMoney(Math.abs(f.debtsTotal), f.baseCurrency)}
@@ -161,7 +144,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             <label className="toggle-row" title={t("filter.includeDeposits.title")}>
               <input type="checkbox" checked={f.includeDeposits} onChange={(event) => f.setIncludeDeposits(event.target.checked)} />
               <span>
-                {t("filter.includeDeposits")}
+                {t("money.deposits")}
                 <span className="toggle-amount">{formatMoney(f.depositsTotal, f.baseCurrency)}</span>
               </span>
             </label>
@@ -173,6 +156,40 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             </label>
           )}
     </>
+  );
+  const hasToggles = f.hasInvestmentAccounts || f.hasDebtAccounts || f.hasDepositAccounts || f.plannedCount > 0;
+  const onRecurring = current.key === "recurring";
+  /** How many choices are tucked behind the "Filters" button of a phone. */
+  const chosen = [
+    !onAccounts && Boolean(f.selectedAccounts),
+    !onAccounts && !f.selectedAccounts && f.selectedKind !== "all",
+    !onAccounts && !f.selectedAccounts && f.selectedCurrency !== "all",
+    !onAccounts && f.hasCategoryFilter,
+    f.includeInvestments,
+    f.hasDebtAccounts && !f.includeDebts,
+    f.includeDeposits,
+    f.includePlanned && f.plannedCount > 0,
+  ].filter(Boolean).length;
+  const rateNote = (where: "desktop-only" | "mobile-only") =>
+    showDashboard &&
+    f.convertedToBase &&
+    !onAccounts && (
+      <div className={`chips ${where}`}>
+        <p className="note rate-note">
+          {t("filter.currency.tooltip", {
+            base: f.baseCurrency,
+            rates: Object.entries(f.ratesToBase)
+              .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
+              .join(", "),
+          })}
+        </p>
+      </div>
+    );
+  const moreLink = (item: (typeof NAV)[number], extra = "") => (
+    <Link key={item.href} href={item.href} className={`nav-link ${item.href === current.href ? "active" : ""} ${extra}`}>
+      {ICONS[item.key]}
+      {t(`nav.${item.key}`)}
+    </Link>
   );
 
   return (
@@ -188,22 +205,26 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         </div>
 
         <nav className="nav" aria-label={t("a11y.sections")}>
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className={`nav-link ${item.href === current.href ? "active" : ""}`}>
-              {ICONS[item.key]}
-              {t(`nav.${item.key}`)}
-            </Link>
-          ))}
+          {[...DATA_NAV, ...CHAT_NAV].map((item) => moreLink(item))}
         </nav>
 
-        {showDashboard && (
-          <section className="side-section desktop-only" aria-label={t("side.model")}>
-            <div className="eyebrow">{t("side.model")}</div>
+        {/* Closes by itself after a choice: the key changes with the page. */}
+        <details key={pathname} className="nav-more">
+          <summary className={MORE_NAV.some((item) => item.href === current.href) ? "active" : ""}>{t("nav.more")}</summary>
+          <div className="nav-more-panel">
+            {moreLink(DATA_NAV.find((item) => item.key === "accounts")!, "mobile-only-link")}
+            {MORE_NAV.map((item) => moreLink(item))}
+          </div>
+        </details>
+
+        {showDashboard && hasToggles && (
+          <section className="side-section desktop-only" aria-label={t("money.title")}>
+            <div className="eyebrow">{t("money.title")}</div>
             {modelToggles}
           </section>
         )}
 
-        <div className="side-foot">
+        <div className={`side-foot ${hasData ? "has-data" : ""}`}>
           {hasData && (
             <label className="side-foot-row side-currency" title={t("side.baseCurrency.aria")}>
               <span className="sub">{t("side.baseCurrency")}</span>
@@ -228,15 +249,6 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               ))}
             </div>
           </div>
-          {/* On a narrow screen the header wraps here: currency and language go beside the brand. */}
-          <span className="side-break" aria-hidden="true" />
-          <div className="chips mobile-only">
-            {APP_NAV.filter((item) => item.key !== "chat").map((item) => (
-              <Link key={item.href} href={item.href} className={`chip ${item.href === current.href ? "accent" : ""}`}>
-                {t(`nav.${item.key}`)}
-              </Link>
-            ))}
-          </div>
           <AccountNav />
         </div>
       </aside>
@@ -251,8 +263,8 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         <header className="page-head">
           <div>
             <h1>{t(`nav.${current.key}`)}</h1>
-            {showDashboard && (
-              <p>
+            {showDashboard && !onRecurring && (
+              <p className="page-summary">
                 {t("page.summary", {
                 accounts: f.filteredAccounts.length,
                 total: f.accounts.length,
@@ -288,15 +300,29 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
         {showDashboard && (<>
         <section className="filter-bar" aria-label={t("a11y.filters")}>
           <div className="filter-grid">
+            {!onRecurring && (
+              <>
             <label className={`field ${f.period === "custom" ? "field-row" : ""}`}>
               <span>{t("control.period")}</span>
               <select value={f.period} onChange={(event) => f.handlePeriodChange(event.target.value as PeriodId)}>
-                {monthOfPeriod(f.period) && <option value={f.period}>{formatMonth(monthOfPeriod(f.period)!)}</option>}
-                {PERIOD_OPTIONS.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {t(`period.${option.id}`)}
-                  </option>
-                ))}
+                <optgroup label={t("period.group.ranges")}>
+                  {PERIOD_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {t(`period.${option.id}`)}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={t("period.group.months")}>
+                  {/* A month from the address that has no rows here still has to be shown as chosen. */}
+                  {(monthOfPeriod(f.period) && !f.dataMonths.includes(monthOfPeriod(f.period)!)
+                    ? [monthOfPeriod(f.period)!, ...f.dataMonths]
+                    : f.dataMonths
+                  ).map((month) => (
+                    <option key={month} value={`m:${month}`}>
+                      {formatMonth(month)}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
 
@@ -325,8 +351,22 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               </>
             )}
 
-            {!onAccounts && (
-              <>
+              </>
+            )}
+
+            <button type="button" className="btn filters-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+              {chosen ? t("filters.buttonCount", { count: chosen }) : t("filters.button")}
+            </button>
+
+            {/* One row on a desktop; a sheet from the bottom of a phone. */}
+            <div
+              className={`filter-more ${sheet ? "open" : ""}`}
+              role="group"
+              aria-label={t("filters.button")}
+              onKeyDown={(event) => event.key === "Escape" && setSheet(false)}
+            >
+              {!onAccounts && (
+                <>
             <AccountFilter />
 
             <label className="field">
@@ -362,16 +402,23 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
             </label>
 
             {f.availableCategories.length > 0 && <CategoryFilterMenu />}
-              </>
-            )}
-
-            <details className="menu mobile-only">
-              <summary>{t("side.model")}</summary>
-              <div className="menu-panel" style={{ left: 0, right: "auto", display: "flex", flexDirection: "column", gap: 14, padding: 14 }}>
-                {modelToggles}
+                </>
+              )}
+              {hasToggles && (
+                <div className="sheet-toggles">
+                  <div className="eyebrow">{t("money.title")}</div>
+                  {modelToggles}
+                </div>
+              )}
+              <div className="sheet-actions">
+                <button type="button" className="btn" onClick={f.resetFilters}>
+                  {t("filters.reset")}
+                </button>
+                <button type="button" className="btn primary" onClick={() => setSheet(false)}>
+                  {t("filters.show")}
+                </button>
               </div>
-            </details>
-
+            </div>
           </div>
         </section>
 
@@ -381,32 +428,22 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
         <FilterChips page={current.key} />
 
-        {f.convertedToBase && !onAccounts && (
-          <div className="chips">
-          <p className="note rate-note">
-            {t("filter.currency.tooltip", {
-              base: f.baseCurrency,
-              rates: Object.entries(f.ratesToBase)
-                .map(([currency, rate]) => `1 ${currency} ≈ ${formatMoney(rate, f.baseCurrency)}`)
-                .join(", "),
-            })}
-          </p>
-          </div>
-        )}
+        {rateNote("desktop-only")}
         </>)}
 
             {children}
+            {rateNote("mobile-only")}
           </>
         )}
         <AppFooter />
       </main>
 
       <nav className="mobile-nav" aria-label={t("a11y.sections")}>
-        {/* Five fit on a phone; connect and settings are linked from the top. */}
-        {NAV.filter((item) => !["/rules", "/import", "/connect", "/settings"].includes(item.href)).map((item) => (
+        {/* Five fit on a phone; accounts and the rest are under "More" at the top. */}
+        {PHONE_NAV.map((item) => (
           <Link key={item.href} href={item.href} className={item.href === current.href ? "active" : ""}>
             {ICONS[item.key]}
-            {t(`nav.${item.key}`)}
+            {t(item.key === "recurring" ? "nav.recurring.short" : `nav.${item.key}`)}
           </Link>
         ))}
       </nav>

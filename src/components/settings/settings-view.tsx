@@ -1,9 +1,11 @@
 "use client";
 
-import { RulesSection } from "@/components/manual/rules";
 import { useState } from "react";
 import { ChangeHistory } from "@/components/changes/history";
 import { DemoSettings } from "@/components/demo-button";
+import { useFinance } from "@/lib/finance-context";
+import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
+import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
 import { AccountCard, type AccountInfo, type GoogleResult } from "./account-card";
@@ -22,13 +24,69 @@ export function SettingsView({ hasUser, account, google, googleResult }: Setting
   return (
     <div className="stack settings">
       {account ? <AccountCard account={account} google={google} result={googleResult} /> : <GuestPrompt />}
+      <Display />
+      <Business />
       {hasUser && <Export />}
       {account && <Import />}
       {account && <ChangeHistory />}
-      <RulesSection />
       <DemoSettings />
       {hasUser && <DeleteAll />}
     </div>
+  );
+}
+
+/** Currency and language: on a phone this is their only place. */
+function Display() {
+  const { t, lang, setLang } = useI18n();
+  const f = useFinance();
+  return (
+    <section className="card">
+      <h2>{t("settings.display.title")}</h2>
+      <div className="settings-form">
+        {f.allAccounts.length > 0 && (
+          <label className="field settings-input">
+            <span>{t("side.baseCurrency")}</span>
+            <select value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
+              {SUPPORTED_CURRENCIES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="seg" role="group" aria-label={t("lang.switch")}>
+          {LANGS.map((option) => (
+            <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
+              {LANG_LABELS[option]}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** How company taxes are counted; only for someone with a business account. */
+function Business() {
+  const { t } = useI18n();
+  const f = useFinance();
+  if (!f.hasTaxes) return null;
+  return (
+    <section className="card">
+      <h2>{t("settings.business.title")}</h2>
+      <p className="sub">{t("filter.deductTaxes.title")}</p>
+      <label className="toggle-row">
+        <input type="checkbox" checked={f.deductTaxes} onChange={(event) => f.setDeductTaxes(event.target.checked)} />
+        {t("filter.deductTaxes")}
+      </label>
+      {f.deductTaxes && (
+        <label className="field settings-input" title={t("filter.mandatory.title")}>
+          <span>{t("filter.mandatory")}</span>
+          <input type="number" min={0} step={1} value={f.mandatoryMonthly} onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))} />
+        </label>
+      )}
+    </section>
   );
 }
 

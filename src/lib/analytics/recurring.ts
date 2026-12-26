@@ -18,7 +18,7 @@ const CADENCES = [
 
 const keyOf = (row: BankTransaction): string => normalizeText(merchantOf(row));
 
-export const findRecurring = (view: View) => {
+export const findRecurring = (view: Pick<View, "analyzed" | "coverage">) => {
   const groups = new Map<string, BankTransaction[]>();
   for (const row of ofDirection(view.analyzed, "expense")) {
     const list = groups.get(keyOf(row));

@@ -10,18 +10,18 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { CloseIcon, EditIcon } from "@/components/icons";
 
-export function PlannedSection() {
+export function PlannedSection({ open = false }: { open?: boolean }) {
   const { t } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
   const accountOnly = useAccountOnly();
   const [adding, setAdding] = useState(false);
-  const add = useAddEntry(() => setAdding(true), "/transactions");
+  const add = useAddEntry(() => setAdding(true), "/recurring");
   const [editing, setEditing] = useState<string | null>(null);
   const rows = f.allTransactions.filter((row) => row.isPlanned);
 
   return (
-    <details className="card edit-section">
+    <details className="card edit-section" open={open || undefined}>
       <summary>
         {t("edit.planned.title")} <span className="chip">{rows.length}</span>
       </summary>

@@ -108,6 +108,13 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Money back: an incoming row is linked to a payment (`refund_of`) or counted against a category (`money_back_category`), `money_back` when only part of it is. `netRefunds` lowers that spending; the rest of the row stays income.
 - "To sort" (`unsorted`): rows in Other Expense, Other Income or Online Payments that nothing but the import decided. One answer per payee becomes a rule. `/transactions?tab=sort` opens it.
 
+## Pages
+
+- Six main entries: Overview `/`, Over time `/categories`, Transactions, Regular payments `/recurring`, Accounts, Chat. Add statement, rules, Connect and Settings are under "More". A phone's bottom bar holds Overview, Over time, Transactions, Regular and Chat; Accounts is under "More" there, and the account, type, currency, category and money switches are a sheet behind "Filters".
+- `analytics/month.ts` (the month card) and `analytics/regular.ts` (regular payments) look at all time, whatever the period filter says.
+- "Not a regular payment" is the user setting `hiddenRegular` (keys, `POST /api/recurring`).
+- Currency and language are in Settings (and in the sidebar of a desktop); company taxes are in Settings only.
+
 ## Demo (`src/lib/demo/`)
 
 A deterministic synthetic generator (13 months up to today). Demo accounts are flagged `is_demo`; `POST /api/demo` loads them, `DELETE /api/demo` removes them and nothing else. While demo data is shown, one visible control on every page removes it in one step. With no data at all, pages show only the centred start block, without any “add” buttons.

@@ -288,7 +288,7 @@ function NextSteps({ onAnother }: { onAnother: () => void }) {
         <Link href={ADD_ACCOUNT_PATH} className="btn">
           {t("way.next.account")}
         </Link>
-        <Link href="/transactions" className="btn">
+        <Link href="/transactions?tab=sort" className="btn">
           {t("way.next.unsorted")}
         </Link>
         <Link href="/" className="btn">

@@ -27,12 +27,12 @@ import { autoStep, balanceSeries, bucketsOf, shiftDays, spanDays, type Span } fr
 import { DEFAULT_FILTERS, isChosen, narrows, type Choice } from "@/lib/filters";
 import { useFilterState } from "@/lib/use-filters";
 import { periodStats } from "@/lib/analytics/coverage";
+import { searchMatcher } from "@/lib/search";
 import { merchantOf } from "@/lib/analytics/summary";
 import { categoryShifts, quarterBasis, shiftMonths } from "@/lib/analytics/windows";
 import { useCatalog } from "@/lib/catalog-context";
 import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
-import { searchMatcher } from "@/lib/search";
 import { rateBetween } from "@/lib/currencies";
 
 export { PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
@@ -197,6 +197,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
 
   const today = isoDay(new Date());
+  /** Every month with a real payment in scope, newest first: the single months of the period list. */
+  const dataMonths = useMemo(
+    () => [...new Set(scopedTransactions.filter((row) => !row.isPlanned && row.bookingDateISO <= today).map((row) => row.monthKey))].sort().reverse(),
+    [scopedTransactions, today]
+  );
   const range = useMemo(
     () => computeRange(period, today, customFrom, customTo),
     [period, today, customFrom, customTo]
@@ -369,11 +374,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // Nothing to live on is zero months, not a negative number of them.
   const runwayMonths = runwayBurn > 0 ? Math.max(totals.currentBalance, 0) / runwayBurn : null;
 
-  const bestIncomeMonth = useMemo(
-    () => monthlyData.reduce<(typeof monthlyData)[number] | null>((max, m) => (!max || m.income > max.income ? m : max), null),
-    [monthlyData]
-  );
-
   // Per-quarter income/expense/net with quarter-over-quarter deltas. We keep a per-category
   // expense breakdown on each quarter so we can later explain *why* a quarter moved.
   const quarterlyData = useMemo(() => {
@@ -519,7 +519,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       .slice(0, 12);
   }, [spendingTransactions]);
 
-  const topCategory = expenseByCategory[0] ?? null;
   const recentTransactions = useMemo(() => {
     const matches = searchMatcher(txSearch, categoryName, rawTransactions);
     return [...filteredTransactions]
@@ -665,10 +664,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, chartSpan, minDateISO, maxDateISO, periodLabel,
     selectedQuarterKey, setSelectedQuarterKey,
     categoryFilter, setCategoryFilter, hasCategoryFilter: narrows(categoryFilter), availableCategories,
+    dataMonths,
     txSearch, setTxSearch, effectiveCurrency, convertedToBase,
     totals, monthlyData, averageMonths, averagedTotals, partialMonths, missingAccounts: stats.missing, uncountedRows, comparableMonths: stats.comparableMonths, leftOut: stats.leftOut, comparedMonths, emptySince, leftOutRefunds, shortDays: stats.shortDays, monthlySpendOf, avgMonthlySpend, avgMonthlyIncome, avgMonthlyNet, periodBalance, runwayMonths,
-    bestIncomeMonth, quarterlyData, quarterComparison, balanceHistory,
-    expenseByCategory, spendByMerchant, topCategory,
+    quarterlyData, quarterComparison, balanceHistory,
+    expenseByCategory, spendByMerchant,
     recentTransactions, spendingTransactions, incomeTransactions,
   };
 }

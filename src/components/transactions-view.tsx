@@ -7,8 +7,6 @@ import { Notices, send, showNotice, useAccountOnly, useChange, type Result } fro
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
 import { MoneyBack, MoneyBackNote } from "@/components/manual/money-back";
 import { useOtherSideOffer } from "@/components/manual/other-side";
-import { PlannedSection } from "@/components/manual/planned";
-import { RulesSection } from "@/components/manual/rules";
 import { shopText } from "@/lib/dataset/shop-text";
 import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
@@ -595,9 +593,6 @@ export function TransactionsView() {
           )}
         </div>
       </section>
-
-      <PlannedSection />
-      <RulesSection />
       {rule && <RuleDialog initial={rule} onClose={() => setRule(null)} />}
       <Notices />
     </>

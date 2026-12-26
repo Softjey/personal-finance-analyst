@@ -1,6 +1,7 @@
 "use client";
 
 /** What is inside one slice of the spending breakdown. Opens in place: nothing else is filtered. */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Dot } from "@/components/ui";
@@ -30,6 +31,7 @@ export function CategoryDetails({ name, onSelect }: { name: string; onSelect: (n
   const inside = useMemo(() => (row: BankTransaction) => row.amount < 0 && (row.category === name || info(row.category).group === name), [name, info]);
 
   const rows = useMemo(() => f.analyzedTransactions.filter(inside), [f.analyzedTransactions, inside]);
+  const unsorted = rows.filter((row) => row.unsorted).length;
   const total = -rows.reduce((sum, row) => sum + row.amount, 0);
   const kids = useMemo(() => {
     const sums = new Map<string, number>();
@@ -145,6 +147,11 @@ export function CategoryDetails({ name, onSelect }: { name: string; onSelect: (n
       >
         {t("chart.showTx")} ({formatNumber(rows.length)})
       </button>
+      {unsorted > 0 && (
+        <Link href="/transactions?tab=sort" className="btn">
+          {t("tx.tab.sort", { count: formatNumber(unsorted) })}
+        </Link>
+      )}
     </div>
   );
 }

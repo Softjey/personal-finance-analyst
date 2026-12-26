@@ -318,3 +318,7 @@
     padding-inline: 9px;
   }
 }
+
+/* The same arrow as the selects beside them: these open a menu too. */
+.fmenu-button { position: relative; padding-right: 28px; }
+.fmenu-button::after { content: ""; position: absolute; right: 13px; bottom: 15px; width: 6px; height: 6px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }

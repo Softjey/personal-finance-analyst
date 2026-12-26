@@ -139,10 +139,6 @@
   width: calc(100cqi - 24px);
 }
 
-.card.personal-link {
-  display: flex;
-  justify-content: flex-start;
-}
 
 /* Save and Cancel stay in reach under a long preview. */
 .modal .rule-editor > .chips {

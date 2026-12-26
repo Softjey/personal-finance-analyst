@@ -46,6 +46,7 @@ const seed = (userId = createUser(), transactions = 2) => {
   insertPlanned(userId, [{ accountId: account, date: "2026-04-01", description: "Оренда", amount: -500 }]);
   saveCategoryRule(userId, "крамниця", "Shopping");
   setSetting(userId, "displayCurrency", "UAH");
+  setSetting(userId, "hiddenRegular", ["landlord"]);
   setSetting(userId, "undo", { token: "UNDO-SECRET" });
   const db = openUserDb(userId);
   db.prepare("INSERT INTO recipes VALUES ('r1', 'fp', 'Test bank', 'function parse() {}', 1, NULL)").run();

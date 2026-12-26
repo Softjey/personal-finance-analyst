@@ -1,4 +1,5 @@
 /** Loads a JSON export into an account that has no data yet: validated strictly, all or nothing. */
+import { HIDDEN_REGULAR_LIMIT, HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 import { z } from "zod";
 import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -53,7 +54,10 @@ const Export = z.strictObject({
   format: z.literal(EXPORT_FORMAT),
   version: z.literal(EXPORT_VERSION),
   exportedAt: z.iso.datetime(),
-  settings: z.strictObject({ displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional() }),
+  settings: z.strictObject({
+    displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(),
+    hiddenRegular: z.array(z.string().min(1).max(300)).max(HIDDEN_REGULAR_LIMIT).optional(),
+  }),
   accounts: list(
     z.strictObject({
       id,
@@ -348,12 +352,10 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
       chat.run(c.id, c.title, c.createdAt, c.updatedAt);
       for (const m of c.messages) message.run(m.id, c.id, m.role, m.content, m.createdAt);
     }
-    if (data.settings.displayCurrency) {
-      db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(
-        DISPLAY_CURRENCY_SETTING,
-        JSON.stringify(data.settings.displayCurrency)
-      );
-    }
+    const setting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
+    const { displayCurrency, hiddenRegular } = data.settings;
+    if (displayCurrency) setting.run(DISPLAY_CURRENCY_SETTING, JSON.stringify(displayCurrency));
+    if (hiddenRegular) setting.run(HIDDEN_REGULAR_SETTING, JSON.stringify(hiddenRegular));
   });
   return { accounts: data.accounts.length, transactions: data.transactions.length };
 };

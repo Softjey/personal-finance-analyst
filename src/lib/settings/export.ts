@@ -6,6 +6,7 @@
  * The salt and hashes of account numbers stay behind too: with both, whoever holds the file could test
  * guesses of a number. After a move the first import asks once which account a statement belongs to.
  */
+import { HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { isSupportedCurrency } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
@@ -96,7 +97,11 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     for (const row of page) if (accounts.has(String(row.account_id))) transactionIds.add(String(row.id));
   }
   const currency = getSetting<string>(userId, DISPLAY_CURRENCY_SETTING);
-  const settings = isSupportedCurrency(currency) ? { displayCurrency: currency } : {};
+  const hiddenRegular = getSetting<string[]>(userId, HIDDEN_REGULAR_SETTING) ?? [];
+  const settings = {
+    ...(isSupportedCurrency(currency) && { displayCurrency: currency }),
+    ...(hiddenRegular.length > 0 && { hiddenRegular }),
+  };
 
   const head = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now.toISOString(), settings };
   yield `${JSON.stringify(head).slice(0, -1)},"accounts":[`;
