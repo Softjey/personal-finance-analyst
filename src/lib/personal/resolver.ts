@@ -4,7 +4,6 @@
  * a manual edit of the row, then the rules (first match wins), then what the import stored.
  * The dataset, import drafts, exports and agent tools all go through here.
  */
-import { rowLabels } from "@/lib/labels";
 import { categorize } from "@/lib/categorize";
 import { openUserDb } from "@/lib/db";
 import type { TransactionCategory } from "@/types/bank";
@@ -22,8 +21,6 @@ export interface ResolveRow extends MatchRow {
   notTransfer: boolean;
   /** The person renamed the merchant of this row. */
   merchantEdited: boolean;
-  /** Stored label edits (see `lib/labels`). */
-  labels?: string | null;
 }
 
 export interface Resolved {
@@ -32,9 +29,6 @@ export interface Resolved {
   merchant: string;
   excluded: boolean;
   note?: string;
-  labels?: string[];
-  /** The labels rules give the row, whether or not they were taken off by hand. */
-  ruleLabels?: string[];
   /** The account a rule says the money went to or came from. */
   transferAccountId?: string;
   /** What decided the category. */
@@ -74,11 +68,6 @@ export interface Resolver {
   matching(row: MatchRow): number[];
 }
 
-const labelsOf = (stored: string | null | undefined, ruleLabels: string[]): { labels?: string[]; ruleLabels?: string[] } => {
-  const labels = rowLabels(stored, ruleLabels);
-  return { ...(labels.length ? { labels } : {}), ...(ruleLabels.length ? { ruleLabels } : {}) };
-};
-
 export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): Resolver => {
   const matcher = createMatcher(rules.map((rule) => rule.conditions));
   return {
@@ -89,7 +78,6 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
       let merchant: string | undefined;
       let note: string | undefined;
       let excluded = false;
-      const ruleLabels: string[] = [];
       let classified: ActiveRule | undefined;
       for (const position of matcher.match(row)) {
         const rule = rules[position];
@@ -97,7 +85,6 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
         merchant ??= actions.merchant;
         note ??= actions.note;
         excluded ||= actions.exclude === true;
-        if (actions.label) ruleLabels.push(actions.label);
         if (classified) continue;
         if (actions.transferAccountId) {
           // Not for a row the person called otherwise, nor from an account to itself.
@@ -138,7 +125,6 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
         merchant: row.merchantEdited || merchant === undefined ? row.merchant : merchant,
         excluded,
         ...(note !== undefined ? { note } : {}),
-        ...labelsOf(row.labels, ruleLabels),
         ...(transferAccountId ? { transferAccountId } : {}),
         source,
         ...(source === "rule" ? { ruleId: classified!.id } : {}),
@@ -178,7 +164,6 @@ export interface StoredRowColumns {
   is_internal: number;
   not_transfer: number;
   merchant_edited: number;
-  labels?: string | null;
 }
 
 export const fromStored = (row: StoredRowColumns, currency: string): ResolveRow => ({
@@ -195,5 +180,4 @@ export const fromStored = (row: StoredRowColumns, currency: string): ResolveRow 
   isInternal: row.is_internal === 1,
   notTransfer: row.not_transfer === 1,
   merchantEdited: row.merchant_edited === 1,
-  labels: row.labels,
 });

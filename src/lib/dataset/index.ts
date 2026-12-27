@@ -181,7 +181,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     let running = startBalance;
     own.forEach((row, index) => {
       running = round2(running + row.amount);
-      const { category, isInternal, merchant, excluded, note, labels, source } = resolved.get(row.id)!;
+      const { category, isInternal, merchant, excluded, note, source } = resolved.get(row.id)!;
       const unsorted = source === "import" && UNSORTED.has(category) && !isInternal && !row.refund_of && !row.money_back_category && !row.mirrorOf;
       transactions.push({
         ...build(account, { ...row, merchant }, running),
@@ -197,7 +197,6 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         ...(row.money_back !== null && row.money_back !== undefined && row.money_back < row.amount ? { refundShare: row.money_back / row.amount } : {}),
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
-        ...(labels ? { labels } : {}),
         ...(unsorted ? { unsorted } : {}),
         ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });

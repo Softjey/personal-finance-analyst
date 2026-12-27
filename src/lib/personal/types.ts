@@ -61,8 +61,6 @@ export interface RuleActions {
   /** Stays in balances, left out of income, spending and charts. */
   exclude?: boolean;
   note?: string;
-  /** A label to put on the row; every matching rule adds its own. */
-  label?: string;
 }
 
 export interface Rule {

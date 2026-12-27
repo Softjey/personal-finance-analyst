@@ -137,8 +137,6 @@ export interface BankTransaction {
   note?: string;
   /** Neither the person nor a rule said what this is: it waits under "To sort". */
   unsorted?: boolean;
-  /** Names of the labels on the row: "Holiday", "Car". */
-  labels?: string[];
   /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
   mirrorOf?: string;
 }

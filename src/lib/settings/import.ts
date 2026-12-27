@@ -7,7 +7,7 @@ import { openUserDb, transaction } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { LIMITS } from "@/lib/dataset/edit";
 import { removeDemo } from "@/lib/demo/load";
-import { PERSONAL_LIMITS, ruleActionsSchema, ruleConditionsSchema } from "@/lib/personal/schemas";
+import { PERSONAL_LIMITS, ruleActionsSchema, ruleConditionsSchema, withoutLabel } from "@/lib/personal/schemas";
 import { hasContent } from "./account";
 import { EXPORT_FORMAT, EXPORT_VERSION } from "./export";
 
@@ -49,6 +49,12 @@ const list = <T extends z.ZodType>(item: T, max: number) =>
     });
 
 const anchor = z.strictObject({ balance: money.nullable(), date: day.nullable() });
+
+/** Files made while there were labels may hold rules that did nothing but label. */
+const withoutLabelOnlyRules = (rules: unknown): unknown =>
+  Array.isArray(rules)
+    ? rules.filter((rule: { actions?: unknown } | null) => !rule?.actions || typeof rule.actions !== "object" || Object.keys(withoutLabel(rule.actions)).length > 0)
+    : rules;
 
 const Export = z.strictObject({
   format: z.literal(EXPORT_FORMAT),
@@ -107,7 +113,8 @@ const Export = z.strictObject({
         .nullable(),
       notTransfer: z.boolean(),
       merchantEdited: z.boolean().default(false),
-      labels: z.string().max(2000).nullable().default(null),
+      /** Files made while there were labels have them; they are read and dropped. */
+      labels: z.string().max(2000).nullable().optional(),
       moneyBackCategory: category.nullable().default(null),
       moneyBack: money.nullable().default(null),
       source: z.enum(["import", "manual", "agent", "demo"]),
@@ -172,19 +179,24 @@ const Export = z.strictObject({
     }),
     PERSONAL_LIMITS.groups + 100
   ).default([]),
-  rules: list(
+  rules: z.preprocess(
+    withoutLabelOnlyRules,
+    list(
     z.strictObject({
       id,
       position: z.number().int(),
       enabled: z.boolean(),
       conditions: ruleConditionsSchema,
-      actions: ruleActionsSchema,
+      actions: z.preprocess(
+        (actions) => (actions && typeof actions === "object" ? withoutLabel(actions) : actions),
+        ruleActionsSchema
+      ),
       createdBy: z.string().max(16),
       createdAt: time,
       updatedAt: time,
     }),
     LIMITS.rules
-  ).default([]),
+  )).default([]),
   ownAccounts: list(
     z.strictObject({ id, name: z.string().min(1).max(80), digits: z.string().regex(/^\d{0,64}$/), createdAt: time }),
     PERSONAL_LIMITS.ownAccounts
@@ -305,14 +317,14 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     }
     const row = insert(
       "transactions",
-      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at,merchant_edited,labels,money_back_category,money_back"
+      "id,account_id,date,value_date,seq,description,merchant,counterparty,counterparty_account,amount,balance_after,category,manual_category,is_internal,refund_of,external_id,transfer_of,link_import_id,category_before_link,original,not_transfer,source,import_id,created_at,merchant_edited,money_back_category,money_back"
     );
     for (const t of data.transactions) {
       row.run(t.id, t.accountId, t.date, t.valueDate, t.seq, t.description, t.merchant, t.counterparty,
         t.counterpartyAccount, round2(t.amount), t.balanceAfter, t.category, t.manualCategory,
         t.isInternal ? 1 : 0, t.refundOf, t.externalId, t.transferOf, t.linkImportId, t.categoryBeforeLink,
         t.original ? JSON.stringify(t.original) : null, t.notTransfer ? 1 : 0, t.source, t.importId, t.createdAt,
-        t.merchantEdited ? 1 : 0, t.labels, t.moneyBackCategory, t.moneyBack);
+        t.merchantEdited ? 1 : 0, t.moneyBackCategory, t.moneyBack);
     }
     const planned = insert("planned_transactions", "id,account_id,date,description,counterparty,amount,category,created_at");
     for (const p of data.planned) {

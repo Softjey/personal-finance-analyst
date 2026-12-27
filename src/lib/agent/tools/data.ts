@@ -2,7 +2,6 @@
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { basisWithCautions } from "@/lib/analytics/review";
-import { knownLabels } from "@/lib/dataset/edit";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
 import { QUERY_LIMITS, runSql } from "../query/runner";
@@ -33,7 +32,6 @@ const describe = tool({
         categories: loadCatalog(userId)
           .categories.filter((item) => !item.removed && !item.hidden)
           .map((item) => item.name ?? item.id),
-        labels: knownLabels(userId),
         // The most frequent, as "name (rows)".
         merchants: list("SELECT merchant || ' (' || COUNT(*) || ')' AS name FROM transactions GROUP BY merchant ORDER BY COUNT(*) DESC LIMIT 30").map(
           (row) => (row as { name: string }).name
