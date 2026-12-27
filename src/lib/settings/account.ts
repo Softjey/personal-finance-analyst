@@ -12,6 +12,7 @@ export const hasContent = (userId: string): boolean =>
     .prepare(
       `SELECT 1 FROM accounts WHERE is_demo = 0
        UNION ALL SELECT 1 FROM chats UNION ALL SELECT 1 FROM recipes
+       UNION ALL SELECT 1 FROM dashboard_charts WHERE deleted_at IS NULL
        UNION ALL SELECT 1 FROM rules WHERE is_demo = 0 UNION ALL SELECT 1 FROM own_accounts WHERE is_demo = 0
        UNION ALL SELECT 1 FROM memory_notes WHERE is_demo = 0 UNION ALL SELECT 1 FROM categories WHERE is_demo = 0
        UNION ALL SELECT 1 FROM category_groups WHERE is_demo = 0 LIMIT 1`

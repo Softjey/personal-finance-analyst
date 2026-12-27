@@ -26,6 +26,7 @@ const TRACKED = [
   "own_accounts",
   "rules",
   "memory_notes",
+  "dashboard_charts",
   "settings",
   "deleted_chats",
   "chats",
@@ -121,6 +122,7 @@ const NAMES: Record<string, string> = {
   memory_notes: "memory",
   planned_transactions: "planned",
   import_drafts: "imports",
+  dashboard_charts: "charts",
 };
 
 const countsOf = (entries: Entry[]): Counts => {

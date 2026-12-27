@@ -1,5 +1,7 @@
 /** Loads a JSON export into an account that has no data yet: validated strictly, all or nothing. */
 import { HIDDEN_REGULAR_LIMIT, HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
+import { isCustomId, layoutSchema } from "@/lib/dashboard/layout";
+import { CHART_LIMITS, LAYOUT_SETTING } from "@/lib/dashboard/store";
 import { z } from "zod";
 import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -63,6 +65,7 @@ const Export = z.strictObject({
   settings: z.strictObject({
     displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(),
     hiddenRegular: z.array(z.string().min(1).max(300)).max(HIDDEN_REGULAR_LIMIT).optional(),
+    dashboardLayout: layoutSchema.optional(),
   }),
   accounts: list(
     z.strictObject({
@@ -217,6 +220,22 @@ const Export = z.strictObject({
     }),
     1000
   ),
+  dashboardCharts: list(
+    z.strictObject({
+      id: z.string().refine(isCustomId),
+      title: z.string().min(1).max(CHART_LIMITS.title),
+      description: z.string().max(CHART_LIMITS.description),
+      definition: z.strictObject({
+        query: z.json().refine((query) => JSON.stringify(query).length <= CHART_LIMITS.query),
+        code: z.string().min(1).max(CHART_LIMITS.code),
+      }),
+      basedOn: z.string().max(64).nullable(),
+      createdBy: z.enum(["chat", "mcp", "user"]),
+      createdAt: time,
+      updatedAt: time,
+    }),
+    CHART_LIMITS.charts
+  ).default([]),
   chats: list(
     z.strictObject({
       id,
@@ -254,7 +273,7 @@ const consistent = (data: AccountExport): boolean => {
   const transactions = new Set(data.transactions.map((row) => row.id));
   return (
     [data.accounts, data.transactions, data.planned, data.imports, data.categoryRules, data.recipes, data.chats,
-      data.categories, data.categoryGroups, data.rules, data.ownAccounts, data.memory].every((rows) =>
+      data.categories, data.categoryGroups, data.rules, data.ownAccounts, data.memory, data.dashboardCharts].every((rows) =>
       unique(rows.map((row) => row.id))
     ) &&
     unique(data.chats.flatMap((chat) => chat.messages.map((message) => message.id))) &&
@@ -365,8 +384,13 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
       chat.run(c.id, c.title, c.createdAt, c.updatedAt);
       for (const m of c.messages) message.run(m.id, c.id, m.role, m.content, m.createdAt);
     }
+    const chartRow = insert("dashboard_charts", "id,title,description,definition,based_on,created_by,created_at,updated_at");
+    for (const c of data.dashboardCharts) {
+      chartRow.run(c.id, c.title, c.description, JSON.stringify(c.definition), c.basedOn, c.createdBy, c.createdAt, c.updatedAt);
+    }
     const setting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
-    const { displayCurrency, hiddenRegular } = data.settings;
+    const { displayCurrency, hiddenRegular, dashboardLayout } = data.settings;
+    if (dashboardLayout) setting.run(LAYOUT_SETTING, JSON.stringify(dashboardLayout));
     if (displayCurrency) setting.run(DISPLAY_CURRENCY_SETTING, JSON.stringify(displayCurrency));
     if (hiddenRegular) setting.run(HIDDEN_REGULAR_SETTING, JSON.stringify(hiddenRegular));
   });

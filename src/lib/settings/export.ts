@@ -8,6 +8,7 @@
  */
 import { withoutLabel } from "@/lib/personal/schemas";
 import { HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
+import { getLayout, LAYOUT_SETTING } from "@/lib/dashboard/store";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { isSupportedCurrency } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
@@ -32,6 +33,7 @@ type Table =
   | "memory_notes"
   | "recipes"
   | "chats"
+  | "dashboard_charts"
   | "messages"
   | "import_drafts";
 
@@ -91,6 +93,7 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     chats: lastRowid(userId, "chats"),
     messages: lastRowid(userId, "messages"),
     imports: lastRowid(userId, "import_drafts"),
+    dashboardCharts: lastRowid(userId, "dashboard_charts"),
   };
   const accounts = realAccounts(userId);
   const transactionIds = new Set<string>();
@@ -102,6 +105,8 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
   const settings = {
     ...(isSupportedCurrency(currency) && { displayCurrency: currency }),
     ...(hiddenRegular.length > 0 && { hiddenRegular }),
+    // Only a page the person changed; reading it drops blocks of charts that are gone.
+    ...(getSetting(userId, LAYOUT_SETTING) !== null && { dashboardLayout: getLayout(userId) }),
   };
 
   const head = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now.toISOString(), settings };
@@ -242,6 +247,18 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     answers: row.answers ?? undefined,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
+  }));
+  // Deleted charts stay behind.
+  yield `],"dashboardCharts":[`;
+  yield* items(rows(userId, "dashboard_charts", max.dashboardCharts, "deleted_at IS NULL"), (row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    definition: JSON.parse(String(row.definition)) as object,
+    basedOn: row.based_on,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }));
   yield `],"chats":[`;
   let separator = "";

@@ -338,4 +338,19 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE transactions ADD COLUMN money_back REAL;`,
   // How a person said a layout reads (currency, date order, signs), so its next file is not asked about.
   `ALTER TABLE recipes ADD COLUMN answers TEXT;`,
+  // Own charts of the Analytics page (lib/dashboard); the layout itself is a row of `settings`.
+  `CREATE TABLE dashboard_charts (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    -- What lib/dashboard calls a ChartDefinition (JSON).
+    definition TEXT NOT NULL,
+    based_on TEXT,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    -- A deleted chart is kept so that it can be brought back, with the block it had on the page (JSON).
+    deleted_at INTEGER,
+    block TEXT
+  );`,
 ];
