@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n-context";
 
 /** Set at build time; anything but a web address is ignored. */
-const REPO_URL = /^https?:\/\//.test(process.env.NEXT_PUBLIC_REPO_URL ?? "") ? process.env.NEXT_PUBLIC_REPO_URL : null;
+export const REPO_URL = /^https?:\/\//.test(process.env.NEXT_PUBLIC_REPO_URL ?? "") ? process.env.NEXT_PUBLIC_REPO_URL : null;
 
 export function AppFooter() {
   const { t } = useI18n();

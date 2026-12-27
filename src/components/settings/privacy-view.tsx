@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { LanguageSelect } from "@/components/guest/language-select";
 import { GuestBrand, GuestPage } from "@/components/guest/page";
 import { useI18n } from "@/lib/i18n-context";
+import { REPO_URL } from "./app-footer";
 
 export interface PrivacyProps {
   /** Null when AI is not configured. `host` is set when requests go to an address the operator chose. */
@@ -99,6 +100,14 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
           </Section>
         </div>
       </main>
+
+      {REPO_URL && (
+        <footer className="mt-auto flex justify-center text-xs">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-muted-foreground hover:underline">
+            {t("footer.source")}
+          </a>
+        </footer>
+      )}
     </GuestPage>
   );
 }
