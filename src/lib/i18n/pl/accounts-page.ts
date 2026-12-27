@@ -38,4 +38,12 @@ export const accountsPagePl: Dictionary = {
   "accounts.form.statement": "Masz wyciąg z banku?",
   "accounts.form.statement.link": "Dodaj go",
   "accounts.form.statement.after": ", a konto pojawi się samo.",
+  "accounts.notCounted": "nie wlicza się do sumy",
+  "accounts.ask.add": "Dodaj konto: ",
+  "accounts.ask.change": "Zmień konto „{name}”: ",
+  "accounts.form.type": "Rodzaj konta",
+  "accounts.form.kind": "Do czego",
+  "accounts.form.direction": "Kto komu jest winien",
+  "accounts.form.badPayments": "Liczba rat: liczba całkowita od 1 do {max}",
+  "accounts.form.badAmount": "Podaj wysokość raty",
 };

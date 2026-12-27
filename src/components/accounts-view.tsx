@@ -1,260 +1,135 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { addDays, parseISO } from "date-fns";
+/**
+ * «Accounts and debts»: what there is now, in blocks. What is open is in the address:
+ * `account-id` is "add" (the chooser), "new" (the empty form), an id (its chooser) or "<id>:edit".
+ * `?add=1`, used by links from elsewhere, is the empty form too.
+ */
+import { PlusIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AccountRow, AccountTile } from "@/components/accounts/items";
 import { AccountForm } from "@/components/manual/account-form";
-import { Notices, send, useAccountOnly, useChange } from "@/components/manual/client";
+import { Notices, useAccountOnly } from "@/components/manual/client";
 import { DemoNotice, useAddEntry } from "@/components/manual/fields";
-import { accountData, type AccountData } from "@/lib/analytics/coverage";
-import { isoDay } from "@/lib/analytics/dashboard";
-import { useFinance, type FinanceModel } from "@/lib/finance-context";
+import { ActionChooser } from "@/components/shared/action-chooser";
+import { PageHeader } from "@/components/shared/page-header";
+import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
+import { accountOverview, type BlockKey } from "@/lib/accounts/overview";
 import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
-import { formatDate, formatMoney } from "@/lib/format";
+import { useFinance } from "@/lib/finance-context";
+import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import type { AccountSummary, AccountType } from "@/types/bank";
-import { Chips, dangerBox, heroValue, kpiValue, Sparkline } from "@/components/bits";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { useOpenParam, useQueryPatch } from "@/lib/use-query-state";
 
-type Group = AccountType;
-
-// What is left of adding and subtracting cents counts as zero: no sign, no colour.
-const isZero = (value: number) => Math.abs(value) < 0.005;
-
-/** An account whose newest statement is older than this is missing data. */
-const STALE_DAYS = 35;
-
-/** What a bank account's statements cover, and what is missing from them. */
-function DataDates({ data }: { data: AccountData }) {
-  const { t } = useI18n();
-  const after = isoDay(addDays(parseISO(data.to), 1));
-  const stale = !data.closed && isoDay(addDays(parseISO(data.to), STALE_DAYS)) < isoDay(new Date());
-  return (
-    <div className="text-ui text-muted-foreground">
-      {t("acc.data", { from: formatDate(data.from), to: formatDate(data.to) })}
-      {(data.holes.length > 0 || stale) && (
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-bad">
-          <span>
-            {t("acc.missing", {
-              what: [
-                ...data.holes.map((hole) => `${formatDate(hole.from)} – ${formatDate(hole.to)}`),
-                ...(stale ? [t("acc.missingSince", { date: formatDate(after) })] : []),
-              ].join(", "),
-            })}
-          </span>
-          <Button asChild variant="accent" size="chip">
-            <Link href="/import">{t("period.add")}</Link>
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
+const PARAM = "account-id";
+const ROWS: ReadonlySet<BlockKey> = new Set(["debt", "deposit"]);
 
 export function AccountsView() {
   const { t } = useI18n();
-  const router = useRouter();
   const f = useFinance();
-  const { change, busy } = useChange();
+  const { allAccounts, rateToBase, includeInvestments, includeDebts, includeDeposits } = f;
   const accountOnly = useAccountOnly();
-  // `?add=1` opens the form for the first account, reached from the start block or after the demo.
+  const patch = useQueryPatch();
+  const open = useOpenParam(PARAM);
   const addAsked = useSearchParams().get("add") === "1";
   const empty = f.allAccounts.length === 0;
-  const [adding, setAdding] = useState(addAsked && empty);
-  const add = useAddEntry(() => setAdding(true), ADD_ACCOUNT_PATH);
-  // Once an account exists the address is plain again. No navigation: only the query goes.
+  const [now] = useState(() => Date.now());
+  const add = useAddEntry(() => open.open("add"), ADD_ACCOUNT_PATH);
+
+  // Once an account exists the address is plain again. The first one remounts the page, so the address
+  // is all that keeps the form for it open.
   useEffect(() => {
-    if (addAsked && !empty) window.history.replaceState(null, "", "/accounts");
-  }, [addAsked, empty]);
-  const cancelAdd = () => {
-    setAdding(false);
+    if (addAsked && !empty) patch({ add: null }, "replace");
+  }, [addAsked, empty, patch]);
+
+  const { blocks, total, hasBusiness } = useMemo(
+    () =>
+      accountOverview(
+        allAccounts.map((account) => ({ account, balanceBase: account.currentBalance * rateToBase(account.currency) })),
+        { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits }
+      ),
+    [allAccounts, rateToBase, includeInvestments, includeDebts, includeDeposits]
+  );
+
+  const [id, mode] = (open.id ?? "").split(":");
+  const account = f.allAccounts.find((item) => item.id === id);
+  const adding = id === "new" || (addAsked && empty);
+
+  const closeForm = () => {
     // Without data this brings the start block back.
-    if (addAsked) window.history.replaceState(null, "", "/accounts");
+    if (addAsked) patch({ add: null }, "replace");
+    else open.close();
   };
-  // The card being edited, or waiting for the delete to be confirmed.
-  const [active, setActive] = useState<{ id: string; action: "edit" | "delete" } | null>(null);
-
-  const groups = useMemo(() => {
-    const result: Record<Group, FinanceModel["accountStats"]> = { bank: [], cash: [], debt: [], deposit: [], investment: [] };
-    f.accountStats.forEach((item) => result[item.account.type].push(item));
-    (Object.keys(result) as Group[]).forEach((key) => result[key].sort((a, b) => b.balanceBase - a.balanceBase));
-    // Debts: open balances first (owed to me, then owed by me), settled ones last.
-    result.debt.sort((a, b) => Math.abs(b.balanceBase) - Math.abs(a.balanceBase) || b.balanceBase - a.balanceBase);
-    return result;
-  }, [f.accountStats]);
-
-  const dataOf = useMemo(
-    () => new Map(accountData(f.allAccounts, f.allTransactions).map((item) => [item.account.id, item])),
-    [f.allAccounts, f.allTransactions]
-  );
-
-  const totalBase = f.accountStats
-    .filter((item) => item.account.type !== "investment" && item.account.type !== "deposit")
-    .reduce((sum, item) => sum + item.balanceBase, 0);
-
-  // A hidden account cannot be selected, so switch its group on first.
-  const open = (account: AccountSummary, target: string) => {
-    if (account.isInvestment) f.setIncludeInvestments(true);
-    if (account.isDebt) f.setIncludeDebts(true);
-    if (account.isDeposit) f.setIncludeDeposits(true);
-    f.setSelectedAccountId(account.id);
-    router.push(target);
-  };
-
-  const sections: { key: Group; title: string }[] = [
-    { key: "bank", title: t("acc.group.bank") },
-    { key: "cash", title: t("acc.group.cash") },
-    { key: "debt", title: t("acc.group.debt") },
-    { key: "deposit", title: t("acc.group.deposit") },
-    { key: "investment", title: t("acc.group.invest") },
-  ];
-
-  const remove = async (account: AccountSummary) => {
-    const done = await change(
-      () => send("DELETE", `/api/accounts/${account.id}`),
-      () => t("edit.accountDeleted", { name: account.accountAlias })
-    );
-    if (done) setActive(null);
-  };
-
-  const sub = "text-ui text-muted-foreground";
-  const stat = (title: string, value: string, tone: string) => (
-    <div className="flex-auto">
-      <div className="eyebrow text-2xs tracking-[0.02em]">{title}</div>
-      <div className={cn("num text-ui font-semibold whitespace-nowrap", tone)}>{value}</div>
-    </div>
-  );
+  const show = (next: string) => patch({ [PARAM]: next }, "replace");
 
   return (
     <>
-      {!adding ? (
-        <div>
-          <Button onClick={add}>+ {t("edit.addAccount")}</Button>
-        </div>
-      ) : f.isDemo ? (
-        <DemoNotice onClose={cancelAdd} />
-      ) : (
-        <Card>
-          <AccountForm onClose={cancelAdd} onSaved={() => setAdding(false)} />
-        </Card>
-      )}
-      {!empty && (
-        <Card className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="eyebrow">{t("acc.total", { currency: f.baseCurrency })}</div>
-            <div className={cn(heroValue, "mt-1.5")}>{formatMoney(totalBase, f.baseCurrency)}</div>
+      <PageHeader title={t("accounts.title")} />
+      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
+        {!empty && (
+          <div className="flex flex-col gap-1">
+            <span className="text-ui text-muted-foreground">{t("accounts.now")}</span>
+            <span className="num text-[44px] leading-tight font-semibold [overflow-wrap:anywhere] max-md:text-4xl">{formatMoney(total, f.baseCurrency)}</span>
           </div>
-          <span className={sub}>
-            {t("acc.sub")} · {t("acc.totalNote")}
-          </span>
-        </Card>
-      )}
+        )}
 
-      {sections.map(({ key, title }) =>
-        groups[key].length === 0 ? null : (
-          <section key={key} className="flex flex-col gap-3.5">
-            <h2 className="text-title font-semibold">{title}</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-              {groups[key].map((item) => {
-                const { account } = item;
-                const hasHistory = item.totalCount > 0;
-                const isSavings = /savings/i.test(account.accountAlias);
-                const tag =
-                  key === "cash"
-                    ? t("tag.cash")
-                    : key === "debt"
-                      ? account.currentBalance > 0.005
-                        ? t("acc.debt.owedToMe")
-                        : account.currentBalance < -0.005
-                          ? t("acc.debt.iOwe")
-                          : t("acc.debt.settled")
-                      : key === "investment"
-                        ? t("tag.investment")
-                        : isSavings
-                          ? t("tag.savings")
-                          : t(`kind.${account.kind}`);
-                const money = (value: number) => formatMoney(isZero(value) ? 0 : value, account.currency);
-                const signed = (sign: string, value: number) => `${isZero(value) ? "" : sign}${money(value)}`;
-                return (
-                  <Card as="article" key={account.id} className="flex flex-col gap-3.5 p-5 max-sm:p-4.5">
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0">
-                        <div className="truncate text-[15px] font-semibold">{account.accountAlias}</div>
-                        <div className={sub}>{account.currency}</div>
-                      </div>
-                      <Badge>{tag}</Badge>
-                    </div>
-
-                    <div>
-                      <div className="eyebrow">{t("acc.balance")}</div>
-                      <div className={cn(kpiValue, "mt-1")}>{formatMoney(account.currentBalance, account.currency)}</div>
-                      {account.currency !== f.baseCurrency && <div className={sub}>≈ {formatMoney(item.balanceBase, f.baseCurrency)}</div>}
-                    </div>
-
-                    {hasHistory ? (
-                      <>
-                        <Sparkline values={item.series} color="var(--primary)" height={44} />
-                        {/* As many columns as fit: an amount is never split in two. */}
-                        <div className="flex flex-wrap gap-x-3 gap-y-2">
-                          {stat(t("acc.income"), money(item.income), isZero(item.income) ? "" : "text-good")}
-                          {stat(t("acc.expense"), money(item.expense), isZero(item.expense) ? "" : "text-bad")}
-                          {stat(t("acc.net"), money(item.net), isZero(item.net) ? "" : item.net > 0 ? "text-good" : "text-bad")}
-                        </div>
-                        <div className={sub}>{t("acc.internal", { in: signed("+", item.internalIn), out: signed("−", item.internalOut) })}</div>
-                        <div className={sub}>
-                          {t("acc.ops", { count: item.count })}
-                          {item.lastDate ? ` · ${t("acc.last", { date: formatDate(item.lastDate) })}` : ""}
-                        </div>
-                        {dataOf.has(account.id) && <DataDates data={dataOf.get(account.id)!} />}
-                      </>
-                    ) : (
-                      <p className={sub}>{t("acc.noHistory")}</p>
-                    )}
-
-                    {active?.id === account.id && active.action === "edit" && <AccountForm account={account} onClose={() => setActive(null)} />}
-                    {active?.id === account.id && active.action === "delete" && (
-                      <div className={dangerBox} role="alert">
-                        <strong>{t("edit.deleteAccountTitle", { name: account.accountAlias })}</strong>
-                        <p className={sub}>
-                          {t("edit.deleteAccountBody", {
-                            transactions: account.transactionCount,
-                            planned: f.allTransactions.filter((row) => row.isPlanned && row.accountId === account.id).length,
-                          })}
-                        </p>
-                        <Chips>
-                          <Button variant="destructive" disabled={busy} onClick={() => void remove(account)}>
-                            {t("edit.deleteAccountConfirm")}
-                          </Button>
-                          {/* Focus lands on the harmless choice, next to the other one. */}
-                          <Button autoFocus onClick={() => setActive(null)}>
-                            {t("edit.cancel")}
-                          </Button>
-                        </Chips>
-                      </div>
-                    )}
-
-                    <Chips className="mt-auto">
-                      <Button onClick={() => open(account, "/")}>{t("acc.openOverview")}</Button>
-                      {hasHistory && <Button onClick={() => open(account, "/transactions")}>{t("acc.openTransactions")}</Button>}
-                      <Button aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "edit" }))}>
-                        {t("edit.edit")}
-                      </Button>
-                      {/* Quiet, and apart from the everyday actions. */}
-                      <Button variant="quietDanger" className="ml-auto" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "delete" }))}>
-                        {t("edit.delete")}
-                      </Button>
-                    </Chips>
-                  </Card>
-                );
-              })}
-            </div>
+        {blocks.map((block) => (
+          <section key={block.key} className="flex flex-col gap-2">
+            <h2 className="text-sm font-semibold">
+              {t(`accounts.block.${block.key}`)}
+              <span className="num font-normal text-muted-foreground"> · {formatMoney(block.total, f.baseCurrency)}</span>
+              {!block.counted && <span className="font-normal text-muted-foreground"> · {t("accounts.notCounted")}</span>}
+            </h2>
+            {ROWS.has(block.key) ? (
+              <div className="overflow-hidden rounded-xl bg-muted py-1">
+                {block.items.map((item) => (
+                  <AccountRow key={item.account.id} account={item.account} now={now} onOpen={() => accountOnly(() => open.open(item.account.id))} />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 max-md:grid-cols-2">
+                {block.items.map((item) => (
+                  <AccountTile key={item.account.id} account={item.account} now={now} onOpen={() => accountOnly(() => open.open(item.account.id))} />
+                ))}
+              </div>
+            )}
           </section>
-        )
-      )}
+        ))}
+
+        <button type="button" onClick={add} className="flex min-h-11 cursor-pointer items-center gap-1.5 self-center border-0 bg-transparent text-ui text-muted-foreground hover:text-primary">
+          <PlusIcon aria-hidden="true" className="size-3.5" />
+          {t("accounts.add")}
+        </button>
+      </div>
+
+      <ActionChooser
+        open={id === "add"}
+        onOpenChange={(value) => !value && open.close()}
+        title={t("accounts.add")}
+        verb="add"
+        prompt={t("accounts.ask.add")}
+        onManual={() => show("new")}
+      />
+      <ActionChooser
+        open={account !== undefined && mode !== "edit"}
+        onOpenChange={(value) => !value && open.close()}
+        title={account?.accountAlias ?? ""}
+        verb="change"
+        prompt={t("accounts.ask.change", { name: account?.accountAlias ?? "" })}
+        onManual={() => show(`${id}:edit`)}
+      />
+      <ResponsiveDialog open={adding} onOpenChange={(value) => !value && closeForm()} title={t("accounts.add")}>
+        {f.isDemo ? (
+          <DemoNotice onClose={closeForm} />
+        ) : (
+          // Closing before the first account arrives would bring the start screen back.
+          <AccountForm hasBusiness={hasBusiness} onSaved={() => !empty && closeForm()} />
+        )}
+      </ResponsiveDialog>
+      <ResponsiveDialog open={account !== undefined && mode === "edit"} onOpenChange={(value) => !value && open.close()} title={account?.accountAlias ?? ""}>
+        {f.isDemo ? <DemoNotice onClose={open.close} /> : account && <AccountForm key={account.id} account={account} hasBusiness={hasBusiness} onSaved={open.close} />}
+      </ResponsiveDialog>
       <Notices />
     </>
   );
