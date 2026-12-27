@@ -24,7 +24,7 @@ export const corePl: Dictionary = {
   "empty.body": "Dodaj wyciągi z banku (CSV, Excel lub PDF) i sprawdź, ile zarabiasz, ile wydajesz i na co.",
   "empty.guest.title1": "Dodaj wyciąg",
   "empty.guest.title2": "i poznaj wszystko",
-  "empty.guest.title3": "o swoich pieniądzach",
+  "empty.guest.title3": "o\u00a0swoich pieniądzach",
 
   "error.title": "Coś poszło nie tak",
   "error.body": "Odśwież stronę lub spróbuj jeszcze raz.",
