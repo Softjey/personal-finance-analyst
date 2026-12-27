@@ -299,6 +299,7 @@ export const deleteTransactions = (userId: string, ids: readonly string[]): Snap
 export const addAccount = (userId: string, input: NewAccountInput): string => {
   requireNoDemo(userId, input.clearDemo);
   if (count(openUserDb(userId), "accounts") >= LIMITS.accounts) throw new EditError("limit");
+  if (input.installment && input.type !== "debt") throw new EditError("invalid");
   // No date: the figure is the opening balance, so everything entered afterwards moves it.
   return createAccount(userId, {
     name: input.name,
@@ -306,6 +307,7 @@ export const addAccount = (userId: string, input: NewAccountInput): string => {
     type: input.type,
     kind: input.kind,
     balance: input.balance,
+    installment: input.installment,
   });
 };
 
@@ -313,6 +315,8 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
   const db = openUserDb(userId);
   const before = rowById(db, "accounts", id);
   const next: Row = {};
+  const debt = (patch.type ?? before.type) === "debt";
+  if (patch.installment && !debt) throw new EditError("invalid");
   if (patch.name) next.name = patch.name;
   if (patch.type) next.type = patch.type;
   if (patch.kind) next.kind = patch.kind;
@@ -326,8 +330,32 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
     next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, rates));
     next.balance_date = null;
   }
-  update(db, "accounts", id, next);
-  return { accounts: [before] };
+  // Renaming does not bring the figure up to date, so it must not look like it.
+  if (patch.balance !== undefined || patch.installment !== undefined) next.updated_at = Date.now();
+  if (patch.installment === null || (!debt && before.installment_payments !== null)) {
+    Object.assign(next, { installment_payments: null, installment_amount: null, installment_balance: null });
+  }
+  return transaction(db, () => {
+    update(db, "accounts", id, next);
+    if (patch.installment) {
+      update(db, "accounts", id, {
+        installment_payments: patch.installment.payments,
+        installment_amount: round2(patch.installment.amount),
+        installment_balance: Math.abs(balanceNow(userId, id, rates)),
+      });
+    }
+    return { accounts: [before] };
+  });
+};
+
+/** The balance the dashboard shows for an account: its opening one and every row, mirrored ones too. */
+const balanceNow = (userId: string, id: string, rates: Record<string, number>): number => {
+  const db = openUserDb(userId);
+  const { balance, balance_date: day } = rowById(db, "accounts", id) as { balance: number | null; balance_date: string | null };
+  const flow = db
+    .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ?1 AND (?2 IS NULL OR date > ?2)")
+    .get(id, balance === null ? null : day) as { total: number };
+  return round2((balance ?? 0) + Number(flow.total) + mirroredFlow(userId, id, "9999-12-31", rates) - (balance === null || !day ? 0 : mirroredFlow(userId, id, day, rates)));
 };
 
 /** What rules add to a virtual account up to `asOf`: its balance counts it like its own rows. */

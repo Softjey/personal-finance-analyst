@@ -6,6 +6,8 @@ import type { StoredRowColumns } from "@/lib/personal/resolver";
 import { loadCatalog } from "@/lib/personal/store";
 import { getRates, type Rates } from "@/lib/dataset/rates";
 import { getSetting } from "@/lib/dataset/store";
+import { paymentsLeft } from "@/lib/accounts/installment";
+import { accountFreshness } from "@/lib/accounts/freshness";
 import type { AccountKind, AccountSummary, AccountType, BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
 
 export const DISPLAY_CURRENCY_SETTING = "displayCurrency";
@@ -20,6 +22,11 @@ interface AccountRow {
   balance: number | null;
   balance_date: string | null;
   is_demo: number;
+  created_at: number;
+  updated_at: number | null;
+  installment_payments: number | null;
+  installment_amount: number | null;
+  installment_balance: number | null;
 }
 
 interface TransactionRow extends StoredRowColumns {
@@ -42,6 +49,9 @@ interface TransactionRow extends StoredRowColumns {
   refund_of: string | null;
   money_back_category: TransactionCategory | null;
   money_back: number | null;
+  source: string;
+  import_id: string | null;
+  created_at: number;
 }
 
 interface PlannedRow {
@@ -124,6 +134,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     }
   }
 
+  const freshness = accountFreshness(userId, accountRows, byAccount);
   const transactions: BankTransaction[] = [];
   const accounts = new Map<string, AccountSummary>();
 
@@ -176,6 +187,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
       ...(source.type === "deposit" ? { isDeposit: true } : {}),
       ...(source.is_demo ? { isDemo: true } : {}),
       ...(source.balance === null ? { balanceUnknown: true } : {}),
+      ...freshness.get(source.id),
     };
 
     let running = startBalance;
@@ -202,6 +214,13 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
       });
     });
     account.currentBalance = running;
+    if (source.type === "debt" && source.installment_payments !== null && source.installment_amount !== null) {
+      const payments = paymentsLeft(
+        { payments: source.installment_payments, amount: source.installment_amount, balance: source.installment_balance ?? 0 },
+        running
+      );
+      if (payments > 0) account.installment = { payments, amount: source.installment_amount };
+    }
     accounts.set(account.id, account);
   }
 

@@ -77,6 +77,10 @@ const Export = z.strictObject({
       sourceKey: z.string().max(200).nullable(),
       importId: id.nullable(),
       createdAt: time,
+      updatedAt: time.optional(),
+      installment: z
+        .strictObject({ payments: z.number().int().min(1).max(600), amount: money, balance: money.nullable() })
+        .optional(),
     }),
     500
   ),
@@ -307,13 +311,17 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     // Records left from data deleted by hand describe nothing any more.
     db.prepare("DELETE FROM import_drafts WHERE status != 'draft'").run();
 
-    const account = insert("accounts", "id,name,number,currency,kind,type,balance,balance_date,source_key,import_id,created_at");
+    const account = insert(
+      "accounts",
+      "id,name,number,currency,kind,type,balance,balance_date,source_key,import_id,created_at,updated_at,installment_payments,installment_amount,installment_balance"
+    );
     for (const a of data.accounts) {
       // As when an account is created: never more of the number than its last four digits.
       const digits = a.number.replace(/\D/g, "");
       const number = digits ? `**** ${digits.slice(-4)}` : "";
       account.run(a.id, a.name, number, a.currency, a.kind, a.type, a.balance, a.balanceDate, a.sourceKey, a.importId,
-        a.createdAt);
+        a.createdAt, a.updatedAt ?? null, a.installment?.payments ?? null, a.installment?.amount ?? null,
+        a.installment?.balance ?? null);
     }
     const row = insert(
       "transactions",

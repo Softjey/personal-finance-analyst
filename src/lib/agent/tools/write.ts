@@ -295,7 +295,7 @@ const items = z.array(z.looseObject({})).optional();
 const section = (fields: string) => z.looseObject({ create: items, update: items }).optional().describe(fields);
 
 const saveListed = z.object({
-  accounts: items.describe("{name, currency, type?: bank|cash|investment|debt|deposit, kind?: Personal|Business, balance?}; to change: id and any of these, balanceDate?."),
+  accounts: items.describe("{name, currency, type?: bank|cash|investment|debt|deposit, kind?: Personal|Business, balance?, installment?: {payments, amount}}; to change: id and any of these, balanceDate?. installment is for a debt paid in parts: payments still left and the size of each; balance is what is left to pay; null removes it."),
   planned: items.describe("Expected payments: {accountId, date, amount, description, category?}; to change: id and any of these."),
   rules: z
     .looseObject({ create: items, update: items, order: z.array(z.string()).optional() })

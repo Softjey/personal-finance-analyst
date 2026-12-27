@@ -338,4 +338,10 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE transactions ADD COLUMN money_back REAL;`,
   // How a person said a layout reads (currency, date order, signs), so its next file is not asked about.
   `ALTER TABLE recipes ADD COLUMN answers TEXT;`,
+  // Instalment plans on debts, and when a person last changed an account's figure.
+  `ALTER TABLE accounts ADD COLUMN updated_at INTEGER;
+  ALTER TABLE accounts ADD COLUMN installment_payments INTEGER;
+  ALTER TABLE accounts ADD COLUMN installment_amount REAL;
+  -- What was left to pay when the two above were stated: payments made since lower the count.
+  ALTER TABLE accounts ADD COLUMN installment_balance REAL;`,
 ];
