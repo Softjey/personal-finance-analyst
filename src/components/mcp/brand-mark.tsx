@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AssistantId } from "@/lib/oauth/assistants";
+import { cn } from "@/lib/utils";
 
 const letters = (text: string): ReactNode => (
   <text x="12" y="16.5" textAnchor="middle" fontSize={text.length > 1 ? 11 : 14} fontWeight="700" fill="currentColor" stroke="none">
@@ -69,11 +70,11 @@ const MARKS: Record<AssistantId, { background: string; drawing: ReactNode }> = {
   },
 };
 
-export function BrandMark({ assistant }: { assistant: AssistantId }) {
+export function BrandMark({ assistant, className }: { assistant: AssistantId; className?: string }) {
   const { background, drawing } = MARKS[assistant];
   return (
-    <span className="grid size-10 flex-none place-items-center rounded-[11px] text-white" style={{ background }} aria-hidden="true">
-      <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <span className={cn("grid size-10 flex-none place-items-center rounded-[11px] text-white", className)} style={{ background }} aria-hidden="true">
+      <svg className="size-3/5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         {drawing}
       </svg>
     </span>

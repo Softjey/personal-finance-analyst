@@ -85,6 +85,7 @@ export const settingsPl: Dictionary = {
   "settings.csv.yes": "tak",
   "settings.csv.no": "nie",
   "footer.privacy": "Prywatność",
+  "footer.privacy.about": "O prywatności",
   "footer.source": "Kod źródłowy",
   "privacy.title": "Prywatność",
   "privacy.back": "← Wróć do aplikacji",

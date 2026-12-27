@@ -3,7 +3,7 @@ import type { AssistantId } from "@/lib/oauth/assistants";
 
 /** The name the server has in assistants' settings and commands. */
 export const SERVER = "personal-finance-analyst";
-export const TITLE = "Personal Finance Analyst";
+export const TITLE = "My Finance";
 
 export interface AssistantInfo {
   id: AssistantId;

@@ -40,7 +40,7 @@ export const LANG_LABELS: Record<Lang, string> = {
   pl: "PL",
 };
 
-const LANG_NAMES: Record<Lang, string> = {
+export const LANG_NAMES: Record<Lang, string> = {
   uk: "Українська",
   en: "English",
   pl: "Polski",

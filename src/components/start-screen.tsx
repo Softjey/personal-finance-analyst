@@ -6,16 +6,14 @@ import { DemoButton } from "@/components/demo-button";
 import { Notices } from "@/components/manual/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useAccount } from "@/lib/account-context";
-import { accountHref, ADD_ACCOUNT_PATH, signInHref, UPLOAD_PATH } from "@/lib/demo/start";
+import { ADD_ACCOUNT_PATH, UPLOAD_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
 const startLink = "inline-block py-1.5 text-ui font-semibold text-primary underline";
 
-/** All a data page shows while there is no data: how to get some. */
+/** All a data page shows an account while there is no data: how to get some. */
 export function StartScreen() {
   const { t } = useI18n();
-  const { signedIn } = useAccount();
   return (
     // Centred in whatever the page leaves between its top and the footer.
     <div className="flex flex-1 flex-col items-center justify-center">
@@ -25,22 +23,14 @@ export function StartScreen() {
         <p className="max-w-[420px] leading-[1.5] text-balance text-ink-2">{t("empty.body")}</p>
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5 max-sm:flex-col max-sm:self-stretch">
           <Button asChild variant="default" size="lg" className="max-sm:w-full">
-            <Link href={accountHref(signedIn, UPLOAD_PATH)}>{t("empty.upload")}</Link>
+            <Link href={UPLOAD_PATH}>{t("empty.upload")}</Link>
           </Button>
           <DemoButton method="POST" size="lg" className="max-sm:w-full" label={t("empty.demo")} />
         </div>
         <p className="text-ui text-muted-foreground">{t("empty.demo.note")}</p>
-        <Link href={accountHref(signedIn, ADD_ACCOUNT_PATH)} className={startLink}>
+        <Link href={ADD_ACCOUNT_PATH} className={startLink}>
           {t("empty.manual")}
         </Link>
-        {!signedIn && (
-          <p className="w-full border-t pt-2.5 text-ui text-muted-foreground">
-            {t("empty.account")}{" "}
-            <Link href={signInHref("/", "signin")} className={startLink}>
-              {t("empty.signin")}
-            </Link>
-          </p>
-        )}
       </Card>
       {/* Deleting the last account leads here: its Undo must stay on screen. */}
       <Notices />

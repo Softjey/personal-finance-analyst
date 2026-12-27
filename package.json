@@ -30,6 +30,7 @@
     "@ai-sdk/react": "^4.0.214",
     "@fontsource-variable/inter": "6.0.0",
     "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/onest": "5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/postcss": "^4.3.5",
     "ai": "^7.1.18",

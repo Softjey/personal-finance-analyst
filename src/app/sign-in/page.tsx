@@ -6,7 +6,7 @@ import { safeNext } from "@/lib/auth/next";
 import { resetAvailable } from "@/lib/auth/reset-email";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Personal Finance Analyst", robots: { index: false } };
+export const metadata: Metadata = { title: "My Finance", robots: { index: false } };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; mode?: string }> }) {
   const query = await searchParams;

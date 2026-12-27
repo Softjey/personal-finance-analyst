@@ -1,17 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Field } from "@/components/bits";
+import { EyeIcon } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
-import { LanguageSwitch } from "@/components/language-switch";
+import { LanguageSelect } from "@/components/guest/language-select";
+import { guestButton, GuestPage, PrivacyFooter } from "@/components/guest/page";
 import { send } from "@/components/settings/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { PASSWORD_MIN } from "@/lib/auth/rules";
 import { useI18n } from "@/lib/i18n-context";
-import { PasswordInput } from "./password-input";
-import { authField, authInput } from "./styles";
 
 export interface SignInProps {
   next: string;
@@ -38,12 +36,18 @@ const ERRORS = [
   "invalid_email", "weak_password", "email_taken", "wrong_credentials", "invalid_token",
   "already_signed_in", "rate_limited", "busy", "limit", "google_failed",
 ];
-const wide = "min-h-11 w-full gap-2.5 text-sm";
-const textLink = "min-h-9 cursor-pointer border-0 bg-transparent text-ui text-primary underline";
-const sub = "text-ui text-muted-foreground";
-const warning = "flex flex-col gap-2.5 rounded-[10px] bg-bad-soft px-3.5 py-3 text-ui";
+const wide = `${guestButton} min-h-10 w-full px-3 max-md:min-h-11`;
+/** Below 16px iOS zooms the page on focus. */
+const field = "h-10 w-full rounded-lg text-sm max-md:h-11 max-md:text-base aria-invalid:border-input";
+const textLink = "cursor-pointer border-0 bg-transparent p-0 underline";
+const lead = "text-center text-ui leading-[1.5] text-muted-foreground";
+const box = "flex flex-col gap-2.5 rounded-lg px-3.5 py-3 text-ui leading-[1.5]";
+const fieldError = "-mt-1 text-xs text-bad";
 
 const errorText = (code: string) => `auth.error.${ERRORS.includes(code) ? code : "unknown"}`;
+
+/** Keeps the focus in the field, so that the length warning cannot move a button out from under a click. */
+const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 export function SignIn(props: SignInProps) {
   const { t, lang } = useI18n();
@@ -52,16 +56,17 @@ export function SignIn(props: SignInProps) {
   const [mode, setMode] = useState<Mode>(props.mode ?? (props.isGuest ? "signup" : "signin"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Whether the password field was left: only then is a short one worth a warning.
+  const [left, setLeft] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(
-    props.error && props.error !== "guest_data" && props.error !== "google_email_taken" ? props.error : null
-  );
+  const [error, setError] = useState<string | null>(props.error !== "google_email_taken" ? props.error : null);
   // Somebody registered this Google address without confirming it: say what the owner can do.
   const [taken, setTaken] = useState(props.error === "google_email_taken");
   const [notice, setNotice] = useState<"sent" | "resetDone" | null>(null);
-  const [guestData, setGuestData] = useState<"password" | "google" | null>(props.error === "guest_data" ? "google" : null);
 
   const view = token ? "reset" : mode;
+  const choosing = view === "signup" || view === "reset";
+  const tooShort = choosing && left && password.length < PASSWORD_MIN;
   // Sent here by an assistant asking for access: say why, or the page comes out of nowhere.
   const connecting = props.next.startsWith("/oauth/authorize?");
   const leaving = props.signedIn && token === "";
@@ -73,21 +78,25 @@ export function SignIn(props: SignInProps) {
     setMode(to);
     setError(null);
     setNotice(null);
-    setGuestData(null);
     setTaken(false);
     setPassword("");
+    setLeft(false);
   };
 
-  const submit = async (discardGuest = false) => {
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     const needsEmail = view !== "reset";
     if (needsEmail && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError("invalid_email");
-    if ((view === "signup" || view === "reset") && password.length < PASSWORD_MIN) return setError("weak_password");
+    if (choosing && password.length < PASSWORD_MIN) {
+      setError(null);
+      return setLeft(true);
+    }
     if (view === "signin" && !password) return setError("wrong_credentials");
     setBusy(true);
     setError(null);
     setNotice(null);
     const request = {
-      signin: ["/api/auth/sign-in", { email, password, discardGuest }],
+      signin: ["/api/auth/sign-in", { email, password }],
       signup: ["/api/auth/sign-up", { email, password }],
       forgot: ["/api/auth/reset/request", { email, lang }],
       reset: ["/api/auth/reset", { token, password }],
@@ -102,21 +111,15 @@ export function SignIn(props: SignInProps) {
         change("signin");
         setNotice("resetDone");
       } else setNotice("sent");
-    } else if (body.error === "confirm_guest_data") setGuestData("password");
-    else setError(status === 429 ? "rate_limited" : String(body.error));
+    } else setError(status === 429 ? "rate_limited" : String(body.error));
   };
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void submit();
-  };
-
-  const googleForm = (agreed: "discard" | "replace" | null, label: string, variant: "outline" | "destructive") => (
+  const googleForm = (replace: boolean, label: ReactNode, variant: "outline" | "destructive") => (
     <form method="post" action="/api/auth/google">
       <input type="hidden" name="next" value={props.next} />
-      {agreed && <input type="hidden" name={agreed} value="1" />}
-      <Button type="submit" variant={variant} className={wide}>
-        {!agreed && <GoogleMark />}
+      {replace && <input type="hidden" name="replace" value="1" />}
+      <Button type="submit" variant={variant} size="none" className={variant === "outline" ? `${wide} text-foreground` : `${wide} py-2`}>
+        {!replace && <GoogleMark />}
         {label}
       </Button>
     </form>
@@ -124,74 +127,58 @@ export function SignIn(props: SignInProps) {
 
   if (leaving) return null;
 
+  const leadKey =
+    view === "forgot" || view === "reset" ? `auth.lead.${view}` : connecting ? "auth.lead.connect" : null;
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center gap-4 px-4 pt-6 pb-10">
-      <div className="flex items-center justify-between gap-3 text-ui">
-        <Link href="/" className="underline">
-          {t("auth.home")}
-        </Link>
-        <LanguageSwitch />
-      </div>
+    <GuestPage className="py-4">
+      <header className="flex justify-end">
+        <LanguageSelect />
+      </header>
 
-      <div className="flex items-center justify-center gap-2.5 font-num text-lg font-semibold">
-        <BrandLogo />
-        Personal Finance Analyst
-      </div>
+      <main className="flex flex-1 items-center justify-center py-4">
+        <div className="flex w-full max-w-[320px] flex-col gap-3">
+          <h1 className="mb-2 flex items-center justify-center gap-2.5 text-xl leading-[1.3]">
+            <BrandLogo className="size-9" />
+            My Finance
+          </h1>
+          <h2 className="sr-only">{t(`auth.title.${view}`)}</h2>
+          {leadKey && <p className={lead}>{t(leadKey)}</p>}
 
-      <Card className="flex flex-col gap-4 px-5 py-6 max-sm:px-5 max-sm:py-6">
-        <div>
-          <h1 className="mb-1 text-[26px] font-bold">{t(`auth.title.${view}`)}</h1>
-          <p className={sub}>
-            {t(connecting && view !== "forgot" && view !== "reset" ? "auth.lead.connect" : `auth.lead.${view}`)}
-          </p>
-        </div>
+          {notice && (
+            <p className={`${box} bg-brand-soft text-brand-ink`} role="status">
+              {t(`auth.${notice}`)}
+            </p>
+          )}
 
-        {notice && (
-          <p className="rounded-[10px] bg-brand-soft px-3.5 py-3 text-ui" role="status">
-            {t(`auth.${notice}`)}
-          </p>
-        )}
+          {taken && (
+            <div className={`${box} bg-bad-soft`} role="alert">
+              <p>{t("auth.taken.what")}</p>
+              <p>{t(props.reset ? "auth.taken.reset" : "auth.taken.password")}</p>
+              {!props.reset && props.google && (
+                <>
+                  <p>{t("auth.taken.replace")}</p>
+                  {googleForm(true, t("auth.taken.replaceButton"), "destructive")}
+                </>
+              )}
+            </div>
+          )}
 
-        {taken && (
-          <div className={warning} role="alert">
-            <p>{t("auth.taken.what")}</p>
-            <p>{t(props.reset ? "auth.taken.reset" : "auth.taken.password")}</p>
-            {!props.reset && props.google && (
-              <>
-                <p>{t("auth.taken.replace")}</p>
-                {googleForm("replace", t("auth.taken.replaceButton"), "destructive")}
-              </>
-            )}
-          </div>
-        )}
+          {props.google && !taken && (view === "signin" || view === "signup") && (
+            <>
+              {googleForm(false, t("auth.google"), "outline")}
+              <div className="flex items-center gap-2.5 text-xs text-muted-foreground before:flex-1 before:border-t before:border-border after:flex-1 after:border-t after:border-border">{t("auth.or")}</div>
+            </>
+          )}
 
-        {guestData && (
-          <div className={warning} role="alert">
-            <p>{t("auth.guest.warning")}</p>
-            {guestData === "google" && props.google ? (
-              googleForm("discard", t("auth.guest.google"), "destructive")
-            ) : (
-              <Button variant="destructive" className={wide} disabled={busy} onClick={() => void submit(true)}>
-                {t("auth.guest.confirm")}
-              </Button>
-            )}
-          </div>
-        )}
-
-        {props.google && !taken && (view === "signin" || view === "signup") && (
-          <>
-            {googleForm(null, t("auth.google"), "outline")}
-            <div className="flex items-center gap-2.5 text-xs text-muted-foreground before:flex-1 before:border-t after:flex-1 after:border-t">{t("auth.or")}</div>
-          </>
-        )}
-
-        <form className="flex flex-col gap-3" noValidate onSubmit={onSubmit}>
-          {view !== "reset" && (
-            <Field label={t("auth.email")} className={authField}>
-              <input
-                className={authInput}
+          <form className="flex flex-col gap-3" noValidate onSubmit={submit}>
+            {view !== "reset" && (
+              <Input
+                className={field}
                 type="email"
                 name="email"
+                aria-label={t("auth.email")}
+                placeholder={t("auth.email")}
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -202,61 +189,110 @@ export function SignIn(props: SignInProps) {
                 aria-invalid={error === "invalid_email" || undefined}
                 onChange={(event) => setEmail(event.target.value)}
               />
-            </Field>
-          )}
-          {view !== "forgot" && (
-            <PasswordInput
-              key={view}
-              label={t(view === "reset" ? "auth.password.new" : "auth.password")}
-              value={password}
-              onChange={setPassword}
-              autoComplete={view === "signin" ? "current-password" : "new-password"}
-              describedBy={view === "signin" ? undefined : "password-hint"}
-              invalid={error === "weak_password"}
-            />
-          )}
-          {(view === "signup" || view === "reset") && (
-            <p className={sub} id="password-hint">
-              {t("auth.password.hint", { min: PASSWORD_MIN })}
-              {view === "signup" && !props.reset && ` ${t("auth.noRecovery")}`}
-            </p>
-          )}
-          {error && (
-            <p className="text-bad" role="alert">
-              {t(error === "email_taken" && props.google ? "auth.error.email_taken_google" : errorText(error), { min: PASSWORD_MIN })}
-            </p>
-          )}
-          <Button type="submit" variant="default" className={wide} disabled={busy || token === undefined}>
-            {t(busy ? "auth.busyText" : `auth.submit.${view}`)}
-          </Button>
-        </form>
+            )}
+            {view !== "forgot" && (
+              <Password
+                key={view}
+                label={t(view === "reset" ? "auth.password.new" : "auth.password")}
+                value={password}
+                onChange={setPassword}
+                onFocus={() => setLeft(false)}
+                onBlur={() => setLeft(true)}
+                autoComplete={view === "signin" ? "current-password" : "new-password"}
+                invalid={tooShort || error === "weak_password"}
+                describedBy={tooShort ? "password-short" : undefined}
+              />
+            )}
+            {tooShort && (
+              <p className={fieldError} id="password-short" role="alert">
+                {t("auth.password.hint", { min: PASSWORD_MIN })}
+              </p>
+            )}
+            {view === "signup" && !props.reset && <p className="-mt-1 text-xs leading-[1.5] text-muted-foreground">{t("auth.noRecovery")}</p>}
+            {error && (
+              <p className={fieldError} role="alert">
+                {t(error === "email_taken" && props.google ? "auth.error.email_taken_google" : errorText(error), { min: PASSWORD_MIN })}
+              </p>
+            )}
+            {view === "signin" && props.reset && (
+              <button type="button" className={`${textLink} -my-1 min-h-6 self-end text-ui text-muted-foreground`} onClick={() => change("forgot")}>
+                {t("auth.forgot")}
+              </button>
+            )}
+            <Button type="submit" variant="default" size="none" className={wide} disabled={busy || token === undefined} onMouseDown={keepFocus}>
+              {t(busy ? "auth.busyText" : `auth.submit.${view}`)}
+            </Button>
+          </form>
 
-        <div className="flex flex-col items-center gap-1">
-          {view === "signin" && props.reset && (
-            <button type="button" className={textLink} onClick={() => change("forgot")}>
-              {t("auth.forgot")}
-            </button>
-          )}
           {(view === "signin" || view === "signup") && (
-            <button type="button" className={textLink} onClick={() => change(view === "signin" ? "signup" : "signin")}>
-              {t(view === "signin" ? "auth.switch.signup" : "auth.switch.signin")}
-            </button>
+            <p className="mt-1 text-center text-ui text-muted-foreground">
+              {t(view === "signin" ? "auth.switch.signup.question" : "auth.switch.signin.question")}{" "}
+              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onMouseDown={keepFocus} onClick={() => change(view === "signin" ? "signup" : "signin")}>
+                {t(view === "signin" ? "auth.switch.signup" : "auth.switch.signin")}
+              </button>
+            </p>
           )}
           {view === "forgot" && (
-            <button type="button" className={textLink} onClick={() => change("signin")}>
-              {t("auth.back")}
-            </button>
+            <p className="mt-1 text-center text-ui">
+              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onClick={() => change("signin")}>
+                {t("auth.back")}
+              </button>
+            </p>
           )}
         </div>
-      </Card>
+      </main>
 
-      <p className={`text-center ${sub}`}>
-        {t("auth.privacy")}{" "}
-        <Link href="/privacy" className="underline">
-          {t("auth.privacy.link")}
-        </Link>
-      </p>
-    </main>
+      <PrivacyFooter />
+    </GuestPage>
+  );
+}
+
+interface PasswordProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onFocus: () => void;
+  onBlur: () => void;
+  autoComplete: "current-password" | "new-password";
+  invalid: boolean;
+  describedBy?: string;
+}
+
+/** The password field with its eye; the name is in the field itself, as on the other inputs here. */
+function Password({ label, value, onChange, onFocus, onBlur, autoComplete, invalid, describedBy }: PasswordProps) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        className={`${field} pr-11 max-md:pr-12`}
+        type={shown ? "text" : "password"}
+        name="password"
+        aria-label={label}
+        placeholder={label}
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        maxLength={200}
+        value={value}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+      />
+      <button
+        type="button"
+        className="absolute top-0 right-0 grid size-10 place-items-center rounded-lg text-muted-foreground aria-pressed:text-foreground max-md:size-11"
+        aria-label={t("auth.password.showLabel")}
+        aria-pressed={shown}
+        onMouseDown={keepFocus}
+        onClick={() => setShown(!shown)}
+      >
+        <EyeIcon aria-hidden="true" className="size-4.5" strokeWidth={1.8} />
+      </button>
+    </div>
   );
 }
 
@@ -266,7 +302,7 @@ function GoogleMark() {
       <path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.800a10.1 10.1 0 0 1-4.4 6.600v5.500h7.100c4.200-3.800 6.500-9.500 6.500-16.100z" />
       <path fill="#34A853" d="M24 46c5.9 0 10.900-2 14.5-5.400l-7.1-5.500c-2 1.300-4.500 2.100-7.4 2.100-5.7 0-10.500-3.800-12.300-9H4.4v5.700A22 22 0 0 0 24 46z" />
       <path fill="#FBBC05" d="M11.700 28.200a13.2 13.2 0 0 1 0-8.4v-5.7H4.4a22 22 0 0 0 0 19.8z" />
-      <path fill="#EA4335" d="M24 10.800c3.2 0 6.1 1.1 8.4 3.3l6.300-6.300C34.900 4.200 29.900 2 24 2A22 22 0 0 0 4.400 14.100l7.300 5.700c1.8-5.2 6.600-9 12.300-9z" />
+      <path fill="#EA4335" d="M24 10.800c3.2 0 6.1 1.1 8.4 3.3l6.300-6.300C34.900 4.200 29.900 2 24 2A22 22 0 0 0 4.400 14.100l7.300 5.700c1.8-5.2 6.600-9 12.3-9z" />
     </svg>
   );
 }

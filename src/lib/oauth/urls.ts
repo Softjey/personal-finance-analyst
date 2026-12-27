@@ -65,7 +65,7 @@ export const protectedResourceMetadata = (base: string) => ({
   authorization_servers: [base],
   scopes_supported: [...ACCESS_LEVELS],
   bearer_methods_supported: ["header"],
-  resource_name: "Personal Finance Analyst",
+  resource_name: "My Finance",
 });
 
 /** `CHATGPT_PLUGIN_URL`: the plugin's page in OpenAI's directory. Only a chatgpt.com address counts. */

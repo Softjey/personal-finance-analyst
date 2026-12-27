@@ -4,7 +4,7 @@ import { redirect as goTo } from "next/navigation";
 import { Consent, type ConsentProps } from "@/components/mcp/consent";
 import { accountOf, getUserId } from "@/lib/auth";
 import { getDataset } from "@/lib/dataset";
-import { callbackOf } from "@/lib/oauth/assistants";
+import { assistantOf, callbackOf } from "@/lib/oauth/assistants";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { isKnownAssistant, isLoopback } from "@/lib/oauth/clients";
 import { baseUrl } from "@/lib/oauth/urls";
@@ -33,7 +33,9 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
   const dataset = await getDataset(userId);
   return {
     clientName: request.client.name,
-    redirectHost: redirect.host,
+    // For the name and drawing on the page only. A web assistant is told by where access goes, a
+    // program on this computer by the name it chose; an unknown website never gets a label.
+    assistant: known ? callbackOf(redirect) : local ? assistantOf(request.client.name, [request.redirectUri]) : null,
     loopback: local,
     unknownSite: !local && !known,
     known,

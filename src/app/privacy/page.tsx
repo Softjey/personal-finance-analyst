@@ -9,7 +9,7 @@ import { inactiveAccountDays } from "@/lib/settings/retention";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: `${translate(await requestLang(), "privacy.title")} · Personal Finance Analyst` };
+  return { title: `${translate(await requestLang(), "privacy.title")} · My Finance` };
 }
 
 const hostOf = (url: string): string | null => {

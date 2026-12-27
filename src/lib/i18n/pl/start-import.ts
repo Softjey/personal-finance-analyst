@@ -25,7 +25,7 @@ export const startImportPl: Dictionary = {
   "way.files.rows": "Wiersze: {count}",
   "way.step.send": "4. Poproś {name} o import",
   "way.request.label": "Prośba do asystenta",
-  "way.request": "W aplikacji Personal Finance Analyst (serwer MCP personal-finance-analyst) czekają na mnie przesłane wyciągi. Przeczytaj instrukcje aplikacji i zaimportuj te pliki. Jeśli czegoś nie jesteś pewien, zapytaj mnie. Niczego nie zatwierdzaj bez mojej prośby: sprawdzę to w aplikacji.",
+  "way.request": "W aplikacji My Finance (serwer MCP personal-finance-analyst) czekają na mnie przesłane wyciągi. Przeczytaj instrukcje aplikacji i zaimportuj te pliki. Jeśli czegoś nie jesteś pewien, zapytaj mnie. Niczego nie zatwierdzaj bez mojej prośby: sprawdzę to w aplikacji.",
   "way.send.copyOpen": "Skopiuj prośbę i otwórz {name}",
   "way.send.open": "Otwórz {name} z prośbą",
   "way.send.copy": "Skopiuj prośbę",

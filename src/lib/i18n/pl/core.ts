@@ -12,8 +12,6 @@ export const corePl: Dictionary = {
   "empty.demo.loading": "Otwieramy demo…",
   "empty.demo.note": "Demo nie wymaga konta.",
   "empty.manual": "lub dodaj rachunek ręcznie",
-  "empty.account": "Masz już konto?",
-  "empty.signin": "Zaloguj się",
   "demo.removing": "Usuwamy…",
   "demo.remove.error": "Nie udało się usunąć demo. Spróbuj jeszcze raz.",
   "demo.upload": "Dodaj moje wyciągi",
@@ -24,6 +22,9 @@ export const corePl: Dictionary = {
 
   "empty.title": "Zobacz, na co idą Twoje pieniądze",
   "empty.body": "Dodaj wyciągi z banku (CSV, Excel lub PDF) i sprawdź, ile zarabiasz, ile wydajesz i na co.",
+  "empty.guest.title1": "Dodaj wyciąg",
+  "empty.guest.title2": "i poznaj wszystko",
+  "empty.guest.title3": "o swoich pieniądzach",
 
   "error.title": "Coś poszło nie tak",
   "error.body": "Odśwież stronę lub spróbuj jeszcze raz.",

@@ -43,7 +43,7 @@ const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<
 export const createMcpServer = (ctx: ToolContext): Server => {
   const prompts = mcpPrompts(ctx);
   const server = new Server(
-    { name: "personal-finance-analyst", title: "Personal Finance Analyst", version: "1.0.0" },
+    { name: "personal-finance-analyst", title: "My Finance", version: "1.0.0" },
     { capabilities: { tools: {}, ...(prompts.length ? { prompts: {} } : {}) }, instructions: mcpInstructions(ctx) }
   );
 

@@ -98,6 +98,7 @@
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-brand-ink: var(--brand-ink);
   --color-bad-line: var(--bad-line);
   --color-warn-soft: var(--warn-soft);
   --color-warn-line: var(--warn-line);
@@ -170,6 +171,34 @@
   color: var(--muted-foreground);
 }
 
+/*
+ * The pages a visitor without an account meets (components/guest): their own face and a plain white
+ * surface. The same token names, so shadcn's parts and the utilities follow.
+ */
+.guest {
+  --background: #ffffff;
+  --card: #ffffff;
+  --foreground: #09090b;
+  --ink-2: #3f3f46;
+  --muted: #f4f4f5;
+  --muted-foreground: #66666e;
+  --hover: #f4f4f5;
+  --segment: #f4f4f5;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --brand-soft: #ecfdf5;
+  --brand-ink: #134e4a;
+  --ring: #66666e;
+  --bad: #dc2626;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--onest), var(--onest-ext), var(--onest-cyr), "Segoe UI", system-ui, sans-serif;
+}
+
+body:has(.guest) {
+  background: #ffffff;
+}
+
 @layer base {
   * {
     border-color: var(--border);
@@ -211,6 +240,11 @@
   :where(a, button, summary, input[type="radio"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  .guest :where(h1, h2, h3) {
+    font-family: inherit;
+    font-weight: 600;
   }
 
   .recharts-wrapper :focus:not(:focus-visible) {

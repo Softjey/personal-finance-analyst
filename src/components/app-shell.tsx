@@ -27,6 +27,8 @@ import { cn } from "@/lib/utils";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DemoBanner } from "@/components/demo-button";
 import { StartScreen } from "@/components/start-screen";
+import { GuestStart } from "@/components/guest/start";
+import { useAccount } from "@/lib/account-context";
 import { showsStart } from "@/lib/demo/start";
 import { AppFooter } from "@/components/settings/app-footer";
 import { GuestPrompt } from "@/components/settings/guest-prompt";
@@ -116,6 +118,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const { t } = useI18n();
   const narrow = useMediaQuery("(max-width: 900px)");
   const f = useFinance();
+  const { signedIn } = useAccount();
 
   const current = NAV.find((item) => item.href === pathname) ?? NAV[0];
   const onData = DATA_NAV.some((item) => item.href === current.href);
@@ -262,12 +265,15 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
     </>
   );
 
+  // A visitor with nothing yet gets a page of its own, without the sidebar.
+  if (start && !signedIn) return <GuestStart />;
+
   return (
     <div className="flex min-h-screen flex-wrap max-md:flex-col max-md:flex-nowrap">
       <aside className="sticky top-0 flex h-screen flex-[0_0_264px] flex-col gap-7 overflow-y-auto border-r bg-card px-5 py-7 short:gap-4 short:pt-4.5 max-md:static max-md:h-auto max-md:flex-none max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:gap-y-1.5 max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:px-4 max-md:py-2">
         <div className="flex items-center gap-2.5 px-1.5 font-num text-lg leading-tight font-semibold max-md:min-w-0 max-md:flex-[1_1_130px] max-md:gap-2 max-md:px-0 max-md:text-ui max-md:leading-[1.25]">
           <BrandLogo />
-          Personal Finance Analyst
+          My Finance
         </div>
 
         <div className="flex flex-col gap-1.5 short:gap-px max-md:contents">

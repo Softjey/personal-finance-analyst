@@ -13,8 +13,6 @@ export const coreStrings: Strings = {
     "empty.demo.loading": "Відкриваємо демо…",
     "empty.demo.note": "Для демо акаунт не потрібен.",
     "empty.manual": "або додай рахунок вручну",
-    "empty.account": "Уже є акаунт?",
-    "empty.signin": "Увійти",
     "demo.removing": "Прибираємо…",
     "demo.remove.error": "Не вдалося прибрати демо. Спробуй ще раз.",
     "demo.upload": "Завантажити мої виписки",
@@ -25,7 +23,10 @@ export const coreStrings: Strings = {
 
     // Empty state
     "empty.title": "Покажемо, куди йдуть гроші",
-    "empty.body": "Завантаж виписки з банку (CSV, Excel або PDF) і побач, скільки ти заробляєш, скільки витрачаєш і на що.",
+    "empty.body": "Завантаж виписки з банку (CSV,\u00a0Excel\u00a0або\u00a0PDF) і побач, скільки ти заробляєш, скільки витрачаєш і на що.",
+    "empty.guest.title1": "Завантаж виписку",
+    "empty.guest.title2": "й дізнайся все",
+    "empty.guest.title3": "про свої гроші",
 
     // Global error
     "error.title": "Сталася помилка",
@@ -295,8 +296,6 @@ export const coreStrings: Strings = {
     "empty.demo.loading": "Opening the demo…",
     "empty.demo.note": "The demo needs no account.",
     "empty.manual": "or add an account by hand",
-    "empty.account": "Already have an account?",
-    "empty.signin": "Sign in",
     "demo.removing": "Removing…",
     "demo.remove.error": "The demo could not be removed. Please try again.",
     "demo.upload": "Upload my statements",
@@ -308,6 +307,9 @@ export const coreStrings: Strings = {
     // Empty state
     "empty.title": "See where your money goes",
     "empty.body": "Upload your bank statements (CSV, Excel or PDF) and see what you earn, what you spend and on what.",
+    "empty.guest.title1": "Upload a statement",
+    "empty.guest.title2": "and learn everything",
+    "empty.guest.title3": "about your money",
 
     // Global error
     "error.title": "Something went wrong",

@@ -7,7 +7,7 @@ import { LanguageProvider } from "@/lib/i18n-context";
 import { requestLang } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: "Personal Finance Analyst", description: translate(await requestLang(), "meta.description") };
+  return { title: "My Finance", description: translate(await requestLang(), "meta.description") };
 }
 
 /**
