@@ -104,6 +104,15 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["category", "TEXT"],
     ],
   },
+  groups: {
+    note: "Groups of categories, empty ones too.",
+    columns: [
+      ["id", "TEXT"],
+      ["name", "TEXT"],
+      ["color", "TEXT"],
+      ["built_in", "INTEGER"],
+    ],
+  },
   categories: {
     note: "Categories that exist.",
     columns: [["id", "TEXT"], ["name", "TEXT"], ["category_group", "TEXT"], ["hidden", "INTEGER"], ["built_in", "INTEGER"]],
@@ -273,6 +282,7 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
       row.amount,
       row.category === null ? null : named(catalog, String(row.category)),
     ]),
+    groups: catalog.groups.map((item) => [item.id, named(catalog, item.id), item.color, item.builtIn ? 1 : 0]),
     categories: catalog.categories
       .filter((item) => !item.removed)
       .map((item) => [item.id, named(catalog, item.id), named(catalog, item.group), item.hidden ? 1 : 0, item.builtIn ? 1 : 0]),

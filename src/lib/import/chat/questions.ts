@@ -113,7 +113,7 @@ const payeeQuestion = (lang: Lang, t: CardStrings, data: DraftData, computed: Co
 
   const [merchantId, { own, rows }] = next;
   const [first] = rows;
-  const name = shortNumbers(cleanMerchant(first.merchant === "—" ? first.description : first.merchant));
+  const name = shortNumbers(first.displayMerchant ?? cleanMerchant(first.merchant === "—" ? first.description : first.merchant));
   const sameCurrency = rows.every((row) => row.currency === first.currency);
   const amount = amountText(lang, sameCurrency ? rows.reduce((sum, row) => sum + row.amount, 0) : first.amount, first.currency);
   const date = shortDate(lang, rows.map((row) => row.date).sort().at(-1) ?? first.date);

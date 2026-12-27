@@ -124,11 +124,13 @@ export const unknownPayees = (rows: readonly ComputedRow[], stored: Stored, rate
     .map(([key, own]) => {
       const [first] = own;
       const merchant = first.merchant === "—" ? first.description : first.merchant;
+      // Shown as the person's rules name it; `merchant` stays for matching history.
+      const shown = first.displayMerchant ?? merchant;
       const sum = own.reduce((total, row) => total + (row.amount * worth(row.currency)) / worth(first.currency), 0);
       const person = regularPerson(own, history.get(payeeKey(merchant, first.amount)) ?? []);
       return {
         key,
-        name: cleanMerchant(merchant),
+        name: cleanMerchant(shown),
         count: own.length,
         sum: Math.round(sum * 100) / 100,
         currency: first.currency,

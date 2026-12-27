@@ -20,6 +20,8 @@ import {
 } from "@/lib/import/service";
 import type { Computed } from "@/lib/import/service/compute";
 import { cleanMerchant } from "@/lib/merchant";
+import { previewRule } from "@/lib/personal/preview";
+import { draftRuleConditions } from "@/lib/import/service/compute";
 import { loadCatalog } from "@/lib/personal/store";
 import { decide } from "./decide";
 import { nextQuestion, type PendingQuestion } from "./questions";
@@ -73,6 +75,7 @@ export const buildCard = async (userId: string, draftId: string, lang: Lang): Pr
   const added = computed.rows.filter((row) => row.include === true).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const catalog = loadCatalog(userId);
   const names = lang === "pl" ? categoryPl : categoryStrings[lang];
+  const nameOf = (id: string): string => catalog.customName(id) ?? names[`category.${id}`] ?? id;
   const currencies = new Set(added.map((row) => row.currency));
   const own = new Set(added.map((row) => row.account));
   return {
@@ -100,7 +103,13 @@ export const buildCard = async (userId: string, draftId: string, lang: Lang): Pr
         amount: row.amount,
         currency: row.currency,
       })),
-      tree: categoryTree(catalog, (id) => catalog.customName(id) ?? names[`category.${id}`] ?? id),
+      tree: categoryTree(catalog, nameOf),
+      warnings: summary.fileWarnings.map((warning) => ({ ...warning, file: shortNumbers(warning.file) })),
+      rules: data.rules.map((rule) => ({
+        pattern: shortNumbers(rule.pattern),
+        category: nameOf(rule.category),
+        past: previewRule(userId, { conditions: draftRuleConditions(rule.pattern), actions: { category: rule.category } }, { limit: 0 }).matched,
+      })),
     },
   };
 };

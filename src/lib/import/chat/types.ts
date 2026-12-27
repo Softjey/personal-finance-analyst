@@ -12,6 +12,13 @@ export interface CardRow {
   currency: string;
 }
 
+export interface CardWarning {
+  file: string;
+  code: string;
+  count: number;
+  details?: { page?: number; reason: "blurred" | "cut_off" | "covered" | "glare" | "other"; seen: string }[];
+}
+
 export interface CardQuestion {
   id: string;
   title: string;
@@ -42,6 +49,10 @@ export type ImportCard =
       /** What would be added, newest first. */
       rows: CardRow[];
       tree: TreeGroup[];
+      /** What the files did not give; rows that could not be read are not in the draft. */
+      warnings: CardWarning[];
+      /** Rules that confirming saves; `past` counts the stored operations each would also apply to. */
+      rules: { pattern: string; category: string; past: number }[];
     })
   | (CardBase & { state: "done"; added: number })
   | (CardBase & { state: "discarded" })

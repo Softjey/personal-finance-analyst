@@ -56,3 +56,5 @@
 .imp-collapsed { flex-direction: row; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px; font-size: 13px; color: var(--imp-muted); }
 .imp-note { margin: 0; font-size: 13px; }
 .imp-bad { color: #dc2626; }
+.imp-warning { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--imp-surface); font-size: 13px; }
+.imp-warning small { color: var(--imp-muted); overflow-wrap: anywhere; }

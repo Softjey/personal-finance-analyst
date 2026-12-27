@@ -31,6 +31,7 @@ import {
   createGroups,
   createOwnAccounts,
   createRules,
+  listRules,
   deleteCategories,
   deleteGroups,
   deleteMemory,
@@ -46,6 +47,7 @@ import {
   PERSONAL_LIMITS,
   reorderRules,
   ruleInputSchema,
+  type RuleInput,
   rulePatchSchema,
   updateCategories,
   updateGroups,
@@ -54,6 +56,7 @@ import {
   updateRules,
 } from "@/lib/personal";
 import type { TransactionCategory } from "@/types/bank";
+import { previewRule } from "@/lib/personal/preview";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { listChanges, recordChange, undoChange, undoDeletes, HISTORY_DAYS, type Recorded } from "@/lib/history";
 import { runSql } from "../query/runner";
@@ -243,7 +246,7 @@ const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>)
 const saveTransactions = tool({
   name: "save_transactions",
   description:
-    "Create or change transactions in bulk, all or nothing; dry_run previews.",
+    "Create or change transactions in bulk, all or nothing; dry_run previews. Only for specific rows the user means: for all of a shop or kind, now and later, create a rule with `save` instead.",
   input: transactionsInput,
   listed: transactionsListed,
   async run(ctx, { create = [], update = [], dry_run }) {
@@ -316,7 +319,16 @@ const saveListed = z.object({
 });
 
 /** Names of categories and groups become ids; then the personal model checks and stores. */
-const savePersonal = (userId: string, input: z.infer<typeof saveInput>): Record<string, string>[] => {
+interface RuleEffect {
+  id: string;
+  /** Stored operations it matches; new ones that match follow it too. */
+  matches_now: number;
+  changes_now: number;
+  /** Matched rows that keep a category set by hand. */
+  kept_by_hand: number;
+}
+
+const savePersonal = (userId: string, input: z.infer<typeof saveInput>): { created: Record<string, string>[]; effects: RuleEffect[] } => {
   const { rules, categories, groups, own_accounts: own, memory } = input;
   const created: Record<string, string>[] = [];
   const note = (kind: string, ids: string[]) => ids.forEach((item) => created.push({ [kind]: item }));
@@ -339,18 +351,41 @@ const savePersonal = (userId: string, input: z.infer<typeof saveInput>): Record<
   if (own?.update) updateOwnAccounts(userId, own.update);
   const targeted = <T extends { actions?: { category?: string } }>(item: T): T =>
     item.actions?.category ? { ...item, actions: { ...item.actions, category: categoryId(userId, item.actions.category) } } : item;
-  if (rules?.create) note("rule", createRules(userId, rules.create.map(targeted), { createdBy: "agent" }).ids);
-  if (rules?.update) updateRules(userId, rules.update.map(targeted));
+  // Counted before saving: what each rule changes compared with how things stand.
+  const effects: RuleEffect[] = [];
+  const effect = (id: string, rule: RuleInput, ruleId?: string) => {
+    const { matched, changed, manual } = previewRule(userId, rule, { ruleId, limit: 0 });
+    effects.push({ id, matches_now: matched, changes_now: changed, kept_by_hand: manual });
+  };
+  if (rules?.create) {
+    const inputs = rules.create.map(targeted);
+    const previews = inputs.map((rule) => previewRule(userId, rule, { limit: 0 }));
+    const { ids } = createRules(userId, inputs, { createdBy: "agent" });
+    note("rule", ids);
+    previews.forEach(({ matched, changed, manual }, at) =>
+      effects.push({ id: ids[at], matches_now: matched, changes_now: changed, kept_by_hand: manual })
+    );
+  }
+  if (rules?.update) {
+    const stored = new Map(listRules(userId).map((rule) => [rule.id, rule]));
+    for (const patch of rules.update.map(targeted)) {
+      const rule = stored.get(patch.id);
+      const next = rule && { conditions: patch.conditions ?? rule.conditions, actions: patch.actions ?? rule.actions };
+      if (next && (patch.enabled ?? rule.enabled)) effect(patch.id, next, patch.id);
+    }
+    updateRules(userId, rules.update.map(targeted));
+  }
   if (rules?.order) reorderRules(userId, rules.order);
   if (memory?.add) note("note", addMemory(userId, memory.add, "agent"));
   if (memory?.update) updateMemory(userId, memory.update);
-  return created;
+  return { created, effects };
 };
 
 const save = tool({
   name: "save",
   description:
-    "Create or change everything but transactions, any mix, all or nothing; dry_run previews. Nothing is deleted.",
+    "Create or change everything but transactions, any mix, all or nothing; dry_run previews. Nothing is deleted. " +
+    "A request about all of a shop or kind (\"all X into Y\") is a rule here, applied to past and future operations; tell the user the counts and that it can be switched off.",
   input: saveInput,
   listed: saveListed,
   async run(ctx, input) {
@@ -359,7 +394,7 @@ const save = tool({
     // Balances depend on the date they are for, so read the data once before writing.
     await getDataset(userId);
     return change(ctx, "save", dry_run, () => {
-      const created = savePersonal(userId, input);
+      const { created, effects } = savePersonal(userId, input);
       for (const item of accounts) {
         if ("id" in item) {
           const { id: accountId, ...patch } = item;
@@ -382,7 +417,16 @@ const save = tool({
         }
       }
       if (settings.displayCurrency) setSetting(userId, DISPLAY_CURRENCY_SETTING, settings.displayCurrency);
-      return created.length ? { created } : {};
+      return {
+        ...(created.length ? { created } : {}),
+        ...(effects.length
+          ? {
+              rules_applied: effects,
+              tell_user:
+                "Say how many operations each rule applies to now and that new ones follow it. Switch off: save {rules: {update: [{id, enabled: false}]}}, or the app's Categories and rules page.",
+            }
+          : {}),
+      };
     });
   },
 });

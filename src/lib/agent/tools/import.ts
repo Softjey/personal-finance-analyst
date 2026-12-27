@@ -83,6 +83,10 @@ const compact = (summary: DraftSummary) => ({
   })),
   counts: summary.counts,
   questions: summary.questions,
+  // What a file did not give: unreadable rows are NOT in the draft, so tell the user.
+  ...(summary.fileWarnings.length
+    ? { file_warnings: summary.fileWarnings.map((warning) => ({ ...warning, file: shortNumbers(warning.file) })) }
+    : {}),
   // Guesses about how a file reads: saving waits for the answer to each.
   ...(summary.reading.length ? { reading: summary.reading.map((item) => ({ ...item, files: item.files.map(shortNumbers) })) } : {}),
   // People paid again and again: what it is for only the user knows.
@@ -109,9 +113,9 @@ const uploadInput = z.strictObject({
   files: z
     .array(
       z.strictObject({
-        name: z.string().min(1).max(200).describe("With the extension: csv, tsv, txt, xls, xlsx or pdf."),
+        name: z.string().min(1).max(200).describe("With the extension: csv, tsv, txt, xls, xlsx, pdf, jpg, png or webp."),
         text: z.string().max(1_000_000).optional(),
-        base64: z.string().max(1_400_000).optional().describe("For xls, xlsx, pdf, or text not in UTF-8."),
+        base64: z.string().max(1_400_000).optional().describe("For xls, xlsx, pdf, small pictures, or text not in UTF-8. Photos rarely fit: use link."),
       })
     )
     .min(1)
@@ -145,14 +149,14 @@ const appendListed = z.object({
 const editListed = z.object({
   draftId: z.string(),
   edits: rows.describe(
-    'Each one of: {type:"selection", category?, include?, internal?} | {type:"rows", ids, category?, include?, internal?} | {type:"row", id, include?, category?, internal?, pairWith?, amount?, date?, description?} | {type:"merchant", merchant, category, rule?} | {type:"account", id, name?, accountType?, kind?, target?: "new"|"auto"|{accountId}|{draftAccountId}} | {type:"duplicates", include}'
+    'Each one of: {type:"selection", category?, include?, internal?, rule?} | {type:"rows", ids, category?, include?, internal?, rule?} | {type:"row", id, include?, category?, internal?, pairWith?, amount?, date?, description?} | {type:"merchant", merchant, category, rule?} | {type:"account", id, name?, accountType?, kind?, target?: "new"|"auto"|{accountId}|{draftAccountId}} | {type:"duplicates", include}'
   ),
 });
 
 const uploadFiles = define({
   name: "upload_files",
   description:
-    "Hand over statement files to import: the attached file itself (attachments), else its content, else ask for a single-use link to `curl` a file to, or for the user to drop files on. A photo or scan you can read yourself goes to add_import_transactions. Then list_import_files.",
+    "Hand over statement files to import: the attached file itself (attachments), else its content, else ask for a single-use link to `curl` a file to, or for the user to drop files on. Photos, screenshots and scans are read too; most are too big for base64, so use the link, or read one yourself into add_import_transactions. Then list_import_files.",
   input: uploadInput,
   async run(ctx, { files: given, link, attachments }) {
     if ([given, link, attachments].filter(Boolean).length !== 1) {
@@ -248,6 +252,8 @@ const spoken = ({ card, summary, pending }: BuiltCard) => {
       already_there: card.counts.known,
       uncategorized: card.counts.uncategorized,
       changed: card.counts.changed,
+      ...(card.warnings.length ? { file_warnings: card.warnings } : {}),
+      ...(card.rules.length ? { new_rules: card.rules } : {}),
       totals: summary!.totals,
       next: "Nothing is saved yet. The user confirms on the card. If they see none, tell them these numbers and call finish_import only after they say yes.",
     };
@@ -406,7 +412,8 @@ export const importTools: AgentTool<unknown>[] = [
     false,
     "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, how a file reads, rows to decide, people), "
       + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later. "
-      + 'What the user filtered in the card is {type: "selection", category?, include?, internal?}. Then show_import again.',
+      + 'What the user filtered in the card is {type: "selection", category?, include?, internal?, rule?}. '
+      + 'A category meant for all of a shop or person ("all Żabka", "these" filtered to one merchant) takes rule: true, so it becomes a rule: tell the user, the card shows how many it touches, rule: false takes it back. Then show_import again.',
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
     async ({ userId }, input) => ({
       draftId: input.draftId,

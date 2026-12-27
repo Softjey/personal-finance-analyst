@@ -219,6 +219,26 @@ export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
         {where.filter(Boolean).join(" · ")}
         {!listed && facts.length > 0 && <><br />{facts.join(" · ")}</>}
       </span>
+      {card.warnings.map((warning, index) => (
+        <div key={index} className="imp-warning">
+          <span>
+            {warning.code === "unreadable_rows"
+              ? fill(t.unread, { count: warning.count })
+              : warning.code === "from_picture"
+                ? t.fromPicture
+                : fill(t.checkFile, { file: warning.file })}
+          </span>
+          {warning.details?.slice(0, 5).map((row, at) => (
+            <small key={at}>{[row.page ? fill(t.page, { page: row.page }) : "", row.seen].filter(Boolean).join(" · ")}</small>
+          ))}
+        </div>
+      ))}
+      {card.rules.map((rule) => (
+        <span key={rule.pattern} className="imp-muted">
+          {fill(t.rule, rule)}
+          {rule.past > 0 && ` · ${fill(t.rulePast, { count: rule.past })}`}
+        </span>
+      ))}
       {listed && (picking ? (
         <>
           <CategoryFilter
