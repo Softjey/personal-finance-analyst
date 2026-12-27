@@ -1,10 +1,12 @@
-/** An MCP server for one request: the shared tool registry. */
+/** An MCP server for one request: the shared tool registry, and the MCP app that draws charts. */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
   ErrorCode,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
   ListToolsRequestSchema,
   McpError,
   type CallToolResult,
@@ -13,6 +15,7 @@ import { explainInput, listedSchema } from "@/lib/agent/listing";
 import { agentTools, runTool } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { mcpInstructions, mcpPrompts } from "./guidance";
+import { CHART_APP_URI, chartApp, uiMeta } from "./ui";
 
 const failure = (text: string): CallToolResult => ({ isError: true, content: [{ type: "text", text }] });
 
@@ -24,7 +27,10 @@ const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<
   try {
     // The raw arguments, so that runTool parses them once itself.
     const result = await runTool(ctx, name, args ?? {});
-    return { content: [{ type: "text", text: JSON.stringify(result ?? null) }] };
+    const content: CallToolResult["content"] = [{ type: "text", text: JSON.stringify(result ?? null) }];
+    const failed = (result as { ok?: unknown } | null)?.ok === false;
+    const view = tool.view && !failed ? await tool.view(ctx, input.data, result) : null;
+    return view ? { content, structuredContent: view as Record<string, unknown> } : { content };
   } catch (error) {
     // Only the tool and the type: messages and stacks may hold financial data.
     console.error("mcp tool failed:", name, error instanceof Error ? error.name : typeof error);
@@ -36,7 +42,7 @@ export const createMcpServer = (ctx: ToolContext): Server => {
   const prompts = mcpPrompts(ctx);
   const server = new Server(
     { name: "personal-finance-analyst", title: "My Finance", version: "1.0.0" },
-    { capabilities: { tools: {}, ...(prompts.length ? { prompts: {} } : {}) }, instructions: mcpInstructions(ctx) }
+    { capabilities: { tools: {}, resources: {}, ...(prompts.length ? { prompts: {} } : {}) }, instructions: mcpInstructions(ctx) }
   );
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
@@ -45,9 +51,15 @@ export const createMcpServer = (ctx: ToolContext): Server => {
       description: tool.description,
       inputSchema: listedSchema(tool),
       annotations: tool.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
+      ...(tool.view ? { _meta: uiMeta } : {}),
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: [chartApp.resource] }));
+  server.setRequestHandler(ReadResourceRequestSchema, ({ params }) => {
+    if (params.uri !== CHART_APP_URI) throw new McpError(ErrorCode.InvalidParams, "Unknown resource");
+    return { contents: [chartApp.contents] };
+  });
 
   if (prompts.length) {
     server.setRequestHandler(ListPromptsRequestSchema, () => ({

@@ -44,7 +44,8 @@ const count = (userId: string, table = "transactions") =>
 
 describe("tool list", () => {
   it("is small, with an object at the top of every schema", () => {
-    expect(agentTools.length).toBeLessThanOrEqual(24);
+    // Five of them are the Analytics page and its charts.
+    expect(agentTools.length).toBeLessThanOrEqual(29);
     for (const tool of agentTools) {
       const schema = z.toJSONSchema(tool.input, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
       expect([tool.name, schema.type]).toEqual([tool.name, "object"]);

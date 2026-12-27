@@ -4,12 +4,13 @@
  */
 import { savePending } from "./pending";
 import { analyticsTools } from "./tools/analytics";
+import { chartTools } from "./tools/charts";
 import { dataTools } from "./tools/data";
 import { importTools } from "./tools/import";
 import { writeTools } from "./tools/write";
 import type { AgentTool, ToolContext } from "./types";
 
-export const agentTools: readonly AgentTool<unknown>[] = [...dataTools, ...analyticsTools, ...writeTools, ...importTools];
+export const agentTools: readonly AgentTool<unknown>[] = [...dataTools, ...analyticsTools, ...writeTools, ...importTools, ...chartTools];
 
 /** Validates the input before running a tool. */
 export const runTool = async (ctx: ToolContext, name: string, rawInput: unknown): Promise<unknown> => {
