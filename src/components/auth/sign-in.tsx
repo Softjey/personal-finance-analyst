@@ -37,8 +37,9 @@ const ERRORS = [
   "already_signed_in", "rate_limited", "busy", "limit", "google_failed",
 ];
 const wide = `${guestButton} min-h-10 w-full px-3 max-md:min-h-11`;
-/** Below 16px iOS zooms the page on focus. */
-const field = "h-10 w-full rounded-lg text-sm max-md:h-11 max-md:text-base aria-invalid:border-input";
+/** Below 16px iOS zooms the page on focus. The focus outline is the one of the guest page's buttons. */
+const field =
+  "h-10 w-full rounded-lg text-sm max-md:h-11 max-md:text-base aria-invalid:border-input focus-visible:border-input focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
 const textLink = "cursor-pointer border-0 bg-transparent p-0 underline";
 const lead = "text-center text-ui leading-[1.5] text-muted-foreground";
 const box = "flex flex-col gap-2.5 rounded-lg px-3.5 py-3 text-ui leading-[1.5]";
@@ -83,6 +84,13 @@ export function SignIn(props: SignInProps) {
     setLeft(false);
   };
 
+  /** Out of the reset form: the token leaves the address, so the page forgets it too. */
+  const leaveReset = () => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    change("signin");
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const needsEmail = view !== "reset";
@@ -106,9 +114,7 @@ export function SignIn(props: SignInProps) {
     setBusy(false);
     if (status === 200) {
       if (view === "reset") {
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        window.dispatchEvent(new HashChangeEvent("hashchange"));
-        change("signin");
+        leaveReset();
         setNotice("resetDone");
       } else setNotice("sent");
     } else setError(status === 429 ? "rate_limited" : String(body.error));
@@ -232,9 +238,9 @@ export function SignIn(props: SignInProps) {
               </button>
             </p>
           )}
-          {view === "forgot" && (
+          {(view === "forgot" || view === "reset") && (
             <p className="mt-1 text-center text-ui">
-              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onClick={() => change("signin")}>
+              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onMouseDown={keepFocus} onClick={view === "reset" ? leaveReset : () => change("signin")}>
                 {t("auth.back")}
               </button>
             </p>
