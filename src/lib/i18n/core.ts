@@ -2,7 +2,7 @@ import type { Strings } from "./types";
 
 export const coreStrings: Strings = {
   uk: {
-    "nav.chat": "Чат",
+    "nav.chat": "Асистент",
     "nav.connect": "Підключення",
     "nav.settings": "Налаштування",
     "empty.upload": "Завантажити виписки",
@@ -114,10 +114,10 @@ export const coreStrings: Strings = {
     "chart.net": "Чистий",
 
     // New layout
-    "nav.overview": "Огляд",
+    "nav.overview": "Аналітика",
     "nav.categories": "У часі",
     "nav.transactions": "Операції",
-    "nav.accounts": "Рахунки",
+    "nav.accounts": "Рахунки й борги",
     "cat.subs": "Підкатегорії",
     "acc.sub": "Кожен рахунок окремо: залишок, рух за період і динаміка",
     "acc.group.bank": "Банківські рахунки",
@@ -285,7 +285,7 @@ export const coreStrings: Strings = {
     "chart.incomeDay": "День із доходом",
   },
   en: {
-    "nav.chat": "Chat",
+    "nav.chat": "Assistant",
     "nav.connect": "Connect",
     "nav.settings": "Settings",
     "empty.upload": "Upload statements",
@@ -397,10 +397,10 @@ export const coreStrings: Strings = {
     "chart.net": "Net",
 
     // New layout
-    "nav.overview": "Overview",
+    "nav.overview": "Dashboard",
     "nav.categories": "Over time",
     "nav.transactions": "Transactions",
-    "nav.accounts": "Accounts",
+    "nav.accounts": "Accounts and debts",
     "cat.subs": "Subcategories",
     "acc.sub": "Each account on its own: balance, flow for the period and trend",
     "acc.group.bank": "Bank accounts",

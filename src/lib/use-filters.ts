@@ -8,7 +8,21 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { filterQuery, parseFilters, type Filters } from "@/lib/filters";
 
-const FILTERED_PAGES = new Set(["/", "/categories", "/transactions", "/accounts", "/recurring"]);
+/**
+ * The pages that still show the shared filter bar: only their address carries these filters. A page
+ * with filters of its own (a redesigned one) is left alone.
+ */
+const filteredPages = new Set<string>();
+
+/** Called by the temporary frame of a page that shows the shared filters (components/legacy). */
+export function useLegacyFilterSync(): void {
+  const pathname = usePathname();
+  // A child's effect runs before the provider's, so the page is known when its address is written.
+  useEffect(() => {
+    filteredPages.add(pathname);
+    return () => void filteredPages.delete(pathname);
+  }, [pathname]);
+}
 /** Several edits in a row of one of these are one step for Back. */
 const COALESCED = new Set<keyof Filters>(["categories", "accounts", "search", "from", "to"]);
 
@@ -42,7 +56,7 @@ export function useFilterState() {
 
   useEffect(() => {
     const page = window.location.pathname;
-    if (!FILTERED_PAGES.has(page)) {
+    if (!filteredPages.has(page)) {
       lastPage.current = page;
       return;
     }
@@ -60,7 +74,7 @@ export function useFilterState() {
 
   useEffect(() => {
     const restore = () => {
-      if (!FILTERED_PAGES.has(window.location.pathname)) return;
+      if (!filteredPages.has(window.location.pathname)) return;
       history.current = "replace";
       lastKey.current = null;
       setFilters(parseFilters(window.location.search));

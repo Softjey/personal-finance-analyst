@@ -1,0 +1,43 @@
+"use client";
+
+/**
+ * An amount of money. In another currency than the base one it shows big as "≈ X" in the base
+ * currency, with the exact amount small beside it (`layout="row"`) or under it (`"stack"`).
+ */
+import type { ComponentProps } from "react";
+import { useFinance } from "@/lib/finance-context";
+import { useI18n } from "@/lib/i18n-context";
+import { moneyParts, type MoneyParts } from "@/lib/money-parts";
+import { cn } from "@/lib/utils";
+
+export interface MoneyAmountProps extends Omit<ComponentProps<"span">, "children"> {
+  amount: number;
+  currency: string;
+  signed?: boolean;
+  layout?: "row" | "stack";
+  /** Which side of the column it sits in, when stacked. */
+  align?: "start" | "end";
+  /** The size and weight of the big figure. */
+  mainClassName?: string;
+}
+
+/** The same figures as text, for labels read aloud and for places that lay them out themselves. */
+export function useMoneyParts(amount: number, currency: string, signed = false): MoneyParts {
+  useI18n(); // sets the formatters' locale
+  const { baseCurrency, rateToBase } = useFinance();
+  return moneyParts({ amount, currency, base: baseCurrency, rate: rateToBase(currency), signed });
+}
+
+export function MoneyAmount({ amount, currency, signed, layout = "row", align = "start", mainClassName, className, ...props }: MoneyAmountProps) {
+  const { main, exact } = useMoneyParts(amount, currency, signed);
+  return (
+    <span
+      data-slot="money-amount"
+      className={cn(layout === "row" ? "inline-flex flex-wrap items-baseline gap-x-1.5" : "inline-flex flex-col", layout === "stack" && (align === "end" ? "items-end" : "items-start"), className)}
+      {...props}
+    >
+      <span className={cn("num text-[15px] font-semibold whitespace-nowrap", mainClassName)}>{main}</span>
+      {exact && <span className="num text-xs font-normal whitespace-nowrap text-muted-foreground">{exact}</span>}
+    </span>
+  );
+}

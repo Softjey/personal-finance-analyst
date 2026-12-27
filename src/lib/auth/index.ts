@@ -20,7 +20,7 @@ export const getUserId = async (): Promise<string | null> => {
   return userId;
 };
 
-export const accountOf = (userId: string | null): Account => {
+export const accountOf = (userId: string | null): Omit<Account, "assistants"> => {
   const email = userId ? (findUser(userId)?.email ?? null) : null;
   return { email, isGuest: userId !== null && email === null, signedIn: email !== null };
 };

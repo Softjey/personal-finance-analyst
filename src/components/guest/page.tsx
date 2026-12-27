@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /** The white page of a visitor: a header, the content, sometimes a footer. */
 export function GuestPage({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("guest flex min-h-dvh flex-col px-6 py-3", className)} {...props} />;
+  return <div className={cn("flex min-h-dvh flex-col px-6 py-3", className)} {...props} />;
 }
 
 /** The mark and the name, leading back to the start. */
