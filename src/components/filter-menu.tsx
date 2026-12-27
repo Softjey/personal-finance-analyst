@@ -228,8 +228,9 @@ export function FilterMenu({
     );
   }
 
+  // Modal: the focus stays in the menu, and a click outside only closes it.
   return (
-    <Popover open={open} onOpenChange={change}>
+    <Popover open={open} onOpenChange={change} modal>
       <PopoverTrigger asChild>{button}</PopoverTrigger>
       <PopoverContent aria-label={label} className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(360px,calc(100vw-24px))] flex-col">
         {body(<h2 className={heading}>{label}</h2>)}
