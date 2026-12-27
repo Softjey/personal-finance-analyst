@@ -190,20 +190,21 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                       {other && (
                         <button
                           type="button"
-                          className="btn primary"
+                          className="btn"
                           onClick={() => onEdit({ type: "account", id: account.id, target: { draftAccountId: other.id } })}
                         >
-                          {t("imp.q.sameFile", { name: isolate(other.name) })}
+                          {`${t("imp.q.sameFile", { name: isolate(other.name) })} (${t("imp.q.reading.suggested")})`}
                         </button>
                       )}
                       {account.candidates.map((candidate) => (
                         <button
                           key={candidate.accountId}
                           type="button"
-                          className={`btn ${suggested && "accountId" in suggested && suggested.accountId === candidate.accountId ? "primary" : ""}`}
+                          className="btn"
                           onClick={() => onEdit({ type: "account", id: account.id, target: { accountId: candidate.accountId } })}
                         >
                           {t("imp.q.same", { name: isolate(candidate.name), number: candidate.number })}
+                          {suggested && "accountId" in suggested && suggested.accountId === candidate.accountId && ` (${t("imp.q.reading.suggested")})`}
                         </button>
                       ))}
                       <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
