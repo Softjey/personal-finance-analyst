@@ -58,3 +58,14 @@ part of the JSON export and import.
 
 Twelve columns; widths 3, 4, 6, 8, 9, 12 (¼ to full). Blocks flow in order. `structure` is `tall`: two
 rows high while narrower than the page, which gives the default "two charts beside the donut".
+
+## The page
+
+`components/dashboard/`: `dashboard-page.tsx` (header, edit mode, dialogs), `grid.tsx`, `chart-card.tsx`,
+`block.tsx` (a built-in or an own chart in its card), `builtin-body.tsx`, `library.tsx`. The figures are
+`buildView` over every row in the browser (`use-chart-source.ts`), with the period of the page and the
+switches of the account menu, so the page and the assistant tools agree.
+
+Address: `period`, `from`, `to` (default: the last 6 months); `step` of the category chart and its
+categories `only` / `not` (`cats=all` for every one; none: the five biggest groups); `share` and `open` of
+the breakdown; `edit=1`; `add=ready|own` and `preview` of the library.

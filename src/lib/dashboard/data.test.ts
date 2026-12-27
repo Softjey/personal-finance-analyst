@@ -63,6 +63,13 @@ describe("chart data", () => {
     expect(lines).toEqual([{ group: "Food & Drink", values: [100, 300], total: 400 }]);
   });
 
+  it("leaves out the few days of a month the period only begins in", async () => {
+    const data = await source();
+    const clipped = { ...data, span: { from: "2025-12-29", to: "2026-02-28" } };
+    expect(categoryLines(clipped, "month", { mode: "except", names: [] }).buckets.map((bucket) => bucket.key)).toEqual(["2026-01", "2026-02"]);
+    expect(categoryLines(clipped, "week", { mode: "except", names: [] }).buckets[0]?.from).toBe("2025-12-29");
+  });
+
   it("ranks merchants, payments and weekdays", async () => {
     const data = await source();
     expect(topMerchants(data, 2)).toEqual([

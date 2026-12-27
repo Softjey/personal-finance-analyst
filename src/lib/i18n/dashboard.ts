@@ -113,6 +113,11 @@ export const dashboardStrings: Strings = {
     "dash.delete.body": "Графік зникне зі сторінки й із «Моїх». Твої операції залишаться. Повернути його можна, попросивши асистента.",
     "dash.delete.confirm": "Видалити",
     "changes.table.charts": "Графіки",
+    "dash.prompt.ask": "Поясни графік «{name}» на моїй сторінці аналітики.",
+    "dash.prompt.change": "Зміни графік «{name}» на моїй сторінці аналітики: ",
+    "dash.prompt.fix": "Графік «{name}» на моїй сторінці аналітики не показується. Виправ його, будь ласка.",
+    "dash.prompt.new": "Створи графік для моєї сторінки аналітики: {text}",
+    "dash.period.empty": "За вибраний період операцій немає. Найновіші — від {date}.",
   },
   en: {
     "dash.title": "Dashboard",
@@ -225,5 +230,10 @@ export const dashboardStrings: Strings = {
     "dash.delete.body": "The chart will disappear from the page and from “Mine”. Your transactions stay. You can bring it back by asking your assistant.",
     "dash.delete.confirm": "Delete",
     "changes.table.charts": "Charts",
+    "dash.prompt.ask": "Explain the chart “{name}” on my dashboard.",
+    "dash.prompt.change": "Change the chart “{name}” on my dashboard: ",
+    "dash.prompt.fix": "The chart “{name}” on my dashboard does not show. Please fix it.",
+    "dash.prompt.new": "Make a chart for my dashboard: {text}",
+    "dash.period.empty": "No transactions in this period. The latest ones are from {date}.",
   },
 };

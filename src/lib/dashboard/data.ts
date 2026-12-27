@@ -5,7 +5,7 @@
  */
 import { categoryShifts, shiftMonths } from "@/lib/analytics/windows";
 import { merchantOf } from "@/lib/analytics/summary";
-import { bucketsOf, flowSeries, spendSeries, type Bucket, type Flow, type Span, type Step } from "@/lib/analytics/steps";
+import { bucketsOf, flowSeries, spanDays, spendSeries, type Bucket, type Flow, type Span, type Step } from "@/lib/analytics/steps";
 import type { MonthPoint } from "@/lib/analytics/coverage";
 import { rowGroup } from "@/lib/categories";
 import { round2 } from "@/lib/currencies";
@@ -41,7 +41,16 @@ export interface ChartSource {
 
 const incomplete = (source: ChartSource): string[] => source.months.filter((month) => !month.complete).map((month) => month.month);
 
-const buckets = (source: ChartSource, step: Step): Bucket[] => (source.span ? bucketsOf(source.span, step, incomplete(source)) : []);
+/** A month or quarter the period only clips the last days of would draw as a fall to nothing. */
+const STUB_DAYS = 10;
+
+const buckets = (source: ChartSource, step: Step): Bucket[] => {
+  if (!source.span) return [];
+  const all = bucketsOf(source.span, step, incomplete(source));
+  const [first] = all;
+  const stub = (step === "month" || step === "quarter") && all.length > 2 && first && spanDays(first) < STUB_DAYS;
+  return stub ? all.slice(1) : all;
+};
 
 export const monthlyFigures = (source: ChartSource) => {
   let income = 0;

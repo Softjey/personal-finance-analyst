@@ -3,7 +3,7 @@
  * card takes. The page (`components/dashboard`), the custom-chart sandbox and the MCP tools build
  * against this file; see docs/DASHBOARD.md. Types and constants only, safe on both server and client.
  */
-import type { ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /** Widths of a block in columns of a 12-column grid: ¼ ⅓ ½ ⅔ ¾ and full. */
 export const WIDTHS = [3, 4, 6, 8, 9, 12] as const;
@@ -105,7 +105,12 @@ export interface ChartCardProps {
   /** Present on the page's cards, absent in previews and in the MCP app: no menu without it. */
   actions?: ChartActions;
   /** Edit mode replaces the menu with the handle, the widths and the remove button. */
-  editing?: { onWidth: (width: Width) => void; onRemove: () => void };
+  editing?: {
+    onWidth: (width: Width) => void;
+    onRemove: () => void;
+    /** The drag handle: pointer drag and arrow keys. */
+    handle?: ButtonHTMLAttributes<HTMLButtonElement>;
+  };
   /** Controls of this chart, between the title and the body. */
   controls?: ReactNode;
   children: ReactNode;

@@ -1,10 +1,9 @@
-import { DataFrame } from "@/components/legacy/data-frame";
-import { Overview } from "@/components/overview";
+import { DashboardPage } from "@/components/dashboard/dashboard-page";
+import { getUserId } from "@/lib/auth";
+import { defaultLayout } from "@/lib/dashboard/registry";
+import { getDashboard } from "@/lib/dashboard/store";
 
-export default function OverviewPage() {
-  return (
-    <DataFrame page="overview">
-      <Overview />
-    </DataFrame>
-  );
+export default async function AnalyticsPage() {
+  const userId = await getUserId();
+  return <DashboardPage initial={userId ? getDashboard(userId) : { layout: defaultLayout(), customized: false, charts: [] }} />;
 }

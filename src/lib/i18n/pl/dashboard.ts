@@ -111,4 +111,9 @@ export const dashboardPl: Dictionary = {
   "dash.delete.body": "Wykres zniknie ze strony i z sekcji „Moje”. Twoje operacje zostaną. Możesz go przywrócić, prosząc asystenta.",
   "dash.delete.confirm": "Usuń",
   "changes.table.charts": "Wykresy",
+  "dash.prompt.ask": "Wyjaśnij wykres „{name}” na mojej stronie analityki.",
+  "dash.prompt.change": "Zmień wykres „{name}” na mojej stronie analityki: ",
+  "dash.prompt.fix": "Wykres „{name}” na mojej stronie analityki się nie wyświetla. Napraw go, proszę.",
+  "dash.prompt.new": "Utwórz wykres na moją stronę analityki: {text}",
+  "dash.period.empty": "Brak operacji w tym okresie. Najnowsze są z {date}.",
 };
