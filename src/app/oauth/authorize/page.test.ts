@@ -54,4 +54,17 @@ describe("the consent page", () => {
     session = createSession(createAccountId());
     await expect(AuthorizePage({ searchParams: Promise.resolve(query()) })).resolves.toBeDefined();
   });
+
+  it("gives the address only of a website it does not know", async () => {
+    session = createSession(createAccountId());
+    const shown = async (redirectUri: string) => {
+      const client = registerClient({ redirect_uris: [redirectUri] });
+      const params = { ...query(), client_id: client.client_id, redirect_uri: redirectUri };
+      const page = await AuthorizePage({ searchParams: Promise.resolve(params) });
+      return page.props.unknownSite;
+    };
+    await expect(shown("https://evil.example/callback")).resolves.toBe("evil.example");
+    await expect(shown("https://claude.ai/api/mcp/auth_callback")).resolves.toBeNull();
+    await expect(shown("http://localhost:5000/callback")).resolves.toBeNull();
+  });
 });

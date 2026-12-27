@@ -25,8 +25,8 @@ export type ConsentProps =
       /** An assistant we can name and draw; null for any other app. */
       assistant: AssistantId | null;
       loopback: boolean;
-      /** A website that is not one of the assistants we know: the likeliest phishing. */
-      unknownSite: boolean;
+      /** Where access would go, only for a website that is not an assistant we know: the likeliest phishing. */
+      unknownSite: string | null;
       /** One of the assistants we recognise by where access goes. */
       known: boolean;
       scopes: Scope[];
@@ -85,9 +85,12 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
       <h1 className={heading}>{t("mcp.consent.title", { name })}</h1>
 
       {props.unknownSite && (
-        <p className={`${box} border border-bad bg-bad-soft`} role="alert">
-          {t("mcp.consent.unknown")}
-        </p>
+        <div className={`${box} border border-bad bg-bad-soft`} role="alert">
+          <p>{t("mcp.consent.unknown")}</p>
+          <p className="mt-1.5 font-mono font-semibold">
+            <bdi>{props.unknownSite}</bdi>
+          </p>
+        </div>
       )}
       <div className={`${box} bg-brand-soft text-brand-ink`}>
         <p className="mb-0.5 font-semibold">{t("mcp.consent.bank.title", { name })}</p>

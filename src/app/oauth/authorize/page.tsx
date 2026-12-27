@@ -37,7 +37,7 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
     // program on this computer by the name it chose; an unknown website never gets a label.
     assistant: known ? callbackOf(redirect) : local ? assistantOf(request.client.name, [request.redirectUri]) : null,
     loopback: local,
-    unknownSite: !local && !known,
+    unknownSite: !local && !known ? redirect.host : null,
     known,
     scopes: request.scopes,
     params: request.params,
