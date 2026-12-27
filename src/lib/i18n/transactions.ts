@@ -59,7 +59,7 @@ export const transactionsStrings: Strings = {
     "edit.type.cash": "Готівка",
     "edit.type.investment": "Інвестиції",
     "edit.type.debt": "Борг (людина)",
-    "edit.type.deposit": "Кауція",
+    "edit.type.deposit": "Застава",
     "edit.kind": "Для чого",
     "edit.currency": "Валюта",
     "edit.balance": "Залишок зараз",

@@ -31,7 +31,6 @@ import { GuestStart } from "@/components/guest/start";
 import { useAccount } from "@/lib/account-context";
 import { showsStart } from "@/lib/demo/start";
 import { AppFooter } from "@/components/settings/app-footer";
-import { GuestPrompt } from "@/components/settings/guest-prompt";
 import { AccountNav } from "@/components/auth/account-nav";
 
 const ICONS: Record<string, ReactNode> = {
@@ -113,7 +112,7 @@ const MORE_NAV = [
 const NAV = [...DATA_NAV, ...CHAT_NAV, ...MORE_NAV];
 const PHONE_NAV = ["/", "/categories", "/transactions", "/recurring", "/chat"].map((href) => NAV.find((item) => item.href === href)!);
 
-export function AppShell({ children, remindGuest = false }: { children: ReactNode; remindGuest?: boolean }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { t } = useI18n();
   const narrow = useMediaQuery("(max-width: 900px)");
@@ -334,7 +333,6 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
 
       <main className="flex min-w-0 flex-[999_1_640px] flex-col gap-6 px-9 pt-7 pb-16 max-md:flex-[1_0_auto] max-md:gap-4 max-md:px-4 max-md:pt-3.5 max-md:pb-24">
         {f.isDemo && <DemoBanner />}
-        {remindGuest && current.key !== "settings" && <GuestPrompt compact />}
         {start ? (
           <StartScreen />
         ) : (

@@ -71,8 +71,6 @@ export const authStrings: Strings = {
     "account.google.result.password": "Неправильний пароль. Google не під’єднано.",
     "account.google.result.limit": "Забагато спроб. Зачекай кілька хвилин.",
     "account.google.result.busy": "Сервер зайнятий. Спробуй за хвилину.",
-    "account.guest.title": "Створи акаунт, щоб не втратити дані",
-    "account.guest.text": "Поки акаунта немає, дані тримаються лише на цьому браузері: очистиш його — і вони зникнуть.",
     "account.guest.button": "Створити акаунт",
   },
   en: {
@@ -145,8 +143,6 @@ export const authStrings: Strings = {
     "account.google.result.password": "Wrong password. Google was not connected.",
     "account.google.result.limit": "Too many attempts. Wait a few minutes.",
     "account.google.result.busy": "The server is busy. Try again in a minute.",
-    "account.guest.title": "Create an account so your data is not lost",
-    "account.guest.text": "Without an account the data is tied to this browser: clear it and the data is gone.",
     "account.guest.button": "Create an account",
   },
 };

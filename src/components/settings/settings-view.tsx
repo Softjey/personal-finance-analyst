@@ -14,7 +14,6 @@ import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
 import { AccountCard, type AccountInfo, type GoogleResult } from "./account-card";
-import { GuestPrompt } from "./guest-prompt";
 import { cardTitle, note, settingsCard, settingsField, settingsForm } from "./styles";
 
 export interface SettingsProps {
@@ -29,7 +28,7 @@ export interface SettingsProps {
 export function SettingsView({ hasUser, account, google, googleResult }: SettingsProps) {
   return (
     <div className="flex min-w-0 max-w-[720px] flex-col gap-5 [&_[data-slot=button]]:min-h-10 [&_[data-slot=button]]:text-ui">
-      {account ? <AccountCard account={account} google={google} result={googleResult} /> : <GuestPrompt />}
+      {account && <AccountCard account={account} google={google} result={googleResult} />}
       <Display />
       <Business />
       {hasUser && <Export />}

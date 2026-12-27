@@ -70,7 +70,5 @@ export const authPl: Dictionary = {
   "account.google.result.password": "Błędne hasło. Google nie zostało połączone.",
   "account.google.result.limit": "Zbyt wiele prób. Odczekaj kilka minut.",
   "account.google.result.busy": "Serwer jest zajęty. Spróbuj za minutę.",
-  "account.guest.title": "Załóż konto, żeby nie stracić danych",
-  "account.guest.text": "Bez konta dane są tylko w tej przeglądarce: wyczyść ją, a znikną.",
   "account.guest.button": "Załóż konto",
 };
