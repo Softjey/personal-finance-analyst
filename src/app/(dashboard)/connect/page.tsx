@@ -1,3 +1,4 @@
+import { NavHeader } from "@/components/shell/nav-header";
 import { headers } from "next/headers";
 import { Connect } from "@/components/mcp/connect";
 import { accountOf, getUserId } from "@/lib/auth";
@@ -8,12 +9,15 @@ export default async function ConnectPage() {
   const url = resourceUrl(baseUrl(await headers()));
   const userId = await getUserId();
   return (
-    <Connect
-      url={url}
-      publicUrl={isPublicUrl(url)}
-      signedIn={accountOf(userId).signedIn}
-      chatgptPlugin={chatgptPluginUrl()}
-      connections={userId ? listConnections(userId) : []}
-    />
+    <>
+      <NavHeader page="connect" />
+      <Connect
+        url={url}
+        publicUrl={isPublicUrl(url)}
+        signedIn={accountOf(userId).signedIn}
+        chatgptPlugin={chatgptPluginUrl()}
+        connections={userId ? listConnections(userId) : []}
+      />
+    </>
   );
 }
