@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { AssistantId } from "@/lib/oauth/assistants";
 
 /** Who is looking at the page, as the server saw the session. */
 export interface Account {
@@ -10,9 +11,11 @@ export interface Account {
   isGuest: boolean;
   /** True only with an account. Guests and signed-out visitors are sent to /sign-in. */
   signedIn: boolean;
+  /** The assistants connected to the account, for the buttons that hand an action to one of them. */
+  assistants: AssistantId[];
 }
 
-export const SIGNED_OUT: Account = { email: null, isGuest: false, signedIn: false };
+export const SIGNED_OUT: Account = { email: null, isGuest: false, signedIn: false, assistants: [] };
 
 const AccountContext = createContext<Account>(SIGNED_OUT);
 

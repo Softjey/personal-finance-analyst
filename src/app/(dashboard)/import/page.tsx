@@ -1,3 +1,4 @@
+import { NavHeader } from "@/components/shell/nav-header";
 import { cookies, headers } from "next/headers";
 import { StartImport } from "@/components/start-import/start-import";
 import { ASSISTANT_COOKIE, toAssistant, toWay, WAY_COOKIE } from "@/components/start-import/logic";
@@ -18,22 +19,25 @@ export default async function Page() {
   const url = resourceUrl(baseUrl(request));
   const connections = listConnections(userId);
   return (
-    <StartImport
-      initialWay={toWay(jar.get(WAY_COOKIE)?.value)}
-      languages={(request.get("accept-language") ?? "").split(",").map((tag) => tag.split(";")[0].trim()).filter(Boolean)}
-      own={{
-        url,
-        publicUrl: isPublicUrl(url),
-        chatgptPlugin: chatgptPluginUrl(),
-        connected: connections.map((item) => item.assistant),
-        initialAssistant: toAssistant(jar.get(ASSISTANT_COOKIE)?.value ?? connections.find((item) => item.assistant)?.assistant),
-        initialStatus: {
-          uploads: listUploads(userId).map(({ id, name, rowCount }) => ({ id, name, rowCount })),
-          drafts: listDrafts(userId).map(({ id, files }) => ({ id, files })),
-          questions: 0,
-          connections: connections.map(({ assistant, lastUsedAt }) => ({ assistant, lastUsedAt })),
-        },
-      }}
-    />
+    <>
+      <NavHeader page="import" />
+      <StartImport
+        initialWay={toWay(jar.get(WAY_COOKIE)?.value)}
+        languages={(request.get("accept-language") ?? "").split(",").map((tag) => tag.split(";")[0].trim()).filter(Boolean)}
+        own={{
+          url,
+          publicUrl: isPublicUrl(url),
+          chatgptPlugin: chatgptPluginUrl(),
+          connected: connections.map((item) => item.assistant),
+          initialAssistant: toAssistant(jar.get(ASSISTANT_COOKIE)?.value ?? connections.find((item) => item.assistant)?.assistant),
+          initialStatus: {
+            uploads: listUploads(userId).map(({ id, name, rowCount }) => ({ id, name, rowCount })),
+            drafts: listDrafts(userId).map(({ id, files }) => ({ id, files })),
+            questions: 0,
+            connections: connections.map(({ assistant, lastUsedAt }) => ({ assistant, lastUsedAt })),
+          },
+        }}
+      />
+    </>
   );
 }

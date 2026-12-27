@@ -29,8 +29,6 @@
     "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/openai-compatible": "^3.0.111",
     "@ai-sdk/react": "^4.0.214",
-    "@fontsource-variable/inter": "6.0.0",
-    "@fontsource-variable/manrope": "6.0.0",
     "@fontsource-variable/onest": "5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/postcss": "^4.3.5",
