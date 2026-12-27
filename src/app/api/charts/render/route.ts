@@ -16,6 +16,7 @@ const body = z.strictObject({
   id: z.string().max(40).optional(),
   definition: z.strictObject({ query: chartQuerySchema, code: z.string().min(1).max(RENDER_LIMITS.code) }).optional(),
   width: z.number().optional(),
+  range: z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional() }).optional(),
   lang: z.enum(LANGS),
 });
 
@@ -31,11 +32,11 @@ export async function POST(request: Request) {
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = body.safeParse(raw);
   if (!parsed.success) return Response.json({ error: "invalid_body" }, { status: 400 });
-  const { id, width, lang } = parsed.data;
+  const { id, width, range, lang } = parsed.data;
   try {
     const definition = id ? (getChart(userId, id).definition as ChartDefinition) : parsed.data.definition;
     if (!definition) return Response.json({ error: "invalid_body" }, { status: 400 });
-    const { tree, data } = await renderChart(userId, definition, viewOf(width, lang));
+    const { tree, data } = await renderChart(userId, definition, viewOf(width, lang), range);
     return Response.json({ ok: true, tree, currency: data.currency }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     // A broken chart is an ordinary state of the page, not a failed request.

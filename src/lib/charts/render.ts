@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { runSandboxed } from "@/lib/sandbox";
 import type { ChartDefinition } from "@/lib/dashboard/types";
 import { PRELUDE } from "./prelude";
-import { ChartError, chartData, type ChartData } from "./query";
+import { ChartError, chartData, type ChartData, type DateRange } from "./query";
 import { sanitizeTree, ChartTreeError, type ChartNode } from "./tree";
 
 export const RENDER_LIMITS = { code: 60_000, timeoutMs: 2000, memoryBytes: 48 * 1024 * 1024, cached: 200, minWidth: 240, maxWidth: 1600 };
@@ -78,7 +78,12 @@ export interface RenderedChart {
 }
 
 /** Data and drawing of one definition. Throws `ChartError`, whose message a person or assistant can act on. */
-export const renderChart = async (userId: string, definition: ChartDefinition, view: RenderView): Promise<RenderedChart> => {
-  const data = await chartData(userId, definition.query);
+export const renderChart = async (
+  userId: string,
+  definition: ChartDefinition,
+  view: RenderView,
+  range?: DateRange
+): Promise<RenderedChart> => {
+  const data = await chartData(userId, definition.query, range);
   return { data, tree: await runChartCode(userId, definition.code, data, view) };
 };

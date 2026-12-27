@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChartNode } from "@/lib/charts/tree";
-import type { ChartDefinition, SavedChart } from "@/lib/dashboard/types";
+import type { ChartDefinition, ChartStatus, SavedChart } from "@/lib/dashboard/types";
 import { useI18n } from "@/lib/i18n-context";
 import { ChartFrame } from "./chart-frame";
 
@@ -14,11 +14,17 @@ export type ChartSource = { chart: Pick<SavedChart, "id" | "title" | "updatedAt"
 
 export type Drawing = { status: "loading" } | { status: "ready"; tree: ChartNode; currency: string } | { status: "broken"; reason: string };
 
-/** `version` draws again after the data changed. */
-export const useDrawing = (source: ChartSource, width: number, version: unknown = 0): Drawing => {
+export interface DrawOptions {
+  /** The page's period, used when the chart's query fixes none. */
+  range?: { from?: string; to?: string };
+  /** Draws again after the data changed. */
+  version?: unknown;
+}
+
+export const useDrawing = (source: ChartSource, width: number, { range, version = 0 }: DrawOptions = {}): Drawing => {
   const { lang } = useI18n();
   const [drawing, setDrawing] = useState<Drawing>({ status: "loading" });
-  const body = JSON.stringify("chart" in source ? { id: source.chart.id } : { definition: source.definition });
+  const body = JSON.stringify({ ...("chart" in source ? { id: source.chart.id } : { definition: source.definition }), range });
   const updatedAt = "chart" in source ? source.chart.updatedAt : 0;
   useEffect(() => {
     if (!width) return;
@@ -65,18 +71,24 @@ const useWidth = () => {
 
 export function ChartBody({
   source,
+  range,
   version,
   broken,
-}: {
+  onStatus,
+}: DrawOptions & {
   source: ChartSource;
-  version?: unknown;
-  /** What the card shows instead when the chart cannot be drawn. */
+  /** What is shown instead when the chart cannot be drawn. */
   broken?: (reason: string) => ReactNode;
+  onStatus?: (status: ChartStatus) => void;
 }) {
   const { t } = useI18n();
   const [ref, width] = useWidth();
-  const drawing = useDrawing(source, width, version);
+  const drawing = useDrawing(source, width, { range, version });
   const title = "chart" in source ? source.chart.title : source.title;
+  // The callback is often a new function each time; only a new status is reported.
+  const report = useRef(onStatus);
+  useEffect(() => void (report.current = onStatus));
+  useEffect(() => report.current?.(drawing.status), [drawing.status]);
   return (
     <div ref={ref} className="min-w-0" aria-busy={drawing.status === "loading"}>
       {drawing.status === "ready" && <ChartFrame tree={drawing.tree} title={title} />}
@@ -84,4 +96,14 @@ export function ChartBody({
       {drawing.status === "broken" && (broken?.(drawing.reason) ?? <p className="py-6 text-center text-ui text-muted-foreground">{t("charts.broken")}</p>)}
     </div>
   );
+}
+
+/** An own chart in the page's card, which shows the broken state itself (from `onStatus`). */
+export function CustomChartBody({
+  chart,
+  onStatus,
+  range,
+  version,
+}: DrawOptions & { chart: SavedChart; onStatus?: (status: ChartStatus) => void }) {
+  return <ChartBody source={{ chart }} range={range} version={version} onStatus={onStatus} broken={onStatus ? () => <></> : undefined} />;
 }

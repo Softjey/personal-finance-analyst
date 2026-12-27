@@ -153,6 +153,14 @@ describe("the data of a chart", () => {
     expect(data.results[0]!.rows).toEqual([{ n: 0 }]);
   });
 
+  it("follows the page's period unless the chart fixes its own", async () => {
+    const queries = ["SELECT COUNT(DISTINCT month) AS n FROM transactions WHERE counted IS NOT NULL"];
+    const range = { from: "2026-06-01", to: "2026-06-30" };
+    const months = async (query: object, given?: typeof range) => (await chartData(userId, query, given)).results[0]!.rows[0]!.n;
+    expect(await months({ queries }, range)).toBe(1);
+    expect(await months({ queries, from: "2026-05-01", to: "2026-06-30" }, range)).toBe(2);
+  });
+
   it("refuses a result that is cut", async () => {
     await expect(chartData(userId, { queries: ["SELECT * FROM daily_balances"] })).rejects.toThrow(/too much/);
   });

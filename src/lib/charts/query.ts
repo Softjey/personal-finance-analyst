@@ -28,6 +28,12 @@ export const chartQuerySchema = z.strictObject({
 
 export type ChartQuery = z.infer<typeof chartQuerySchema>;
 
+/** The period the page shows; it applies to a chart whose query fixes none of its own. */
+export interface DateRange {
+  from?: string;
+  to?: string;
+}
+
 export interface ChartData {
   results: { columns: string[]; rows: Record<string, unknown>[] }[];
   currency: string;
@@ -45,10 +51,11 @@ export class ChartError extends Error {
 }
 
 /** Runs the definition's queries over a throwaway copy of this user's data. */
-export const chartData = async (userId: string, definition: unknown): Promise<ChartData> => {
+export const chartData = async (userId: string, definition: unknown, range: DateRange = {}): Promise<ChartData> => {
   const parsed = chartQuerySchema.safeParse(definition);
   if (!parsed.success) throw new ChartError("definition", "query must be {queries: [SQL], ...filters of the query tool}.");
-  const { queries, ...view } = parsed.data;
+  const { queries, ...own } = parsed.data;
+  const view = own.period || own.from || own.to ? own : { ...own, ...range };
   if (view.excludeCategories) {
     const catalog = loadCatalog(userId);
     view.excludeCategories = view.excludeCategories.map((item) => catalog.find(item) ?? item);
