@@ -58,7 +58,7 @@ export const readingQuestions = (
     const layout = layoutOf(source);
     const answer = draft.readings?.[layout];
     const [first] = answered.sources[index].statement.transactions;
-    const add = (kind: ReadingQuestion["kind"], rest: Pick<ReadingQuestion, "suggested" | "reason" | "found">, given?: string) => {
+    const add = (kind: ReadingQuestion["kind"], rest: Pick<ReadingQuestion, "suggested" | "reason" | "found" | "read">, given?: string) => {
       const id = `${layout}|${kind}`;
       const question =
         questions.get(id) ??
@@ -83,7 +83,7 @@ export const readingQuestions = (
       });
       if (!known || answer?.currency) add("currency", { suggested: before ?? read, reason: "no_currency_named", found }, answer?.currency);
     }
-    if (doubts.dates) add("date_order", { suggested: doubts.dates.suggested, reason: doubts.dates.reason }, answer?.dateOrder);
+    if (doubts.dates) add("date_order", { read: doubts.dates.read, suggested: doubts.dates.suggested, reason: doubts.dates.reason }, answer?.dateOrder);
     if (doubts.signs) add("signs", { suggested: doubts.signs.suggested, reason: "no_signs" }, answer?.signs);
   });
   return [...questions.values()];

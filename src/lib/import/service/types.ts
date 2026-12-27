@@ -72,6 +72,8 @@ export interface ReadingQuestion {
   kind: "currency" | "date_order" | "signs";
   files: string[];
   suggested: string;
+  /** For dates: the order they were read in, before any answer. */
+  read?: string;
   /** Why the file does not settle it. */
   reason: "no_currency_named" | "both_fit" | "other_fits" | "no_signs";
   /** For a currency: what the file does name. */

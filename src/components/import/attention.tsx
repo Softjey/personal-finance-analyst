@@ -38,9 +38,17 @@ function Question({ children, answers }: { children: ReactNode; answers: ReactNo
 
 const CURRENCIES = ["PLN", "EUR", "USD", "UAH", "GBP", "CHF", "CZK"];
 
+/** The day of a numeric date read in the given order, when `date` was read in `current`; nothing if it has no such reading. */
+const readIn = (date: string, current: string, order: string): string | undefined => {
+  if (order === current) return date;
+  const [year, month, day] = date.split("-");
+  return Number(day) <= 12 && day !== month ? `${year}-${day}-${month}` : undefined;
+};
+
 /** What the files do not say: each guess with its answers, the one in use marked. */
 function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const currencyName = new Intl.DisplayNames([lang], { type: "currency" });
   return (
     <>
       <h3>{t("imp.q.reading")}</h3>
@@ -54,23 +62,58 @@ function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
                 ? ["dmy", "mdy"]
                 : ["spending", "income", "as_read"];
           const chosen = question.answer;
+          const label = (option: string) => {
+            if (kind === "currency") return option;
+            const name = t(`imp.q.reading.${option}`);
+            // Seeing what one date becomes says more than the names of the two orders.
+            const date = kind === "date_order" && example && readIn(example.date, chosen ?? question.read!, option);
+            return date && example && (readIn(example.date, chosen ?? question.read!, "dmy") !== readIn(example.date, chosen ?? question.read!, "mdy"))
+              ? `${name}: ${formatDate(date)}`
+              : name;
+          };
           return (
             <Question
               key={question.id}
-              answers={options.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`btn ${(chosen ?? suggested) === option ? "primary" : ""}`}
-                  aria-pressed={chosen === option}
-                  onClick={() => onEdit({ type: "reading", id: question.id, answer: option })}
-                >
-                  {kind === "currency" ? option : t(`imp.q.reading.${option}`)}
-                </button>
-              ))}
+              answers={
+                <>
+                  {options.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className={`btn ${chosen === option ? "primary" : ""}`}
+                      aria-pressed={chosen === option}
+                      onClick={() => onEdit({ type: "reading", id: question.id, answer: option })}
+                    >
+                      {label(option)}
+                      {!chosen && suggested === option && ` (${t("imp.q.reading.suggested")})`}
+                    </button>
+                  ))}
+                  {kind === "currency" && (
+                    <select
+                      aria-label={t("imp.q.reading.other")}
+                      value=""
+                      onChange={(event) => onEdit({ type: "reading", id: question.id, answer: event.target.value })}
+                    >
+                      <option value="" disabled>
+                        {t("imp.q.reading.other")}
+                      </option>
+                      {Intl.supportedValuesOf("currency")
+                        .filter((code) => !options.includes(code))
+                        .map((code) => (
+                          <option key={code} value={code}>
+                            {code} · {currencyName.of(code)}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </>
+              }
             >
               {t(`imp.q.reading.${question.reason}`, { file: isolate(question.files.join(", ")) })}
-              {example && <div className="sub">{`${formatDate(example.date)} · ${formatMoney(example.amount, example.currency)}`}</div>}
+              {example && kind !== "date_order" && (
+                <div className="sub">{`${formatDate(example.date)} · ${formatMoney(example.amount, example.currency)}`}</div>
+              )}
+              <div className="sub">{t(chosen ? "imp.q.reading.answered" : "imp.q.reading.pick")}</div>
             </Question>
           );
         })}

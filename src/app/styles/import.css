@@ -173,6 +173,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+}
+
+/* The currency list's longest name must not set the width of the question. */
+.imp-answers select {
+  width: 13em;
+  max-width: 100%;
 }
 
 .imp-filters,
@@ -309,6 +316,11 @@
 @media (max-width: 700px) {
   .imp-answers {
     flex: 1 1 100%;
+  }
+
+  .imp-answers select {
+    width: 100%;
+    min-height: 44px;
   }
 
   .imp-answers .btn {
