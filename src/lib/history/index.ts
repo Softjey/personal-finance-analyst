@@ -135,7 +135,7 @@ const countsOf = (entries: Entry[]): Counts => {
 };
 
 const SAMPLE = 5;
-const SAMPLE_FIELDS = ["date", "merchant", "description", "amount", "labels", "money_back", "money_back_category", "refund_of", "name", "title", "pattern", "category", "manual_category", "key", "conditions", "actions", "text", "digits"];
+const SAMPLE_FIELDS = ["date", "merchant", "description", "amount", "money_back", "money_back_category", "refund_of", "name", "title", "pattern", "category", "manual_category", "key", "conditions", "actions", "text", "digits"];
 
 const brief = (row: Row | null, extra: readonly string[]): Record<string, Value> | null =>
   row && Object.fromEntries(Object.entries(row).filter(([name]) => SAMPLE_FIELDS.includes(name) || extra.includes(name)));

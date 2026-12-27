@@ -55,10 +55,6 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["import_id", "TEXT"],
     ],
   },
-  transaction_labels: {
-    note: "The person's own labels (a holiday, the car): one row per transaction and label. Join on transaction_id.",
-    columns: [["transaction_id", "TEXT"], ["label", "TEXT"]],
-  },
   accounts: {
     note: "All accounts.",
     columns: [
@@ -250,7 +246,6 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
 
   const rows: Record<keyof typeof TABLES, (string | number | null)[][]> = {
     transactions: transactionRows(userId, data, view, filters.includePlanned === true),
-    transaction_labels: data.transactions.flatMap((row) => (row.labels ?? []).map((label) => [row.id, label])),
     accounts: data.accounts.map((account) => [
       account.id,
       account.accountAlias,

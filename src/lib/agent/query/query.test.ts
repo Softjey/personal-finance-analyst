@@ -21,7 +21,7 @@ beforeAll(() => {
 });
 afterAll(() => temp.cleanup());
 
-const context = (id: string): ToolContext => ({ userId: id, source: "mcp", scopes: new Set(["read"]), lang: "en" });
+const context = (id: string): ToolContext => ({ userId: id, source: "mcp", lang: "en" });
 type Answer = {
   period?: unknown;
   currency: string;

@@ -19,33 +19,37 @@
 
 :root {
   /* Surfaces and text */
-  --background: #f4f5f7;
+  --background: #ffffff;
   --card: #ffffff;
-  --foreground: #0f172a;
-  --ink-2: #344054;
-  --muted: #f2f4f7;
-  --muted-foreground: #5b6577;
-  --faint: #667085;
-  --hover: #f6f7f9;
-  --subtle: #f8f9fb;
-  --segment: #eaecf0;
+  --foreground: #09090b;
+  --ink-2: #3f3f46;
+  --muted: #f4f4f5;
+  --muted-foreground: #66666e;
+  --faint: #66666e;
+  --hover: #f4f4f5;
+  --subtle: #fafafa;
+  --segment: #f4f4f5;
 
   /* Lines */
-  --border: #e3e6eb;
-  --line-soft: #eef0f3;
-  --input: #d0d5dd;
+  --border: #e4e4e7;
+  --line-soft: #f0f0f1;
+  --input: #e4e4e7;
 
   /* Brand */
   --primary: #0f766e;
   --primary-foreground: #ffffff;
-  --brand-soft: #e6f4f1;
+  --brand-soft: #ecfdf5;
   --ring: #0f766e;
+  /* Text on the green note, and the date of figures that have gone stale. */
+  --brand-ink: #134e4a;
+  --warn-ink: #b45309;
+  --sidebar: #fafafa;
 
   /* Money in, money out */
   --good: #15803d;
   --good-strong: #067647;
   --good-soft: #ecfdf3;
-  --bad: #b42318;
+  --bad: #b91c1c;
   --bad-soft: #fef3f2;
   --bad-line: #fecdca;
   --warn-soft: #fffaeb;
@@ -99,6 +103,8 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-brand-ink: var(--brand-ink);
+  --color-warn-ink: var(--warn-ink);
+  --color-sidebar: var(--sidebar);
   --color-bad-line: var(--bad-line);
   --color-warn-soft: var(--warn-soft);
   --color-warn-line: var(--warn-line);
@@ -108,9 +114,9 @@
   --color-chart-income: var(--chart-income);
   --color-chart-expense: var(--chart-expense);
 
-  /* The families come from app/fonts.ts, one per alphabet. */
-  --font-sans: var(--inter), var(--inter-ext), var(--inter-cyr), "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-num: var(--manrope), var(--manrope-ext), var(--manrope-cyr), var(--inter), var(--inter-ext), var(--inter-cyr), "Segoe UI", system-ui, sans-serif;
+  /* The family comes from app/fonts.ts, one file per alphabet. */
+  --font-sans: var(--onest), var(--onest-ext), var(--onest-cyr), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-num: var(--onest), var(--onest-ext), var(--onest-cyr), "Segoe UI", system-ui, -apple-system, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -171,34 +177,6 @@
   color: var(--muted-foreground);
 }
 
-/*
- * The pages a visitor without an account meets (components/guest): their own face and a plain white
- * surface. The same token names, so shadcn's parts and the utilities follow.
- */
-.guest {
-  --background: #ffffff;
-  --card: #ffffff;
-  --foreground: #09090b;
-  --ink-2: #3f3f46;
-  --muted: #f4f4f5;
-  --muted-foreground: #66666e;
-  --hover: #f4f4f5;
-  --segment: #f4f4f5;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --brand-soft: #ecfdf5;
-  --brand-ink: #134e4a;
-  --ring: #66666e;
-  --bad: #dc2626;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--onest), var(--onest-ext), var(--onest-cyr), "Segoe UI", system-ui, sans-serif;
-}
-
-body:has(.guest) {
-  background: #ffffff;
-}
-
 @layer base {
   * {
     border-color: var(--border);
@@ -215,17 +193,10 @@ body:has(.guest) {
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Headings and figures share one face. */
   h1,
   h2,
   h3 {
-    font-family: var(--font-num);
-  }
-
-  h1,
-  h2,
-  h3 {
-    font-weight: 700;
+    font-weight: 600;
   }
 
   button:not(:disabled),
@@ -240,11 +211,6 @@ body:has(.guest) {
   :where(a, button, summary, input[type="radio"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-  }
-
-  .guest :where(h1, h2, h3) {
-    font-family: inherit;
-    font-weight: 600;
   }
 
   .recharts-wrapper :focus:not(:focus-visible) {

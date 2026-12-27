@@ -1,5 +1,4 @@
 /** The public address of this server: the OAuth issuer and the protected resource. */
-import { ACCESS_LEVELS } from "./types";
 
 export const MCP_PATH = "/api/mcp";
 
@@ -56,14 +55,12 @@ export const authorizationServerMetadata = (base: string) => ({
   code_challenge_methods_supported: ["S256"],
   token_endpoint_auth_methods_supported: ["none"],
   revocation_endpoint_auth_methods_supported: ["none"],
-  scopes_supported: [...ACCESS_LEVELS],
   authorization_response_iss_parameter_supported: true,
 });
 
 export const protectedResourceMetadata = (base: string) => ({
   resource: resourceUrl(base),
   authorization_servers: [base],
-  scopes_supported: [...ACCESS_LEVELS],
   bearer_methods_supported: ["header"],
   resource_name: "My Finance",
 });

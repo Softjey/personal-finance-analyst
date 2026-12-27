@@ -24,12 +24,12 @@ The product must let a person answer any question about their money without us b
 
 How it is built: `index.ts` is the server API (`loadCatalog`, create/update/delete/reorder in batches for categories, groups, rules, own accounts and memory, `loadResolver`, `previewRule`, `explainRow`); `changes.ts` takes one typed change, which `POST /api/personal` and agents can share. `types.ts`, `catalog.ts`, `schemas.ts` and `pattern.ts` are safe in the browser. Everything that shows a category goes through the catalog (`useI18n().categoryName`, `useCatalog()`), and everything that reads rows goes through the resolver. A rule that sends money to a cash, investment, debt or deposit account adds a computed mirror row there (`mirror:<id>`, never stored). The interface is `/rules`, plus "always for this shop" on a transaction and in the import review.
 
-**Agent tools are the full remote control of the app.** Anything a person can do in the interface, an agent with the right scope can do, plus free-form analysis:
+**Agent tools are the full remote control of the app.** Anything a person can do in the interface, a connected agent can do, plus free-form analysis:
 - Reading: `query` runs read-only SQL over curated views of the user's own data (transactions with converted amounts and resolved categories, accounts, daily balances, categories, rules, planned, imports); the views come from the same pipeline as the dashboard, so figures match. It runs in a worker on an in-memory copy, with no file access, time, memory and output limits. `run_analysis` (JavaScript) stays. Purpose-built tools stay only where they are measurably better than `query`.
 - Writing is batch only: every write tool takes a list (or a filter that selects rows), is all or nothing, supports `dry_run`, and answers with counts, a sample and a `change_id`.
 - Deleting is possible: rows, accounts, imports, everything. Every change by an agent or in bulk is kept as an undoable change for 30 days (`list_changes`, `undo_change`, and "History of changes" in the interface). Deleting the account itself stays in the interface.
 - Imports from start to end: hand over files (content or a short-lived upload link), read, ask, fix, categorise, confirm, undo.
-- Scopes: `read`, `write` (as now: no deleting, no confirming), and new `full`. Existing connections keep what the person granted; the consent page offers full control as the default for assistants we recognise and says plainly what it means.
+- No permission levels: a connected assistant can do everything, and the person either allows the connection or does not.
 
 **Asking.** An import never guesses silently: whatever is ambiguous (which account, transfer or purchase, sign, date order, currency, unknown person) becomes a question in the draft with suggested answers. Agents must ask the person and may continue only with the answer; answers that would come up again are saved as rules or memory.
 
@@ -132,7 +132,7 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 4. New fingerprint: the AI sees only the header, layout and a few sample rows with account/card/person identifiers masked, and writes `parse(file) -> { accounts, transactions }` in JavaScript. It runs in the sandbox over the full file. Validation (dates, amounts, running balance when present, row counts) goes back to the AI to fix, bounded attempts.
 5. Post-processing in our code, not the AI: duplicates (against this batch and stored rows, keeping genuine identical purchases inside one file), internal transfers between own accounts, refunds linked to purchases.
 6. Categories: built-in generic rules, then user rules, then the AI for the remaining UNIQUE merchant names only.
-7. Result is a draft. The user reviews, edits, and confirms in the UI. Committed by that UI action, or by the MCP tool `finish_import` (full control, no unanswered question). Confirming saves the recipe and learned rules. Imports can be undone.
+7. Result is a draft. The user reviews, edits, and confirms in the UI. Committed by that UI action, or by the MCP tool `finish_import` (no unanswered question). Confirming saves the recipe and learned rules. Imports can be undone.
 
 ### Import service (`src/lib/import/service/`)
 
@@ -151,11 +151,11 @@ A deterministic synthetic generator (13 months up to today). Demo accounts are f
 One registry, used by the built-in chat and by MCP. **A tool's behaviour is documented in one place: its definition** (description and input schema in `tools/`). This section says only what holds for all of them.
 
 ```ts
-interface ToolContext { userId: string; source: "chat" | "mcp"; scopes: ReadonlySet<"read" | "write" | "full">; lang: Lang; baseUrl?: string; confirmed?: boolean }
-interface AgentTool<I> { name: string; description: string; scope: "read" | "write" | "full"; destructive?: boolean; needsConfirmation?: (ctx, input: I) => boolean; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
+interface ToolContext { userId: string; source: "chat" | "mcp"; lang: Lang; baseUrl?: string; confirmed?: boolean }
+interface AgentTool<I> { name: string; description: string; readOnly?: boolean; destructive?: boolean; needsConfirmation?: (ctx, input: I) => boolean; input: z.ZodType<I>; execute(ctx: ToolContext, input: I): Promise<unknown> }
 ```
 
-`registry.ts` offers `toolsFor(ctx)` and `runTool(ctx, name, rawInput)` (scope check, input validation, chat confirmation). `userId` always comes from the context, never from tool input.
+`registry.ts` offers `agentTools` and `runTool(ctx, name, rawInput)` (input validation, chat confirmation). `userId` always comes from the context, never from tool input.
 
 | File | Tools |
 | --- | --- |
@@ -176,9 +176,9 @@ interface AgentTool<I> { name: string; description: string; scope: "read" | "wri
 
 **Change history (`src/lib/history/`).** `recordChange(userId, {source, action, dryRun}, work)` logs, with temporary triggers, the net effect of whatever `work` writes to the user's database, keeps it gzipped for 30 days (at most 1000 changes and 100 MB; when full, new changes are refused rather than old ones dropped early) and lets `undoChange` reverse it. An undo that meets later changes to the same rows does nothing and names them, or skips them on request. `dry_run` is the same code rolled back. A confirmed import is recorded as a reference and undone through `undoImport`. Routes: `GET`/`DELETE /api/changes`, `POST /api/changes/{undo,delete,confirm}`.
 
-**Scopes.** `read`; `write` adds changes but no deleting and no saving of an import (undoing something that would delete rows needs `full`); `full` adds `delete` and `finish_import`. Each includes the one before. The consent page preselects full control only for assistants recognised by their redirect address, and reading only for unknown websites.
+**Access.** There are no permission levels: every connection has every tool, `delete` and `finish_import` included. The `scopes` columns of the OAuth tables are still written and never read, so tokens from before keep working.
 
-**Untrusted text.** Statement text reaches the model through tool results, so what guards the data is not the model's judgement: nothing an agent does to stored data is beyond undo (no tool clears the history), the built-in chat only proposes `delete`, discarding or undoing an import and undos that delete (the person presses Confirm, `POST /api/changes/confirm`), it refuses stored-data writes in a turn that reads files, and SQL cannot write or leave its process. Memory notes are facts, never permission. What remains: an assistant with full control that obeys injected text can change or delete data until the person undoes it, and it can send what it reads wherever its own other tools reach.
+**Untrusted text.** Statement text reaches the model through tool results, so what guards the data is not the model's judgement: nothing an agent does to stored data is beyond undo (no tool clears the history), the built-in chat only proposes `delete`, discarding or undoing an import and undos that delete (the person presses Confirm, `POST /api/changes/confirm`), it refuses stored-data writes in a turn that reads files, and SQL cannot write or leave its process. Memory notes are facts, never permission. What remains: a connected assistant that obeys injected text can change or delete data until the person undoes it, and it can send what it reads wherever its own other tools reach.
 
 **Upload links** (`src/lib/import/links.ts`): single use, 15 minutes, at most 5 per user, stored hashed. `POST /api/upload/[token]` needs no cookie; the page `/upload/[token]` works only for the signed-in owner, so a link sent by a stranger collects nothing.
 
@@ -222,11 +222,11 @@ Every "Upload statements" link and the "Add statement" entry lead to `/import` (
 
 ## MCP (`/api/mcp`)
 
-Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry limited to the token's scopes. What the assistant is told (instructions, prompts) is set in `src/lib/mcp/guidance.ts`.
+Stateless Streamable HTTP (`src/lib/mcp/`), tools from the registry. What the assistant is told (instructions, prompts) is set in `src/lib/mcp/guidance.ts`.
 
 OAuth 2.1 (`src/lib/oauth/`) for any assistant (`docs/ASSISTANTS.md` lists them, their one-click ways and callbacks): protected-resource and authorization-server metadata, dynamic client registration (public clients only; no client ID metadata documents, so the server never fetches a URL a visitor names), authorization code with S256 PKCE, `iss` in the response, exact redirect URIs (any port on loopback), resource indicator checked as the audience, one-minute single-use codes, one-hour access tokens, refresh rotation with reuse detection, revocation. Invalid authorization requests are explained on the consent page, never redirected. Personal tokens cover everything else.
 
-The user approves scopes (read, or read and write) on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect address that is neither a documented assistant callback (exact host and path, `src/lib/oauth/assistants.ts`; `vscode.dev/redirect` only when `state` leads back to VS Code) nor this computer, and preselects read only for it. The Connect page takes its cards from `src/components/mcp/catalog.ts`; other pages offer the same action with `<AssistantAction assistant url />` and ready questions with `askLink(assistant, text)`. `CHATGPT_PLUGIN_URL` (once OpenAI lists the plugin) makes ChatGPT one click; `OPENAI_APPS_CHALLENGE` answers OpenAI's domain check. `APP_URL` fixes the issuer and resource address; set it on a public instance.
+The user allows or refuses a connection on `/oauth/authorize` and can revoke each connection on `/connect`. Neither page creates an account. Tokens are stored hashed and bound to one user. Per user, connections, pending codes and rotated refresh tokens are capped, and requests are limited per account; registrations nobody connected expire and are capped. The consent page warns about a redirect address that is neither a documented assistant callback (exact host and path, `src/lib/oauth/assistants.ts`; `vscode.dev/redirect` only when `state` leads back to VS Code) nor this computer. The Connect page takes its cards from `src/components/mcp/catalog.ts`; other pages offer the same action with `<AssistantAction assistant url />` and ready questions with `askLink(assistant, text)`. `CHATGPT_PLUGIN_URL` (once OpenAI lists the plugin) makes ChatGPT one click; `OPENAI_APPS_CHALLENGE` answers OpenAI's domain check. `APP_URL` fixes the issuer and resource address; set it on a public instance.
 
 ## Languages (`src/lib/i18n*`)
 

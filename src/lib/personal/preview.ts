@@ -18,7 +18,6 @@ export interface PreviewState {
   merchant: string;
   excluded: boolean;
   /** Joined, so two states are easy to compare. */
-  labels: string;
 }
 
 export interface PreviewRow {
@@ -55,11 +54,10 @@ const state = (resolved: Resolved): PreviewState => ({
   internal: resolved.isInternal,
   merchant: resolved.merchant,
   excluded: resolved.excluded,
-  labels: (resolved.labels ?? []).join(", "),
 });
 
 const differs = (a: PreviewState, b: PreviewState): boolean =>
-  a.category !== b.category || a.internal !== b.internal || a.merchant !== b.merchant || a.excluded !== b.excluded || a.labels !== b.labels;
+  a.category !== b.category || a.internal !== b.internal || a.merchant !== b.merchant || a.excluded !== b.excluded;
 
 /** True when two rules set the same thing to different values. */
 const clash = (a: RuleActions, b: RuleActions): boolean => {

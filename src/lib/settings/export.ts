@@ -6,6 +6,7 @@
  * The salt and hashes of account numbers stay behind too: with both, whoever holds the file could test
  * guesses of a number. After a move the first import asks once which account a statement belongs to.
  */
+import { withoutLabel } from "@/lib/personal/schemas";
 import { HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { isSupportedCurrency } from "@/lib/currencies";
@@ -144,7 +145,6 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
           original: row.original ? (JSON.parse(String(row.original)) as object) : null,
           notTransfer: row.not_transfer === 1,
           merchantEdited: row.merchant_edited === 1,
-          labels: (row.labels as string | null) ?? null,
           moneyBackCategory: (row.money_back_category as string | null) ?? null,
           moneyBack: (row.money_back as number | null) ?? null,
           source: row.source,
@@ -188,12 +188,12 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     createdAt: row.created_at,
   }));
   yield `],"rules":[`;
-  yield* items(rows(userId, "rules", max.rules, "is_demo = 0"), (row) => ({
+  yield* items(rows(userId, "rules", max.rules, "is_demo = 0 AND json_remove(actions, '$.label') != '{}'"), (row) => ({
     id: row.id,
     position: row.position,
     enabled: row.enabled === 1,
     conditions: JSON.parse(String(row.conditions)) as object,
-    actions: JSON.parse(String(row.actions)) as object,
+    actions: withoutLabel(JSON.parse(String(row.actions)) as object),
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -276,7 +276,7 @@ const textCell = (value: unknown, separator: ";" | ","): string => {
   return `"${text.replaceAll('"', '""')}"`;
 };
 
-const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant", "description", "counterparty", "valueDate", "internal", "labels"];
+const COLUMNS = ["date", "account", "amount", "currency", "category", "merchant", "description", "counterparty", "valueDate", "internal"];
 
 /** UTF-8 with a BOM (Excel then reads Cyrillic); Ukrainian Excel expects ";" and a decimal comma. */
 export function* exportCsv(userId: string, lang: Lang): Generator<string> {
@@ -303,7 +303,7 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
     const lines = page.flatMap((row) => {
       const account = accounts.get(String(row.account_id));
       if (!account) return [];
-      const { category, isInternal: internal, merchant, labels = [] } = resolver.resolve(
+      const { category, isInternal: internal, merchant } = resolver.resolve(
         fromStored(row as unknown as StoredRowColumns, String(account.currency))
       );
       const amount = Number(row.amount).toFixed(2);
@@ -319,7 +319,6 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
           cell(row.counterparty),
           row.value_date ?? row.date,
           cell(translate(lang, internal ? "settings.csv.yes" : "settings.csv.no")),
-          cell(labels.join(", ")),
         ].join(separator),
       ];
     });

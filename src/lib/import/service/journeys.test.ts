@@ -206,7 +206,7 @@ describe("links and drafts", () => {
 });
 
 describe("what the assistant sees and stores", () => {
-  const context = (): ToolContext => ({ userId: user, source: "mcp", scopes: new Set(["read", "write"]), lang: "en" });
+  const context = (): ToolContext => ({ userId: user, source: "mcp", lang: "en" });
   const IBAN = "PL61109010140000071219812874";
 
   it("masks values a parser put into the wrong fields", async () => {

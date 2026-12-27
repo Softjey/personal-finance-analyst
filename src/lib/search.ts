@@ -15,7 +15,6 @@ export interface Searchable {
   accountAlias: string;
   amount: number;
   note?: string;
-  labels?: string[];
 }
 
 const fold = (text: string): string => normalizeText(text).replace(/Ґ/g, "Г");
@@ -156,7 +155,7 @@ export const searchMatcher = (
   if (!groups) return () => true;
   const own = new Map(stored.map((row) => [row.id, row.amount]));
   return (row) => {
-    const names = [merchantName(row), row.note ?? "", ...(row.labels ?? [])].map(fold);
+    const names = [merchantName(row), row.note ?? ""].map(fold);
     const haystack: Haystack = {
       names,
       fields: [...names, ...[row.merchant, row.description, row.counterparty ?? "", row.category, categoryName(row.category), row.accountAlias].map(fold)],

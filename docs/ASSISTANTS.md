@@ -26,7 +26,7 @@ How each assistant connects to our remote MCP server (`/api/mcp`, Streamable HTT
 | Zed | Copy settings (`context_servers`) | [official](https://zed.dev/docs/ai/mcp) | | Loopback (assumed) | Nothing known |
 | JetBrains AI Assistant | Copy settings (`mcpServers`) | [official](https://www.jetbrains.com/help/ai-assistant/mcp.html) | | Not documented | Unknown |
 
-"Unknown" or undocumented callbacks still work if they are `https` or loopback: the consent page then warns that it does not know the address and preselects read only. A custom scheme (`app://…`) would be refused.
+"Unknown" or undocumented callbacks still work if they are `https` or loopback: the consent page then warns that it does not know the address. A custom scheme (`app://…`) would be refused.
 
 ## Not on the page
 

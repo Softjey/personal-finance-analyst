@@ -30,7 +30,7 @@ export const importStrings: Strings = {
     "imp.type.cash": "Готівка",
     "imp.type.investment": "Інвестиції",
     "imp.type.debt": "Борг",
-    "imp.type.deposit": "Кауція",
+    "imp.type.deposit": "Застава",
     "imp.confirm": "Додати операції ({count})",
     "imp.confirmNothing": "Завершити (нового немає)",
     "imp.blocked": "Щоб додати, дай відповіді на запитання: {count}",

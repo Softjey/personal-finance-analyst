@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     }
     if (grantType === "refresh_token") {
       return json(
-        refreshTokens({ refreshToken: required("refresh_token"), clientId: required("client_id"), scope: form.get("scope") })
+        refreshTokens({ refreshToken: required("refresh_token"), clientId: required("client_id") })
       );
     }
     throw new OAuthError("unsupported_grant_type", "Use authorization_code or refresh_token.");

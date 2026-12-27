@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { redirect as goTo } from "next/navigation";
 import { Consent, type ConsentProps } from "@/components/mcp/consent";
 import { accountOf, getUserId } from "@/lib/auth";
-import { getDataset } from "@/lib/dataset";
 import { assistantOf, callbackOf } from "@/lib/oauth/assistants";
 import { parseAuthorization } from "@/lib/oauth/authorize";
 import { isKnownAssistant, isLoopback } from "@/lib/oauth/clients";
@@ -30,18 +29,13 @@ const consentProps = async (query: Query): Promise<ConsentProps> => {
   if (!userId || !accountOf(userId).signedIn) {
     goTo(`/sign-in?${new URLSearchParams({ next: `/oauth/authorize?${params}` })}`);
   }
-  const dataset = await getDataset(userId);
   return {
     clientName: request.client.name,
     // For the name and drawing on the page only. A web assistant is told by where access goes, a
     // program on this computer by the name it chose; an unknown website never gets a label.
     assistant: known ? callbackOf(redirect) : local ? assistantOf(request.client.name, [request.redirectUri]) : null,
-    loopback: local,
     unknownSite: !local && !known ? redirect.host : null,
-    known,
-    scopes: request.scopes,
     params: request.params,
-    data: !dataset.accounts.length ? "empty" : dataset.isDemo ? "demo" : "ready",
   };
 };
 

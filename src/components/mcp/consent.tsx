@@ -4,12 +4,10 @@ import { BlocksIcon } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LanguageSelect } from "@/components/guest/language-select";
 import { guestButton, GuestPage } from "@/components/guest/page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n-context";
 import type { AssistantId } from "@/lib/oauth/assistants";
 import type { AuthorizationProblem } from "@/lib/oauth/authorize";
-import { ACCESS_LEVELS, type Scope } from "@/lib/oauth/types";
 import { BrandMark } from "./brand-mark";
 import { assistantInfo } from "./catalog";
 
@@ -24,14 +22,9 @@ export type ConsentProps =
       clientName: string;
       /** An assistant we can name and draw; null for any other app. */
       assistant: AssistantId | null;
-      loopback: boolean;
       /** Where access would go, only for a website that is not an assistant we know: the likeliest phishing. */
       unknownSite: string | null;
-      /** One of the assistants we recognise by where access goes. */
-      known: boolean;
-      scopes: Scope[];
       params: [string, string][];
-      data: "empty" | "demo" | "ready";
     };
 
 export function Consent(props: ConsentProps) {
@@ -60,10 +53,6 @@ export function Consent(props: ConsentProps) {
 
 function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
   const { t, lang } = useI18n();
-  const offered = ACCESS_LEVELS.filter((level) => props.scopes.includes(level));
-  // Full control for assistants we recognise, only reading for an unknown website.
-  const wanted: Scope = props.unknownSite ? "read" : props.known ? "full" : "write";
-  const preselected = offered.includes(wanted) ? wanted : offered[offered.length - 1];
   // The app's own name is untrusted text: isolated from the direction of the sentence around it.
   const name = props.assistant ? assistantInfo(props.assistant).name : `\u2068${props.clientName}\u2069`;
 
@@ -96,34 +85,11 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
         <p className="mb-0.5 font-semibold">{t("mcp.consent.bank.title", { name })}</p>
         <p>{t("mcp.consent.bank.body", { name })}</p>
       </div>
-      {props.loopback && <p className="text-xs leading-[1.5] text-muted-foreground">{t("mcp.consent.loopback")}</p>}
-      {props.data !== "ready" && <p className={`${box} bg-muted`}>{t(`mcp.${props.data}.body`)}</p>}
-
       <form method="post" action="/api/oauth/authorize" className="flex flex-col gap-4">
         {props.params.map(([param, value]) => (
           <input key={param} type="hidden" name={param} value={value} />
         ))}
         <input type="hidden" name="lang" value={lang} />
-        {/* The browser's own radios, so the choice posts with the form. */}
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2.5 text-sm font-semibold">{t("mcp.consent.access.title", { name })}</legend>
-          {offered.map((scope) => (
-            <label key={scope} className="flex cursor-pointer items-start gap-2.5">
-              <input type="radio" name="access" value={scope} defaultChecked={scope === preselected} className="mt-0.5 size-4 flex-none accent-primary" />
-              <span className="flex flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-                  {t(scope === "full" ? "mcp.consent.access.full" : `mcp.access.${scope}`)}
-                  {scope === "full" && props.known && (
-                    <Badge variant="accent" className="px-2 py-0.5 text-2xs">
-                      {t("mcp.consent.recommended")}
-                    </Badge>
-                  )}
-                </span>
-                <span className="text-xs leading-[1.5] text-muted-foreground">{t(`mcp.access.${scope}.hint`)}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
         <div className="flex flex-col gap-2">
           <Button type="submit" name="decision" value="allow" variant="default" size="none" className={action}>
             {t("mcp.consent.allow")}
@@ -133,7 +99,6 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
           </Button>
         </div>
       </form>
-      <p className="text-center text-xs text-muted-foreground">{t("mcp.consent.later")}</p>
     </>
   );
 }

@@ -1,14 +1,12 @@
 /** Validation of an authorization request, shared by the consent page and its form handler. */
 import { getClient, matchesRedirect, type OAuthClient } from "./clients";
 import { CODE_CHALLENGE } from "./tokens";
-import { ACCESS_LEVELS, parseScopes, type Scope } from "./types";
 import { isOwnResource, resourceUrl } from "./urls";
 
 export const AUTHORIZE_PARAMS = [
   "response_type",
   "client_id",
   "redirect_uri",
-  "scope",
   "state",
   "code_challenge",
   "code_challenge_method",
@@ -19,8 +17,6 @@ export interface AuthorizationRequest {
   client: OAuthClient;
   redirectUri: string;
   state: string | null;
-  /** What the app asked for; both when it named nothing. */
-  scopes: Scope[];
   codeChallenge: string;
   resource: string;
   /** The parameters to carry through the consent form. */
@@ -55,13 +51,11 @@ export const parseAuthorization = (
   ) {
     return { problem: "bad_request" };
   }
-  const asked = parseScopes(query.get("scope"));
   return {
     request: {
       client,
       redirectUri,
       state,
-      scopes: asked.length ? asked : [...ACCESS_LEVELS],
       codeChallenge,
       resource: resourceUrl(base),
       params: AUTHORIZE_PARAMS.flatMap((name) => {

@@ -17,7 +17,7 @@ const rows = [
   row("PZU SA", -1200, { category: "Insurance" }),
   row("ŻABKA Z1234", -12.3, { category: "Groceries" }),
   row("McDonald's", -45, { category: "Fast Food" }),
-  row("MEDIAMARKT", -3899, { category: "Electronics", labels: ["Renovation"] }),
+  row("MEDIAMARKT", -3899, { category: "Electronics" }),
   row("Microsoft 365", -29.99, { category: "Subscriptions & Apps", note: "for work" }),
   row("LIDL", -150, { category: "Groceries" }),
 ];
@@ -63,9 +63,8 @@ describe("searchMatcher", () => {
     expect(found("дшвд")).toEqual(["LIDL"]);
   });
 
-  it("looks in category names, labels and notes", () => {
+  it("looks in category names and notes", () => {
     expect(found("продукти")).toEqual(["ŻABKA", "LIDL"]);
-    expect(found("renovation")).toEqual(["MEDIAMARKT"]);
     expect(found("for work")).toEqual(["Microsoft"]);
   });
 

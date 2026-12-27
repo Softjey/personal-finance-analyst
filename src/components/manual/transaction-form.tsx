@@ -12,7 +12,6 @@ import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatInput } from "@/lib/format";
-import { labelName, uniqueLabels } from "@/lib/labels";
 import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
 import { parseMoney } from "@/lib/money";
@@ -52,8 +51,6 @@ export function TransactionForm({
   const [description, setDescription] = useState(row?.description ?? "");
   const [category, setCategory] = useState<string>(row?.category ?? "");
   const [internal, setInternal] = useState(row?.isInternalTransfer ?? false);
-  const shownLabels = (row?.labels ?? []).join(", ");
-  const [labels, setLabels] = useState(shownLabels);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
@@ -75,7 +72,6 @@ export function TransactionForm({
         ...(description.trim() && description.trim() !== row.description ? { description: description.trim() } : {}),
         ...(category && category !== row.category ? { category } : {}),
         ...(!planned && internal !== row.isInternalTransfer ? { internal } : {}),
-        ...(!planned && labels !== shownLabels ? { labels: uniqueLabels(labels.split(/[,;]/).map(labelName)) } : {}),
       };
       const url = `/api/${planned ? "planned" : "transactions"}/${row.id}`;
       const offer = !planned && patch.internal ? offerOtherSide([row.id]) : [];
@@ -153,11 +149,6 @@ export function TransactionForm({
         {row && !planned && (
           <Field label={t("edit.merchant")} wide>
             <input className={editInput} maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
-          </Field>
-        )}
-        {row && !planned && (
-          <Field label={t("labels.field")} wide>
-            <input className={editInput} maxLength={400} placeholder={t("labels.addPlaceholder")} value={labels} onChange={(event) => setLabels(event.target.value)} />
           </Field>
         )}
         <Field label={t(row ? "edit.description" : "edit.what")} wide>

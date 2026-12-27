@@ -1,5 +1,4 @@
 /** What a change to the personal model may contain. Used by the routes, the store and agent tools. */
-import { labelName } from "@/lib/labels";
 import { z } from "zod";
 
 export const PERSONAL_LIMITS = {
@@ -41,6 +40,16 @@ export const ruleConditionsSchema = conditionsShape.refine(
   "At least one condition is needed"
 );
 
+/**
+ * Rules used to be able to put a label on a row. Stored rules and old exports may still carry one:
+ * it is dropped, and a rule that did nothing else comes out empty.
+ */
+export const withoutLabel = <T extends object>(actions: T): T => {
+  const kept: T & { label?: unknown } = { ...actions };
+  delete kept.label;
+  return kept;
+};
+
 export const ruleActionsSchema = z
   .strictObject({
     category: id.optional(),
@@ -49,7 +58,6 @@ export const ruleActionsSchema = z
     notTransfer: z.boolean().optional(),
     exclude: z.boolean().optional(),
     note: z.string().trim().min(1).max(200).optional(),
-    label: z.string().max(200).transform(labelName).pipe(z.string().min(1)).optional(),
   })
   .refine((actions) => Object.values(actions).some((value) => value !== undefined && value !== false), "An action is needed")
   .refine(

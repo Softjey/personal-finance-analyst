@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,7 +24,6 @@ import { Why } from "@/components/personal/why";
 import { TransactionForm } from "@/components/manual/transaction-form";
 import { shopConditions } from "@/lib/personal/pattern";
 import { useCatalog } from "@/lib/catalog-context";
-import { hasLabel, LABEL_LIMITS, labelName, uniqueLabels } from "@/lib/labels";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { translations } from "@/lib/i18n";
@@ -70,19 +68,8 @@ export function TransactionsView() {
   const [limit, setLimit] = useState<number>(PAGE);
 
   const [refunding, setRefunding] = useState<string | null>(null);
-  const [label, setLabel] = useState("");
-  const [newLabel, setNewLabel] = useState("");
-  const labels = useMemo(
-    () => uniqueLabels(f.allTransactions.flatMap((row) => row.labels ?? [])).sort((a, b) => a.localeCompare(b)),
-    [f.allTransactions]
-  );
-  const activeLabel = hasLabel(labels, label) ? label : "";
-
-  // Search/category filtering comes from the shared model; the label and the type tabs narrow it further.
-  const base = useMemo(
-    () => (activeLabel ? f.recentTransactions.filter((row) => hasLabel(row.labels ?? [], activeLabel)) : f.recentTransactions),
-    [f.recentTransactions, activeLabel]
-  );
+  // Search/category filtering comes from the shared model; the type tabs narrow it further.
+  const base = f.recentTransactions;
 
   const unsorted = useMemo(() => base.filter((transaction) => transaction.unsorted), [base]);
   const sorting = type === "sort" && unsorted.length > 0;
@@ -165,30 +152,7 @@ export function TransactionsView() {
         : []
     );
 
-  const showLabel = (name: string) => {
-    setLabel(name);
-    setLimit(PAGE);
-  };
-
-  /** What the rows of one label add up to by category, biggest first, and the days they span. */
-  const summary = useMemo(() => {
-    if (!activeLabel || base.length === 0) return null;
-    const spent = new Map<string, number>();
-    let out = 0;
-    let back = 0;
-    for (const row of base) {
-      if (row.isInternalTransfer) continue;
-      if (row.amount > 0) back += row.amount;
-      else {
-        out -= row.amount;
-        spent.set(row.category, (spent.get(row.category) ?? 0) - row.amount);
-      }
-    }
-    // The list is newest first.
-    return { out, back, from: base[base.length - 1].bookingDateISO, to: base[0].bookingDateISO, categories: [...spent].sort((a, b) => b[1] - a[1]) };
-  }, [activeLabel, base]);
-
-  const bulk = (body: { category: string } | { internal: boolean } | { addLabels: string[] } | { removeLabels: string[] }) =>
+  const bulk = (body: { category: string } | { internal: boolean }) =>
     change(
       () => send("PATCH", "/api/transactions", { ids: selected, ...body }),
       (result) => t("edit.changed", { count: result.count ?? 0 }),
@@ -301,30 +265,7 @@ export function TransactionsView() {
             </SegmentedItem>
           ))}
         </Segmented>
-        {labels.length > 0 && (
-          <NativeSelect className="min-h-9" value={activeLabel} aria-label={t("labels.filter")} onChange={(event) => showLabel(event.target.value)}>
-            <option value="">{t("labels.all")}</option>
-            {labels.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </NativeSelect>
-        )}
       </section>
-
-      {summary && (
-        <Card className="flex flex-col gap-1 px-5 py-3.5" role="status">
-          <strong>
-            {t("labels.summary", {
-              name: activeLabel,
-              spent: formatMoney(summary.out, currency),
-              received: formatMoney(summary.back, currency),
-              from: formatDate(summary.from),
-              to: formatDate(summary.to),
-            })}
-          </strong>
-          <span className="text-ui text-muted-foreground">{summary.categories.map(([id, value]) => `${categoryName(id)} ${formatMoney(value, currency)}`).join(" · ")}</span>
-        </Card>
-      )}
 
       <section className="grid grid-cols-12 gap-4">
         {sumCard(t("tx.sum.found"), formatNumber(rows.length))}
@@ -343,29 +284,6 @@ export function TransactionsView() {
               </option>
               <CategoryOptions />
             </NativeSelect>
-            <form
-              className="flex flex-wrap gap-1.5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const name = labelName(newLabel);
-                if (name) accountOnly(() => void bulk({ addLabels: [name] }).then((done) => done && setNewLabel("")));
-              }}
-            >
-              <Input className="min-h-8 px-2.5 py-1.5" list="tx-labels" value={newLabel} maxLength={LABEL_LIMITS.length} placeholder={t("labels.addPlaceholder")} aria-label={t("labels.add")} onChange={(event) => setNewLabel(event.target.value)} />
-              <datalist id="tx-labels">
-                {labels.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-              <Button type="submit" disabled={busy || !labelName(newLabel)}>
-                {t("labels.add")}
-              </Button>
-            </form>
-            {activeLabel && (
-              <Button disabled={busy} onClick={() => accountOnly(() => void bulk({ removeLabels: [activeLabel] }))}>
-                {t("labels.remove", { name: activeLabel })}
-              </Button>
-            )}
             <Button disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: true }))}>
               {t("edit.markInternal")}
             </Button>
@@ -459,15 +377,6 @@ export function TransactionsView() {
                           busy={busy}
                           onUnlink={() => accountOnly(() => void change(() => send("PATCH", `/api/transactions/${transaction.id}`, { moneyBack: null }), () => t("edit.saved")))}
                         />
-                      )}
-                      {transaction.labels && (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {transaction.labels.map((item) => (
-                            <button key={item} type="button" className="cursor-pointer rounded-full border bg-transparent px-2 py-px text-xs text-muted-foreground" title={t("labels.show", { name: item })} onClick={() => showLabel(item)}>
-                              {item}
-                            </button>
-                          ))}
-                        </div>
                       )}
                     </TableCell>
                     <TableCell className={cn(td, "@max-[901px]:self-center @max-[901px]:[grid-area:cat]")}>

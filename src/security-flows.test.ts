@@ -1,4 +1,4 @@
-/** Attacks that cross features: two users, read-only access, deletion while work is running. */
+/** Attacks that cross features: two users, reading that changes nothing, deletion while work is running. */
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { DELETE as deleteAccountRoute, PATCH as patchAccount } from "@/app/api/a
 import { GET as readChatRoute } from "@/app/api/chats/[id]/route";
 import { GET as readDraftRoute } from "@/app/api/import/drafts/[id]/route";
 import { DELETE as deleteRows, PATCH as patchRows } from "@/app/api/transactions/route";
-import { agentTools, runTool, toolsFor } from "@/lib/agent/registry";
+import { agentTools, runTool } from "@/lib/agent/registry";
 import { createSession, createUser, deleteUser } from "@/lib/auth/session";
 import { addUserMessage } from "@/lib/chat/store";
 import { handleChat } from "@/lib/chat/run";
@@ -93,7 +93,7 @@ describe("one user with another's ids", () => {
     expect((await patchRows(web("/x", "PATCH", { ids: [victim.transaction], internal: true }))).status).toBe(404);
     expect((await deleteRows(web("/x", "DELETE", { ids: [victim.transaction] }))).status).toBe(404);
 
-    const { token } = createPersonalToken({ userId: attacker.userId, scopes: ["read", "write", "full"], lang: "en", label: "t" });
+    const { token } = createPersonalToken({ userId: attacker.userId, lang: "en", label: "t" });
     const theirs = { ids: [victim.transaction] };
     for (const [name, args] of [
       ["get_import_draft", { draftId: victim.draft }],
@@ -116,26 +116,20 @@ describe("one user with another's ids", () => {
   });
 });
 
-describe("read-only access", () => {
-  it("changes nothing, whatever it calls", async () => {
+describe("the reading tools", () => {
+  it("change nothing, whatever they are asked", async () => {
     const owner = await person("chat");
     const before = dump(owner.userId);
-    const ctx = { userId: owner.userId, source: "mcp" as const, scopes: new Set(["read" as const]), lang: "en" as const };
+    const ctx = { userId: owner.userId, source: "mcp" as const, lang: "en" as const };
     const inputs: Record<string, object> = {
       list_uncategorized_merchants: { draftId: owner.draft },
       get_import_draft: { draftId: owner.draft },
       run_analysis: { code: "function analyze(data) { data.transactions.length = 0; return 1; }" },
       query: { queries: ["DELETE FROM transactions", "UPDATE accounts SET name = 'x'", "DROP TABLE changes"] },
     };
-    for (const tool of toolsFor(ctx)) await runTool(ctx, tool.name, inputs[tool.name] ?? {});
-
-    const { token } = createPersonalToken({ userId: owner.userId, scopes: ["read"], lang: "en", label: "t" });
-    const writers = agentTools.filter((tool) => tool.scope !== "read");
-    expect(writers.length).toBeGreaterThan(5);
-    for (const tool of writers) {
-      await expect(runTool(ctx, tool.name, {})).rejects.toThrow("forbidden");
-      expect((await mcp(token, tool.name, {})).isError, tool.name).toBe(true);
-    }
+    const readers = agentTools.filter((tool) => tool.readOnly);
+    expect(readers.length).toBeGreaterThan(5);
+    for (const tool of readers) await runTool(ctx, tool.name, inputs[tool.name] ?? {});
     expect(dump(owner.userId)).toBe(before);
   });
 });

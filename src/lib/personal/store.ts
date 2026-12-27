@@ -29,7 +29,7 @@ import {
   type OwnAccountPatch,
   type RuleInput,
   type RulePatch,
-} from "./schemas";
+ withoutLabel, } from "./schemas";
 import type { MemoryNote, OwnAccount, Rule, RuleActions, RuleConditions } from "./types";
 
 export type PersonalErrorCode = "invalid" | "not_found" | "limit" | "duplicate" | "protected";
@@ -291,7 +291,7 @@ const toRule = (row: RuleRow): Rule => ({
   id: row.id,
   enabled: row.enabled === 1,
   conditions: JSON.parse(row.conditions) as RuleConditions,
-  actions: JSON.parse(row.actions) as RuleActions,
+  actions: withoutLabel(JSON.parse(row.actions) as RuleActions),
   createdBy: row.created_by,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -303,7 +303,9 @@ export const listRules = (userId: string, { withoutDemo = false } = {}): Rule[] 
     openUserDb(userId)
       .prepare(`SELECT * FROM rules ${withoutDemo ? "WHERE is_demo = 0" : ""} ORDER BY position, created_at DESC, rowid DESC`)
       .all() as unknown as RuleRow[]
-  ).map(toRule);
+  ).map(toRule)
+    // A rule that only labelled has nothing left to do.
+    .filter((rule) => Object.keys(rule.actions).length > 0);
 
 const sameConditions = (a: RuleConditions, b: RuleConditions): boolean => {
   const normal = (value: RuleConditions) =>

@@ -10,13 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { ACCESS_LEVELS } from "@/lib/oauth/types";
 import { useFinance } from "@/lib/finance-context";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { Connection } from "@/lib/oauth/tokens";
 import { cn } from "@/lib/utils";
-import { AccessOptions } from "./access-options";
 import { AssistantAction } from "./assistant-action";
 import { BrandMark } from "./brand-mark";
 import { ASSISTANTS, SERVER, type AssistantInfo } from "./catalog";
@@ -234,7 +232,6 @@ function Connections({ connections }: { connections: Connection[] }) {
               <span className={cn(sub, "block")} suppressHydrationWarning>
                 {[
                   t(`mcp.list.${item.kind}`),
-                  t(`mcp.access.${item.access}`),
                   t("mcp.list.created", { date: date(item.createdAt) }),
                   item.lastUsedAt ? t("mcp.list.used", { date: date(item.lastUsedAt) }) : t("mcp.list.unused"),
                 ].join(" · ")}
@@ -325,7 +322,7 @@ function NewToken({ token, onCreated }: { token: string | null; onCreated: (crea
       const response = await fetch("/api/connections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: form.get("label"), access: form.get("access"), lang }),
+        body: JSON.stringify({ label: form.get("label"), lang }),
       });
       if (!response.ok) {
         setError(response.status === 409 ? "mcp.token.too_many" : "mcp.token.error");
@@ -346,7 +343,6 @@ function NewToken({ token, onCreated }: { token: string | null; onCreated: (crea
         <Field label={t("mcp.token.name")} className="w-full max-w-[360px]">
           <input className={inFieldInput} type="text" name="label" maxLength={80} required />
         </Field>
-        <AccessOptions levels={ACCESS_LEVELS} selected="read" />
         <Button type="submit" variant="default" disabled={busy}>
           {t("mcp.token.create")}
         </Button>

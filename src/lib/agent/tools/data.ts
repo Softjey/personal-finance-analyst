@@ -2,7 +2,6 @@
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { basisWithCautions } from "@/lib/analytics/review";
-import { knownLabels } from "@/lib/dataset/edit";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
 import { QUERY_LIMITS, runSql } from "../query/runner";
@@ -14,7 +13,7 @@ import { tool } from "./tool";
 const describe = tool({
   name: "describe_data",
   description: "Read before the first `query`: the tables and columns, the accounts, categories, merchants and months that exist, the notes the user left for assistants, and example queries.",
-  scope: "read",
+  readOnly: true,
   input: z.strictObject({}),
   async run({ userId }) {
     const db = openUserDb(userId);
@@ -33,7 +32,6 @@ const describe = tool({
         categories: loadCatalog(userId)
           .categories.filter((item) => !item.removed && !item.hidden)
           .map((item) => item.name ?? item.id),
-        labels: knownLabels(userId),
         // The most frequent, as "name (rows)".
         merchants: list("SELECT merchant || ' (' || COUNT(*) || ')' AS name FROM transactions GROUP BY merchant ORDER BY COUNT(*) DESC LIMIT 30").map(
           (row) => (row as { name: string }).name
@@ -70,7 +68,7 @@ const query = tool({
   name: "query",
   description:
     "Read-only SQL over all data (tables: describe_data). Sum `counted` for spending and income; for one period pass from/to or period, not a WHERE on date.",
-  scope: "read",
+  readOnly: true,
   input: queryInput,
   async run({ userId }, { queries, max_rows, ...view }) {
     if (view.excludeCategories) {

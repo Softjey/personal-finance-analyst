@@ -1,12 +1,10 @@
 import type { Lang } from "@/lib/i18n/types";
-import type { Scope } from "@/lib/oauth/types";
 import type { z } from "zod";
 
 export interface ToolContext {
   /** Always from the session or token, never from tool input. */
   userId: string;
   source: "chat" | "mcp";
-  scopes: ReadonlySet<Scope>;
   lang: Lang;
   /** The person pressed "confirm" in the app for this very call. */
   confirmed?: boolean;
@@ -17,7 +15,8 @@ export interface ToolContext {
 export interface AgentTool<I> {
   name: string;
   description: string;
-  scope: Scope;
+  /** It changes nothing. Shown to clients as a hint. */
+  readOnly?: boolean;
   /** It can delete data or take something back. Shown to clients that ask before such steps. */
   destructive?: boolean;
   /**

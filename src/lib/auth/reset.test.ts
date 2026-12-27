@@ -94,7 +94,7 @@ describe("using a reset link", () => {
     const userId = createAccountUser(null, { email: "ann@example.test", passwordHash: "scrypt$2$1$1$AA$AA" });
     linkGoogle(userId, "someone-elses-google", "other@example.test");
     const session = createSession(userId);
-    const { token: assistant } = createPersonalToken({ userId, scopes: ["read"], lang: "en", label: "x" });
+    const { token: assistant } = createPersonalToken({ userId, lang: "en", label: "x" });
     const link = createReset(userId);
 
     expect(await answer(use(link, "short"))).toEqual([400, "weak_password"]);

@@ -80,7 +80,6 @@ describe.each(CLIENTS)("%s", (label, clientName, redirectUris, used = redirectUr
       code_challenge_method: "S256",
       resource: RESOURCE,
       decision: "allow",
-      access: "read",
     });
     const approved = await consent(
       post("/api/oauth/authorize", form.toString(), "application/x-www-form-urlencoded", { origin: BASE, host: "finance.example.com" })
@@ -112,7 +111,7 @@ describe("a client of the newest specification (2026-07-28)", () => {
   it("gets an answer it falls back to `initialize` on, not a modern error", async () => {
     const userId = createAccountId();
     const { createPersonalToken } = await import("@/lib/oauth/tokens");
-    const { token } = createPersonalToken({ userId, label: "t", scopes: ["read"], lang: "en" });
+    const { token } = createPersonalToken({ userId, label: "t", lang: "en" });
     const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
     const response = await handleMcp(
       post("/api/mcp", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: meta } }), "application/json", {

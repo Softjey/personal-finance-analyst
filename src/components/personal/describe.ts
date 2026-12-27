@@ -37,6 +37,5 @@ export const describeActions = (actions: Rule["actions"], { t, category, account
   if (actions.merchant) parts.push(t("rules.then.merchant", { value: actions.merchant }));
   if (actions.exclude) parts.push(t("rules.then.exclude"));
   if (actions.note) parts.push(t("rules.then.note", { value: actions.note }));
-  if (actions.label) parts.push(t("rules.then.label", { value: actions.label }));
   return parts.join(", ");
 };
