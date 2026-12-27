@@ -9,8 +9,6 @@ export interface Flow {
   next: string;
   /** Set to add Google to the signed-in account instead of signing in. */
   link: string | null;
-  /** The visitor agreed that signing in removes the data this browser holds as a guest. */
-  discard: boolean;
   /** The visitor agreed to delete the unconfirmed account that holds their Google address. */
   replace: boolean;
 }

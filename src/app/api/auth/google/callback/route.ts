@@ -45,7 +45,7 @@ const signIn = async (identity: GoogleIdentity, flow: Flow, next: string): Promi
     }
   }
   if (user) {
-    if ((await signInTo(user.id, flow.discard)) !== "ok") return failed("guest_data", next);
+    await signInTo(user.id);
     if (!findUser(user.id)?.googleSub) linkGoogle(user.id, identity.sub, identity.email);
     return redirect(next);
   }

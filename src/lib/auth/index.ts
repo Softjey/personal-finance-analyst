@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import type { Account } from "@/lib/account-context";
 import { clientIp, hashIp } from "@/lib/ai/ip";
 import { rateLimit } from "@/lib/ai/rate-limit";
-import { eraseAccount, hasContent } from "@/lib/settings/account";
+import { eraseAccount } from "@/lib/settings/account";
 import { maybeRemoveInactiveAccounts } from "@/lib/settings/retention";
 import { createSession, createUser, deleteSession, resolveSession, SESSION_TTL_MS } from "./session";
 import { findUser } from "./users";
@@ -62,16 +62,14 @@ export const endSession = async (): Promise<void> => {
 };
 
 /**
- * Signs in to an existing account. A guest of this browser is deleted; when it holds more than demo
- * data, nothing happens ("confirm_guest_data") until the visitor agreed to lose it.
+ * Signs in to an existing account. A guest of this browser is deleted with whatever it holds: signing
+ * up, not signing in, is what keeps a guest's data.
  */
-export const signInTo = async (userId: string, discardGuest = false): Promise<"ok" | "confirm_guest_data"> => {
+export const signInTo = async (userId: string): Promise<void> => {
   const current = await getUserId();
   const guest = current && current !== userId && !findUser(current)?.email ? current : null;
-  if (guest && !discardGuest && hasContent(guest)) return "confirm_guest_data";
   await startSession(userId);
   if (guest) eraseAccount(guest);
-  return "ok";
 };
 
 /** Generous, because mobile carriers put many people behind one address. */

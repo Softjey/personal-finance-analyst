@@ -212,15 +212,13 @@ describe("coming back", () => {
     expect(findUser(owner)?.googleSub).toBe("google-1");
   });
 
-  it("asks before dropping a guest's real data", async () => {
+  it("drops the guest of this browser, whatever it holds", async () => {
     const owner = createAccountUser(null, { email: "ann@example.test", googleSub: "google-1", emailVerified: true });
     const guest = createUser();
     jar.set(SESSION_COOKIE, createSession(guest));
     createAccount(guest, { name: "Mine", currency: "EUR" });
 
-    expect(await roundTrip({ next: "/chat" })).toBe(failed("guest_data", "/chat"));
-    expect(currentUser()).toBe(guest);
-    expect(await roundTrip({ next: "/chat", discard: "1" })).toBe("/chat");
+    expect(await roundTrip({ next: "/chat" })).toBe("/chat");
     expect(currentUser()).toBe(owner);
     expect(findUser(guest)).toBeNull();
   });

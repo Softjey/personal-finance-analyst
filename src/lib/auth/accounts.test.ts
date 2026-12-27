@@ -138,29 +138,20 @@ describe("sign in", () => {
     expect(await answer(login("other@example.test"))).toEqual([429, "rate_limited"]);
   });
 
-  it("drops a guest that holds only the demo", async () => {
+  it("drops the guest of this browser, whatever it holds", async () => {
     const userId = await account();
     const visitor = guest();
     loadDemo(visitor);
+    createAccount(visitor, { name: "Mine", currency: "EUR" });
+
+    // A wrong password leaves the guest as it was.
+    expect(await answer(login("ann@example.test", "wrong password!"))).toEqual([401, "wrong_credentials"]);
+    expect(currentUser()).toBe(visitor);
+
     expect((await login("ann@example.test")).status).toBe(200);
     expect(currentUser()).toBe(userId);
     expect(findUser(visitor)).toBeNull();
     expect(() => openUserDb(visitor)).toThrow("Unknown user");
-  });
-
-  it("asks before dropping a guest that holds real data", async () => {
-    const userId = await account();
-    const visitor = guest();
-    createAccount(visitor, { name: "Mine", currency: "EUR" });
-
-    expect(await answer(login("ann@example.test"))).toEqual([409, "confirm_guest_data"]);
-    expect(currentUser()).toBe(visitor);
-    // The warning is no password oracle: a wrong one still says only that.
-    expect(await answer(login("ann@example.test", "wrong password!"))).toEqual([401, "wrong_credentials"]);
-
-    expect((await login("ann@example.test", PASSWORD, { discardGuest: true })).status).toBe(200);
-    expect(currentUser()).toBe(userId);
-    expect(findUser(visitor)).toBeNull();
   });
 
   it("never deletes another account", async () => {
@@ -168,7 +159,7 @@ describe("sign in", () => {
     await register("bob@example.test");
     const bob = currentUser()!;
     createAccount(bob, { name: "Bob's", currency: "EUR" });
-    expect((await login("ann@example.test", PASSWORD, { discardGuest: true })).status).toBe(200);
+    expect((await login("ann@example.test")).status).toBe(200);
     expect(findUser(bob)).not.toBeNull();
   });
 });

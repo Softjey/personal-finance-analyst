@@ -6,7 +6,7 @@ import { email } from "@/lib/auth/schemas";
 import { findByEmail } from "@/lib/auth/users";
 import { busy, fail, ok, readAuthBody } from "../http";
 
-const Body = z.object({ email, password: z.string().min(1).max(PASSWORD_MAX), discardGuest: z.boolean().optional() });
+const Body = z.object({ email, password: z.string().min(1).max(PASSWORD_MAX) });
 
 export async function POST(request: Request) {
   const refused = requireSameOrigin(request) ?? limitAddress(request, "sign-in", 30);
@@ -19,8 +19,8 @@ export async function POST(request: Request) {
     const user = findByEmail(body.email);
     // One answer for an unknown email, a wrong password and an account without a password.
     if (!(await verifyPassword(body.password, user?.passwordHash ?? null)) || !user) return fail("wrong_credentials", 401);
-    const result = await signInTo(user.id, body.discardGuest);
-    return result === "ok" ? ok() : fail(result, 409);
+    await signInTo(user.id);
+    return ok();
   } catch (error) {
     return busy(error);
   }
