@@ -88,7 +88,7 @@ const dashboard = (query: string): FinanceModel => {
   return model!;
 };
 
-const context = (): ToolContext => ({ userId, source: "mcp", scopes: new Set(["read"]), lang: "en" });
+const context = (): ToolContext => ({ userId, source: "mcp", lang: "en" });
 
 // The address a person sees, and the options an assistant passes for it (as describe_data explains).
 const CASES: [string, object, string?][] = [

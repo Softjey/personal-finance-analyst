@@ -1,5 +1,4 @@
 /** One turn of the chat: checks, history, the agent loop and saving what it produced. */
-import { ACCESS_LEVELS } from "@/lib/oauth/types";
 import { LANGS } from "@/lib/i18n/detect";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -238,11 +237,11 @@ export const handleChat = async (request: Request, options: ChatOptions = {}): P
       now,
     });
 
-    const ctx: ToolContext = { userId, source: "chat", scopes: new Set(ACCESS_LEVELS), lang: chatLang };
+    const ctx: ToolContext = { userId, source: "chat", lang: chatLang };
     const config = aiConfig();
     const system = systemPrompt(chatLang, chatDate);
     const prefix = createHash("sha256")
-      .update(JSON.stringify([config.model, system, toolsSignature(ctx)]))
+      .update(JSON.stringify([config.model, system, toolsSignature()]))
       .digest("hex")
       .slice(0, 16);
     const anthropic = config.provider === "anthropic";

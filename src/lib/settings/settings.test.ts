@@ -230,7 +230,6 @@ describe("retention", () => {
     const code = createCode(
       {
         userId,
-        scopes: ["read"],
         lang: "en",
         clientId,
         codeChallenge: createHash("sha256").update(verifier).digest("base64url"),

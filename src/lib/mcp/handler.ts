@@ -15,7 +15,7 @@ const PER_USER_PER_MINUTE = 120;
 const unauthorized = (base: string, hadToken: boolean): Response =>
   json({ error: hadToken ? "invalid_token" : "unauthorized" }, 401, {
     "WWW-Authenticate":
-      `Bearer resource_metadata="${resourceMetadataUrl(base)}", scope="read write full"` +
+      `Bearer resource_metadata="${resourceMetadataUrl(base)}"` +
       (hadToken ? `, error="invalid_token", error_description="The token is invalid, expired or revoked."` : ""),
   });
 
@@ -48,7 +48,6 @@ export const handleMcp = async (request: Request): Promise<Response> => {
     const server = createMcpServer({
       userId: grant.userId,
       source: "mcp",
-      scopes: new Set(grant.scopes),
       lang: grant.lang,
       baseUrl: base,
     });

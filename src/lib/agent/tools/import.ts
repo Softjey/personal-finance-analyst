@@ -69,12 +69,12 @@ const compact = (summary: DraftSummary) => ({
 
 const tool = <I>(
   name: string,
-  scope: "read" | "write",
+  readOnly: boolean,
   description: string,
   input: z.ZodType<I>,
   run: (ctx: ToolContext, input: I) => Promise<object>,
   listed?: z.ZodType
-): AgentTool<unknown> => define({ name, scope, description, input, run, listed });
+): AgentTool<unknown> => define({ name, readOnly, description, input, run, listed });
 
 const id = z.string().max(80);
 
@@ -112,7 +112,6 @@ const uploadFiles = define({
   name: "upload_files",
   description:
     "Hand over statement files to import: their content, or ask for a single-use link to `curl` a file to, or for the user to drop files on. Then list_import_files.",
-  scope: "write",
   input: uploadInput,
   async run(ctx, { files, link }) {
     if (Boolean(files) === Boolean(link)) throw new ToolError("invalid", "Give either files or link: true.");
@@ -141,7 +140,6 @@ const finishImport = define({
   name: "finish_import",
   description:
     "Confirm a draft (saves it; every question must be answered by the user first), discard a draft, or undo a confirmed import. Only when the user asks.",
-  scope: "full",
   destructive: true,
   needsConfirmation: (_, { action }) => action !== "confirm",
   input: z.strictObject({ action: z.enum(["confirm", "discard", "undo"]), id: z.string().max(80), dry_run: z.boolean().optional() }),
@@ -179,7 +177,7 @@ export const importTools: AgentTool<unknown>[] = [
   finishImport,
   tool(
     "list_import_files",
-    "read",
+    true,
     "Uploaded statement files waiting to be imported, open drafts, and a sample of each layout that needs a parser. " +
       "Sample values are masked (letters and digits replaced): use them for the layout only. " +
       "Pass uploadId for the sample of one file, also when its saved parser reads it wrong.",
@@ -204,7 +202,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "run_import_parser",
-    "write",
+    false,
     "Run JavaScript defining `parse(file)` over one upload; file = {name, format, rows: string[][], text}. " +
       "Return {accounts: [{ref, currency, number?, name?, openingBalance?, closingBalance?}], transactions: [{accountRef, date: 'YYYY-MM-DD', " +
       "amount (account currency, expenses negative), currency, description, counterparty?, counterpartyAccount?, balanceAfter?, externalId?, " +
@@ -214,7 +212,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "build_import_draft",
-    "write",
+    false,
     "Make a draft from parsed files (other files of a known or already parsed layout are read automatically). Pass all files of one import together, so transfers between the user's accounts are found. draftId adds to an existing draft.",
     z.object({ uploadIds: z.array(id).min(1).max(30), draftId: id.optional() }),
     async ({ userId }, input) => {
@@ -224,7 +222,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "add_import_transactions",
-    "write",
+    false,
     "Add rows you read yourself (when you cannot upload the file), at most 200 per call, to a new or existing draft. " +
       "One `statement` name per statement, batches from 0; resending a batch replaces it.",
     appendInputSchema,
@@ -237,7 +235,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "list_uncategorized_merchants",
-    "read",
+    true,
     "Unique merchants of a draft that no rule could categorize, with direction and row count. Answer with apply_import_categories.",
     z.object({ draftId: id }),
     async ({ userId }, input) => ({
@@ -251,7 +249,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "apply_import_categories",
-    "write",
+    false,
     "Set the category of merchants from list_uncategorized_merchants. Leave out the ones you cannot tell.",
     z.object({ draftId: id, answers: z.array(z.object({ id, category: z.string().min(1).max(64) })).min(1).max(150) }),
     async ({ userId }, input) => {
@@ -261,7 +259,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "update_import_draft",
-    "write",
+    false,
     "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, how a file reads, rows to decide, people), "
       + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later.",
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
@@ -274,7 +272,7 @@ export const importTools: AgentTool<unknown>[] = [
   ),
   tool(
     "get_import_draft",
-    "read",
+    true,
     "Summary and open questions of a draft, monthly totals, and optionally some rows (filter 'attention' shows the ones to decide).",
     z.object({
       draftId: id,

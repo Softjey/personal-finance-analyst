@@ -35,25 +35,23 @@ vi.mock("@/lib/agent/registry", async () => {
     {
       name: "who_am_i",
       description: "Read",
-      scope: "read",
+      readOnly: true,
       input: z.object({ note: z.string().optional() }),
       execute: async (ctx: { userId: string }) => ({ userId: ctx.userId }),
     },
     {
       name: "change",
       description: "Write",
-      scope: "write",
       input: z.object({ value: z.number() }),
       execute: async () => {
         throw new Error("secret internal detail 1234.56");
       },
     },
   ];
-  const toolsFor = (ctx: { scopes: Set<string> }) => tools.filter((tool) => ctx.scopes.has(tool.scope));
   return {
-    toolsFor,
-    runTool: async (ctx: { userId: string; scopes: Set<string> }, name: string, raw: unknown) => {
-      const tool = toolsFor(ctx).find((item) => item.name === name)!;
+    agentTools: tools,
+    runTool: async (ctx: { userId: string }, name: string, raw: unknown) => {
+      const tool = tools.find((item) => item.name === name)!;
       return (tool.execute as (context: typeof ctx, input: unknown) => Promise<unknown>)(ctx, tool.input.parse(raw));
     },
   };
@@ -108,7 +106,7 @@ const signedIn = (): string => {
 /** Presses a button on the consent page; returns where the browser is sent. */
 const decide = async (url: URL, choice: Record<string, string> = {}, headers?: Record<string, string>) => {
   const response = await consent(
-    post("/api/oauth/authorize", { ...Object.fromEntries(url.searchParams), decision: "allow", access: "write", lang: "en", ...choice }, headers)
+    post("/api/oauth/authorize", { ...Object.fromEntries(url.searchParams), decision: "allow", lang: "en", ...choice }, headers)
   );
   return { status: response.status, location: new URL(response.headers.get("location") ?? "/", BASE) };
 };
@@ -140,9 +138,9 @@ const startFlow = async (provider = new Provider()) => {
   return { provider, transport, url: provider.authorizationUrl! };
 };
 
-const connect = async (access = "write") => {
+const connect = async () => {
   const { provider, transport, url } = await startFlow();
-  const { location } = await decide(url, { access });
+  const { location } = await decide(url);
   await transport.finishAuth(location.searchParams.get("code")!);
   const client = new Client({ name: "test", version: "1" });
   await client.connect(transportFor(provider));
@@ -196,7 +194,7 @@ describe("MCP over OAuth", () => {
     const result = await client.callTool({ name: "who_am_i", arguments: {} });
     expect(result.content).toEqual([{ type: "text", text: JSON.stringify({ userId }) }]);
     expect(client.getInstructions()).toContain("English");
-    expect(listConnections(userId)).toMatchObject([{ kind: "app", name: "Test app", access: "write" }]);
+    expect(listConnections(userId)).toMatchObject([{ kind: "app", name: "Test app" }]);
     const stored = JSON.stringify([
       openAppDb().prepare("SELECT * FROM oauth_tokens").all(),
       openAppDb().prepare("SELECT * FROM oauth_codes").all(),
@@ -218,21 +216,21 @@ describe("MCP over OAuth", () => {
     expect(JSON.stringify(invalid.content)).toContain("value");
   });
 
-  it("does not let a read-only connection see or call a write tool", async () => {
-    signedIn();
-    const { client, provider } = await connect("read");
-    expect(provider.saved!.scope).toBe("read");
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["who_am_i"]);
-    const refused = await client.callTool({ name: "change", arguments: { value: 1 } });
-    expect(refused.isError).toBe(true);
-    expect(JSON.stringify(refused.content)).toContain("read-only");
-    const upgrade = await exchange({
+  it("gives every connection every tool, whatever scope it asks for, also one connected as read-only", async () => {
+    const userId = signedIn();
+    const { client, provider } = await connect();
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["who_am_i", "change"]);
+    // A token stored with the old permission levels still works, with everything.
+    openAppDb().prepare("UPDATE oauth_tokens SET scopes = 'read'").run();
+    expect((await rpc(provider.saved!.access_token)).status).toBe(200);
+    const renewed = await exchange({
       grant_type: "refresh_token",
       client_id: provider.info!.client_id,
       refresh_token: provider.saved!.refresh_token!,
-      scope: "read write",
+      scope: "read write full",
     });
-    expect(upgrade.body.error).toBe("invalid_scope");
+    expect(renewed.status).toBe(200);
+    expect(listConnections(userId)).toHaveLength(1);
   });
 
   it("revokes everything when a code is used twice", async () => {
@@ -334,22 +332,12 @@ describe("consent", () => {
     expect(openAppDb().prepare("SELECT * FROM oauth_codes").all()).toEqual([]);
   });
 
-  it("returns access_denied on refusal and never more than was asked", async () => {
+  it("returns access_denied on refusal", async () => {
     signedIn();
-    const { url, provider } = await startFlow();
+    const { url } = await startFlow();
     const denied = await decide(url, { decision: "deny" });
     expect(denied.location.searchParams.get("error")).toBe("access_denied");
     expect(denied.location.searchParams.get("code")).toBeNull();
-    url.searchParams.set("scope", "read");
-    const { location } = await decide(url, { access: "write" });
-    const tokens = await exchange({
-      grant_type: "authorization_code",
-      client_id: provider.info!.client_id,
-      code: location.searchParams.get("code")!,
-      redirect_uri: REDIRECT,
-      code_verifier: provider.verifier,
-    });
-    expect(tokens.body.scope).toBe("read");
   });
 
   it("never redirects an invalid request", async () => {
@@ -450,8 +438,8 @@ describe("personal tokens", () => {
       body: JSON.stringify(body),
     });
 
-  it("are scoped, shown once, and revocable only by their owner", async () => {
-    const body = { label: "Laptop", access: "read", lang: "en" };
+  it("are shown once, and revocable only by their owner", async () => {
+    const body = { label: "Laptop", lang: "en" };
     expect((await createToken(request("POST", body))).status).toBe(401);
     const owner = signedIn();
     expect((await createToken(request("POST", body, "https://evil.test"))).status).toBe(403);
@@ -463,8 +451,8 @@ describe("personal tokens", () => {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
       })
     );
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["who_am_i"]);
-    expect(listConnections(owner)).toMatchObject([{ kind: "token", name: "Laptop", access: "read" }]);
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["who_am_i", "change"]);
+    expect(listConnections(owner)).toMatchObject([{ kind: "token", name: "Laptop" }]);
     expect(listConnections(owner)[0].lastUsedAt).not.toBeNull();
     expect(JSON.stringify(openAppDb().prepare("SELECT * FROM oauth_tokens").all())).not.toContain(token);
 
@@ -479,7 +467,7 @@ describe("personal tokens", () => {
 
   it("can still be disconnected by someone from before accounts, who is now a guest", async () => {
     const guest = createUser();
-    const { token } = createPersonalToken({ userId: guest, scopes: ["read"], lang: "en", label: "Old laptop" });
+    const { token } = createPersonalToken({ userId: guest, lang: "en", label: "Old laptop" });
     const [{ id }] = listConnections(guest);
 
     expect((await deleteConnection(request("DELETE", { id }))).status).toBe(401);
@@ -488,7 +476,7 @@ describe("personal tokens", () => {
     expect((await rpc(token)).status).toBe(200);
 
     cookieJar.set("pfa_session", createSession(guest));
-    expect((await createToken(request("POST", { label: "New", access: "read", lang: "en" }))).status).toBe(401);
+    expect((await createToken(request("POST", { label: "New", lang: "en" }))).status).toBe(401);
     expect((await deleteConnection(request("DELETE", { id }))).status).toBe(200);
     expect((await rpc(token)).status).toBe(401);
   });
@@ -496,7 +484,7 @@ describe("personal tokens", () => {
   it("give each user only their own data", async () => {
     const make = async () => {
       const userId = signedIn();
-      const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
+      const { token } = await (await createToken(request("POST", { label: "a", lang: "uk" }))).json();
       return { userId, token };
     };
     const first = await make();
@@ -518,18 +506,18 @@ describe("personal tokens", () => {
 
   it("are limited per account, however many tokens it holds", async () => {
     signedIn();
-    const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
+    const { token } = await (await createToken(request("POST", { label: "a", lang: "uk" }))).json();
     let response = new Response();
     for (let attempt = 0; attempt < 121; attempt += 1) response = await rpc(token);
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBeTruthy();
-    const second = await (await createToken(request("POST", { label: "b", access: "write", lang: "uk" }))).json();
+    const second = await (await createToken(request("POST", { label: "b", lang: "uk" }))).json();
     expect((await rpc(second.token)).status).toBe(429);
   });
 
   it("does not read a huge body into memory", async () => {
     signedIn();
-    const huge = request("POST", { label: "x".repeat(100_000), access: "read", lang: "en" });
+    const huge = request("POST", { label: "x".repeat(100_000), lang: "en" });
     expect((await createToken(huge)).status).toBe(400);
     expect(huge.bodyUsed).toBe(true);
     expect((await deleteConnection(request("DELETE", { id: "x".repeat(100_000) }))).status).toBe(400);
@@ -537,7 +525,7 @@ describe("personal tokens", () => {
 
   it("answers GET with 405 and refuses oversized or broken bodies", async () => {
     signedIn();
-    const { token } = await (await createToken(request("POST", { label: "a", access: "write", lang: "uk" }))).json();
+    const { token } = await (await createToken(request("POST", { label: "a", lang: "uk" }))).json();
     const headers = { Authorization: `Bearer ${token}` };
     expect((await serve(MCP, { headers })).status).toBe(405);
     expect((await serve(MCP, { method: "POST", headers, body: "{" })).status).toBe(400);

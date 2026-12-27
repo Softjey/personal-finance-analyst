@@ -25,7 +25,7 @@ const userWith = (rows: Row[], account: { balanceDate?: string } = {}) => {
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (userId: string, name: string, input: unknown = {}): Promise<any> =>
-  runTool({ userId, source: "chat", scopes: new Set(["read"]), lang: "en" }, name, input);
+  runTool({ userId, source: "chat", lang: "en" }, name, input);
 
 const monthly = (count: number, day: string, amount: (month: number) => number, merchant: string): Row[] =>
   Array.from({ length: count }, (_, month) => [

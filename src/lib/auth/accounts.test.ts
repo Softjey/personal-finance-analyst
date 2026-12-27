@@ -173,7 +173,7 @@ describe("change password", () => {
     const userId = currentUser()!;
     const elsewhere = createSession(userId);
     const reset = createReset(userId);
-    const { token } = createPersonalToken({ userId, scopes: ["read"], lang: "en", label: "x" });
+    const { token } = createPersonalToken({ userId, lang: "en", label: "x" });
 
     expect(await answer(change({ password: NEXT }))).toEqual([403, "wrong_password"]);
     expect(await answer(change({ current: "wrong password!", password: NEXT }))).toEqual([403, "wrong_password"]);
@@ -201,7 +201,7 @@ describe("change password", () => {
   it("sets the first password of an account without one, keeping assistants", async () => {
     const userId = guest();
     openAppDb().prepare("UPDATE users SET email = 'g@example.test', google_sub = 's' WHERE id = ?").run(userId);
-    const { token } = createPersonalToken({ userId, scopes: ["read"], lang: "en", label: "x" });
+    const { token } = createPersonalToken({ userId, lang: "en", label: "x" });
     expect((await change({ password: NEXT })).status).toBe(200);
     expect(findByEmail("g@example.test")?.passwordHash).toMatch(/^scrypt\$/);
     expect(verifyBearer(token, "r")).not.toBeNull();

@@ -331,7 +331,7 @@ describe("import of two banks", () => {
 });
 
 describe("agent tools", () => {
-  const context = (userId: string): ToolContext => ({ userId, source: "mcp", scopes: new Set(["read", "write"]), lang: "en" });
+  const context = (userId: string): ToolContext => ({ userId, source: "mcp", lang: "en" });
 
   it("build a draft from structured batches and never commit it", async () => {
     const ctx = context(user);
@@ -365,8 +365,7 @@ describe("agent tools", () => {
     await runTool(ctx, "run_import_parser", { uploadId: file.id, code: BETA_PARSER });
     const built = (await runTool(ctx, "build_import_draft", { uploadIds: [file.id] })) as { draftId: string };
     await runTool(ctx, "list_uncategorized_merchants", { draftId: built.draftId });
-    expect(await runTool({ ...context(createUser()) }, "get_import_draft", { draftId: built.draftId })).toMatchObject({ error: "not_found" });
-    await expect(runTool({ ...ctx, scopes: new Set(["read"]) }, "build_import_draft", { uploadIds: [file.id] })).rejects.toThrow();
+    expect(await runTool(context(createUser()), "get_import_draft", { draftId: built.draftId })).toMatchObject({ error: "not_found" });
   });
 });
 

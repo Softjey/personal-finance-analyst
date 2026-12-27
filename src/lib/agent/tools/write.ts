@@ -249,7 +249,6 @@ const saveTransactions = tool({
   name: "save_transactions",
   description:
     "Create or change transactions in bulk, all or nothing; dry_run previews.",
-  scope: "write",
   input: transactionsInput,
   listed: transactionsListed,
   async run(ctx, { create = [], update = [], dry_run }) {
@@ -357,7 +356,6 @@ const save = tool({
   name: "save",
   description:
     "Create or change everything but transactions, any mix, all or nothing; dry_run previews. Nothing is deleted.",
-  scope: "write",
   input: saveInput,
   listed: saveListed,
   async run(ctx, input) {
@@ -449,7 +447,6 @@ const deleteData = tool({
   name: "delete",
   description:
     `Delete by ids (or "all"), all or nothing; dry_run previews; undo_change brings it back for ${HISTORY_DAYS} days. Only when the user asks.`,
-  scope: "full",
   destructive: true,
   needsConfirmation: () => true,
   input: deleteInput,
@@ -493,7 +490,7 @@ const deleteData = tool({
 const changes = tool({
   name: "list_changes",
   description: `Changes of the last ${HISTORY_DAYS} days that undo_change can take back, newest first.`,
-  scope: "read",
+  readOnly: true,
   input: z.strictObject({ limit: z.number().int().min(1).max(100).optional() }),
   async run({ userId }, { limit = 20 }) {
     return {
@@ -508,14 +505,10 @@ const undo = tool({
   name: "undo_change",
   description:
     "Take a change back. If later changes touched the same rows, nothing happens and they are named; undo those first, or pass skip_conflicts to undo the rest.",
-  scope: "write",
   destructive: true,
   needsConfirmation: (ctx, { change_id }) => undoDeletes(ctx.userId, change_id),
   input: z.strictObject({ change_id: id, skip_conflicts: z.boolean().optional(), dry_run: z.boolean().optional() }),
   async run(ctx, { change_id, skip_conflicts, dry_run }) {
-    if (!ctx.scopes.has("full") && undoDeletes(ctx.userId, change_id)) {
-      throw new ToolError("needs_full", "Undoing this deletes rows. The user has to allow full control for this connection.");
-    }
     const result = undoChange(ctx.userId, change_id, { source: ctx.source, skipConflicts: skip_conflicts, dryRun: dry_run });
     return dry_run && result.ok ? { ...result, changeId: undefined, dry_run: true } : result;
   },

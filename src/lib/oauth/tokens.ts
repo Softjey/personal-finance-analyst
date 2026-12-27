@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createSecret, hashSecret } from "@/lib/auth/session";
 import { openAppDb, transaction, type Database } from "@/lib/db";
 import { assistantOf, type AssistantId } from "./assistants";
-import { levelOf, OAuthError, parseScopes, toLang, type Scope, type TokenLang } from "./types";
+import { OAuthError, toLang, type TokenLang } from "./types";
 
 export const CODE_TTL_MS = 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
@@ -20,9 +20,14 @@ export const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
 const challengeOf = (verifier: string): string => createHash("sha256").update(verifier).digest("base64url");
 
+/**
+ * A connection may do everything: there are no permission levels. The `scopes` columns stay, filled
+ * with this and never read, so tokens from before keep working and an older version would too.
+ */
+const GRANTED = "read write full";
+
 export interface Grant {
   userId: string;
-  scopes: Scope[];
   lang: TokenLang;
 }
 
@@ -41,7 +46,7 @@ export const createCode = (
       createSecret(16),
       grant.clientId,
       grant.userId,
-      grant.scopes.join(" "),
+      GRANTED,
       grant.lang,
       grant.codeChallenge,
       grant.redirectUri,
@@ -107,13 +112,11 @@ export interface TokenResponse {
   token_type: "Bearer";
   expires_in: number;
   refresh_token: string;
-  scope: string;
 }
 
 const issue = (
   db: Database,
   grant: { grant_id: string; client_id: string; user_id: string; lang: string; resource: string },
-  scopes: { access: string; refresh: string },
   now: number,
   /** When the user approved the connection; rotation keeps it. */
   createdAt = now
@@ -121,14 +124,13 @@ const issue = (
   const access = `pfa_at_${createSecret()}`;
   const refresh = `pfa_rt_${createSecret()}`;
   const common = { ...grant, label: null, created_at: createdAt };
-  insertToken(db, { ...common, token_hash: hashSecret(access), kind: "access", scopes: scopes.access, expires_at: now + ACCESS_TTL_MS });
-  insertToken(db, { ...common, token_hash: hashSecret(refresh), kind: "refresh", scopes: scopes.refresh, expires_at: now + REFRESH_TTL_MS });
+  insertToken(db, { ...common, token_hash: hashSecret(access), kind: "access", scopes: GRANTED, expires_at: now + ACCESS_TTL_MS });
+  insertToken(db, { ...common, token_hash: hashSecret(refresh), kind: "refresh", scopes: GRANTED, expires_at: now + REFRESH_TTL_MS });
   return {
     access_token: access,
     token_type: "Bearer",
     expires_in: ACCESS_TTL_MS / 1000,
     refresh_token: refresh,
-    scope: scopes.access,
   };
 };
 
@@ -150,7 +152,6 @@ export const exchangeCode = (
           grant_id: string;
           client_id: string;
           user_id: string;
-          scopes: string;
           lang: string;
           code_challenge: string;
           redirect_uri: string;
@@ -173,8 +174,8 @@ export const exchangeCode = (
     ) {
       return null;
     }
-    const { grant_id, client_id, user_id, lang, resource, scopes } = row;
-    const tokens = issue(db, { grant_id, client_id, user_id, lang, resource }, { access: scopes, refresh: scopes }, now);
+    const { grant_id, client_id, user_id, lang, resource } = row;
+    const tokens = issue(db, { grant_id, client_id, user_id, lang, resource }, now);
     db.prepare("UPDATE oauth_clients SET connected_at = COALESCE(connected_at, ?) WHERE client_id = ?").run(now, client_id);
     // The connections refreshed longest ago make room.
     db.prepare(
@@ -189,7 +190,7 @@ export const exchangeCode = (
 
 /** Rotates a refresh token. Presenting an already rotated one revokes the whole connection. */
 export const refreshTokens = (
-  input: { refreshToken: string; clientId: string; scope?: string | null },
+  input: { refreshToken: string; clientId: string },
   now = Date.now()
 ): TokenResponse => {
   const db = openAppDb();
@@ -203,11 +204,6 @@ export const refreshTokens = (
       return invalidGrant();
     }
     if ((row.expires_at ?? 0) <= now) return invalidGrant();
-    const granted = parseScopes(row.scopes);
-    const asked = input.scope ? parseScopes(input.scope) : granted;
-    if (!asked.length || asked.some((scope) => !granted.includes(scope))) {
-      return new OAuthError("invalid_scope", "More access than the user approved.");
-    }
     const { used } = db.prepare("SELECT MAX(last_used_at) AS used FROM oauth_tokens WHERE grant_id = ?").get(row.grant_id) as {
       used: number | null;
     };
@@ -221,7 +217,7 @@ export const refreshTokens = (
       lang: row.lang,
       resource: row.resource ?? "",
     };
-    const tokens = issue(db, grant, { access: asked.join(" "), refresh: row.scopes }, now, row.created_at);
+    const tokens = issue(db, grant, now, row.created_at);
     // The access token that was used is gone, so its date moves to the new refresh token.
     db.prepare("UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?").run(used, hashSecret(tokens.refresh_token));
     db.prepare(
@@ -260,7 +256,7 @@ export const verifyBearer = (
   if ((row.last_used_at ?? 0) < now - 60_000) {
     db.prepare("UPDATE oauth_tokens SET last_used_at = ? WHERE token_hash = ?").run(now, row.token_hash);
   }
-  return { userId: row.user_id, scopes: parseScopes(row.scopes), lang: toLang(row.lang) };
+  return { userId: row.user_id, lang: toLang(row.lang) };
 };
 
 /** A token for tools without OAuth sign-in. Returned once. */
@@ -281,7 +277,7 @@ export const createPersonalToken = (
     kind: "personal",
     client_id: null,
     user_id: input.userId,
-    scopes: input.scopes.join(" "),
+    scopes: GRANTED,
     lang: input.lang,
     label: input.label,
     resource: null,
@@ -298,7 +294,6 @@ export interface Connection {
   name: string;
   /** The assistant it came from, when we can tell. Personal tokens have none. */
   assistant: AssistantId | null;
-  access: Scope;
   createdAt: number;
   lastUsedAt: number | null;
 }
@@ -306,7 +301,7 @@ export interface Connection {
 export const listConnections = (userId: string, now = Date.now()): Connection[] => {
   const rows = openAppDb()
     .prepare(
-      "SELECT t.grant_id, t.kind, t.scopes, t.label, t.created_at, t.last_used_at, t.used_at, c.name, c.redirect_uris " +
+      "SELECT t.grant_id, t.kind, t.label, t.created_at, t.last_used_at, c.name, c.redirect_uris " +
         "FROM oauth_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id " +
         "WHERE t.user_id = ? AND (t.expires_at IS NULL OR t.expires_at > ?) ORDER BY t.created_at"
     )
@@ -318,12 +313,9 @@ export const listConnections = (userId: string, now = Date.now()): Connection[] 
       kind: row.kind === "personal" ? ("token" as const) : ("app" as const),
       name: (row.kind === "personal" ? row.label : row.name) ?? "",
       assistant: row.kind === "personal" ? null : assistantOf(row.name ?? "", JSON.parse(row.redirect_uris ?? "[]") as string[]),
-      access: "read" as Scope,
       createdAt: row.created_at,
       lastUsedAt: null,
     };
-    // Rows are oldest first, so the newest live refresh token decides what the connection may do.
-    if (row.used_at === null) found.access = levelOf(parseScopes(row.scopes));
     if (row.last_used_at !== null) found.lastUsedAt = Math.max(found.lastUsedAt ?? 0, row.last_used_at);
     byGrant.set(row.grant_id, found);
   }

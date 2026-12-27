@@ -36,7 +36,6 @@ const code = (userId: string, clientId: string, now?: number) =>
     {
       userId,
       clientId,
-      scopes: ["read", "write"],
       lang: "en",
       codeChallenge: CHALLENGE,
       redirectUri: REDIRECT,
@@ -73,7 +72,7 @@ describe("growth of app.db", () => {
 
     const start = Date.now();
     const oldest = connect(userId, clientId, start);
-    createPersonalToken({ userId, scopes: ["read"], lang: "en", label: "kept" }, start);
+    createPersonalToken({ userId, lang: "en", label: "kept" }, start);
     let newest = oldest;
     for (let i = 1; i <= MAX_CONNECTIONS; i += 1) newest = connect(userId, clientId, start + i);
     expect(listConnections(userId).filter((item) => item.kind === "app")).toHaveLength(MAX_CONNECTIONS);
@@ -108,20 +107,15 @@ describe("growth of app.db", () => {
 });
 
 describe("what the user is told about a connection", () => {
-  const rotate = (scope?: string) => {
+  const rotate = () => {
     const userId = createUser();
     const clientId = newClient();
     const start = Date.now() - 10 * 24 * 60 * 60 * 1000;
     const tokens = connect(userId, clientId, start);
     verifyBearer(tokens.access_token, RESOURCE, start + 1000);
-    const next = refreshTokens({ refreshToken: tokens.refresh_token, clientId, scope }, start + 2000);
+    const next = refreshTokens({ refreshToken: tokens.refresh_token, clientId }, start + 2000);
     return { userId, clientId, start, next };
   };
-
-  it("shows write access as long as the app can still get it", () => {
-    const { userId } = rotate("read");
-    expect(listConnections(userId)).toMatchObject([{ access: "write" }]);
-  });
 
   it("keeps the creation and last-use dates through token rotation", () => {
     const { userId, start } = rotate();
@@ -134,7 +128,7 @@ describe("account deletion", () => {
     const userId = createUser();
     const clientId = newClient();
     const tokens = connect(userId, clientId);
-    const personal = createPersonalToken({ userId, scopes: ["read"], lang: "en", label: "a" });
+    const personal = createPersonalToken({ userId, lang: "en", label: "a" });
     const pending = code(userId, clientId);
     deleteUser(userId);
     expect(verifyBearer(tokens.access_token, RESOURCE)).toBeNull();

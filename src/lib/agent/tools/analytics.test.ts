@@ -4,7 +4,7 @@ import { z } from "zod";
 import { agentInstructions } from "@/lib/agent/instructions";
 import { CATEGORY_COLORS } from "@/lib/categories";
 import { readyPrompts } from "@/lib/agent/prompts";
-import { runTool, toolsFor } from "@/lib/agent/registry";
+import { agentTools, runTool } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
 import { getDataset } from "@/lib/dataset";
@@ -16,7 +16,7 @@ import { analyticsTools } from "./analytics";
 
 let temp: ReturnType<typeof useTempDataDir>;
 let userId: string;
-const context = (id: string): ToolContext => ({ userId: id, source: "chat", scopes: new Set(["read"]), lang: "en" });
+const context = (id: string): ToolContext => ({ userId: id, source: "chat", lang: "en" });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = async (name: string, input: unknown = {}, id = userId): Promise<any> => runTool(context(id), name, input);
 
@@ -36,10 +36,10 @@ const view = async () => buildView(await getDataset(userId));
 
 describe("tool list", () => {
   it("is read-only, describable as JSON schema and states the basis of every result", async () => {
-    expect(toolsFor(context(userId)).map((tool) => tool.name)).toEqual(expect.arrayContaining(analyticsTools.map((t) => t.name)));
+    expect(agentTools.map((tool) => tool.name)).toEqual(expect.arrayContaining(analyticsTools.map((t) => t.name)));
     const inputs: Record<string, unknown> = { run_analysis: { code: "function analyze() { return 1; }" } };
     for (const tool of analyticsTools) {
-      expect(tool.scope).toBe("read");
+      expect(tool.readOnly).toBe(true);
       expect(z.toJSONSchema(tool.input)).toMatchObject({ type: "object" });
       const result = await call(tool.name, inputs[tool.name]);
       expect(result.basis).toMatchObject({ currency: "EUR", period: { from: "2025-06-01", to: "2026-06-30" } });

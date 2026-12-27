@@ -1,4 +1,4 @@
-/** An MCP server for one request: the shared tool registry, limited to the token's scopes. */
+/** An MCP server for one request: the shared tool registry. */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -10,23 +10,15 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import { explainInput, listedSchema } from "@/lib/agent/listing";
-import { runTool, toolsFor } from "@/lib/agent/registry";
+import { agentTools, runTool } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { mcpInstructions, mcpPrompts } from "./guidance";
 
 const failure = (text: string): CallToolResult => ({ isError: true, content: [{ type: "text", text }] });
 
 const callTool = async (ctx: ToolContext, name: string, args: unknown): Promise<CallToolResult> => {
-  const tool = toolsFor(ctx).find((item) => item.name === name);
-  if (!tool) {
-    return failure(
-      ctx.scopes.has("full")
-        ? "There is no tool with this name."
-        : ctx.scopes.has("write")
-          ? "There is no such tool in this connection. To delete data or save an import, the user has to reconnect and allow full control."
-          : "There is no such tool in this read-only connection. To change data, the user has to reconnect and allow changes."
-    );
-  }
+  const tool = agentTools.find((item) => item.name === name);
+  if (!tool) return failure("There is no tool with this name.");
   const input = tool.input.safeParse(args ?? {});
   if (!input.success) return failure(`Invalid input:\n${explainInput(input.error)}`);
   try {
@@ -48,11 +40,11 @@ export const createMcpServer = (ctx: ToolContext): Server => {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: toolsFor(ctx).map((tool) => ({
+    tools: agentTools.map((tool) => ({
       name: tool.name,
       description: tool.description,
       inputSchema: listedSchema(tool),
-      annotations: tool.scope === "read" ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
+      annotations: tool.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));

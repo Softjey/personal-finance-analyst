@@ -98,7 +98,7 @@ const tool = <S extends z.ZodRawShape>(
 ): AgentTool<unknown> => ({
   name,
   description: `${description} Takes query's filters.`,
-  scope: "read",
+  readOnly: true,
   input: z.strictObject(shape) as z.ZodType<unknown>,
   listed: z.looseObject({ ...common, ...Object.fromEntries(Object.entries(shape).filter(([key]) => !(key in filters))) }),
   execute: (ctx, input) =>

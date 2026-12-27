@@ -14,7 +14,7 @@ import { tool } from "./tool";
 const describe = tool({
   name: "describe_data",
   description: "Read before the first `query`: the tables and columns, the accounts, categories, merchants and months that exist, the notes the user left for assistants, and example queries.",
-  scope: "read",
+  readOnly: true,
   input: z.strictObject({}),
   async run({ userId }) {
     const db = openUserDb(userId);
@@ -70,7 +70,7 @@ const query = tool({
   name: "query",
   description:
     "Read-only SQL over all data (tables: describe_data). Sum `counted` for spending and income; for one period pass from/to or period, not a WHERE on date.",
-  scope: "read",
+  readOnly: true,
   input: queryInput,
   async run({ userId }, { queries, max_rows, ...view }) {
     if (view.excludeCategories) {

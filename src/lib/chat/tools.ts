@@ -2,7 +2,7 @@
 import { explainInput, listedSchema } from "@/lib/agent/listing";
 import { jsonSchema, tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { runTool, toolsFor } from "@/lib/agent/registry";
+import { agentTools, runTool } from "@/lib/agent/registry";
 import { importTools } from "@/lib/agent/tools/import";
 import type { ToolContext } from "@/lib/agent/types";
 import { aiConfig } from "@/lib/ai";
@@ -35,7 +35,7 @@ export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean 
   // One set of tools serves one turn.
   let readsStatements = filesTurn;
   return Object.fromEntries(
-    toolsFor(ctx).map((item) => [
+    agentTools.map((item) => [
       item.name,
       tool({
         description: item.description,
@@ -66,7 +66,7 @@ export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean 
 };
 
 /** Changes when the tools do, e.g. after an update of the app: earlier thinking is then not replayed. */
-export const toolsSignature = (ctx: ToolContext): string =>
+export const toolsSignature = (): string =>
   JSON.stringify(
-    toolsFor(ctx).map((item) => [item.name, item.description, z.toJSONSchema(item.input, { io: "input", unrepresentable: "any" })])
+    agentTools.map((item) => [item.name, item.description, z.toJSONSchema(item.input, { io: "input", unrepresentable: "any" })])
   );

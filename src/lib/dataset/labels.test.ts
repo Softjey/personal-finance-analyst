@@ -48,7 +48,7 @@ describe("labels on transactions", () => {
 
   it("is open to agents, undoable, and moves with the account", async () => {
     const [a] = [spend("Hotel")];
-    const ctx = { userId, source: "mcp" as const, scopes: new Set(["read", "write"] as const), lang: "en" as const };
+    const ctx = { userId, source: "mcp" as const, lang: "en" as const };
     /* eslint-disable @typescript-eslint/no-explicit-any */
     const saved: any = await runTool(ctx, "save_transactions", { update: [{ select: { ids: [a], all: true }, set: { addLabels: ["Holiday"] } }] });
     const found: any = await runTool(ctx, "query", { queries: ["SELECT label, COUNT(*) FROM transaction_labels GROUP BY 1"] });

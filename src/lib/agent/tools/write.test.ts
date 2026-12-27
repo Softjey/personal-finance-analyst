@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { agentTools, runTool, toolsFor } from "@/lib/agent/registry";
+import { agentTools, runTool } from "@/lib/agent/registry";
 import { takePending } from "@/lib/agent/pending";
 import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
@@ -8,17 +8,15 @@ import { createAccount, insertTransactions } from "@/lib/dataset/store";
 import { openUserDb } from "@/lib/db";
 import { clearHistory, HISTORY_DAYS, HISTORY_LIMITS, listChanges, pruneHistory, undoChange } from "@/lib/history";
 import { findUploadLink, createUploadLink, takeUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
-import { scopesOf, type Scope } from "@/lib/oauth/types";
 import { useTempDataDir } from "@/test-utils";
 
 let temp: ReturnType<typeof useTempDataDir>;
 beforeEach(() => void (temp = useTempDataDir()));
 afterEach(() => temp.cleanup());
 
-const context = (userId: string, level: Scope = "full", source: ToolContext["source"] = "mcp"): ToolContext => ({
+const context = (userId: string, source: ToolContext["source"] = "mcp"): ToolContext => ({
   userId,
   source,
-  scopes: new Set(scopesOf(level)),
   lang: "en",
   baseUrl: "https://app.example",
 });
@@ -54,16 +52,10 @@ describe("tool list", () => {
     }
   });
 
-  it("gives each scope its tools: only full control deletes or saves an import", () => {
-    const { userId } = seed();
-    const names = (level: Scope) => toolsFor(context(userId, level)).map((tool) => tool.name);
-    expect(names("read")).not.toContain("save_transactions");
-    expect(names("write")).toContain("save_transactions");
-    for (const name of ["delete", "finish_import"]) {
-      expect(names("write")).not.toContain(name);
-      expect(names("full")).toContain(name);
-    }
-    for (const tool of toolsFor(context(userId, "read"))) expect(tool.destructive).toBeFalsy();
+  it("never marks a reading tool as destructive", () => {
+    const readers = agentTools.filter((tool) => tool.readOnly);
+    expect(readers.length).toBeGreaterThan(0);
+    for (const tool of readers) expect(tool.destructive).toBeFalsy();
   });
 });
 
@@ -192,20 +184,18 @@ describe("delete and undo", () => {
     clearHistory(userId);
   });
 
-  it("needs full control to undo what would delete rows", async () => {
-    const { userId, main } = seed();
-    const write = context(userId, "write");
-    const made = await call(write, "save_transactions", { create: [{ accountId: main, date: "2026-03-01", amount: -5, description: "Coffee" }] });
-    expect(await call(write, "undo_change", { change_id: made.change_id })).toMatchObject({ ok: false, error: "needs_full" });
-    expect(count(userId)).toBe(4);
-    expect(await call(context(userId), "undo_change", { change_id: made.change_id })).toMatchObject({ ok: true });
+  it("undoes what deletes rows", async () => {
+    const { userId, main, ctx } = seed();
+    const made = await call(ctx, "save_transactions", { create: [{ accountId: main, date: "2026-03-01", amount: -5, description: "Coffee" }] });
+    expect(await call(ctx, "undo_change", { change_id: made.change_id })).toMatchObject({ ok: true });
+    expect(count(userId)).toBe(3);
   });
 });
 
 describe("the built-in chat", () => {
   it("only proposes a deletion; it runs once, when the person confirms", async () => {
     const { userId, shop } = seed();
-    const chat = context(userId, "full", "chat");
+    const chat = context(userId, "chat");
     const proposed = await call(chat, "delete", { transactions: { ids: [shop] } });
     expect(proposed).toMatchObject({ dry_run: true, counts: { transactions: { deleted: 1 } } });
     expect(count(userId)).toBe(3);
@@ -222,7 +212,7 @@ describe("imports and upload links", () => {
 
   it("takes files as content and gives a link that works once", async () => {
     const { userId } = seed();
-    const write = context(userId, "write");
+    const write = context(userId);
     const uploaded = await call(write, "upload_files", { files: [{ name: "a.csv", text: statement }] });
     expect(uploaded.files[0]).toMatchObject({ ok: true });
     const link = await call(write, "upload_files", { link: true });
@@ -236,10 +226,9 @@ describe("imports and upload links", () => {
     expect(findUploadLink(late, Date.now() + (UPLOAD_LINK_MINUTES + 1) * 60_000)).toBeNull();
   });
 
-  it("does not let the chat confirm, and confirming needs full control", async () => {
+  it("does not let the chat confirm an import", async () => {
     const { userId } = seed();
-    await expect(call(context(userId, "write"), "finish_import", { action: "confirm", id: "x" })).rejects.toThrow("forbidden");
-    expect(await call(context(userId, "full", "chat"), "finish_import", { action: "confirm", id: "x" })).toMatchObject({
+    expect(await call(context(userId, "chat"), "finish_import", { action: "confirm", id: "x" })).toMatchObject({
       ok: false,
       error: "confirm_in_app",
     });
