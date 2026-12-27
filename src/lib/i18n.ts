@@ -1,4 +1,5 @@
 import { aiStrings } from "./i18n/ai";
+import { assistantStrings } from "./i18n/assistant";
 import { authStrings } from "./i18n/auth";
 import { bankStrings } from "./i18n/banks";
 import { categoryStrings } from "./i18n/categories";
@@ -11,6 +12,7 @@ import { langStrings } from "./i18n/lang";
 import { mcpStrings } from "./i18n/mcp";
 import { personalStrings } from "./i18n/personal";
 import { aiPl } from "./i18n/pl/ai";
+import { assistantPl } from "./i18n/pl/assistant";
 import { authPl } from "./i18n/pl/auth";
 import { bankPl } from "./i18n/pl/banks";
 import { categoryPl } from "./i18n/pl/categories";
@@ -61,9 +63,9 @@ export const LANG_LOCALE: Record<Lang, string> = {
   pl: "pl-PL",
 };
 
-const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings];
+const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings, assistantStrings];
 
-const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl];
+const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl, assistantPl];
 
 export const translations: Record<Lang, Dictionary> = {
   uk: Object.assign({}, ...modules.map((module) => module.uk)),
