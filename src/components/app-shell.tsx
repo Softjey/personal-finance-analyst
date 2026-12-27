@@ -215,7 +215,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
   const moreTrigger = "flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3.5 py-2 text-left text-sm font-medium";
 
   const select = (value: string | number, onChange: (value: string) => void, children: ReactNode, disabled = false) => (
-    <NativeSelect variant="bare" wrapperClassName="w-full" className={inFieldSelect} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+    <NativeSelect variant="bare" wrapperClassName="w-full max-md:[&>svg]:right-2.5" className={inFieldSelect} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
       {children}
     </NativeSelect>
   );
@@ -388,7 +388,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
               <>
                 <section
                   className={cn(
-                    "flex flex-col gap-3 rounded-card border bg-card p-3.5 max-sm:gap-2 max-sm:p-2.5",
+                    "flex flex-col gap-3 rounded-card border bg-card p-3.5",
                     // Accounts only chooses a period: the panel is as wide as what is in it.
                     onAccounts && "md:self-start"
                   )}
@@ -396,7 +396,7 @@ export function AppShell({ children, remindGuest = false }: { children: ReactNod
                 >
                   <div
                     className={cn(
-                      "grid grid-cols-2 items-stretch gap-2.5 max-md:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2",
+                      "grid grid-cols-2 items-stretch gap-2.5 max-md:grid-cols-[minmax(0,1fr)_auto]",
                       onAccounts ? "md:grid-flow-col md:auto-cols-[168px] md:grid-cols-none" : "xl:grid-cols-[1fr_1.3fr_1.2fr_1fr_1.5fr] xl:has-[input[type=date]]:grid-cols-4"
                     )}
                   >
