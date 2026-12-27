@@ -53,6 +53,7 @@ export function FileTray({ noAi = false, className }: { noAi?: boolean; classNam
     if (file.status === "error") return t(`chat.upload.error.${file.error}`);
     if (file.status === "waiting") return t("chat.files.waiting");
     if (file.status === "done") {
+      if (file.upload?.unread) return t("chat.files.partly", { count: file.upload.unread });
       if (noAi && !file.upload?.knownRecipe && !file.upload?.parsed) return t("chat.files.needs_ai");
       return t(file.upload?.knownRecipe ? "chat.files.known" : "chat.files.ready");
     }

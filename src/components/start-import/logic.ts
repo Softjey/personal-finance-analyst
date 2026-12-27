@@ -5,7 +5,7 @@ import type { AssistantId } from "@/lib/oauth/assistants";
 
 /** What the page watches: the waiting files, the drafts, the past imports and the assistants. */
 export interface ImportStatus {
-  uploads: { id: string; name: string; rowCount: number; knownRecipe: boolean; parsed: boolean }[];
+  uploads: { id: string; name: string; rowCount: number; knownRecipe: boolean; parsed: boolean; unread?: number }[];
   drafts: { id: string; files: string[] }[];
   imports: ImportRecord[];
   connections: { assistant: AssistantId | null }[];

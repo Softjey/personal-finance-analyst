@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { dataDir, openUserDb, transaction, USER_ID_PATTERN } from "@/lib/db";
+import { PICTURE_CODE, pictureOf, readPicture, scanOf, type PictureReader, type PictureReading } from "@/lib/import/vision/read";
 import { ExtractError, extractFile, fingerprint, sampleForAi, type ExtractedFile, type ExtractErrorCode } from "@/lib/import/extract";
 import { DRAFT_TTL_MS, ImportError, SERVICE_LIMITS } from "./types";
 
@@ -20,6 +21,8 @@ export interface UploadInfo {
   knownRecipe: boolean;
   /** Already read successfully and ready for a draft. */
   parsed: boolean;
+  /** Rows of a picture that could not be read, and so are not in the file. */
+  unread?: number;
 }
 
 export type UploadResult = ({ ok: true } & UploadInfo) | { ok: false; name: string; error: ExtractErrorCode | "quota" };
@@ -71,8 +74,35 @@ const usage = (userId: string): { files: number; chars: number } =>
     .prepare("SELECT COUNT(*) AS files, COALESCE(SUM(length(rows) + length(text)), 0) AS chars FROM uploads")
     .get() as { files: number; chars: number };
 
-/** Extracts and stores each file on its own: one bad file does not fail the others. */
-export const saveUploads = async (userId: string, files: readonly UploadInput[]): Promise<UploadResult[]> => {
+interface Extracted {
+  file: ExtractedFile;
+  /** Set when the file is a picture or a scan: the model has read the rows already. */
+  picture?: PictureReading;
+}
+
+const extract = async (reader: PictureReader, name: string, bytes: Uint8Array): Promise<Extracted> => {
+  let source = pictureOf(bytes);
+  if (!source) {
+    try {
+      return { file: await extractFile(name, bytes) };
+    } catch (error) {
+      if (!(error instanceof ExtractError) || error.code !== "scanned_pdf") throw error;
+      source = scanOf(bytes, error.pages ?? 1);
+    }
+  }
+  const picture = await readPicture(reader, name, source);
+  return { file: picture.file, picture };
+};
+
+/**
+ * Extracts and stores each file on its own: one bad file does not fail the others. A picture is read by
+ * the model here and only its rows are stored, never the picture.
+ */
+export const saveUploads = async (
+  userId: string,
+  files: readonly UploadInput[],
+  options: Omit<PictureReader, "userId"> = {}
+): Promise<UploadResult[]> => {
   if (files.length > SERVICE_LIMITS.filesPerRequest) throw new ImportError("too_large");
   cleanupExpired(userId);
   const results: UploadResult[] = [];
@@ -82,28 +112,35 @@ export const saveUploads = async (userId: string, files: readonly UploadInput[])
       results.push({ ok: false, name, error: "quota" });
       continue;
     }
-    let file: ExtractedFile;
+    let extracted: Extracted;
     try {
-      file = await extractFile(name, input.bytes);
+      extracted = await extract({ ...options, userId }, name, input.bytes);
     } catch (error) {
       results.push({ ok: false, name, error: error instanceof ExtractError ? error.code : "corrupt" });
       continue;
     }
+    const { file, picture } = extracted;
     const rows = JSON.stringify(file.rows);
-    const print = fingerprint(file);
-    const rowCount = sampleForAi(file).rowCount;
+    // No layout to remember: every picture is read anew.
+    const print = picture ? "" : fingerprint(file);
+    const rowCount = picture ? picture.statement.transactions.length : sampleForAi(file).rowCount;
+    const code = picture ? PICTURE_CODE : null;
+    const statement = picture
+      ? JSON.stringify({ ...picture.statement, picture: { unread: picture.unread, warnings: picture.warnings } })
+      : null;
     const id = randomUUID();
     const db = openUserDb(userId);
     const stored = transaction(db, () => {
       const used = usage(userId);
       const full =
-        used.files >= SERVICE_LIMITS.uploads || used.chars + rows.length + file.text.length > SERVICE_LIMITS.uploadChars;
+        used.files >= SERVICE_LIMITS.uploads ||
+        used.chars + rows.length + file.text.length + (statement?.length ?? 0) > SERVICE_LIMITS.uploadChars;
       if (full) return false;
       const now = Date.now();
       db.prepare(
-        `INSERT INTO uploads (id, name, format, rows, text, fingerprint, row_count, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(id, name, file.format, rows, file.text, print, rowCount, now, now + DRAFT_TTL_MS);
+        `INSERT INTO uploads (id, name, format, rows, text, fingerprint, row_count, code, statement, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, name, file.format, rows, file.text, print, rowCount, code, statement, now, now + DRAFT_TTL_MS);
       return true;
     });
     if (!stored) results.push({ ok: false, name, error: "quota" });
@@ -113,6 +150,7 @@ export const saveUploads = async (userId: string, files: readonly UploadInput[])
 };
 
 const INFO_SQL = `SELECT id, name, format, row_count AS rowCount, statement IS NOT NULL AS parsed,
+  json_extract(statement, '$.picture.unread') AS unread,
   EXISTS(SELECT 1 FROM recipes r WHERE r.fingerprint = uploads.fingerprint) AS knownRecipe FROM uploads`;
 
 const toInfo = (row: Record<string, unknown>): UploadInfo => ({
@@ -122,6 +160,7 @@ const toInfo = (row: Record<string, unknown>): UploadInfo => ({
   rowCount: Number(row.rowCount),
   knownRecipe: Boolean(row.knownRecipe),
   parsed: Boolean(row.parsed),
+  ...(row.unread ? { unread: Number(row.unread) } : {}),
 });
 
 const uploadInfo = (userId: string, id: string): UploadInfo =>

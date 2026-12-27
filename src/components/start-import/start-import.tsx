@@ -165,7 +165,7 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
           <PickFiles variant="plain" className={primary}>
             {t("impage.pick")}
           </PickFiles>
-          <p className={fine}>{t("impage.formats")}</p>
+          <p className={fine}>{t("chat.drop.formats")}</p>
           {notes}
         </section>
       )}
@@ -179,6 +179,8 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
             {waiting.map((file) => (
               <FileRow key={file.id} name={file.name} onRemove={() => void remove(file.id)}>
                 {isPhoto(file.name) ? t("impage.photo") : t("way.files.rows", { count: file.rowCount })}
+                {/* Those operations will not be imported, so it has to be seen before going on. */}
+                {Boolean(file.unread) && <span className="block text-warn-ink">{t("chat.files.partly", { count: file.unread! })}</span>}
               </FileRow>
             ))}
             {sending.map((file) => (
@@ -196,7 +198,7 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
           </div>
           <p className={cn(fine, "text-center")}>
             <span className="max-md:hidden">{t("impage.dropMore")} </span>
-            {t("impage.formats")}
+            {t("chat.drop.formats")}
           </p>
         </section>
       )}
@@ -209,14 +211,20 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
               {sending.map((file) => (
                 <li key={file.key} className="[overflow-wrap:anywhere]">
                   <strong className="block text-[15px]">{file.name}</strong>
-                  <span className={fine}>{t(`chat.upload.error.${file.error}`)}</span>
+                  <span className={cn(fine, "block")}>{t(`chat.upload.error.${file.error}`)}</span>
+                  {/* The same file can get through later: a busy server, the AI limit. */}
+                  {canRetryUpload(file.error) && (
+                    <Button className="mt-1.5" onClick={() => retryFile(file.key)}>
+                      {t("chat.upload.retry")}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
             <p className="text-ui leading-relaxed">{t("impage.failed")}</p>
           </div>
           {notes}
-          <p className={fine}>{t("impage.formats")}</p>
+          <p className={fine}>{t("chat.drop.formats")}</p>
           <span className="flex flex-col" onClickCapture={clearFailed}>
             <PickFiles variant="plain" className={primary}>
               {t("impage.pick")}

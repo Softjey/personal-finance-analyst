@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/ai/ip";
 import { limitByIp } from "@/lib/ai/rate-limit";
 import { getUserId, requireAccountId, requireSameOrigin } from "@/lib/auth";
 import { listUploads, saveUploads, SERVICE_LIMITS, sweepExpired } from "@/lib/import/service";
@@ -37,7 +38,7 @@ const receive = async (request: Request, userId: string): Promise<Response> => {
     const inputs = await Promise.all(
       files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))
     );
-    return { files: await saveUploads(userId, inputs) };
+    return { files: await saveUploads(userId, inputs, { ip: clientIp(request) }) };
   });
 };
 

@@ -5,7 +5,6 @@ export const startImportPl: Dictionary = {
   "impage.dropMore": "Przeciągnij tutaj kolejne.",
   "impage.pick": "Wybierz pliki",
   "impage.more": "Wybierz więcej plików",
-  "impage.formats": "CSV, Excel, PDF, zdjęcie lub zrzut ekranu. Można kilka plików, do 10 MB każdy.",
   "impage.direct": "Można też od razu w Claude lub ChatGPT: załącz plik na czacie i poproś o import.",
   "impage.photo": "Zdjęcie",
   "impage.continue": "Dalej",
