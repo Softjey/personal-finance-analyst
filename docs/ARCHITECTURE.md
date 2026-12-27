@@ -10,7 +10,7 @@ The contract every part of the app follows. Change it here first, then in code.
 
 ## Stack
 
-Next.js App Router, React, TypeScript strict, plain CSS (`globals.css`), recharts. Added: `node:sqlite` (no native deps, Node 24+), `zod`, `vitest`, Vercel AI SDK (chat, provider-neutral), `quickjs-emscripten` (sandbox), `@modelcontextprotocol/sdk`. One process, one persistent disk, one Docker image.
+Next.js App Router, React, TypeScript strict, Tailwind CSS v4 with shadcn/ui components, recharts. Added: `node:sqlite` (no native deps, Node 24+), `zod`, `vitest`, Vercel AI SDK (chat, provider-neutral), `quickjs-emscripten` (sandbox), `@modelcontextprotocol/sdk`. One process, one persistent disk, one Docker image.
 
 ## Round 3 decisions (binding; fold into the sections above as they are built)
 
