@@ -3,6 +3,7 @@
 /** The drawings the page has of its own; the others are in `components/charts.tsx`. */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
+import { useI18n } from "@/lib/i18n-context";
 
 export interface PlotPoint {
   key: string;
@@ -13,6 +14,8 @@ export interface PlotPoint {
 }
 
 function Box({ active, label, payload, points, currency }: { active?: boolean; label?: string | number; payload?: { value?: unknown }[]; points: Map<string, PlotPoint>; currency: string }) {
+  // Numbers are written in the language of the page.
+  useI18n();
   const value = payload?.[0]?.value;
   if (!active || typeof value !== "number") return null;
   return (

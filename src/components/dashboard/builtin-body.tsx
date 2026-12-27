@@ -156,6 +156,8 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
 /* ---------- Charts ---------- */
 
 function Capital({ source, past }: { source: ChartSource; past: boolean }) {
+  // The figures are written in the language of the page.
+  useI18n();
   const { balanceHistory, periodBalance, currency } = source;
   const change = periodBalance.change;
   return (
