@@ -123,7 +123,7 @@ export const mcpPl: Dictionary = {
   "mcp.demo.body": "Teraz są tu tylko wymyślone dane przykładowe. Właśnie je zobaczy asystent.",
   "mcp.upload": "Dodaj wyciągi",
   "mcp.link.title": "Dodaj wyciągi",
-  "mcp.link.intro": "Tę stronę utworzył Twój asystent. Dodaj pliki wyciągów: CSV, TSV, TXT, XLS, XLSX lub PDF. Link działa tylko raz.",
+  "mcp.link.intro": "Tę stronę utworzył Twój asystent. Dodaj pliki wyciągów: CSV, TSV, TXT, XLS, XLSX, PDF, zdjęcia lub zrzuty ekranu. Link działa tylko raz.",
   "mcp.link.drop": "Przeciągnij tu pliki albo je wybierz",
   "mcp.link.sending": "Wysyłanie…",
   "mcp.link.ok": "otrzymano",

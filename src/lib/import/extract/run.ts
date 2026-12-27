@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { ExtractError, LIMITS, workerLimits, type ExtractedFile, type ExtractErrorCode } from "./types.ts";
 
-type Answer = { ok: true; file: ExtractedFile } | { ok: false; code: ExtractErrorCode };
+type Answer = { ok: true; file: ExtractedFile } | { ok: false; code: ExtractErrorCode; pages?: number };
 
 // On globalThis so that separate server bundles of one process share the limit.
 const globalState = globalThis as typeof globalThis & {
@@ -55,7 +55,7 @@ function execute(name: string, bytes: Uint8Array): Promise<ExtractedFile> {
       clearTimeout(timer);
       clearInterval(watchdog);
       // Settle only once the thread is gone, so the slot really is free.
-      const settle = () => (answer.ok ? resolve(answer.file) : reject(new ExtractError(answer.code)));
+      const settle = () => (answer.ok ? resolve(answer.file) : reject(new ExtractError(answer.code, answer.pages)));
       worker.terminate().then(settle, settle);
     };
     const timer = setTimeout(() => finish({ ok: false, code: "timeout" }), workerLimits.timeoutMs);
