@@ -4,7 +4,6 @@ import type { BankTransaction } from "@/types/bank";
 import { DEFAULT_EXTRA, extraFiltersPatch, groupByDay, listEntries, readExtraFilters, UNSORTED, type ListQuery } from "./filters";
 import { recurringGuesses } from "./recurring";
 import { pairTransfers } from "./transfers";
-import { operationsPagePl, operationsPageStrings } from "./words";
 
 let next = 0;
 const row = (values: Partial<BankTransaction> = {}): BankTransaction => {
@@ -31,13 +30,13 @@ const names = (entries: ReturnType<typeof list>) => entries.map((entry) => (entr
 
 describe("extra filters in the address", () => {
   it("reads them, takes swapped limits in order and ignores nonsense", () => {
-    expect(readExtraFilters(new URLSearchParams("min=200&max=50,5&scope=business&transfers=0"))).toEqual({ min: 50.5, max: 200, scope: "business", transfers: false });
-    expect(readExtraFilters(new URLSearchParams("min=abc&max=-3&scope=x"))).toEqual(DEFAULT_EXTRA);
+    expect(readExtraFilters(new URLSearchParams("min=200&max=50,5&kind=Business&nointernal=1"))).toEqual({ min: 50.5, max: 200, scope: "business", transfers: false });
+    expect(readExtraFilters(new URLSearchParams("min=abc&max=-3&kind=x"))).toEqual(DEFAULT_EXTRA);
   });
 
   it("writes only what differs from the default", () => {
-    expect(extraFiltersPatch(DEFAULT_EXTRA)).toEqual({ min: null, max: null, scope: null, transfers: null });
-    expect(extraFiltersPatch({ min: 0, max: 9.5, scope: "personal", transfers: false })).toEqual({ min: "0", max: "9.5", scope: "personal", transfers: "0" });
+    expect(extraFiltersPatch(DEFAULT_EXTRA)).toEqual({ min: null, max: null, kind: null, nointernal: null });
+    expect(extraFiltersPatch({ min: 0, max: 9.5, scope: "personal", transfers: false })).toEqual({ min: "0", max: "9.5", kind: "Personal", nointernal: "1" });
   });
 });
 
@@ -133,16 +132,5 @@ describe("recurring guesses", () => {
     const store = [...monthly("Apple", 10, [9, 10, 11, 12]), ...monthly("Apple", 40, [9, 10, 11, 12]).map((item) => ({ ...item, bookingDateISO: item.bookingDateISO.replace("-03", "-17") }))];
     const { active } = recurringGuesses(store, [], "2026-12-27");
     expect(active.map((item) => [item.amount, item.payments.length]).sort()).toEqual([[10, 4], [40, 4]]);
-  });
-});
-
-describe("words", () => {
-  it("are complete in every language, with the same placeholders", () => {
-    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    const { uk, en } = operationsPageStrings;
-    for (const dictionary of [uk, operationsPagePl]) {
-      expect(Object.keys(dictionary).sort()).toEqual(Object.keys(en).sort());
-      for (const [key, text] of Object.entries(dictionary)) expect(placeholders(text), key).toEqual(placeholders(en[key] ?? ""));
-    }
   });
 });

@@ -1,11 +1,9 @@
-import { DataFrame } from "@/components/legacy/data-frame";
-import { RecurringLink } from "@/components/legacy/recurring-link";
-import { TransactionsView } from "@/components/transactions-view";
+import { OperationsPage } from "@/components/operations/operations-page";
+import { getUserId } from "@/lib/auth";
+import { getSetting } from "@/lib/dataset/store";
+import { HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 
-export default function TransactionsPage() {
-  return (
-    <DataFrame page="transactions" actions={<RecurringLink />}>
-      <TransactionsView />
-    </DataFrame>
-  );
+export default async function TransactionsPage() {
+  const userId = await getUserId();
+  return <OperationsPage hidden={(userId && getSetting<string[]>(userId, HIDDEN_REGULAR_SETTING)) || []} />;
 }

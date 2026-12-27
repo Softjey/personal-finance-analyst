@@ -31,6 +31,9 @@ export interface ExtraFilters {
 
 export const DEFAULT_EXTRA: ExtraFilters = { min: null, max: null, scope: "all", transfers: true };
 
+/** The `kind` parameter, as the shared filters write it. */
+const KIND = { all: null, personal: "Personal", business: "Business" } as const;
+
 /** What the person typed into "from" or "to"; anything that is not an amount is no limit. */
 export const readAmount = (text: string | null): number | null => {
   const value = text ? parseMoney(text) : null;
@@ -43,8 +46,8 @@ export const readExtraFilters = (params: URLSearchParams): ExtraFilters => {
   return {
     min: swapped ? max : min,
     max: swapped ? min : max,
-    scope: SCOPES.find((scope) => scope === params.get("scope")) ?? "all",
-    transfers: params.get("transfers") !== "0",
+    scope: SCOPES.find((scope) => KIND[scope] === params.get("kind")) ?? "all",
+    transfers: params.get("nointernal") !== "1",
   };
 };
 
@@ -52,8 +55,8 @@ export const readExtraFilters = (params: URLSearchParams): ExtraFilters => {
 export const extraFiltersPatch = ({ min, max, scope, transfers }: ExtraFilters): Record<string, string | null> => ({
   min: min === null ? null : String(min),
   max: max === null ? null : String(max),
-  scope: scope === "all" ? null : scope,
-  transfers: transfers ? null : "0",
+  kind: KIND[scope],
+  nointernal: transfers ? null : "1",
 });
 
 export interface ListQuery extends ExtraFilters {
