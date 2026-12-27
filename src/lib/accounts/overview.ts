@@ -49,8 +49,17 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 /** Owed to the person first, then what they owe, settled last; the larger first. */
 const debtRank = ({ balanceBase }: AccountItem): number => (Math.abs(balanceBase) < 0.005 ? 2 : balanceBase > 0 ? 0 : 1);
 
-export const accountOverview = <T extends AccountItem>(items: readonly T[], toggles: CapitalToggles): AccountOverview<T> => {
-  const hasBusiness = items.some((item) => isMoney(item) && item.account.kind === "Business");
+/**
+ * Whether personal and business are told apart, on the page and in the form. The one place that
+ * decides it: a setting of the person can be passed to `accountOverview` instead.
+ */
+const anyBusiness = (items: readonly AccountItem[]): boolean => items.some((item) => isMoney(item) && item.account.kind === "Business");
+
+export const accountOverview = <T extends AccountItem>(
+  items: readonly T[],
+  toggles: CapitalToggles,
+  hasBusiness: boolean = anyBusiness(items)
+): AccountOverview<T> => {
   const keyOf = (item: T): BlockKey => {
     const { type, kind } = item.account;
     if (type !== "bank" && type !== "cash") return type;

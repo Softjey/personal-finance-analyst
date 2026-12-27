@@ -65,6 +65,12 @@ describe("accountOverview", () => {
     expect(view.blocks[0].key).toBe("accounts");
   });
 
+  it("can be told not to split, also with business accounts", () => {
+    const view = accountOverview(items, ALL, false);
+    expect(view.hasBusiness).toBe(false);
+    expect(view.blocks[0]).toMatchObject({ key: "accounts", total: 10040 });
+  });
+
   it("lists what a money switch leaves out, but does not add it up", () => {
     const view = accountOverview(items, { investments: false, debts: true, deposits: false });
     expect(view.total).toBe(7790);
