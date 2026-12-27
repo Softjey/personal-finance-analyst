@@ -79,7 +79,7 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
             >
               <span>{t(sending ? "mcp.link.sending" : "mcp.link.drop")}</span>
               <input
-                className="max-w-full"
+                className="max-w-full file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-card file:px-2.5 file:py-1 file:text-ui file:font-semibold file:text-ink-2"
                 type="file"
                 multiple
                 accept={ACCEPT}

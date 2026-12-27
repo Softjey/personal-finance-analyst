@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -170,7 +171,10 @@ export function OwnAi({ url, publicUrl, chatgptPlugin, connected, initialAssista
           {ASSISTANTS.filter((info) => shownFirst(info)).map(option)}
         </div>
         <Collapsible className="text-ui">
-          <CollapsibleTrigger className="w-fit cursor-pointer py-1 text-left text-muted-foreground underline underline-offset-3">{t("mcp.others")}</CollapsibleTrigger>
+          <CollapsibleTrigger className="group/others flex w-fit cursor-pointer items-center gap-1 py-1 text-left text-muted-foreground underline underline-offset-3">
+            <ChevronRightIcon aria-hidden="true" className="size-3 flex-none group-data-[state=open]/others:rotate-90" />
+            {t("mcp.others")}
+          </CollapsibleTrigger>
           <CollapsibleContent className="pt-2">
             <div className={assistants}>{ASSISTANTS.filter((info) => !shownFirst(info)).map(option)}</div>
           </CollapsibleContent>

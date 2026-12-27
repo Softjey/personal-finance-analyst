@@ -4,6 +4,7 @@
  * The one thing to do for one assistant: the same on the Connect page and wherever else an assistant
  * is offered. `<AssistantAction assistant="claude" url={mcpUrl} />`, inside a flex column.
  */
+import { ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -156,7 +157,8 @@ function Steps({ info }: { info: AssistantInfo }) {
 function More({ label, name, children }: { label: string; name: string; children: ReactNode }) {
   return (
     <Collapsible data-more className="text-ui">
-      <CollapsibleTrigger className="w-fit cursor-pointer py-1 text-left text-muted-foreground underline underline-offset-3">
+      <CollapsibleTrigger className="group/more flex w-fit cursor-pointer items-center gap-1 py-1 text-left text-muted-foreground underline underline-offset-3">
+        <ChevronRightIcon aria-hidden="true" className="size-3 flex-none group-data-[state=open]/more:rotate-90" />
         {label}
         <span className="sr-only"> ({name})</span>
       </CollapsibleTrigger>
