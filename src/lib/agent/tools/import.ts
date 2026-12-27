@@ -56,6 +56,8 @@ const compact = (summary: DraftSummary) => ({
   })),
   counts: summary.counts,
   questions: summary.questions,
+  // Guesses about how a file reads: saving waits for the answer to each.
+  ...(summary.reading.length ? { reading: summary.reading.map((item) => ({ ...item, files: item.files.map(shortNumbers) })) } : {}),
   // People paid again and again: what it is for only the user knows.
   people: summary.payees
     .filter((payee) => payee.person)
@@ -155,8 +157,8 @@ const finishImport = define({
     }
     if (source === "chat") throw new ToolError("confirm_in_app", "The user confirms with the button of the import review.");
     const summary = await getDraftSummary(userId, target);
-    const { accounts, duplicates, transfers } = summary.questions;
-    if (!summary.canConfirm || accounts.length || duplicates || transfers) {
+    const { accounts, duplicates, transfers, reading } = summary.questions;
+    if (!summary.canConfirm || accounts.length || duplicates || transfers || reading) {
       return {
         ok: false,
         error: "open_questions",
@@ -260,7 +262,7 @@ export const importTools: AgentTool<unknown>[] = [
   tool(
     "update_import_draft",
     "write",
-    "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, rows to decide, people), "
+    "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, how a file reads, rows to decide, people), "
       + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later.",
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
     async ({ userId }, input) => ({

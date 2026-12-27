@@ -199,6 +199,7 @@ const Export = z.strictObject({
       fingerprint: z.string().min(1).max(500),
       name: text,
       code: z.string().max(200_000),
+      answers: z.string().max(150_000).optional(),
       createdAt: time,
       lastUsedAt: time.nullable(),
     }),
@@ -344,8 +345,8 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
     for (const a of data.ownAccounts) own.run(a.id, a.name, a.digits, a.createdAt);
     const note = insert("memory_notes", "id,text,created_by,created_at,updated_at");
     for (const n of data.memory) note.run(n.id, n.text, n.createdBy, n.createdAt, n.updatedAt);
-    const recipe = insert("recipes", "id,fingerprint,name,code,created_at,last_used_at");
-    for (const r of data.recipes) recipe.run(r.id, r.fingerprint, r.name, r.code, r.createdAt, r.lastUsedAt);
+    const recipe = insert("recipes", "id,fingerprint,name,code,answers,created_at,last_used_at");
+    for (const r of data.recipes) recipe.run(r.id, r.fingerprint, r.name, r.code, r.answers ?? null, r.createdAt, r.lastUsedAt);
     const chat = insert("chats", "id,title,created_at,updated_at");
     const message = insert("messages", "id,chat_id,role,content,created_at");
     for (const c of data.chats) {

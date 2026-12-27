@@ -139,13 +139,13 @@ describe("several formats at once", () => {
   it("imports CSV, XLSX and PDF of three banks in one draft with the right balances", async () => {
     const xlsx = buildXlsx({
       Sheet: [
-        ["Date", "Description", "Amount", "Balance"],
+        ["Date", "Description", "Amount PLN", "Balance"],
         [new Date(Date.UTC(2026, 0, 2)), "Netflix", -43, 957],
         [new Date(Date.UTC(2026, 0, 3)), "Lidl", -57, 900],
       ],
     });
     const line = (...cells: string[]): [number, string][] => cells.map((cell, i) => [[40, 120, 350, 450][i], cell]);
-    const pdf = buildPdf([[line("Date", "Details", "Amount", "Balance"), line("2026-01-04", "Salary", "1000.00", "1080.00")]]);
+    const pdf = buildPdf([[line("Date", "Details", "Amount PLN", "Balance"), line("2026-01-04", "Salary", "1000.00", "1080.00")]]);
     const files = await saveUploads(user, [
       { name: "a.csv", bytes: new TextEncoder().encode(statement(0, 12)) },
       { name: "b.xlsx", bytes: xlsx },
@@ -178,7 +178,7 @@ describe("links and drafts", () => {
   });
 
   it("keep the balance and number of a draft account merged into another", async () => {
-    const plain = await prepare("x.csv", "Date,Text,Amount\n2026-01-01,Shop,-5\n", PLAIN_PARSER);
+    const plain = await prepare("x.csv", "Date,Text,Amount PLN\n2026-01-01,Shop,-5\n", PLAIN_PARSER);
     const numbered = await prepare("y.csv", alphaCsv([{ date: "2026-02-01", title: "Z", amount: -10 }], 1000), ALPHA_PARSER);
     const draft = await buildDraft(user, { uploadIds: [plain, numbered] });
     const [first, second] = draft.accounts;
@@ -277,7 +277,7 @@ describe("what the user changed survives an overlapping statement", () => {
   });
 
   const OWN: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
-  const TOP_UP = "date,description,amount\n2026-01-06,Top-up przelew,500\n";
+  const TOP_UP = "date,description,amount PLN\n2026-01-06,Top-up przelew,500\n";
 
   it("never links again a row the user marked as not a transfer", async () => {
     await commit(await prepare("alpha.csv", alphaCsv(OWN, 1000), ALPHA_PARSER));
@@ -288,7 +288,7 @@ describe("what the user changed survives an overlapping statement", () => {
     // With the other side gone, no old link stands in the way of a new one.
     deleteTransactions(user, [incoming.id]);
     // A third account receives the same amount: without the mark it would be linked to the old row.
-    const third = await prepare("third.csv", "when,what,sum\n2026-01-06,Przelew top-up,500\n", PLAIN_PARSER);
+    const third = await prepare("third.csv", "when,what,sum PLN\n2026-01-06,Przelew top-up,500\n", PLAIN_PARSER);
     const { id: draft, accounts: found } = await buildDraft(user, { uploadIds: [third] });
     await updateDraft(user, draft, [{ type: "account", id: found[0].id, target: "new" }]);
     await confirmSeen(user, draft);
@@ -351,7 +351,7 @@ describe("undo of a statement that a later one repeats", () => {
 
   it("keeps a transfer linked when the handed-over row is one side of it", async () => {
     const own: AlphaRow[] = [{ date: "2026-01-05", title: "Przelew own funds", amount: -500 }];
-    await commit(await prepare("cash.csv", "date,description,amount\n2026-01-06,Top-up przelew,500\n", PLAIN_PARSER));
+    await commit(await prepare("cash.csv", "date,description,amount PLN\n2026-01-06,Top-up przelew,500\n", PLAIN_PARSER));
     const first = await commit(await prepare("alpha.csv", alphaCsv(own, 1000), ALPHA_PARSER));
     await commit(await prepare("alpha-again.csv", alphaCsv(own, 1000), ALPHA_PARSER));
     undoImport(user, first);

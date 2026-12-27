@@ -1,4 +1,5 @@
 import type { ParsedStatement } from "@/lib/import/postprocess";
+import type { Doubts, ReadingAnswer } from "./reading";
 import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
 
 export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -60,6 +61,27 @@ export interface DraftSource {
   statement: ParsedStatement;
   /** Validation warnings about this file, for the review screen. */
   warnings?: { code: string; count: number }[];
+  /** What the file does not say and whoever read it had to guess. */
+  doubts?: Doubts;
+}
+
+/** A guess about how a file reads, for the person to confirm or correct. */
+export interface ReadingQuestion {
+  /** For a `reading` edit. */
+  id: string;
+  kind: "currency" | "date_order" | "signs";
+  files: string[];
+  suggested: string;
+  /** For dates: the order they were read in, before any answer. */
+  read?: string;
+  /** Why the file does not settle it. */
+  reason: "no_currency_named" | "both_fit" | "other_fits" | "no_signs";
+  /** For a currency: what the file does name. */
+  found?: string[];
+  /** A row of the file, as it was read. */
+  example?: { date: string; amount: number; currency: string };
+  /** Given now, or remembered for this layout. */
+  answer?: string;
 }
 
 export type AccountTarget = "new" | { accountId: string } | { draftAccountId: string };
@@ -89,6 +111,8 @@ export interface DraftData {
   /** Merchant id -> category, from the user or the AI. */
   merchants: Record<string, TransactionCategory>;
   rules: { pattern: string; category: TransactionCategory }[];
+  /** Answers about how a layout reads, by its fingerprint (or file). */
+  readings?: Record<string, ReadingAnswer>;
   /** Answer for all possible duplicates that have no own answer. */
   includePossible?: boolean;
 }
@@ -182,7 +206,9 @@ export interface DraftSummary {
     count: number;
   }[];
   /** Account ids and row ids that block confirming. */
-  questions: { accounts: string[]; duplicates: number; transfers: number };
+  questions: { accounts: string[]; duplicates: number; transfers: number; reading: number };
+  /** Every guess about how the files read, answered ones too. */
+  reading: ReadingQuestion[];
   /** Payees without a category, biggest sums first. */
   payees: DraftPayee[];
   warnings: string[];

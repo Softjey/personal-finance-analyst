@@ -24,7 +24,7 @@ const ROWS: BetaRow[] = [
 const MORE: BetaRow[] = [...ROWS, { date: "2026-02-03", description: "Shop three", amount: -30 }];
 
 /** The same account exported in a second layout, which states a name. */
-const tableCsv = (rows: BetaRow[]) => ["When;What;Sum", ...rows.map((row) => `${row.date};${row.description};${row.amount}`), ""].join("\n");
+const tableCsv = (rows: BetaRow[]) => ["When;What;Sum PLN", ...rows.map((row) => `${row.date};${row.description};${row.amount}`), ""].join("\n");
 const TABLE_PARSER = `function parse(file) {
   return { accounts: [{ ref: "x", name: "Pocket money", currency: "PLN" }], transactions: file.rows.slice(1).filter((r) => r[0]).map((r) =>
     ({ accountRef: "x", date: r[0], description: r[1], amount: Number(r[2]), currency: "PLN" })) };

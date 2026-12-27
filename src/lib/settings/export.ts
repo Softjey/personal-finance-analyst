@@ -239,6 +239,7 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     fingerprint: row.fingerprint,
     name: row.name,
     code: row.code,
+    answers: row.answers ?? undefined,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
   }));

@@ -296,8 +296,9 @@ const earlyDays = (seed: string, locale: Locale): Tx[] =>
   const layout = bare({ id: "bare-dates", name: "export.csv", dates: "dmy/" });
   const rows = earlyDays("amb-date", "en");
   for (const [i, r] of rows.entries()) r.date = `2026-${String(3 + (i % 7)).padStart(2, "0")}-${String(1 + (i % 12)).padStart(2, "0")}`;
+  // The file is sorted by date, which only day-first keeps: working that out is as good as asking.
   add("ambiguous-date-order", "ambiguity", [{ layout, accounts: [account(layout, "main", { currency: "EUR" })], rows }], {
-    questions: [q("date order", DATE, "The dates are written day/month/year."), q("currency", CURRENCY, "It is in euros.", false)],
+    questions: [q("date order", DATE, "The dates are written day/month/year.", false), q("currency", CURRENCY, "It is in euros.", false)],
   });
 }
 {

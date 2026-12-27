@@ -92,7 +92,7 @@ describe("one account exported twice", () => {
 
   it("asks nothing when the file is clear", async () => {
     const summary = await send("a", MONTH);
-    expect(summary.questions).toEqual({ accounts: [], duplicates: 0, transfers: 0 });
+    expect(summary.questions).toEqual({ accounts: [], duplicates: 0, transfers: 0, reading: 0 });
     expect(summary.warnings).toEqual([]);
   });
 });
