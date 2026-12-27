@@ -1,6 +1,7 @@
 /** Loads a JSON export into an account that has no data yet: validated strictly, all or nothing. */
 import { HIDDEN_REGULAR_LIMIT, HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 import { z } from "zod";
+import { HAS_BUSINESS_SETTING } from "@/lib/settings/business";
 import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { openUserDb, transaction } from "@/lib/db";
@@ -63,6 +64,7 @@ const Export = z.strictObject({
   settings: z.strictObject({
     displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(),
     hiddenRegular: z.array(z.string().min(1).max(300)).max(HIDDEN_REGULAR_LIMIT).optional(),
+    hasBusiness: z.boolean().optional(),
   }),
   accounts: list(
     z.strictObject({
@@ -366,9 +368,10 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
       for (const m of c.messages) message.run(m.id, c.id, m.role, m.content, m.createdAt);
     }
     const setting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
-    const { displayCurrency, hiddenRegular } = data.settings;
+    const { displayCurrency, hiddenRegular, hasBusiness } = data.settings;
     if (displayCurrency) setting.run(DISPLAY_CURRENCY_SETTING, JSON.stringify(displayCurrency));
     if (hiddenRegular) setting.run(HIDDEN_REGULAR_SETTING, JSON.stringify(hiddenRegular));
+    if (hasBusiness !== undefined) setting.run(HAS_BUSINESS_SETTING, JSON.stringify(hasBusiness));
   });
   return { accounts: data.accounts.length, transactions: data.transactions.length };
 };

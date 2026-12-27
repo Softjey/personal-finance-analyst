@@ -35,7 +35,7 @@ const dataset = (...specs: Spec[]): BankDataset => {
     };
   });
   transactions.sort((a, b) => a.bookingDateISO.localeCompare(b.bookingDateISO));
-  return { accounts, transactions, ratesToPivot: { EUR: 1 }, displayCurrency: "EUR", isDemo: false };
+  return { accounts, transactions, ratesToPivot: { EUR: 1 }, displayCurrency: "EUR", isDemo: false, hasBusiness: true };
 };
 
 /** A payment of 10 every 5 days, the first and the last day included. */

@@ -6,6 +6,7 @@ import type { StoredRowColumns } from "@/lib/personal/resolver";
 import { loadCatalog } from "@/lib/personal/store";
 import { getRates, type Rates } from "@/lib/dataset/rates";
 import { getSetting } from "@/lib/dataset/store";
+import { hasBusiness } from "@/lib/settings/business";
 import type { AccountKind, AccountSummary, AccountType, BankDataset, BankTransaction, TransactionCategory } from "@/types/bank";
 
 export const DISPLAY_CURRENCY_SETTING = "displayCurrency";
@@ -64,6 +65,7 @@ const emptyDataset = (ratesToPivot: Rates): BankDataset => ({
   transactions: [],
   ratesToPivot,
   displayCurrency: PIVOT_CURRENCY,
+  hasBusiness: false,
   isDemo: false,
 });
 
@@ -79,7 +81,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
   const accountRows = db.prepare("SELECT * FROM accounts ORDER BY created_at, rowid").all() as unknown as AccountRow[];
   if (accountRows.length === 0) {
     const { categories, groups } = loadCatalog(userId);
-    return { ...emptyDataset(rates), catalog: { categories, groups } };
+    return { ...emptyDataset(rates), hasBusiness: hasBusiness(userId), catalog: { categories, groups } };
   }
   const rows = db
     .prepare("SELECT * FROM transactions ORDER BY date, seq, rowid")
@@ -242,6 +244,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     transactions,
     ratesToPivot: rates,
     displayCurrency: isSupportedCurrency(saved) ? saved : isSupportedCurrency(common) ? common : PIVOT_CURRENCY,
+    hasBusiness: hasBusiness(userId),
     isDemo: accountRows.some((account) => account.is_demo === 1),
     catalog: { categories: catalog.categories, groups: catalog.groups },
   };

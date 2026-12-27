@@ -5,8 +5,11 @@ import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
+import { HAS_BUSINESS_SETTING } from "@/lib/settings/business";
 
-const Body = z.object({ displayCurrency: z.enum(SUPPORTED_CURRENCIES) });
+const Body = z
+  .object({ displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(), hasBusiness: z.boolean().optional() })
+  .refine((body) => body.displayCurrency !== undefined || body.hasBusiness !== undefined);
 
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
@@ -20,6 +23,8 @@ export async function POST(request: Request) {
   // Guests keep their preferences too; a visitor without any user has nowhere to keep them.
   const userId = await getUserId();
   if (!userId) return signInRequired();
-  setSetting(userId, DISPLAY_CURRENCY_SETTING, body.data.displayCurrency);
+  const { displayCurrency, hasBusiness } = body.data;
+  if (displayCurrency !== undefined) setSetting(userId, DISPLAY_CURRENCY_SETTING, displayCurrency);
+  if (hasBusiness !== undefined) setSetting(userId, HAS_BUSINESS_SETTING, hasBusiness);
   return Response.json({ ok: true });
 }
