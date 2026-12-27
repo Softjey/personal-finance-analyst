@@ -27,7 +27,7 @@ import { Welcome } from "./welcome";
 // The buttons of the chat are a finger high.
 const page = "mx-auto flex w-full max-w-[820px] min-w-0 flex-col gap-4 [&_[data-slot=button]]:min-h-10";
 
-export function ChatPage({ draft }: { draft: string | null }) {
+export function ChatPage({ draft, prefill = "" }: { draft: string | null; prefill?: string }) {
   const { t } = useI18n();
   const { chat } = useChatStore();
 
@@ -35,6 +35,13 @@ export function ChatPage({ draft }: { draft: string | null }) {
     if (draft) setDraft(draft);
     void startChats();
   }, [draft]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setText(prefill);
+    // The address has done its job: a reload must not write the text again.
+    window.history.replaceState(null, "", "/chat");
+  }, [prefill]);
 
   if (!chat) return <p className={note}>{t("chat.loading")}</p>;
   return <Conversation key={chat.id} chat={chat} />;
