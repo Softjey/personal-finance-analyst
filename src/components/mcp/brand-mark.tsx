@@ -72,8 +72,8 @@ const MARKS: Record<AssistantId, { background: string; drawing: ReactNode }> = {
 export function BrandMark({ assistant }: { assistant: AssistantId }) {
   const { background, drawing } = MARKS[assistant];
   return (
-    <span className="mcp-mark" style={{ background }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <span className="grid size-10 flex-none place-items-center rounded-[11px] text-white" style={{ background }} aria-hidden="true">
+      <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         {drawing}
       </svg>
     </span>

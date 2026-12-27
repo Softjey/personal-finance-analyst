@@ -4,17 +4,18 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
+import { ChartLoading, crumbLink } from "@/components/bits";
 import { StepControl, useStep } from "@/components/step-control";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { autoStep, bucketsOf, flowSeries, type Span, type Step } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
 import { formatBucket, formatMoney, formatTick } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
-const ChartLoader = () => {
-  const { t } = useI18n();
-  return <div className="chart-placeholder">{t("chart.loading")}</div>;
-};
-const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.CashflowChart), { ssr: false, loading: () => <ChartLoader /> });
+const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.CashflowChart), { ssr: false, loading: () => <ChartLoading /> });
 
 const FINER: Record<Step, Step | null> = { day: null, week: "day", month: "week", quarter: "month" };
 
@@ -48,33 +49,34 @@ export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }
   };
   const finer = selected && selected.from !== selected.to ? FINER[step] : null;
 
+  const cell = "border-b border-line-soft px-1.5 py-1 text-right whitespace-nowrap first:text-left";
+  const head = `${cell} text-2xs font-semibold tracking-[0.06em] text-faint uppercase`;
+
   return (
-    <article className="card">
-      <div className="card-head">
+    <Card as="article">
+      <CardHeader>
         <div>
-          <h2>{t(step === "day" ? "panel.spendingDays" : "panel.cashflow")}</h2>
-          <div className="sub">{t(step === "day" ? "ov.cashflow.days" : "ov.cashflow.sub")}</div>
+          <CardTitle>{t(step === "day" ? "panel.spendingDays" : "panel.cashflow")}</CardTitle>
+          <div className="text-ui text-muted-foreground">{t(step === "day" ? "ov.cashflow.days" : "ov.cashflow.sub")}</div>
         </div>
         {!zoom && <StepControl {...control} />}
         {zoom && (
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => {
               setZoomed(null);
               setPicked(null);
             }}
           >
             {t("chart.back")}
-          </button>
+          </Button>
         )}
-      </div>
-      <div className="chart-box">
+      </CardHeader>
+      <div className="h-[300px] w-full">
         <CashflowChart data={data} currency={currency} selected={selected?.key ?? null} onSelect={select} byDay={step === "day"} />
       </div>
-      {data.some((bucket) => bucket.partial) && <p className="sub">{t("step.partialNote")}</p>}
+      {data.some((bucket) => bucket.partial) && <p className="text-ui text-muted-foreground">{t("step.partialNote")}</p>}
       {selected && (
-        <div className="chart-pick" role="status">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-soft pt-2.5 text-ui" role="status">
           <b>{selected.title}</b>
           <span>
             {t("chart.income")}: <b className="num">{formatMoney(selected.income, currency)}</b>
@@ -86,9 +88,7 @@ export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }
             {t("chart.net")}: <b className="num">{formatMoney(selected.net, currency)}</b>
           </span>
           {finer && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 const inside = { from: selected.from, to: selected.to };
                 setZoomed({ of: f.chartSpan, span: inside, step: finer === "month" ? autoStep(inside) : finer });
@@ -96,42 +96,45 @@ export function CashflowPanel({ onMonth }: { onMonth?: (month: string) => void }
               }}
             >
               {t(`chart.zoom.${finer}`)}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn" onClick={() => router.push(f.jumpTo("/transactions", { period: "custom", from: selected.from, to: selected.to }))}>
-            {t("chart.showTx")}
-          </button>
+          <Button onClick={() => router.push(f.jumpTo("/transactions", { period: "custom", from: selected.from, to: selected.to }))}>{t("chart.showTx")}</Button>
         </div>
       )}
-      <details className="chart-table">
-        <summary>{t("chart.table")}</summary>
-        <div>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t("th.date")}</th>
-                <th scope="col">{t("chart.income")}</th>
-                <th scope="col">{t("chart.expense")}</th>
-                <th scope="col">{t("chart.net")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((bucket) => (
-                <tr key={bucket.key}>
-                  <th scope="row">
-                    <button type="button" className="crumb link" aria-pressed={selected?.key === bucket.key} onClick={() => select(bucket.key)}>
-                      {bucket.title}
-                    </button>
-                  </th>
-                  <td className="num">{formatMoney(bucket.income, currency)}</td>
-                  <td className="num">{formatMoney(bucket.expense, currency)}</td>
-                  <td className="num">{formatMoney(bucket.net, currency)}</td>
+      <Collapsible className="mt-2.5 text-ui">
+        <CollapsibleTrigger className="group/table flex cursor-pointer items-center gap-1 font-semibold text-primary">
+          <ChevronRightIcon aria-hidden="true" className="size-3.5 group-data-[state=open]/table:rotate-90" />
+          {t("chart.table")}
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="max-h-80 overflow-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th scope="col" className={head}>{t("th.date")}</th>
+                  <th scope="col" className={head}>{t("chart.income")}</th>
+                  <th scope="col" className={head}>{t("chart.expense")}</th>
+                  <th scope="col" className={head}>{t("chart.net")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </article>
+              </thead>
+              <tbody>
+                {data.map((bucket) => (
+                  <tr key={bucket.key}>
+                    <th scope="row" className={cell}>
+                      <button type="button" className={crumbLink} aria-pressed={selected?.key === bucket.key} onClick={() => select(bucket.key)}>
+                        {bucket.title}
+                      </button>
+                    </th>
+                    <td className={`num ${cell}`}>{formatMoney(bucket.income, currency)}</td>
+                    <td className={`num ${cell}`}>{formatMoney(bucket.expense, currency)}</td>
+                    <td className={`num ${cell}`}>{formatMoney(bucket.net, currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </Card>
   );
 }

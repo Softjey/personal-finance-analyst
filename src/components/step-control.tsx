@@ -2,6 +2,7 @@
 
 /** The step of a page's time charts: chosen to fit the period, switchable, remembered per page. */
 import { useCallback, useSyncExternalStore } from "react";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { autoStep, stepsFor, type Span, type Step } from "@/lib/analytics/steps";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -48,18 +49,18 @@ export function StepControl({ step, chosen, options, choose }: ReturnType<typeof
   const { t } = useI18n();
   if (options.length < 2) return null;
   return (
-    <div className="step-control">
-      <div className="seg" role="group" aria-label={t("step.label")}>
-        <button type="button" className={chosen ? "" : "on"} aria-pressed={!chosen} onClick={() => choose(null)}>
+    <div className="flex flex-wrap items-center gap-2">
+      <Segmented aria-label={t("step.label")} value={chosen ?? "auto"} onValueChange={(next) => choose(next === "auto" ? null : (next as Step))}>
+        <SegmentedItem value="auto" className="max-sm:px-[9px]">
           {t("step.auto")}
           {!chosen && `: ${t(`step.${step}`).toLowerCase()}`}
-        </button>
+        </SegmentedItem>
         {options.map((option) => (
-          <button key={option} type="button" className={chosen === option ? "on" : ""} aria-pressed={chosen === option} onClick={() => choose(option)}>
+          <SegmentedItem key={option} value={option} className="max-sm:px-[9px]">
             {t(`step.${option}`)}
-          </button>
+          </SegmentedItem>
         ))}
-      </div>
+      </Segmented>
     </div>
   );
 }

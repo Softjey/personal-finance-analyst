@@ -2,9 +2,15 @@
 
 /** A rule as a form, with what it would change shown before it is saved. */
 import { LABEL_LIMITS, labelName } from "@/lib/labels";
+import { ChevronRightIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { send } from "@/components/manual/client";
-import { CategoryOptions, Field } from "@/components/manual/fields";
+import { CategoryOptions, editForm, editGrid, editInput, editSelect, Field } from "@/components/manual/fields";
+import { note as sub, toggleRow } from "@/components/personal/styles";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { NativeSelect } from "@/components/ui/native-select";
 import { describeActions, describeConditions, type Names } from "@/components/personal/describe";
 import type { PersonalData } from "@/components/personal/use-personal";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -128,131 +134,140 @@ export function RuleEditor({
 
   return (
     <form
-      className="edit-form rule-editor"
+      data-slot="edit-form"
+      className={editForm}
       onSubmit={(event) => {
         event.preventDefault();
         if (draft) onSave(draft);
       }}
     >
-      <h3>{t("rules.editor.if")}</h3>
-      <div className="edit-grid">
+      <h3 className="text-[17px] font-bold">{t("rules.editor.if")}</h3>
+      <div className={editGrid}>
         <Field label={t("rules.editor.where")}>
-          <select value={field} onChange={(event) => setField(event.target.value as TextField)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={field} onChange={(event) => setField(event.target.value as TextField)}>
             {TEXT_FIELDS.map((name) => (
               <option key={name} value={name}>
                 {t(`rules.field.${name}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label={t("rules.editor.contains")} wide>
-          <input value={text} maxLength={500} onChange={(event) => setText(event.target.value)} />
+          <input className={editInput} value={text} maxLength={500} onChange={(event) => setText(event.target.value)} />
         </Field>
       </div>
-      <p className="sub">{t("rules.editor.textHint")}</p>
-      <details open={Boolean(start.direction || start.accountId || start.currency || start.amountMin !== undefined || start.amountMax !== undefined || start.dateFrom || start.dateTo || start.wholeWords)}>
-        <summary>{t("rules.editor.more")}</summary>
-        <label className="toggle-row">
-          <input type="checkbox" checked={wholeWords} onChange={(event) => setWholeWords(event.target.checked)} />
+      <p className={sub}>{t("rules.editor.textHint")}</p>
+      <Collapsible
+        className="w-full"
+        defaultOpen={Boolean(start.direction || start.accountId || start.currency || start.amountMin !== undefined || start.amountMax !== undefined || start.dateFrom || start.dateTo || start.wholeWords)}
+      >
+        <CollapsibleTrigger className="group/more flex cursor-pointer items-center gap-1.5 py-1 text-left font-semibold">
+          <ChevronRightIcon aria-hidden="true" className="size-4 flex-none group-data-[state=open]/more:rotate-90" />
+          {t("rules.editor.more")}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-2 pt-1">
+        <label className={toggleRow}>
+          <Checkbox checked={wholeWords} onCheckedChange={(state) => setWholeWords(state === true)} />
           {t("rules.editor.wholeWords")}
         </label>
-        <div className="edit-grid">
+        <div className={editGrid}>
           <Field label={t("rules.editor.direction")}>
-            <select value={direction} onChange={(event) => setDirection(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={direction} onChange={(event) => setDirection(event.target.value)}>
               <option value="">{t("rules.editor.any")}</option>
               <option value="out">{t("rules.editor.out")}</option>
               <option value="in">{t("rules.editor.in")}</option>
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={t("rules.editor.account")}>
-            <select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
               <option value="">{t("rules.editor.any")}</option>
               {data.accounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={t("rules.editor.currency")}>
-            <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={currency} onChange={(event) => setCurrency(event.target.value)}>
               <option value="">{t("rules.editor.any")}</option>
               {SUPPORTED_CURRENCIES.map((option) => (
                 <option key={option}>{option}</option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={t("rules.editor.amountMin")}>
-            <input type="number" min={0} step="any" value={amountMin} onChange={(event) => setAmountMin(event.target.value)} />
+            <input className={editInput} type="number" min={0} step="any" value={amountMin} onChange={(event) => setAmountMin(event.target.value)} />
           </Field>
           <Field label={t("rules.editor.amountMax")}>
-            <input type="number" min={0} step="any" value={amountMax} onChange={(event) => setAmountMax(event.target.value)} />
+            <input className={editInput} type="number" min={0} step="any" value={amountMax} onChange={(event) => setAmountMax(event.target.value)} />
           </Field>
           <Field label={t("rules.editor.dateFrom")}>
-            <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+            <input className={editInput} type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
           </Field>
           <Field label={t("rules.editor.dateTo")}>
-            <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+            <input className={editInput} type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
           </Field>
         </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
 
-      <h3>{t("rules.editor.then")}</h3>
-      <div className="edit-grid">
+      <h3 className="text-[17px] font-bold">{t("rules.editor.then")}</h3>
+      <div className={editGrid}>
         <Field label={t("rules.editor.what")} wide>
-          <select value={outcome} onChange={(event) => setOutcome(event.target.value as Outcome)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={outcome} onChange={(event) => setOutcome(event.target.value as Outcome)}>
             <option value="category">{t("rules.editor.setCategory")}</option>
             <option value="transfer">{t("rules.editor.transfer")}</option>
             <option value="notTransfer">{t("rules.editor.notTransfer")}</option>
             <option value="none">{t("rules.editor.keep")}</option>
-          </select>
+          </NativeSelect>
         </Field>
         {outcome === "category" && (
           <Field label={t("th.category")}>
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={category} onChange={(event) => setCategory(event.target.value)}>
               <CategoryOptions current={category} />
-            </select>
+            </NativeSelect>
           </Field>
         )}
         {outcome === "transfer" && (
           <Field label={t("rules.editor.target")}>
-            <select value={target} onChange={(event) => setTarget(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="">—</option>
               {targets.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
         )}
         <Field label={t("rules.editor.merchant")}>
-          <input value={merchant} maxLength={80} onChange={(event) => setMerchant(event.target.value)} />
+          <input className={editInput} value={merchant} maxLength={80} onChange={(event) => setMerchant(event.target.value)} />
         </Field>
         <Field label={t("rules.editor.label")}>
-          <input value={label} maxLength={LABEL_LIMITS.length} onChange={(event) => setLabel(event.target.value)} />
+          <input className={editInput} value={label} maxLength={LABEL_LIMITS.length} onChange={(event) => setLabel(event.target.value)} />
         </Field>
         <Field label={t("rules.editor.note")}>
-          <input value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
+          <input className={editInput} value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
         </Field>
       </div>
-      {outcome === "transfer" && <p className="sub">{t("rules.editor.transferHint")}</p>}
-      <label className="toggle-row">
-        <input type="checkbox" checked={exclude} onChange={(event) => setExclude(event.target.checked)} />
+      {outcome === "transfer" && <p className={sub}>{t("rules.editor.transferHint")}</p>}
+      <label className={toggleRow}>
+        <Checkbox checked={exclude} onCheckedChange={(state) => setExclude(state === true)} />
         {t("rules.editor.exclude")}
       </label>
 
-      <div className="rule-preview" aria-live="polite">
+      <div className="min-h-12 w-full border-t border-line-soft pt-2 [overflow-wrap:anywhere] [&>p]:my-1" aria-live="polite">
         {!draft ? (
-          <p className="sub">{t("rules.preview.incomplete")}</p>
+          <p className={sub}>{t("rules.preview.incomplete")}</p>
         ) : !current ? (
-          <p className="sub">{t("rules.preview.loading")}</p>
+          <p className={sub}>{t("rules.preview.loading")}</p>
         ) : (
           <>
             <p>
               <strong>{`${describeConditions(draft.conditions, names)} → ${describeActions(draft.actions, names)}`}</strong>
             </p>
-            <p className="sub">
+            <p className={sub}>
               {t("rules.preview.counts", { matched: formatNumber(current.matched), changed: formatNumber(current.changed) })}
               {current.manual > 0 && ` ${t("rules.preview.manual", { count: formatNumber(current.manual) })}`}
             </p>
@@ -260,7 +275,7 @@ export function RuleEditor({
               const rule: Rule | undefined = data.rules.find((item) => item.id === conflict.ruleId);
               return (
                 rule && (
-                  <p key={conflict.ruleId} className="sub rule-conflict">
+                  <p key={conflict.ruleId} className="text-ui text-bad">
                     {t(conflict.wins === "this" ? "rules.preview.winsThis" : "rules.preview.winsOther", {
                       count: formatNumber(conflict.count),
                       rule: `${describeConditions(rule.conditions, names)} → ${describeActions(rule.actions, names)}`,
@@ -270,16 +285,16 @@ export function RuleEditor({
               );
             })}
             {current.sample.length > 0 && (
-              <ul className="rule-sample">
+              <ul className="mt-2 max-h-[260px] overflow-auto">
                 {current.sample.map((row) => (
-                  <li key={row.id}>
-                    <span className="edit-name">
+                  <li key={row.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-b border-line-soft py-1.5">
+                    <span className="flex min-w-0 flex-col">
                       <strong>{row.after.merchant}</strong>
-                      <span className="sub">
+                      <span className={sub}>
                         {formatDate(row.date)} · {formatMoney(row.amount, row.currency)} · {row.description}
                       </span>
                     </span>
-                    <span className="sub">
+                    <span className={sub}>
                       {stateText(row.before)} → <strong>{stateText(row.after)}</strong>
                     </span>
                   </li>
@@ -290,13 +305,12 @@ export function RuleEditor({
         )}
       </div>
 
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy || !draft}>
+      {/* In the dialog, Save and Cancel stay in reach under a long preview. */}
+      <div className="flex w-full flex-wrap gap-2 [[data-slot=dialog-content]_&]:sticky [[data-slot=dialog-content]_&]:-bottom-5 [[data-slot=dialog-content]_&]:bg-card [[data-slot=dialog-content]_&]:py-2.5">
+        <Button type="submit" variant="default" disabled={busy || !draft}>
           {t("rules.save")}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          {t("edit.cancel")}
-        </button>
+        </Button>
+        <Button onClick={onCancel}>{t("edit.cancel")}</Button>
       </div>
     </form>
   );

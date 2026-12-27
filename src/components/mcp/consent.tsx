@@ -1,9 +1,18 @@
 "use client";
 
-import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
+import { Chips } from "@/components/bits";
+import { LanguageSwitch } from "@/components/language-switch";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
 import type { AuthorizationProblem } from "@/lib/oauth/authorize";
 import { ACCESS_LEVELS, type Scope } from "@/lib/oauth/types";
+import { AccessOptions } from "./access-options";
+
+const card = "w-full [overflow-wrap:anywhere] [&_p]:my-2";
+const heading = "text-[22px] font-bold";
+const warning = "rounded-[10px] bg-brand-soft px-3 py-2.5";
+const sub = "text-ui text-muted-foreground";
 
 export type ConsentProps =
   | { problem: AuthorizationProblem }
@@ -22,21 +31,15 @@ export type ConsentProps =
     };
 
 export function Consent(props: ConsentProps) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   return (
-    <main className="mcp-consent">
-      <div className="seg" role="group" aria-label={t("lang.switch")}>
-        {LANGS.map((option) => (
-          <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
-            {LANG_LABELS[option]}
-          </button>
-        ))}
-      </div>
+    <main className="mx-auto flex max-w-[560px] flex-col items-end gap-3 px-4 py-6">
+      <LanguageSwitch />
       {props.problem !== undefined ? (
-        <section className="card">
-          <h1>{t("mcp.problem.title")}</h1>
+        <Card className={card}>
+          <h1 className={heading}>{t("mcp.problem.title")}</h1>
           <p>{t(`mcp.problem.${props.problem}`)}</p>
-        </section>
+        </Card>
       ) : (
         <Request {...props} />
       )}
@@ -52,54 +55,43 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
   const preselected = offered.includes(wanted) ? wanted : offered[offered.length - 1];
 
   return (
-    <section className="card">
-      <h1>{t("mcp.consent.title")}</h1>
-      <dl className="mcp-facts">
+    <Card className={card}>
+      <h1 className={heading}>{t("mcp.consent.title")}</h1>
+      <dl className="mt-3 [&>dd]:mb-2.5 [&>dd]:text-lg [&>dd]:font-semibold [&>dt]:text-ui [&>dt]:text-muted-foreground">
         <dt>{t("mcp.consent.app")}</dt>
         {/* Untrusted text: rendered as text only, and isolated from the surrounding direction. */}
         <dd>
           <bdi>{props.clientName}</bdi>
         </dd>
         <dt>{t("mcp.consent.host")}</dt>
-        <dd className="mcp-host">{props.redirectHost}</dd>
+        <dd className="font-mono">{props.redirectHost}</dd>
       </dl>
       {props.unknownSite && (
-        <p className="mcp-warning mcp-danger" role="alert">
+        <p className="rounded-[10px] border border-bad bg-bad-soft px-3 py-2.5" role="alert">
           {t("mcp.consent.unknown")}
         </p>
       )}
-      <p className="sub">{t(props.loopback ? "mcp.consent.loopback" : "mcp.consent.unverified")}</p>
+      <p className={sub}>{t(props.loopback ? "mcp.consent.loopback" : "mcp.consent.unverified")}</p>
 
-      {props.data === "demo" && <p className="mcp-warning">{t("mcp.demo.body")}</p>}
-      {props.data === "empty" && <p className="mcp-warning">{t("mcp.empty.body")}</p>}
+      {props.data === "demo" && <p className={warning}>{t("mcp.demo.body")}</p>}
+      {props.data === "empty" && <p className={warning}>{t("mcp.empty.body")}</p>}
 
       <form method="post" action="/api/oauth/authorize">
         {props.params.map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
         <input type="hidden" name="lang" value={lang} />
-        <fieldset className="mcp-access">
-          <legend>{t("mcp.access.title")}</legend>
-          {offered.map((scope) => (
-            <label key={scope}>
-              <input type="radio" name="access" value={scope} defaultChecked={scope === preselected} />
-              <span>
-                <strong>{t(`mcp.access.${scope}`)}</strong>
-                <span className="sub">{t(`mcp.access.${scope}.hint`)}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <div className="chips">
-          <button type="submit" name="decision" value="allow" className="btn primary">
+        <AccessOptions levels={offered} selected={preselected} />
+        <Chips>
+          <Button type="submit" name="decision" value="allow" variant="default" className="min-h-10">
             {t("mcp.consent.allow")}
-          </button>
-          <button type="submit" name="decision" value="deny" className="btn">
+          </Button>
+          <Button type="submit" name="decision" value="deny" className="min-h-10">
             {t("mcp.consent.deny")}
-          </button>
-        </div>
+          </Button>
+        </Chips>
       </form>
-      <p className="sub">{t("mcp.consent.later")}</p>
-    </section>
+      <p className={sub}>{t("mcp.consent.later")}</p>
+    </Card>
   );
 }

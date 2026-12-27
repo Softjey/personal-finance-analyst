@@ -2,10 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { PasswordInput } from "@/components/auth/password-input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PASSWORD_MIN } from "@/lib/auth/rules";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
+import { cardTitle, note, settingsCard, settingsForm } from "./styles";
 
 export interface AccountInfo {
   email: string;
@@ -26,27 +31,25 @@ export function AccountCard({ account, google, result }: { account: AccountInfo;
   };
 
   return (
-    <section className="card">
-      <h2>{t("account.title")}</h2>
-      <p className="settings-email">{t("account.signedIn", { email: account.email })}</p>
+    <Card className={settingsCard}>
+      <h2 className={cardTitle}>{t("account.title")}</h2>
+      <p className="[overflow-wrap:anywhere]">{t("account.signedIn", { email: account.email })}</p>
       {result && result !== "linked" && (
-        <p role="alert" className="negative">
+        <p role="alert" className="text-bad">
           {t(`account.google.result.${result}`)}
         </p>
       )}
       <Password account={account} />
       {(google || account.googleLinked) && <Google account={account} />}
-      <div className="chips">
-        <button type="button" className="btn" onClick={() => void signOut()}>
-          {t("auth.signOut")}
-        </button>
-      </div>
+      <Button className="self-start" onClick={() => void signOut()}>
+        {t("auth.signOut")}
+      </Button>
       {error && (
-        <p className="negative" role="alert">
+        <p className="text-bad" role="alert">
           {t(error)}
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -77,28 +80,34 @@ function Password({ account }: { account: AccountInfo }) {
   };
 
   return (
-    <details className="settings-details">
-      <summary>{t(account.hasPassword ? "account.password.change" : "account.password.set")}</summary>
-      <form className="settings-form" onSubmit={(event) => void submit(event)}>
-        <p className="sub">{t(account.hasPassword ? "account.password.changeHint" : "account.password.setHint")}</p>
-        {/* Tells password managers which entry to update. */}
-        <input type="email" name="email" autoComplete="username" value={account.email} readOnly hidden />
-        {account.hasPassword && (
-          <PasswordInput label={t("auth.password.current")} name="current" value={current} onChange={setCurrent} autoComplete="current-password" />
-        )}
-        <PasswordInput label={t("auth.password.new")} value={password} onChange={setPassword} autoComplete="new-password" />
-        <p className="sub">{t("auth.password.hint", { min: PASSWORD_MIN })}</p>
-        <button type="submit" className="btn primary" disabled={busy}>
-          {t("account.password.save")}
-        </button>
-        {saved && <p role="status">{t("account.password.saved")}</p>}
-        {error && (
-          <p className="negative" role="alert">
-            {t(error, { min: PASSWORD_MIN })}
-          </p>
-        )}
-      </form>
-    </details>
+    <Collapsible>
+      <CollapsibleTrigger className="group/pw flex cursor-pointer items-center gap-1.5 py-2 text-left font-semibold">
+        <ChevronRightIcon aria-hidden="true" className="size-4 flex-none group-data-[state=open]/pw:rotate-90" />
+        {t(account.hasPassword ? "account.password.change" : "account.password.set")}
+      </CollapsibleTrigger>
+      {/* Kept mounted, so password managers see the form. */}
+      <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+        <form className={`${settingsForm} max-w-[420px]`} onSubmit={(event) => void submit(event)}>
+          <p className={note}>{t(account.hasPassword ? "account.password.changeHint" : "account.password.setHint")}</p>
+          {/* Tells password managers which entry to update. */}
+          <input type="email" name="email" autoComplete="username" value={account.email} readOnly hidden />
+          {account.hasPassword && (
+            <PasswordInput label={t("auth.password.current")} name="current" value={current} onChange={setCurrent} autoComplete="current-password" />
+          )}
+          <PasswordInput label={t("auth.password.new")} value={password} onChange={setPassword} autoComplete="new-password" />
+          <p className={note}>{t("auth.password.hint", { min: PASSWORD_MIN })}</p>
+          <Button type="submit" variant="default" disabled={busy}>
+            {t("account.password.save")}
+          </Button>
+          {saved && <p role="status">{t("account.password.saved")}</p>}
+          {error && (
+            <p className="text-bad" role="alert">
+              {t(error, { min: PASSWORD_MIN })}
+            </p>
+          )}
+        </form>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -107,17 +116,15 @@ function Google({ account }: { account: AccountInfo }) {
   const [password, setPassword] = useState("");
   if (account.googleLinked) return <p>{t("account.google.linked")}</p>;
   return (
-    <form className="settings-form" method="post" action="/api/auth/google">
+    <form className={`${settingsForm} max-w-[420px]`} method="post" action="/api/auth/google">
       <input type="hidden" name="link" value="1" />
       {account.hasPassword && (
         <>
-          <p className="sub">{t("account.google.confirm")}</p>
+          <p className={note}>{t("account.google.confirm")}</p>
           <PasswordInput label={t("auth.password")} value={password} onChange={setPassword} autoComplete="current-password" />
         </>
       )}
-      <button type="submit" className="btn">
-        {t("account.google.connect")}
-      </button>
+      <Button type="submit">{t("account.google.connect")}</Button>
     </form>
   );
 }

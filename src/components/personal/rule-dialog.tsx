@@ -12,7 +12,7 @@ export function RuleDialog({ initial, onClose, onSaved }: { initial: RuleDraft; 
   const { data, apply, busy } = usePersonal();
   return (
     <Modal label={t("rules.new")} onClose={onClose}>
-      <h2>{t("rules.new")}</h2>
+      <h2 className="mb-2.5 text-2xl">{t("rules.new")}</h2>
       {data ? (
         <RuleEditor
           initial={initial}
@@ -28,7 +28,7 @@ export function RuleDialog({ initial, onClose, onSaved }: { initial: RuleDraft; 
           }
         />
       ) : (
-        <p className="sub">{t("rules.preview.loading")}</p>
+        <p className="text-ui text-muted-foreground">{t("rules.preview.loading")}</p>
       )}
       {/* The page's own notice is behind the dialog. */}
       <Notices />

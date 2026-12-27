@@ -8,13 +8,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DraftEdit, DraftPage, DraftSummary, ImportRecord } from "@/lib/import/service";
+import { Chips, dangerBox } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Progress } from "@/components/ui/progress";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import { call, draftUrl, fetchPage, readReview, type Query } from "./api";
 import { Attention, hasAttention } from "./attention";
 import { isolate } from "./logic";
 import { MerchantSorter } from "./merchant-sorter";
 import { PAGE_SIZE, Rows } from "./rows";
+import { importSub } from "./styles";
 import { Totals } from "./summary";
 
 type Ending = { kind: "done"; record: ImportRecord } | { kind: "undone" | "discarded" | "gone" | "signed_out" };
@@ -27,6 +34,10 @@ const endingOf = (record: ImportRecord): Ending =>
 const finished = new Map<string, ImportRecord>();
 /** How many rows of a finished import still have no category. */
 const unsorted = new Map<string, number>();
+
+// Long answers wrap instead of pushing the page wide.
+const review = "flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere] [&_[data-slot=button]]:min-h-9 [&_[data-slot=button]]:text-left [&_[data-slot=button]]:whitespace-normal";
+const body = "flex min-w-0 flex-col gap-4";
 
 const RETRY_DELAYS_MS = [1000, 3000, 6000];
 const ATTENTION_STEP = 20;
@@ -211,8 +222,8 @@ function Review({ draftId, onDone }: ImportReviewProps) {
 
   if (ending) {
     return (
-      <section className="card imp-review imp-ending" aria-live="polite">
-        <h2 ref={endingHeading} tabIndex={-1}>
+      <Card className={cn(review, "gap-2.5")} aria-live="polite">
+        <h2 ref={endingHeading} tabIndex={-1} className="mb-2 text-title font-semibold">
           {ending.kind === "done" ? t("imp.done.title") : t(`imp.${ending.kind}`)}
         </h2>
         {ending.kind === "done" && (
@@ -220,10 +231,13 @@ function Review({ draftId, onDone }: ImportReviewProps) {
             <p>{t("imp.done.added", { count: formatNumber(ending.record.added) })}</p>
             {(unsorted.get(draftId) ?? 0) > 0 && (
               <p>
-                {t("imp.done.unsorted", { count: formatNumber(unsorted.get(draftId)!) })} <Link href="/transactions">{t("imp.done.sort")}</Link>
+                {t("imp.done.unsorted", { count: formatNumber(unsorted.get(draftId) ?? 0) })}{" "}
+                <Link href="/transactions" className="text-primary underline">
+                  {t("imp.done.sort")}
+                </Link>
               </p>
             )}
-            <p className="sub">
+            <p className={importSub}>
               {[
                 ending.record.accounts.map(isolate).join(", "),
                 ending.record.accountsCreated > 0 && t("imp.done.accounts", { count: ending.record.accountsCreated }),
@@ -234,58 +248,54 @@ function Review({ draftId, onDone }: ImportReviewProps) {
             </p>
           </>
         )}
-        <div className="chips">
+        <Chips>
           {ending.kind === "done" && (
             <>
-              <Link href="/" className="btn primary">
-                {t("imp.done.overview")}
-              </Link>
-              <Link href="/transactions" className="btn">
-                {t("imp.done.transactions")}
-              </Link>
+              <Button asChild variant="default">
+                <Link href="/">{t("imp.done.overview")}</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/transactions">{t("imp.done.transactions")}</Link>
+              </Button>
             </>
           )}
           {ending.kind === "signed_out" && (
-            <Link href="/sign-in?next=/chat" className="btn primary">
-              {t("auth.signIn")}
-            </Link>
+            <Button asChild variant="default">
+              <Link href="/sign-in?next=/chat">{t("auth.signIn")}</Link>
+            </Button>
           )}
           {onDone && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 finished.delete(draftId);
                 onDone();
               }}
             >
               {t("imp.close")}
-            </button>
+            </Button>
           )}
-        </div>
-      </section>
+        </Chips>
+      </Card>
     );
   }
 
   if (!summary) {
     return (
-      <section className="card imp-review imp-ending" aria-live="polite">
+      <Card className={cn(review, "gap-2.5")} aria-live="polite">
         <p>{t(loadFailed ? "imp.loadFailed" : "imp.loading")}</p>
         {loadFailed && (
-          <div className="chips">
-            <button
-              type="button"
-              className="btn"
+          <Chips>
+            <Button
               onClick={() => {
                 setLoadFailed(false);
                 setVersion((current) => current + 1);
               }}
             >
               {t("imp.retry")}
-            </button>
-          </div>
+            </Button>
+          </Chips>
         )}
-      </section>
+      </Card>
     );
   }
 
@@ -293,40 +303,37 @@ function Review({ draftId, onDone }: ImportReviewProps) {
   const busy = saving === "saving" || saving === "reconnecting";
 
   return (
-    <div className="imp-review">
-      <section className="card" aria-labelledby="imp-title">
-        <h2 id="imp-title">{t("imp.title")}</h2>
+    <div className={review}>
+      <Card aria-labelledby="imp-title">
+        <CardTitle id="imp-title" className="mb-2">
+          {t("imp.title")}
+        </CardTitle>
         <Totals summary={summary} onEdit={edit} />
 
         {loadFailed && (
-          <p className="negative" role="alert">
-            {t("imp.loadFailed.stale")}{" "}
-            <button type="button" className="btn" onClick={() => setVersion((current) => current + 1)}>
-              {t("imp.retry")}
-            </button>
+          <p className="text-bad" role="alert">
+            {t("imp.loadFailed.stale")} <Button onClick={() => setVersion((current) => current + 1)}>{t("imp.retry")}</Button>
           </p>
         )}
 
         {blocking > 0 && (
-          <p className="imp-blocked">
+          <p className="mt-2 rounded-[10px] bg-bad-soft px-3 py-2.5 font-semibold text-bad">
             {t("imp.blocked", { count: blocking })}{" "}
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 attentionHeading.current?.focus({ preventScroll: true });
                 attentionHeading.current?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             >
               {t("imp.blocked.go")}
-            </button>
+            </Button>
           </p>
         )}
-      </section>
+      </Card>
 
       {/* Nothing may change while the draft is being saved. */}
       {hasAttention(summary) && (
-        <fieldset className="imp-body" disabled={busy}>
+        <fieldset className={body} disabled={busy}>
           <Attention
             summary={summary}
             open={open}
@@ -338,24 +345,26 @@ function Review({ draftId, onDone }: ImportReviewProps) {
       )}
 
       {summary.payees.length > 0 && (
-        <fieldset className="imp-body" disabled={busy}>
-          <section className="card" aria-labelledby="imp-payees-title">
-            <h2 id="imp-payees-title">{t("imp.payees", { count: formatNumber(summary.payees.length) })}</h2>
-            <p className="sub">{t("imp.payees.hint")}</p>
+        <fieldset className={body} disabled={busy}>
+          <Card aria-labelledby="imp-payees-title">
+            <CardTitle id="imp-payees-title" className="mb-2">
+              {t("imp.payees", { count: formatNumber(summary.payees.length) })}
+            </CardTitle>
+            <p className={importSub}>{t("imp.payees.hint")}</p>
             <MerchantSorter
               items={summary.payees}
               onPick={(payee, category) => edit({ type: "merchant", merchant: payee.key, category, rule: true })}
             />
-          </section>
+          </Card>
         </fieldset>
       )}
 
-      <section className="card imp-save">
-        <div className="imp-actions">
+      <Card>
+        <div className="mb-1.5 flex flex-wrap gap-2">
           {summary.counts.rows > 0 && (
-            <button
-              type="button"
-              className="btn primary imp-confirm"
+            <Button
+              variant="default"
+              className="!min-h-12 px-6 text-[15px]"
               disabled={busy || pending > 0 || !summary.canConfirm}
               onClick={() => void confirm()}
             >
@@ -366,16 +375,16 @@ function Review({ draftId, onDone }: ImportReviewProps) {
                   : summary.counts.included > 0 || blocking > 0
                     ? t("imp.confirm", { count: formatNumber(summary.counts.included) })
                     : t("imp.confirmNothing")}
-            </button>
+            </Button>
           )}
           {!discarding && (
-            <button ref={discardButton} type="button" className="btn" disabled={busy} onClick={() => setDiscarding(true)}>
+            <Button ref={discardButton} disabled={busy} onClick={() => setDiscarding(true)}>
               {t("imp.discard")}
-            </button>
+            </Button>
           )}
         </div>
-        {busy && <progress className="imp-progress" aria-label={t("imp.saving")} />}
-        <p className={saving === "offline" || blocking > 0 ? "negative" : "sub"} role="status">
+        {busy && <Progress value={null} aria-label={t("imp.saving")} />}
+        <p className={saving === "offline" || blocking > 0 ? "text-bad" : importSub} role="status">
           {saving === "reconnecting"
             ? t("imp.reconnecting")
             : saving === "offline"
@@ -385,26 +394,24 @@ function Review({ draftId, onDone }: ImportReviewProps) {
                 : t("imp.nothingSavedYet")}
         </p>
         {changed && (
-          <p className="negative" role="alert">
+          <p className="text-bad" role="alert">
             {t("imp.changed")}
           </p>
         )}
         {saveFailed && (
-          <p className="negative" role="alert">
+          <p className="text-bad" role="alert">
             {t("imp.saveFailed")}
           </p>
         )}
         {discarding && (
-          <div className="edit-form danger" role="alert">
+          <div className={dangerBox} role="alert">
             <strong>{t("imp.discard.ask")}</strong>
-            <div className="chips">
-              <button type="button" className="btn danger" disabled={busy} onClick={() => void discard()}>
+            <Chips>
+              <Button variant="destructive" disabled={busy} onClick={() => void discard()}>
                 {t("imp.discard.yes")}
-              </button>
+              </Button>
               {/* Focus lands on the harmless choice, and goes back where it came from. */}
-              <button
-                type="button"
-                className="btn"
+              <Button
                 autoFocus
                 onClick={() => {
                   setDiscarding(false);
@@ -412,19 +419,24 @@ function Review({ draftId, onDone }: ImportReviewProps) {
                 }}
               >
                 {t("imp.discard.no")}
-              </button>
-            </div>
+              </Button>
+            </Chips>
           </div>
         )}
-      </section>
+      </Card>
 
       {summary.counts.rows > 0 && (
-        <details className="imp-all">
-          <summary className="btn">{t("imp.rows.all", { count: formatNumber(summary.counts.rows) })}</summary>
-          <fieldset className="imp-body" disabled={busy}>
-            <Rows summary={summary} page={page} query={query} onQuery={changeQuery} onEdit={edit} />
-          </fieldset>
-        </details>
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button className="mb-3">{t("imp.rows.all", { count: formatNumber(summary.counts.rows) })}</Button>
+          </CollapsibleTrigger>
+          {/* Kept mounted: a search typed into it survives closing it. */}
+          <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+            <fieldset className={body} disabled={busy}>
+              <Rows summary={summary} page={page} query={query} onQuery={changeQuery} onEdit={edit} />
+            </fieldset>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </div>
   );

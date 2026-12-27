@@ -9,18 +9,38 @@ import { bucketsOf, spendSeries } from "@/lib/analytics/steps";
 import { useFinance } from "@/lib/finance-context";
 import { formatBucket, formatDate, formatMoney, formatPercent, formatTick, formatMonths, formatShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { Dot, TrendBadge, withAlpha } from "@/components/ui";
+import { ChartLoading, chevronButton, Chips, Dot, Field, kpiValue, listRow, TrendBadge, withAlpha } from "@/components/bits";
 import { ChevronIcon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
+import { cn } from "@/lib/utils";
 
-const ChartLoader = () => {
-  const { t } = useI18n();
-  return <div className="chart-placeholder">{t("chart.loading")}</div>;
-};
-const loading = () => <ChartLoader />;
+const loading = () => <ChartLoading />;
 
 const CategoryLines = dynamic(() => import("@/components/charts").then((m) => m.CategoryLines), { ssr: false, loading });
 
 const DEFAULT_ON = 6;
+
+const sub = "text-ui text-muted-foreground";
+// The narrow side column puts the amount under the name, leaving room for the longest word on one line.
+const pickRow = "flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-0.5 pr-1.5 text-ui max-md:min-h-11 min-[1181px]:max-[1501px]:gap-1";
+const pickText = "flex min-w-0 flex-1 items-center gap-2 min-[1181px]:max-[1501px]:flex-col min-[1181px]:max-[1501px]:items-start min-[1181px]:max-[1501px]:gap-0 min-[1181px]:max-[1501px]:py-1";
+const pickName = "line-clamp-3 min-w-0 flex-1 font-medium [overflow-wrap:anywhere]";
+const bulkButton = "max-md:min-h-11 max-md:min-w-11";
+// The names of the heat map stay put while the months scroll under them; the shadow covers the grid gap.
+const heatName = "sticky left-0 z-1 flex min-w-0 items-center gap-2 self-stretch bg-card text-ui font-medium shadow-[4px_0_0_var(--card)]";
+// A fade on an edge that hides more months.
+const heatFade = cn(
+  "relative [--heat-name:160px] max-sm:[--heat-name:120px]",
+  "before:pointer-events-none before:absolute before:inset-y-0 before:left-[calc(var(--heat-name)+4px)] before:z-2 before:w-6 before:bg-linear-to-r before:from-card before:to-transparent before:opacity-0 data-[clip-left=true]:before:opacity-100",
+  "after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-2 after:w-6 after:bg-linear-to-l after:from-card after:to-transparent after:opacity-0 data-[clip-right=true]:after:opacity-100"
+);
+const rankedRow = "flex min-w-0 flex-col gap-0.5";
 
 interface KidSeries {
   category: string;
@@ -192,22 +212,20 @@ export function CategoriesView() {
 
   return (
     <>
-      <section className="grid-12" style={{ alignItems: "stretch" }}>
-        <article className="card span-9" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div className="card-head" style={{ marginBottom: 0 }}>
+      <section className="grid grid-cols-12 items-stretch gap-5">
+        <Card as="article" className="col-span-9 flex flex-col gap-3 max-lg:col-span-12">
+          <CardHeader className="mb-0">
             <div>
-              <h2>{t("cat.chart")}</h2>
-              <div className="sub">{t("cat.chart.hint")}</div>
+              <CardTitle>{t("cat.chart")}</CardTitle>
+              <div className={sub}>{t("cat.chart.hint")}</div>
             </div>
             <StepControl {...control} />
-          </div>
+          </CardHeader>
 
-          {series.length === 0 || !hasData ? (
-            <div className="chart-box tall">
-              <div className="chart-placeholder">{t("cat.empty")}</div>
-            </div>
-          ) : (
-            <div className="chart-box tall">
+          <div className="h-[380px] w-full">
+            {series.length === 0 || !hasData ? (
+              <div className="grid h-full place-items-center text-ui text-muted-foreground">{t("cat.empty")}</div>
+            ) : (
               <CategoryLines
                 labels={buckets.map((bucket) => bucket.key)}
                 ticks={ticks}
@@ -217,14 +235,14 @@ export function CategoriesView() {
                 selectedIndex={index}
                 onSelectIndex={select}
               />
-            </div>
-          )}
+            )}
+          </div>
 
           {hasData && series.length > 0 && (
-            <div className="readout">
+            <div className="flex flex-wrap items-center gap-x-[22px] gap-y-2.5 rounded-xl bg-hover px-4 py-3.5 text-ui [&>span]:inline-flex [&>span]:items-center [&>span]:gap-[7px]">
               <span>
                 <span className="eyebrow">{buckets[index] && formatBucket(buckets[index], step)}</span>
-                {partial && <span className="chip">{t("step.partial")}</span>}
+                {partial && <Badge className="bg-segment">{t("step.partial")}</Badge>}
               </span>
               {readout.map((item) => (
                 <span key={item.name}>
@@ -232,58 +250,50 @@ export function CategoriesView() {
                   {categoryName(item.name)} <b className="num">{formatMoney(item.value, currency)}</b>
                   {/* "No change" next to the value would read as a second, unexplained amount. */}
                   {index > 0 && Math.abs(item.delta) >= 0.005 && (
-                    <span className={partial ? "catview-neutral" : item.delta > 0 ? "negative" : item.delta < 0 ? "positive" : ""} style={{ fontSize: 12, fontWeight: 600 }}>
-                      {item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}
+                    <span className={cn("text-xs font-semibold", partial ? "text-muted-foreground" : item.delta > 0 ? "text-bad" : "text-good")}>
+                      {item.delta > 0 ? "+" : "−"}
                       {formatMoney(Math.abs(item.delta), currency)}
                     </span>
                   )}
                 </span>
               ))}
               {buckets[index] && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    router.push(
-                      f.jumpTo("/transactions", { period: "custom", from: buckets[index].from, to: buckets[index].to })
-                    )
-                  }
-                >
+                <Button onClick={() => router.push(f.jumpTo("/transactions", { period: "custom", from: buckets[index].from, to: buckets[index].to }))}>
                   {t("chart.showTx")}
-                </button>
+                </Button>
               )}
             </div>
           )}
-          {buckets.some((bucket) => bucket.partial) && <p className="sub">{t("step.partialNote")}</p>}
-        </article>
+          {buckets.some((bucket) => bucket.partial) && <p className={sub}>{t("step.partialNote")}</p>}
+        </Card>
 
-        <article className="card span-3 catview-legend" style={{ padding: "20px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 6px" }}>
-            <h2>{t("cat.legend")}</h2>
-            <span className="sub">{t("cat.of", { on: enabledGroups.size, all: groups.length })}</span>
+        <Card as="article" className="col-span-3 flex flex-col gap-3 px-4 py-5 max-lg:col-span-12 max-sm:px-4">
+          <div className="flex items-center justify-between px-1.5">
+            <CardTitle>{t("cat.legend")}</CardTitle>
+            <span className={sub}>{t("cat.of", { on: enabledGroups.size, all: groups.length })}</span>
           </div>
-          <div className="chips" style={{ padding: "0 6px" }}>
-            <button type="button" className="btn" onClick={() => setChosen(new Set(groups.map((item) => item.group)))}>
+          <Chips className="px-1.5">
+            <Button className={bulkButton} onClick={() => setChosen(new Set(groups.map((item) => item.group)))}>
               {t("cat.all")}
-            </button>
-            <button type="button" className="btn" onClick={() => setChosen(new Set(groups.slice(0, 5).map((item) => item.group)))}>
+            </Button>
+            <Button className={bulkButton} onClick={() => setChosen(new Set(groups.slice(0, 5).map((item) => item.group)))}>
               {t("cat.top5")}
-            </button>
-            <button type="button" className="btn" onClick={() => setChosen(new Set())}>
+            </Button>
+            <Button className={bulkButton} onClick={() => setChosen(new Set())}>
               {t("cat.none")}
-            </button>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 560, overflowY: "auto" }}>
+            </Button>
+          </Chips>
+          <div className="flex max-h-[560px] flex-col gap-0.5 overflow-y-auto">
             {groups.map((group, order) => {
               const on = enabledGroups.has(group.group);
               const color = catalog.color(group.group, order);
               const isOpen = open.has(group.group) && group.kids.length > 0;
               return (
                 <div key={group.group}>
-                  <div className="trow">
+                  <div className="flex items-center gap-2 rounded-lg hover:bg-hover min-[1181px]:max-[1501px]:gap-1">
                     <button
                       type="button"
-                      className={`chev ${group.kids.length ? "" : "none"}`}
+                      className={cn(chevronButton, "min-[1181px]:max-[1501px]:w-5", !group.kids.length && "pointer-events-none invisible")}
                       aria-label={categoryName(group.group)}
                       aria-expanded={isOpen}
                       onClick={() => {
@@ -293,49 +303,42 @@ export function CategoriesView() {
                     >
                       <ChevronIcon />
                     </button>
-                    <label className="catview-pick" title={categoryName(group.group)}>
-                      <input
-                        type="checkbox"
+                    <label className={pickRow} title={categoryName(group.group)}>
+                      <Checkbox
                         checked={on}
-                        onChange={() => {
+                        onCheckedChange={() => {
                           setChosen(flip(enabledGroups, group.group));
                           if (!enabledGroups.has(group.group)) setDrillChoice(group.group);
                         }}
-                        style={{ accentColor: color }}
+                        className="max-md:size-5"
+                        style={on ? { background: color, borderColor: color } : undefined}
                         aria-label={categoryName(group.group)}
                       />
-                      <span className="catview-text">
-                        <span className="trow-name" style={{ opacity: on ? 1 : 0.55 }}>
-                          {categoryName(group.group)}
-                        </span>
-                        <span className="num" style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>
-                          {formatMoney(group.total, currency)}
-                        </span>
+                      <span className={pickText}>
+                        <span className={cn(pickName, !on && "opacity-55")}>{categoryName(group.group)}</span>
+                        <span className="num text-xs font-semibold text-ink-2">{formatMoney(group.total, currency)}</span>
                       </span>
                     </label>
                   </div>
                   {isOpen && (
-                    <div className="catview-kids">
+                    <div className="ml-[34px] flex flex-col gap-px max-md:ml-[52px] min-[1181px]:max-[1501px]:ml-3.5">
                       {group.kids.map((kid) => {
                         const kidOn = on && !kidOff.has(kid.category);
+                        const kidColor = catalog.color(kid.category);
                         return (
-                          <label key={kid.category} className="trow catview-pick" title={categoryName(kid.category)}>
-                            <input
-                              type="checkbox"
+                          <label key={kid.category} className={cn(pickRow, "hover:bg-hover")} title={categoryName(kid.category)}>
+                            <Checkbox
                               checked={kidOn}
-                              onChange={() => {
+                              onCheckedChange={() => {
                                 if (!on) setChosen(flip(enabledGroups, group.group));
                                 setKidOff(flip(kidOff, kid.category));
                               }}
-                              style={{ accentColor: catalog.color(kid.category) }}
+                              className="max-md:size-5"
+                              style={kidOn ? { background: kidColor, borderColor: kidColor } : undefined}
                             />
-                            <span className="catview-text">
-                              <span className="trow-name" style={{ opacity: kidOn ? 1 : 0.55 }}>
-                                {categoryName(kid.category)}
-                              </span>
-                              <span className="num" style={{ fontSize: 12, color: "var(--muted)" }}>
-                                {formatMoney(kid.total, currency)}
-                              </span>
+                            <span className={pickText}>
+                              <span className={cn(pickName, !kidOn && "opacity-55")}>{categoryName(kid.category)}</span>
+                              <span className="num text-xs text-muted-foreground">{formatMoney(kid.total, currency)}</span>
                             </span>
                           </label>
                         );
@@ -346,220 +349,189 @@ export function CategoriesView() {
               );
             })}
           </div>
-        </article>
+        </Card>
       </section>
 
       {drillGroup && (
-        <section className="card">
-          <div className="card-head">
+        <Card>
+          <CardHeader>
             <div>
-              <h2>{t("cat.drill")}</h2>
-              <div className="sub">{formatMoney(drill.total, currency)}</div>
+              <CardTitle>{t("cat.drill")}</CardTitle>
+              <div className={sub}>{formatMoney(drill.total, currency)}</div>
             </div>
-            <div className="controls catview-drill">
-              <label className="field">
-                <span>{t("cat.drill.pick")}</span>
-                <select value={drillGroup} onChange={(event) => setDrillChoice(event.target.value)}>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <Field label={t("cat.drill.pick")}>
+                <NativeSelect variant="bare" wrapperClassName="w-full" value={drillGroup} onChange={(event) => setDrillChoice(event.target.value)}>
                   {groups.map((item) => (
                     <option key={item.group} value={item.group}>
                       {categoryName(item.group)}
                     </option>
                   ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className="btn"
+                </NativeSelect>
+              </Field>
+              <Button
+                className="max-md:min-h-11"
                 onClick={() => {
                   const names = [...new Set(f.spendingTransactions.map((row) => row.category as string))].filter((name) => catalog.groupOf(name) === drillGroup);
                   router.push(f.jumpTo("/transactions", { categories: { mode: "only", names }, search: "" }));
                 }}
               >
                 {t("cat.drill.all")}
-              </button>
+              </Button>
             </div>
-          </div>
+          </CardHeader>
           {drill.subcategories.length > 1 && (
-            <div style={{ marginBottom: 20 }}>
-              <div className="eyebrow" style={{ marginBottom: 10 }}>
-                {t("cat.subs")}
-              </div>
-              <div className="cat-list">
+            <div className="mb-5">
+              <div className="eyebrow mb-2.5">{t("cat.subs")}</div>
+              <div className="flex flex-col gap-[11px]">
                 {drill.subcategories.map((item) => (
                   <div key={item.name}>
-                    <div className="row-top">
-                      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div className="mb-[5px] flex justify-between gap-2 text-ui">
+                      <span className="flex items-center gap-2">
                         <Dot color={catalog.color(item.name)} />
                         {categoryName(item.name)}
                       </span>
-                      <span className="num" style={{ fontWeight: 600 }}>
+                      <span className="num font-semibold">
                         {formatMoney(item.value, currency)}{" "}
-                        <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(drill.total > 0 ? item.value / drill.total : 0)}</span>
+                        <span className="font-medium text-muted-foreground">· {formatPercent(drill.total > 0 ? item.value / drill.total : 0)}</span>
                       </span>
                     </div>
-                    <div className="bar">
-                      <i style={{ width: `${drill.total > 0 ? (item.value / drill.total) * 100 : 0}%`, background: catalog.color(item.name) }} />
-                    </div>
+                    <Progress value={drill.total > 0 ? (item.value / drill.total) * 100 : 0} color={catalog.color(item.name)} />
                   </div>
                 ))}
               </div>
             </div>
           )}
-          <div className="grid-12">
-            <div className="span-7">
-              <div className="eyebrow" style={{ marginBottom: 6 }}>
-                {t("cat.drill.largest")}
-              </div>
+          <div className="grid grid-cols-12 gap-5">
+            <div className="col-span-7 min-w-0 max-lg:col-span-12">
+              <div className="eyebrow mb-1.5">{t("cat.drill.largest")}</div>
               {drill.transactions.map((transaction) => (
-                <div key={`${transaction.id}-drill`} className="list-row">
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <span className="name" style={{ fontWeight: 500 }}>
-                      {transaction.merchant}
-                    </span>
-                    <span className="sub">
+                <div key={`${transaction.id}-drill`} className={listRow}>
+                  <span className={rankedRow}>
+                    <span className="truncate font-medium">{transaction.merchant}</span>
+                    <span className={sub}>
                       {formatDate(transaction.bookingDateISO)} · {categoryName(transaction.category)} · {transaction.accountAlias}
                     </span>
                   </span>
-                  <span className="num negative" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                    {formatMoney(transaction.amount, transaction.currency)}
-                  </span>
+                  <span className="num font-semibold whitespace-nowrap text-bad">{formatMoney(transaction.amount, transaction.currency)}</span>
                 </div>
               ))}
             </div>
-            <div className="span-5">
-              <div className="eyebrow" style={{ marginBottom: 6 }}>
-                {t("cat.drill.merchants")}
-              </div>
+            <div className="col-span-5 min-w-0 max-lg:col-span-12">
+              <div className="eyebrow mb-1.5">{t("cat.drill.merchants")}</div>
               {drill.merchants.map((item) => (
-                <div key={item.merchant} className="list-row">
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <span className="name" style={{ fontWeight: 500 }}>
-                      {item.merchant}
-                    </span>
-                    <span className="sub">× {item.count}</span>
+                <div key={item.merchant} className={listRow}>
+                  <span className={rankedRow}>
+                    <span className="truncate font-medium">{item.merchant}</span>
+                    <span className={sub}>× {item.count}</span>
                   </span>
-                  <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                    {formatMoney(item.value, currency)}
-                  </span>
+                  <span className="num font-semibold whitespace-nowrap">{formatMoney(item.value, currency)}</span>
                 </div>
               ))}
             </div>
           </div>
-        </section>
+        </Card>
       )}
 
-      <section className="grid-12" style={{ alignItems: "start" }}>
-        <article className="card span-12" style={{ overflow: "hidden" }}>
-          <div className="card-head">
-            <div>
-              <h2>{t("cat.heat")}</h2>
-              <div className="sub">{t("cat.heat.sub")}</div>
-            </div>
+      <Card as="article" className="overflow-hidden">
+        <CardHeader>
+          <div>
+            <CardTitle>{t("cat.heat")}</CardTitle>
+            <div className={sub}>{t("cat.heat.sub")}</div>
           </div>
-          <div className="catview-heat" data-clip-left={heatClipped.left} data-clip-right={heatClipped.right}>
-            <div className="heat" ref={heatRef} onScroll={onHeatScroll}>
-              <div
-                className="heat-grid"
-                style={{
-                  gridTemplateColumns: `var(--heat-name) repeat(${Math.max(buckets.length, 1)}, minmax(0, 1fr))`,
-                  minWidth: `calc(var(--heat-name) + ${buckets.length * 36}px)`,
-                }}
-              >
-                <span className="catview-heat-name" />
-                {buckets.map((bucket, position) => (
-                  <button
-                    key={bucket.key}
-                    type="button"
-                    className="sub heat-head"
-                    style={{ textAlign: "center", fontSize: 11 }}
-                    aria-pressed={position === index}
-                    aria-label={titles[position]}
-                    title={titles[position]}
-                    onClick={() => select(position)}
-                  >
-                    {/* Two short lines, so they fit a 36px column. */}
-                    {ticks[position].split(/\s/).map((part, line) => (
-                      <span key={line} style={{ display: "block" }}>
-                        {part}
+        </CardHeader>
+        <div className={heatFade} data-clip-left={heatClipped.left} data-clip-right={heatClipped.right}>
+          <div className="overflow-x-auto" ref={heatRef} onScroll={onHeatScroll}>
+            <div
+              className="grid items-center gap-1"
+              style={{
+                gridTemplateColumns: `var(--heat-name) repeat(${Math.max(buckets.length, 1)}, minmax(0, 1fr))`,
+                minWidth: `calc(var(--heat-name) + ${buckets.length * 36}px)`,
+              }}
+            >
+              <span className={heatName} />
+              {buckets.map((bucket, position) => (
+                <button
+                  key={bucket.key}
+                  type="button"
+                  className="cursor-pointer border-0 bg-transparent px-0 py-0.5 text-center text-2xs text-muted-foreground aria-pressed:rounded-md aria-pressed:bg-brand-soft aria-pressed:text-primary"
+                  aria-pressed={position === index}
+                  aria-label={titles[position]}
+                  title={titles[position]}
+                  onClick={() => select(position)}
+                >
+                  {/* Two short lines, so they fit a 36px column. */}
+                  {ticks[position].split(/\s/).map((part, line) => (
+                    <span key={line} className="block">
+                      {part}
+                    </span>
+                  ))}
+                </button>
+              ))}
+              {visible.map((row) => {
+                const peak = Math.max(...row.values, 0.01);
+                return [
+                  <span key={`${row.key}-name`} className={heatName}>
+                    <Dot color={row.color} />
+                    {categoryName(row.label)}
+                  </span>,
+                  ...row.values.map((value, position) => {
+                    const strength = value / peak;
+                    return (
+                      <span
+                        key={`${row.key}-${position}`}
+                        className="grid h-8 place-items-center rounded-md text-2xs font-semibold"
+                        title={`${titles[position]}: ${formatMoney(value, currency)}`}
+                        // At most 0.8, so the dark figure stays readable on the darkest cell.
+                        style={{ background: withAlpha("#0f766e", 0.06 + strength * 0.74) }}
+                      >
+                        {value > 0 ? formatShort(value) : "·"}
                       </span>
-                    ))}
-                  </button>
-                ))}
-                {visible.map((row) => {
-                  const peak = Math.max(...row.values, 0.01);
-                  return [
-                    <span key={`${row.key}-name`} className="catview-heat-name">
-                      <Dot color={row.color} />
-                      {categoryName(row.label)}
-                    </span>,
-                    ...row.values.map((value, position) => {
-                      const strength = value / peak;
-                      return (
-                        <span
-                          key={`${row.key}-${position}`}
-                          className="heat-cell"
-                          title={`${titles[position]}: ${formatMoney(value, currency)}`}
-                          style={{
-                            // At most 0.8, so the dark figure stays readable on the darkest cell.
-                            background: withAlpha("#0f766e", 0.06 + strength * 0.74),
-                          }}
-                        >
-                          {value > 0 ? formatShort(value) : "·"}
-                        </span>
-                      );
-                    }),
-                  ];
-                })}
-              </div>
+                    );
+                  }),
+                ];
+              })}
             </div>
           </div>
-        </article>
-
-      </section>
+        </div>
+      </Card>
 
       {/* One comparison, two lengths. */}
-      <section className="card catview-movers">
-        <div className="card-head">
+      <Card>
+        <CardHeader>
           <div>
-            <h2>{t("cat.movers")}</h2>
+            <CardTitle>{t("cat.movers")}</CardTitle>
             {!byQuarter && f.comparedMonths && (
-              <div className="sub">
-                {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
-              </div>
+              <div className={sub}>{t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}</div>
             )}
             {byQuarter && quarters?.previous && (
-              <div className="sub">
+              <div className={sub}>
                 {t("quarter.changed", { from: quarters.previous.label, to: quarters.current.label })}
                 {quarters.perMonth && ` · ${t("quarter.per_month")}`}
               </div>
             )}
           </div>
           {quarters?.previous && (
-            <div className="seg" role="group" aria-label={t("cat.movers")}>
-              <button type="button" className={byQuarter ? "" : "on"} aria-pressed={!byQuarter} onClick={() => setCompare("months")}>
-                {t("cat.compare.months")}
-              </button>
-              <button type="button" className={byQuarter ? "on" : ""} aria-pressed={byQuarter} onClick={() => setCompare("quarter")}>
-                {t("cat.compare.quarter")}
-              </button>
-            </div>
+            <Segmented aria-label={t("cat.movers")} value={byQuarter ? "quarter" : "months"} onValueChange={(next) => setCompare(next === "quarter" ? "quarter" : "months")}>
+              <SegmentedItem value="months">{t("cat.compare.months")}</SegmentedItem>
+              <SegmentedItem value="quarter">{t("cat.compare.quarter")}</SegmentedItem>
+            </Segmented>
           )}
-        </div>
+        </CardHeader>
 
         {!byQuarter && (
           <>
-            {f.categoryMovers.length === 0 && (
-              <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>
-            )}
+            {f.categoryMovers.length === 0 && <p className={sub}>{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>}
             {f.categoryMovers.slice(0, 7).map((item) => (
-              <div key={item.category} className="list-row">
-                <span className="name">
+              <div key={item.category} className={listRow}>
+                {/* A long category name takes a second line instead of being cut. */}
+                <span className="flex min-w-0 items-center gap-2">
                   <Dot color={catalog.color(item.category)} />
                   {categoryName(item.category)}
                 </span>
-                <span className={`chip ${item.change > 0 ? "bad" : "good"}`}>
+                <Badge variant={item.change > 0 ? "bad" : "good"}>
                   {item.change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
-                </span>
+                </Badge>
               </div>
             ))}
           </>
@@ -567,59 +539,58 @@ export function CategoriesView() {
 
         {byQuarter && quarters?.previous && (
           <>
-            <div className="chips catview-quarters">
+            <Chips className="mb-3">
               {/* The first quarter has none before it. */}
               {f.quarterlyData.slice(1).map((quarter) => (
-                <button
+                <Button
                   key={quarter.key}
-                  type="button"
-                  className={`chip ${quarters.current.key === quarter.key ? "accent" : ""}`}
+                  variant={quarters.current.key === quarter.key ? "accent" : "chip"}
+                  size="chip"
+                  className="max-md:min-h-11 max-md:min-w-11"
                   aria-pressed={quarters.current.key === quarter.key}
                   onClick={() => f.setSelectedQuarterKey(quarter.key)}
                 >
                   {quarter.label}
-                </button>
+                </Button>
+              ))}
+            </Chips>
+            <div className="mb-4 flex flex-wrap gap-8">
+              <div>
+                <div className="eyebrow">{quarters.previous.label}</div>
+                <div className={kpiValue}>{formatMoney(quarters.previous.expense, currency)}</div>
+              </div>
+              <div>
+                <div className="eyebrow">{quarters.current.label}</div>
+                <div className={kpiValue}>{formatMoney(quarters.current.expense, currency)}</div>
+              </div>
+              <div className="self-end">
+                <TrendBadge delta={quarters.current.expenseDelta} invert />
+              </div>
+              <div className="self-end">
+                <span className={sub}>{quarters.current.savingsRate === null ? "" : `${t("th.savings")}: ${formatPercent(quarters.current.savingsRate)}`}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+              {quarters.drivers.slice(0, 6).map((driver) => (
+                <div key={driver.category} className="flex flex-col gap-2 rounded-xl border border-segment p-4">
+                  <span className="flex items-center gap-2 text-ui font-semibold">
+                    <Dot color={catalog.color(driver.category)} />
+                    {categoryName(driver.category)}
+                  </span>
+                  <span className={cn("num text-figure font-semibold", driver.change > 0 ? "text-bad" : "text-good")}>
+                    {driver.change > 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(driver.change), currency)}
+                  </span>
+                  <span className={sub}>
+                    {formatMoney(driver.previous, currency)} → {formatMoney(driver.current, currency)}
+                  </span>
+                </div>
               ))}
             </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 32, marginBottom: 16 }}>
-            <div>
-              <div className="eyebrow">{quarters.previous.label}</div>
-              <div className="kpi-value">{formatMoney(quarters.previous.expense, currency)}</div>
-            </div>
-            <div>
-              <div className="eyebrow">{quarters.current.label}</div>
-              <div className="kpi-value">{formatMoney(quarters.current.expense, currency)}</div>
-            </div>
-            <div style={{ alignSelf: "flex-end" }}>
-              <TrendBadge delta={quarters.current.expenseDelta} invert />
-            </div>
-            <div style={{ alignSelf: "flex-end" }}>
-              <span className="sub">
-                {quarters.current.savingsRate === null ? "" : `${t("th.savings")}: ${formatPercent(quarters.current.savingsRate)}`}
-              </span>
-            </div>
-          </div>
-
-          <div className="quarter-grid">
-            {quarters.drivers.slice(0, 6).map((driver) => (
-              <div key={driver.category} className="driver">
-                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
-                  <Dot color={catalog.color(driver.category)} />
-                  {categoryName(driver.category)}
-                </span>
-                <span className={`num ${driver.change > 0 ? "negative" : "positive"}`} style={{ fontSize: 22, fontWeight: 600 }}>
-                  {driver.change > 0 ? "+" : "−"}
-                  {formatMoney(Math.abs(driver.change), currency)}
-                </span>
-                <span className="sub">
-                  {formatMoney(driver.previous, currency)} → {formatMoney(driver.current, currency)}
-                </span>
-              </div>
-            ))}
-          </div>
           </>
         )}
-      </section>
+      </Card>
     </>
   );
 }

@@ -3,11 +3,15 @@
 /** Past imports, collapsed to one line, each of which can be undone. */
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Chips, dangerBox, editItem, editList, editName, FoldCard } from "@/components/bits";
 import { showNotice } from "@/components/manual/client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { ImportRecord } from "@/lib/import/service";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import { call } from "./api";
 import { isolate } from "./logic";
 
@@ -43,23 +47,20 @@ export function ImportHistory() {
   };
 
   return (
-    <details className="card edit-section imp-history">
-      <summary>
-        {t("imp.history")} ({imports.length})
-      </summary>
-      <ul className="edit-list">
+    <FoldCard title={`${t("imp.history")} (${imports.length})`}>
+      <ul className={editList}>
         {imports.map((item) => (
-          <li key={item.id}>
-            <span className="edit-name imp-name">
+          <li key={item.id} className={editItem}>
+            <span className={editName}>
               <strong>{item.files.map(isolate).join(", ")}</strong>
-              <span className="sub">
+              <span className="text-ui text-muted-foreground">
                 {date.format(item.confirmedAt)} · {t("imp.history.added", { count: formatNumber(item.added) })}
               </span>
             </span>
             {item.status === "undone" ? (
-              <span className="chip">{t("imp.history.undone")}</span>
+              <Badge>{t("imp.history.undone")}</Badge>
             ) : asking === item.id ? (
-              <div className="edit-form danger imp-full" role="alert">
+              <div className={cn(dangerBox, "basis-full")} role="alert">
                 <p>
                   {item.added === 0
                     ? t("imp.history.askNothing")
@@ -67,13 +68,12 @@ export function ImportHistory() {
                       ? t("imp.history.ask", { count: formatNumber(item.added), accounts: item.accountsCreated })
                       : t("imp.history.askNoAccounts", { count: formatNumber(item.added) })}
                 </p>
-                <div className="chips">
-                  <button type="button" className="btn danger" disabled={busy} onClick={() => void undo(item.id)}>
+                <Chips>
+                  <Button variant="destructive" className="min-h-9" disabled={busy} onClick={() => void undo(item.id)}>
                     {t("imp.history.yes")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
+                  </Button>
+                  <Button
+                    className="min-h-9"
                     autoFocus
                     onClick={() => {
                       setAsking(null);
@@ -81,23 +81,17 @@ export function ImportHistory() {
                     }}
                   >
                     {t("imp.history.no")}
-                  </button>
-                </div>
+                  </Button>
+                </Chips>
               </div>
             ) : (
-              <button
-                type="button"
-                className="btn"
-                data-undo={item.id}
-                aria-label={t("imp.history.undoLabel", { files: item.files.join(", ") })}
-                onClick={() => setAsking(item.id)}
-              >
+              <Button className="min-h-9" data-undo={item.id} aria-label={t("imp.history.undoLabel", { files: item.files.join(", ") })} onClick={() => setAsking(item.id)}>
                 {t("imp.history.undo")}
-              </button>
+              </Button>
             )}
           </li>
         ))}
       </ul>
-    </details>
+    </FoldCard>
   );
 }

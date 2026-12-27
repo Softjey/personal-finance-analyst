@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { signInHref, UPLOAD_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -7,8 +8,10 @@ import { useI18n } from "@/lib/i18n-context";
 export function SignInAgain() {
   const { t } = useI18n();
   return (
-    <a className="btn primary chat-linkbtn" href={signInHref(UPLOAD_PATH, "signin")} target="_blank" rel="noopener">
-      {t("auth.signIn")}
-    </a>
+    <Button asChild variant="default" className="self-start">
+      <a href={signInHref(UPLOAD_PATH, "signin")} target="_blank" rel="noopener">
+        {t("auth.signIn")}
+      </a>
+    </Button>
   );
 }

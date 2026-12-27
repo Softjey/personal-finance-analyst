@@ -3,9 +3,12 @@
 import { useChat } from "@ai-sdk/react";
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImportReview } from "@/components/import/import-review";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { readyPrompts } from "@/lib/agent/prompts";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
@@ -16,9 +19,13 @@ import { canSubmit, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, MAX_TEXT_CHA
 import { Message } from "./messages";
 import { addFiles, clearFiles, discardDraft, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
 import { SignInAgain } from "./sign-in-again";
+import { iconButton, note, notice as noticeBox, noticeRow } from "./styles";
 import { useFollow } from "./use-follow";
 import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
+
+// The buttons of the chat are a finger high.
+const page = "mx-auto flex w-full max-w-[820px] min-w-0 flex-col gap-4 [&_[data-slot=button]]:min-h-10";
 
 export function ChatPage({ draft }: { draft: string | null }) {
   const { t } = useI18n();
@@ -29,7 +36,7 @@ export function ChatPage({ draft }: { draft: string | null }) {
     void startChats();
   }, [draft]);
 
-  if (!chat) return <p className="sub">{t("chat.loading")}</p>;
+  if (!chat) return <p className={note}>{t("chat.loading")}</p>;
   return <Conversation key={chat.id} chat={chat} />;
 }
 
@@ -67,11 +74,17 @@ const useFileDrop = () => {
 function Prompts({ onAsk, disabled }: { onAsk: (text: string) => void; disabled: boolean }) {
   const { t, lang } = useI18n();
   return (
-    <section className="chat-prompts" aria-label={t("chat.prompts.title")}>
-      <h2>{t("chat.prompts.title")}</h2>
-      <div>
+    <section className="flex flex-col gap-2.5" aria-label={t("chat.prompts.title")}>
+      <h2 className="text-[15px] font-bold">{t("chat.prompts.title")}</h2>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2">
         {readyPrompts.map((prompt) => (
-          <button key={prompt.id} type="button" disabled={disabled} onClick={() => onAsk(prompt[lang])}>
+          <button
+            key={prompt.id}
+            type="button"
+            className="cursor-pointer rounded-xl border bg-card px-3.5 py-3 text-left text-ui leading-[1.4] hover:border-primary disabled:cursor-default disabled:opacity-55 disabled:hover:border-border"
+            disabled={disabled}
+            onClick={() => onAsk(prompt[lang])}
+          >
             {prompt[lang]}
           </button>
         ))}
@@ -94,11 +107,9 @@ function UnfinishedImport({ shown }: { shown: ReadonlyMap<string, unknown> }) {
   const draft = drafts.find(({ id }) => !shown.has(id) && !done.includes(id) && !discarded.includes(id));
   if (!draft) return null;
   return (
-    <div className="chat-notice row">
-      <span className="sub">{t("chat.draft.unfinished", { files: draft.files.join(", ") })}</span>
-      <button type="button" className="btn" onClick={() => setDraft(draft.id)}>
-        {t("chat.draft.open")}
-      </button>
+    <div className={noticeRow}>
+      <span className={note}>{t("chat.draft.unfinished", { files: draft.files.join(", ") })}</span>
+      <Button onClick={() => setDraft(draft.id)}>{t("chat.draft.open")}</Button>
     </div>
   );
 }
@@ -217,7 +228,7 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     <>
       <AllowanceNotice allowance={shownAllowance} />
       {draftError && (
-        <p className="sub negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {t(`chat.draft.error.${draftError}`)}
         </p>
       )}
@@ -225,11 +236,15 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     </>
   );
 
-  const overlay = dragging && <div className="chat-overlay">{t("chat.drop.overlay")}</div>;
+  const overlay = dragging && (
+    <div className="pointer-events-none fixed inset-3 z-60 grid place-items-center rounded-card border-3 border-dashed border-primary bg-brand-soft/92 font-semibold">
+      {t("chat.drop.overlay")}
+    </div>
+  );
 
   if (welcome) {
     return (
-      <div className="chat">
+      <div className={page}>
         {overlay}
         <Welcome onSubmit={() => void submit()} pending={drafting} blocked={blocked} notice={notice} />
       </div>
@@ -255,22 +270,24 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     ));
 
   return (
-    <div className="chat">
+    <div className={page}>
       {overlay}
-      <div className="chat-bar">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <ChatList currentId={chat.id} version={answered} />
         <AllowanceHint allowance={shownAllowance} />
       </div>
 
-      <div className="chat-log">
+      <div className="flex min-w-0 flex-col gap-[18px]">
         {list(messages.slice(0, before))}
         {standalone && renderDraft(standalone)}
         {list(messages.slice(before))}
-        {busy && (status === "submitted" || !last?.parts.some((part) => part.type === "text" && part.text)) && (
-          <p className="sub chat-thinking">{t("chat.thinking")}</p>
-        )}
+        {busy && (status === "submitted" || !last?.parts.some((part) => part.type === "text" && part.text)) && <p className={note}>{t("chat.thinking")}</p>}
         {!busy && !standalone && <UnfinishedImport shown={places} />}
-        {offerPrompts && messages.length === 0 && !standalone && <PickFiles className="btn primary chat-add">{t("period.add")}</PickFiles>}
+        {offerPrompts && messages.length === 0 && !standalone && (
+          <PickFiles variant="default" className="self-start">
+            {t("period.add")}
+          </PickFiles>
+        )}
         {offerPrompts && <Prompts onAsk={onAsk} disabled={blocked} />}
       </div>
 
@@ -279,60 +296,58 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       </p>
 
       {failure && !noAi && (
-        <div className="chat-notice row" role="alert">
+        <div className={noticeRow} role="alert">
           <span>{t(`chat.error.${failure.code}`)}</span>
           {failure.code === "sign_in_required" && <SignInAgain />}
           {failure.code === "too_long" || failure.code === "chat_deleted" ? (
-            <button type="button" className="btn" onClick={newChat}>
-              {t("chat.list.new")}
-            </button>
+            <Button onClick={newChat}>{t("chat.list.new")}</Button>
           ) : (
-            !blocked && (
-              <button type="button" className="btn" onClick={retry}>
-                {t("chat.retry")}
-              </button>
-            )
+            !blocked && <Button onClick={retry}>{t("chat.retry")}</Button>
           )}
         </div>
       )}
       {!busy && !failure && !blocked && last && (last.role === "user" || stopped === last.id) && (
-        <div className="chat-notice row">
-          <span className="sub">{t(stopped === last.id ? "chat.stopped" : "chat.unanswered")}</span>
-          <button type="button" className="btn" onClick={retry}>
-            {t("chat.retry")}
-          </button>
+        <div className={noticeRow}>
+          <span className={note}>{t(stopped === last.id ? "chat.stopped" : "chat.unanswered")}</span>
+          <Button onClick={retry}>{t("chat.retry")}</Button>
         </div>
       )}
 
       {notice}
 
       <form
-        className="chat-composer"
+        // `chat-composer` is where the focus goes back to (focus.ts); on a phone it sits above the navigation.
+        className="chat-composer sticky bottom-0 z-20 flex flex-col gap-2 bg-background pt-2 pb-3 max-md:bottom-[62px] max-md:has-[textarea:focus]:bottom-0"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
         {behind && (
-          <button type="button" className="chip accent chat-jump" onClick={jump}>
+          <Button
+            variant="accent"
+            size="chip"
+            className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap shadow-[0_4px_12px_rgba(15,23,42,0.14)] max-md:min-h-9"
+            onClick={jump}
+          >
             {t("chat.latest")}
-          </button>
+          </Button>
         )}
         <FileTray noAi={blocked} />
         {text.trim().length > MAX_TEXT_CHARS && (
-          <p className="sub negative" role="alert">
+          <p className="text-ui text-bad" role="alert">
             {t("chat.input.too_long", { count: MAX_TEXT_CHARS })}
           </p>
         )}
-        {drafting && <p className="sub">{t("chat.files.draft")}</p>}
-        <div className="chat-input">
-          <PickFiles className="btn chat-icon" label={t("chat.input.attach")}>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-              <path d="M9 3v12M3 9h12" />
-            </svg>
+        {drafting && <p className={note}>{t("chat.files.draft")}</p>}
+        <div className="flex items-end gap-2">
+          <PickFiles className={iconButton} label={t("chat.input.attach")}>
+            <PlusIcon aria-hidden="true" className="size-[18px]" />
           </PickFiles>
-          <textarea
+          <Textarea
             rows={1}
+            // 16px keeps iOS from zooming the page on focus.
+            className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none px-3 py-2.5 text-base leading-[1.4]"
             value={text}
             aria-label={t("chat.input.label")}
             placeholder={t("chat.input.placeholder")}
@@ -346,20 +361,18 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
             }}
           />
           {busy ? (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 setStopped(chat.messages.at(-1)?.id ?? null);
                 void stop();
               }}
             >
               {t("chat.input.stop")}
-            </button>
+            </Button>
           ) : (
-            <button type="submit" className="btn primary" disabled={!canSend}>
+            <Button type="submit" variant="default" disabled={!canSend}>
               {t("chat.input.send")}
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -371,6 +384,7 @@ function DraftSlot({ draftId, onDone }: { draftId: string; onDone: (id: string) 
   const { t } = useI18n();
   const { done, discarded } = useChatStore();
   if (discarded.includes(draftId)) return null;
+  // `chat-draft` is what the page scrolls to (use-follow.ts).
   if (!done.includes(draftId)) {
     return (
       <div className="chat-draft">
@@ -379,14 +393,11 @@ function DraftSlot({ draftId, onDone }: { draftId: string; onDone: (id: string) 
     );
   }
   return (
-    <section className="chat-notice chat-draft">
+    <section className={`chat-draft ${noticeBox}`}>
       <strong role="status">{t("chat.done.title")}</strong>
-      <div className="chips">
-        <Link href="/" className="btn primary chat-linkbtn">
-          {t("chat.done.dashboard")}
-        </Link>
-      </div>
+      <Button asChild variant="default" className="self-start">
+        <Link href="/">{t("chat.done.dashboard")}</Link>
+      </Button>
     </section>
   );
 }
-

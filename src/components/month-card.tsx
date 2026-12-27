@@ -6,11 +6,14 @@ import { useMemo } from "react";
 import { periodStats } from "@/lib/analytics/coverage";
 import { explainMonth } from "@/lib/analytics/month";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
-import { Dot } from "@/components/ui";
+import { RankList, RankName, rankRow, Sums, toneClass, Trend } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCatalog } from "@/lib/catalog-context";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatMonthLong } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 /** `picked` is the month chosen with the arrows or on the chart; null follows the period, else the latest full month. */
 export function MonthCard({ picked, onPick }: { picked: string | null; onPick: (month: string) => void }) {
@@ -42,88 +45,78 @@ export function MonthCard({ picked, onPick }: { picked: string | null; onPick: (
     router.push(f.jumpTo("/transactions", categories ? { period, categories } : { period }));
   const name = formatMonthLong(month);
   const arrow = (to: string | undefined, label: string, sign: string) => (
-    <button type="button" className="btn month-arrow" disabled={!to} aria-label={label} title={label} onClick={() => to && onPick(to)}>
+    <Button className="min-h-10 min-w-10 text-xl leading-none disabled:opacity-35 max-md:min-h-11 max-md:min-w-11" disabled={!to} aria-label={label} title={label} onClick={() => to && onPick(to)}>
       {sign}
-    </button>
+    </Button>
+  );
+  const change = (value: number) => (
+    <Trend tone={value > 0 ? "bad" : "good"} className="self-center px-2.5 py-1">
+      {signed(value)}
+    </Trend>
   );
 
   return (
-    <article className="card month-card" aria-label={name}>
-      <div className="card-head">
-        <h2 aria-live="polite">{name}</h2>
-        <div className="month-arrows">
+    <Card as="article" className="flex flex-col gap-3" aria-label={name}>
+      <CardHeader className="mb-0 items-center">
+        <CardTitle aria-live="polite">{name}</CardTitle>
+        <div className="flex gap-1.5">
           {arrow(months[index - 1], t("month.prev"), "‹")}
           {arrow(months[index + 1], t("month.next"), "›")}
         </div>
-      </div>
+      </CardHeader>
 
-      <dl className="month-sums">
-        <div>
-          <dt>{t("month.in")}</dt>
-          <dd className="num">{money(explained.income)}</dd>
-        </div>
-        <div>
-          <dt>{t("month.out")}</dt>
-          <dd className="num">{money(explained.expense)}</dd>
-        </div>
-        <div>
-          <dt>{t("month.left")}</dt>
-          <dd className={`num ${explained.net > 0 ? "positive" : explained.net < 0 ? "negative" : ""}`}>{signed(explained.net)}</dd>
-        </div>
-      </dl>
+      <Sums
+        items={[
+          { label: t("month.in"), value: money(explained.income) },
+          { label: t("month.out"), value: money(explained.expense) },
+          { label: t("month.left"), value: signed(explained.net), className: toneClass(explained.net) },
+        ]}
+      />
 
       {explained.usual === null ? (
-        <p className="sub">{t(comparable.includes(month) ? "month.noHistory" : "month.partial")}</p>
+        <p className="text-ui text-muted-foreground">{t(comparable.includes(month) ? "month.noHistory" : "month.partial")}</p>
       ) : (
         <>
-          <p className="month-verdict">
+          <p>
             <strong>
               {explained.aboutUsual
                 ? t("month.same")
                 : t(explained.difference! > 0 ? "month.more" : "month.less", { amount: money(Math.abs(explained.difference!)) })}
             </strong>{" "}
-            <span className="sub">{t("month.usually", { amount: money(explained.usual) })}</span>
+            <span className="text-ui text-muted-foreground">{t("month.usually", { amount: money(explained.usual) })}</span>
           </p>
           {explained.movers.length > 0 && (
             <>
               <div className="eyebrow">{t("month.why")}</div>
-              <ul className="rank-list">
+              <RankList>
                 {explained.movers.map((mover) => (
                   <li key={mover.category}>
-                    <button type="button" className="rank-row" onClick={() => openTransactions({ mode: "only", names: [mover.category] })}>
-                      <span className="rank-name">
-                        <Dot color={catalog.color(mover.category)} />
-                        <span>
-                          {categoryName(mover.category)}
-                          <span className="sub">
-                            {mover.largest
-                              ? t("month.largest", { merchant: mover.largest.merchant, amount: money(mover.largest.amount) })
-                              : t("month.nothing")}
-                          </span>
-                        </span>
-                      </span>
-                      <span className={`chip ${mover.change > 0 ? "bad" : "good"}`}>{signed(mover.change)}</span>
+                    <button type="button" className={cn(rankRow, "cursor-pointer")} onClick={() => openTransactions({ mode: "only", names: [mover.category] })}>
+                      <RankName
+                        dot={catalog.color(mover.category)}
+                        detail={mover.largest ? t("month.largest", { merchant: mover.largest.merchant, amount: money(mover.largest.amount) }) : t("month.nothing")}
+                      >
+                        {categoryName(mover.category)}
+                      </RankName>
+                      {change(mover.change)}
                     </button>
                   </li>
                 ))}
                 {Math.abs(explained.rest) >= 0.005 && (
-                  <li className="rank-row plain">
-                    <span className="rank-name">
-                      <Dot color="#98a2b3" />
-                      <span>{t("month.rest")}</span>
-                    </span>
-                    <span className={`chip ${explained.rest > 0 ? "bad" : "good"}`}>{signed(explained.rest)}</span>
+                  <li className={rankRow}>
+                    <RankName dot="#98a2b3">{t("month.rest")}</RankName>
+                    {change(explained.rest)}
                   </li>
                 )}
-              </ul>
+              </RankList>
             </>
           )}
         </>
       )}
 
-      <button type="button" className="chip accent month-all" onClick={() => openTransactions()}>
+      <Button variant="accent" size="chip" className="self-start" onClick={() => openTransactions()}>
         {t("month.all", { month: name })} →
-      </button>
-    </article>
+      </Button>
+    </Card>
   );
 }

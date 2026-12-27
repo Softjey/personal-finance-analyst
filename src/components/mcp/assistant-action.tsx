@@ -2,14 +2,20 @@
 
 /**
  * The one thing to do for one assistant: the same on the Connect page and wherever else an assistant
- * is offered. `<AssistantAction assistant="claude" url={mcpUrl} />`, inside an element with class
- * `mcp` so the styles apply.
+ * is offered. `<AssistantAction assistant="claude" url={mcpUrl} />`, inside a flex column.
  */
 import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useI18n } from "@/lib/i18n-context";
 import type { AssistantId } from "@/lib/oauth/assistants";
 import { assistantInfo, connectAction, SERVER, type AssistantInfo, type ConnectAction } from "./catalog";
 import { CopyBlock } from "./copy-block";
+
+// Keeps the buttons of one row of cards level.
+const cta = "mt-auto min-h-11 text-center text-sm whitespace-normal";
+const link = "text-primary underline underline-offset-2";
+const note = "text-ui text-muted-foreground";
 
 export interface AssistantActionProps {
   assistant: AssistantId;
@@ -24,30 +30,32 @@ export interface AssistantActionProps {
 export function AssistantAction({ assistant, url, chatgptPlugin, quiet }: AssistantActionProps) {
   const info = assistantInfo(assistant);
   const action = connectAction(assistant, { url, chatgptPlugin });
-  const button = `btn mcp-cta ${quiet ? "" : "primary"}`;
-  if (action.kind === "link") return <LinkAction info={info} action={action} url={url} button={button} />;
-  if (action.kind === "open") return <OpenAction info={info} action={action} button={button} />;
+  const variant = quiet ? "outline" : "default";
+  if (action.kind === "link") return <LinkAction info={info} action={action} url={url} variant={variant} />;
+  if (action.kind === "open") return <OpenAction info={info} action={action} variant={variant} />;
   if (action.kind === "command") return <CommandAction info={info} action={action} quiet={quiet} />;
   return <CopyAction info={info} action={action} quiet={quiet} />;
 }
 
 type Of<K extends ConnectAction["kind"]> = Extract<ConnectAction, { kind: K }>;
 
-function LinkAction({ info, action, url, button }: { info: AssistantInfo; action: Of<"link">; url: string; button: string }) {
+function LinkAction({ info, action, url, variant }: { info: AssistantInfo; action: Of<"link">; url: string; variant: "default" | "outline" }) {
   const { t } = useI18n();
   const { id, name } = info;
   return (
     <>
       {/* App links must open in place: a new tab would stay behind, empty. */}
-      <a className={button} href={action.href} {...(action.newTab && { target: "_blank", rel: "noreferrer" })}>
-        {t("mcp.action.add", { name })}
-      </a>
+      <Button asChild variant={variant} className={cta}>
+        <a href={action.href} {...(action.newTab && { target: "_blank", rel: "noreferrer" })}>
+          {t("mcp.action.add", { name })}
+        </a>
+      </Button>
       <More label={t("mcp.failed")} name={name}>
         {/* A directory listing has no manual way of its own: the address is enough. */}
         {id !== "chatgpt" && <Steps info={info} />}
         {id === "claude" && (
           <p>
-            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">
+            <a className={link} href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">
               {t("mcp.manual.claude.open")}
             </a>
           </p>
@@ -56,43 +64,44 @@ function LinkAction({ info, action, url, button }: { info: AssistantInfo; action
           text={id === "cursor" ? JSON.stringify({ mcpServers: { [SERVER]: { url } } }, null, 2) : url}
           label={id === "cursor" ? "mcp.json" : t("mcp.url")}
         />
-        {id === "claude" && <p className="sub">{t("mcp.manual.claude.note")}</p>}
+        {id === "claude" && <p className={note}>{t("mcp.manual.claude.note")}</p>}
       </More>
     </>
   );
 }
 
 /** No install link exists, so the button does what a link could: copy the address and open the page. */
-function OpenAction({ info, action, button }: { info: AssistantInfo; action: Of<"open">; button: string }) {
+function OpenAction({ info, action, variant }: { info: AssistantInfo; action: Of<"open">; variant: "default" | "outline" }) {
   const { t } = useI18n();
   const { id, name } = info;
   const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <>
-      <a
-        className={button}
-        href={action.href}
-        target="_blank"
-        rel="noreferrer"
-        onClick={() => {
-          // The click still opens the page when copying fails; the address then appears below.
-          if (!navigator.clipboard) return setCopied(false);
-          navigator.clipboard.writeText(action.copy).then(
-            () => setCopied(true),
-            () => setCopied(false)
-          );
-        }}
-      >
-        {t("mcp.action.open", { name })}
-      </a>
-      <p className={copied === false ? "mcp-done failed" : "mcp-done"} role="status">
+      <Button asChild variant={variant} className={cta}>
+        <a
+          href={action.href}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => {
+            // The click still opens the page when copying fails; the address then appears below.
+            if (!navigator.clipboard) return setCopied(false);
+            navigator.clipboard.writeText(action.copy).then(
+              () => setCopied(true),
+              () => setCopied(false)
+            );
+          }}
+        >
+          {t("mcp.action.open", { name })}
+        </a>
+      </Button>
+      <p className={copied === false ? "-my-1.5 text-ui text-bad empty:hidden" : "-my-1.5 text-ui text-good empty:hidden"} role="status">
         {copied === null ? "" : t(copied ? "mcp.open.copied" : "mcp.open.failed")}
       </p>
       {copied === false && <CopyBlock text={action.copy} label={t("mcp.url")} />}
       <Steps info={info} />
       <More label={t("mcp.failed")} name={name}>
         <CopyBlock text={action.copy} label={t("mcp.url")} />
-        {(id === "chatgpt" || id === "mistral" || id === "perplexity") && <p className="sub">{t(`mcp.note.${id}`)}</p>}
+        {(id === "chatgpt" || id === "mistral" || id === "perplexity") && <p className={note}>{t(`mcp.note.${id}`)}</p>}
       </More>
     </>
   );
@@ -104,12 +113,12 @@ function CommandAction({ info, action, quiet }: { info: AssistantInfo; action: O
   return (
     <>
       <CopyBlock text={action.command} label={name} action={t("mcp.action.copyCommand")} quiet={quiet} />
-      <p className="sub">{t(id === "gemini-cli" ? "mcp.action.command.gemini" : "mcp.action.command")}</p>
+      <p className={note}>{t(id === "gemini-cli" ? "mcp.action.command.gemini" : "mcp.action.command")}</p>
       {action.noBrowser && (
         <More label={t("mcp.more.cli")} name={name}>
           <p>{t(id === "codex" ? "mcp.manual.nobrowser.codex" : "mcp.manual.nobrowser")}</p>
           <CopyBlock text={action.noBrowser} />
-          <p className="sub">{t("mcp.manual.token")}</p>
+          <p className={note}>{t("mcp.manual.token")}</p>
         </More>
       )}
     </>
@@ -135,7 +144,7 @@ function Steps({ info }: { info: AssistantInfo }) {
   const { t } = useI18n();
   if (!info.steps) return null;
   return (
-    <ol>
+    <ol className="list-decimal pl-5 text-ui leading-[1.55] [&>li+li]:mt-1.5">
       {Array.from({ length: info.steps }, (_, index) => (
         <li key={index}>{t(`mcp.steps.${info.id}.${index + 1}`)}</li>
       ))}
@@ -146,12 +155,12 @@ function Steps({ info }: { info: AssistantInfo }) {
 /** A collapsed section. Screen readers also hear which assistant it belongs to. */
 function More({ label, name, children }: { label: string; name: string; children: ReactNode }) {
   return (
-    <details className="mcp-more">
-      <summary>
+    <Collapsible data-more className="text-ui">
+      <CollapsibleTrigger className="w-fit cursor-pointer py-1 text-left text-muted-foreground underline underline-offset-3">
         {label}
-        <span className="mcp-sr"> ({name})</span>
-      </summary>
-      {children}
-    </details>
+        <span className="sr-only"> ({name})</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 pt-2">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }

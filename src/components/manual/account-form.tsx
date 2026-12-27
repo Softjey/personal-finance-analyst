@@ -2,7 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { send, useChange } from "@/components/manual/client";
-import { Field, MIN_DATE, today } from "@/components/manual/fields";
+import { Chips } from "@/components/bits";
+import { editForm, editGrid, editInput, editSelect, Field, MIN_DATE, today } from "@/components/manual/fields";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
@@ -52,68 +55,66 @@ export function AccountForm({ account, onClose, onSaved = onClose }: { account?:
   };
 
   return (
-    <form className="edit-form" onSubmit={submit}>
-      <div className="edit-grid">
+    <form data-slot="edit-form" className={editForm} onSubmit={submit}>
+      <div className={editGrid}>
         <Field label={t("edit.name")} wide>
-          <input autoFocus required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+          <input className={editInput} autoFocus required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
         <Field label={t("edit.type")}>
-          <select value={type} onChange={(event) => setType(event.target.value as AccountType)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={type} onChange={(event) => setType(event.target.value as AccountType)}>
             {TYPES.map((option) => (
               <option key={option} value={option}>
                 {t(`edit.type.${option}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label={t("edit.kind")}>
-          <select value={kind} onChange={(event) => setKind(event.target.value)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={kind} onChange={(event) => setKind(event.target.value)}>
             {KINDS.map((option) => (
               <option key={option} value={option}>
                 {t(`kind.${option}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         {!account && (
           <Field label={t("edit.currency")}>
-            <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={currency} onChange={(event) => setCurrency(event.target.value)}>
               {SUPPORTED_CURRENCIES.map((option) => (
                 <option key={option}>{option}</option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
         )}
         {type === "debt" && (
           <Field label={t("edit.debtDirection")}>
-            <select value={owing ? "iOwe" : "owesMe"} onChange={(event) => setOwing(event.target.value === "iOwe")}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={owing ? "iOwe" : "owesMe"} onChange={(event) => setOwing(event.target.value === "iOwe")}>
               <option value="owesMe">{t("edit.owesMe")}</option>
               <option value="iOwe">{t("edit.iOwe")}</option>
-            </select>
+            </NativeSelect>
           </Field>
         )}
         <Field label={t(type === "debt" ? "edit.debtAmount" : "edit.balance")}>
-          <input inputMode="decimal" autoComplete="off" value={balance} onChange={(event) => setBalance(event.target.value)} />
+          <input className={editInput} inputMode="decimal" autoComplete="off" value={balance} onChange={(event) => setBalance(event.target.value)} />
         </Field>
         {account && (
           <Field label={t("edit.balanceOn")}>
-            <input type="date" required min={MIN_DATE} max={today()} value={balanceDate} onChange={(event) => setBalanceDate(event.target.value)} />
+            <input className={editInput} type="date" required min={MIN_DATE} max={today()} value={balanceDate} onChange={(event) => setBalanceDate(event.target.value)} />
           </Field>
         )}
       </div>
       {error && (
-        <p className="sub negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {error}
         </p>
       )}
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy}>
+      <Chips>
+        <Button type="submit" variant="default" disabled={busy}>
           {t(account ? "edit.save" : "edit.add")}
-        </button>
-        <button type="button" className="btn" onClick={onClose}>
-          {t("edit.cancel")}
-        </button>
-      </div>
+        </Button>
+        <Button onClick={onClose}>{t("edit.cancel")}</Button>
+      </Chips>
     </form>
   );
 }

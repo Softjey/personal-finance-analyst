@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 export interface CopyBlockProps {
   text: string;
@@ -32,12 +34,22 @@ export function CopyBlock({ text, label, action, quiet }: CopyBlockProps) {
   const idle = action ?? t("mcp.copy");
   const shown = failed ? t("mcp.copy.failed") : copied === text ? t("mcp.copied") : idle;
   const block = (
-    <div className={action ? "mcp-copy mcp-command" : "mcp-copy"}>
-      <code ref={code} tabIndex={0}>{text}</code>
+    // A command keeps its two lines whole and scrolls sideways instead of breaking words.
+    <div className={cn("flex items-start gap-2 rounded-[10px] border bg-background px-3 py-2.5", action && "mt-auto pb-1")}>
+      <code
+        ref={code}
+        tabIndex={0}
+        className={cn(
+          "min-w-0 flex-1 text-ui select-all",
+          action ? "overflow-x-auto text-xs leading-[1.7] whitespace-pre" : "whitespace-pre-wrap [overflow-wrap:anywhere]"
+        )}
+      >
+        {text}
+      </code>
       {!action && (
-        <button type="button" className="chip" onClick={copy} aria-label={`${idle}: ${label ?? text}`}>
+        <Button variant="chip" size="chip" className="flex-none" onClick={copy} aria-label={`${idle}: ${label ?? text}`}>
           <span aria-live="polite">{shown}</span>
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -45,9 +57,9 @@ export function CopyBlock({ text, label, action, quiet }: CopyBlockProps) {
   return (
     <>
       {block}
-      <button type="button" className={`btn mcp-cta ${quiet ? "" : "primary"}`} onClick={copy} aria-label={`${idle}: ${label ?? text}`}>
+      <Button variant={quiet ? "outline" : "default"} className="min-h-11 text-center text-sm whitespace-normal" onClick={copy} aria-label={`${idle}: ${label ?? text}`}>
         <span aria-live="polite">{shown}</span>
-      </button>
+      </Button>
     </>
   );
 }

@@ -3,7 +3,11 @@
 /** "This is money back": which payment, or which category, an incoming row pays back. */
 import { useMemo, useState } from "react";
 import { send, useChange } from "@/components/manual/client";
-import { CategoryOptions, Field } from "@/components/manual/fields";
+import { Chips } from "@/components/bits";
+import { CategoryOptions, editForm, editGrid, editInput, editSelect, Field } from "@/components/manual/fields";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
@@ -55,62 +59,62 @@ export function MoneyBack({ row, onClose }: { row: BankTransaction; onClose: () 
   };
 
   return (
-    <div className="edit-form money-back">
+    <div data-slot="edit-form" className={editForm}>
       <strong>{t("back.title", { amount: formatMoney(row.amount, row.currency) })}</strong>
-      <div className="seg" role="group" aria-label={t("back.button")}>
-        {[false, true].map((value) => (
-          <button key={String(value)} type="button" className={byCategory === value ? "on" : ""} aria-pressed={byCategory === value} onClick={() => setByCategory(value)}>
-            {t(value ? "back.forCategory" : "back.forPayment")}
-          </button>
-        ))}
-      </div>
-      <div className="edit-grid">
+      <Segmented aria-label={t("back.button")} value={byCategory ? "category" : "payment"} onValueChange={(next) => setByCategory(next === "category")}>
+        <SegmentedItem value="payment">{t("back.forPayment")}</SegmentedItem>
+        <SegmentedItem value="category">{t("back.forCategory")}</SegmentedItem>
+      </Segmented>
+      <div className={editGrid}>
         <Field label={t("back.amount")}>
-          <input inputMode="decimal" autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input className={editInput} inputMode="decimal" autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
         {byCategory ? (
           <Field label={t("th.category")}>
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={category} onChange={(event) => setCategory(event.target.value)}>
               <CategoryOptions current={category} />
-            </select>
+            </NativeSelect>
           </Field>
         ) : (
           <Field label={t("back.search")} wide>
-            <input type="search" autoFocus value={search} placeholder={t("tx.searchHint")} onChange={(event) => setSearch(event.target.value)} />
+            <input className={editInput} type="search" autoFocus value={search} placeholder={t("tx.searchHint")} onChange={(event) => setSearch(event.target.value)} />
           </Field>
         )}
       </div>
-      <p className="sub">{t("back.hint")}</p>
+      <p className="text-ui text-muted-foreground">{t("back.hint")}</p>
       {!byCategory && (
-        <ul className="money-back-list">
+        <ul className="max-h-80 self-stretch overflow-y-auto">
           {found.map((other) => (
             <li key={other.id}>
-              <button type="button" disabled={busy} onClick={() => void save({ refundOf: other.id })}>
+              <button
+                type="button"
+                className="flex w-full cursor-pointer justify-between gap-3 border-b border-line-soft bg-transparent px-1 py-2 text-left hover:bg-line-soft focus-visible:bg-line-soft"
+                disabled={busy}
+                onClick={() => void save({ refundOf: other.id })}
+              >
                 <span>
-                  {merchantName(other)} <span className="sub">{formatDate(other.bookingDateISO)}</span>
+                  {merchantName(other)} <span className="text-ui text-muted-foreground">{formatDate(other.bookingDateISO)}</span>
                 </span>
                 <span className="num">{formatMoney(Math.abs(other.amount), other.currency)}</span>
               </button>
             </li>
           ))}
-          {found.length === 0 && <li className="sub">{t("back.none")}</li>}
+          {found.length === 0 && <li className="text-ui text-muted-foreground">{t("back.none")}</li>}
         </ul>
       )}
       {error && (
-        <p className="sub negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {t("back.badAmount", { amount: formatMoney(row.amount, row.currency) })}
         </p>
       )}
-      <div className="chips">
+      <Chips>
         {byCategory && (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void save({ category })}>
+          <Button variant="default" disabled={busy} onClick={() => void save({ category })}>
             {t("edit.save")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" onClick={onClose}>
-          {t("edit.cancel")}
-        </button>
-      </div>
+        <Button onClick={onClose}>{t("edit.cancel")}</Button>
+      </Chips>
     </div>
   );
 }
@@ -121,12 +125,12 @@ export function MoneyBackNote({ row, purchase, onUnlink, busy }: { row: BankTran
   if (!purchase && !row.refundCategory) return null;
   const part = row.refundShare === undefined ? "" : ` (${formatMoney(row.amount * row.refundShare, row.currency)})`;
   return (
-    <div className="sub money-back-note">
+    <div className="text-ui text-muted-foreground">
       {purchase
         ? t("back.for", { name: merchantName(purchase), amount: formatMoney(Math.abs(purchase.amount), purchase.currency), date: formatDate(purchase.bookingDateISO) })
         : t("back.against", { category: categoryName(row.refundCategory!) })}
       {part}{" "}
-      <button type="button" className="link-btn" disabled={busy} onClick={onUnlink}>
+      <button type="button" className="cursor-pointer border-0 bg-transparent p-0 underline" disabled={busy} onClick={onUnlink}>
         {t("back.unlink")}
       </button>
     </div>

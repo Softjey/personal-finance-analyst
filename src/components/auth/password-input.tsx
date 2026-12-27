@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Field } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { authField, authInput } from "./styles";
 import { useI18n } from "@/lib/i18n-context";
 
 interface Props {
@@ -17,10 +20,10 @@ export function PasswordInput({ label, value, onChange, autoComplete, name = "pa
   const { t } = useI18n();
   const [shown, setShown] = useState(false);
   return (
-    <div className="auth-password">
-      <label className="field">
-        <span>{label}</span>
+    <div className="flex w-full items-center gap-2">
+      <Field label={label} className={authField}>
         <input
+          className={authInput}
           type={shown ? "text" : "password"}
           name={name}
           autoComplete={autoComplete}
@@ -33,10 +36,10 @@ export function PasswordInput({ label, value, onChange, autoComplete, name = "pa
           aria-invalid={invalid || undefined}
           onChange={(event) => onChange(event.target.value)}
         />
-      </label>
-      <button type="button" className="chip" aria-pressed={shown} aria-label={t("auth.password.showLabel")} onClick={() => setShown(!shown)}>
+      </Field>
+      <Button variant="chip" size="chip" aria-pressed={shown} aria-label={t("auth.password.showLabel")} onClick={() => setShown(!shown)}>
         {t(shown ? "auth.password.hide" : "auth.password.show")}
-      </button>
+      </Button>
     </div>
   );
 }

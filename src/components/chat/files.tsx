@@ -6,15 +6,29 @@ import { ACCEPT, canRetryUpload, MAX_FILES } from "./logic";
 import { SignInAgain } from "./sign-in-again";
 import { addFiles, removeFile, retryFile, useChatStore, type FileItem } from "./store";
 import { CloseIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+import { fileName, fileRow, fileText, iconButton, note } from "./styles";
 
 /** A button that opens the system file picker. */
-export function PickFiles({ className, label, children }: { className: string; label?: string; children: React.ReactNode }) {
+export function PickFiles({
+  className,
+  variant,
+  label,
+  children,
+}: {
+  className?: string;
+  variant?: React.ComponentProps<typeof Button>["variant"];
+  label?: string;
+  children: React.ReactNode;
+}) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className={className} aria-label={label} onClick={() => input.current?.click()}>
+      <Button variant={variant} className={className} aria-label={label} onClick={() => input.current?.click()}>
         {children}
-      </button>
+      </Button>
       <input
         ref={input}
         type="file"
@@ -31,7 +45,7 @@ export function PickFiles({ className, label, children }: { className: string; l
   );
 }
 
-export function FileTray({ noAi = false }: { noAi?: boolean }) {
+export function FileTray({ noAi = false, className }: { noAi?: boolean; className?: string }) {
   const { t } = useI18n();
   const { files, overflow } = useChatStore();
 
@@ -48,30 +62,26 @@ export function FileTray({ noAi = false }: { noAi?: boolean }) {
   if (!files.length && !overflow) return null;
   return (
     <>
-      <ul className="chat-files" aria-label={t("chat.files.label")}>
+      <ul className={cn("flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto", className)} aria-label={t("chat.files.label")}>
         {files.map((file) => (
-          <li key={file.key} className={`chat-file ${file.status}`}>
-            <div className="chat-file-text">
-              <span className="chat-file-name">{file.name}</span>
-              <span className={file.status === "error" ? "sub negative" : "sub"} role={file.status === "error" ? "alert" : undefined}>
+          <li key={file.key} className={cn(fileRow, file.status === "error" && "border-bad-line bg-bad-soft")}>
+            <div className={fileText}>
+              <span className={fileName}>{file.name}</span>
+              <span className={file.status === "error" ? "text-ui text-bad" : note} role={file.status === "error" ? "alert" : undefined}>
                 {status(file)}
               </span>
-              {file.status === "uploading" && <progress max={100} value={file.percent} aria-label={file.name} />}
+              {file.status === "uploading" && <Progress value={file.percent} aria-label={file.name} />}
             </div>
-            {file.status === "error" && canRetryUpload(file.error) && (
-              <button type="button" className="btn" onClick={() => retryFile(file.key)}>
-                {t("chat.upload.retry")}
-              </button>
-            )}
-            <button type="button" className="btn chat-icon" aria-label={t("chat.files.remove", { name: file.name })} onClick={() => removeFile(file.key)}>
+            {file.status === "error" && canRetryUpload(file.error) && <Button onClick={() => retryFile(file.key)}>{t("chat.upload.retry")}</Button>}
+            <Button className={iconButton} aria-label={t("chat.files.remove", { name: file.name })} onClick={() => removeFile(file.key)}>
               <CloseIcon />
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
       {files.some((file) => file.error === "sign_in_required") && <SignInAgain />}
       {overflow && (
-        <p className="sub negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {t("chat.files.too_many", { count: MAX_FILES })}
         </p>
       )}

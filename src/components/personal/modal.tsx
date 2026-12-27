@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-/** A dialog over the page: the browser keeps the focus inside it and closes it with Escape. */
+/** A dialog over the page: the focus stays inside it, and Escape or a click outside closes it. */
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
   return (
-    <dialog ref={ref} className="modal" aria-label={label} onClose={onClose}>
-      {children}
-    </dialog>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {/* Only its own buttons and Escape close it: a stray click must not lose what was typed. */}
+      <DialogContent onInteractOutside={(event) => event.preventDefault()}>
+        <DialogTitle className="sr-only">{label}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }

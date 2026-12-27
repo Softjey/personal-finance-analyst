@@ -9,7 +9,7 @@ const REPO_URL = /^https?:\/\//.test(process.env.NEXT_PUBLIC_REPO_URL ?? "") ? p
 export function AppFooter() {
   const { t } = useI18n();
   return (
-    <footer className="app-footer">
+    <footer className="mt-auto flex flex-wrap gap-4 text-xs text-muted-foreground [&_a]:underline">
       <Link href="/privacy">{t("footer.privacy")}</Link>
       {REPO_URL && (
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer">

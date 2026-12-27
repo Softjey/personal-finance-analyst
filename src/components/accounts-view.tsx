@@ -14,7 +14,11 @@ import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import type { AccountSummary, AccountType } from "@/types/bank";
-import { Sparkline } from "@/components/ui";
+import { Chips, dangerBox, heroValue, kpiValue, Sparkline } from "@/components/bits";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 type Group = AccountType;
 
@@ -30,10 +34,10 @@ function DataDates({ data }: { data: AccountData }) {
   const after = isoDay(addDays(parseISO(data.to), 1));
   const stale = !data.closed && isoDay(addDays(parseISO(data.to), STALE_DAYS)) < isoDay(new Date());
   return (
-    <div className="sub">
+    <div className="text-ui text-muted-foreground">
       {t("acc.data", { from: formatDate(data.from), to: formatDate(data.to) })}
       {(data.holes.length > 0 || stale) && (
-        <div className="acc-missing">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-bad">
           <span>
             {t("acc.missing", {
               what: [
@@ -42,9 +46,9 @@ function DataDates({ data }: { data: AccountData }) {
               ].join(", "),
             })}
           </span>
-          <Link href="/import" className="chip accent">
-            {t("period.add")}
-          </Link>
+          <Button asChild variant="accent" size="chip">
+            <Link href="/import">{t("period.add")}</Link>
+          </Button>
         </div>
       )}
     </div>
@@ -117,40 +121,44 @@ export function AccountsView() {
     if (done) setActive(null);
   };
 
+  const sub = "text-ui text-muted-foreground";
+  const stat = (title: string, value: string, tone: string) => (
+    <div className="flex-auto">
+      <div className="eyebrow text-2xs tracking-[0.02em]">{title}</div>
+      <div className={cn("num text-ui font-semibold whitespace-nowrap", tone)}>{value}</div>
+    </div>
+  );
+
   return (
     <>
       {!adding ? (
         <div>
-          <button type="button" className="btn" onClick={add}>
-            + {t("edit.addAccount")}
-          </button>
+          <Button onClick={add}>+ {t("edit.addAccount")}</Button>
         </div>
       ) : f.isDemo ? (
         <DemoNotice onClose={cancelAdd} />
       ) : (
-        <section className="card">
+        <Card>
           <AccountForm onClose={cancelAdd} onSaved={() => setAdding(false)} />
-        </section>
+        </Card>
       )}
       {!empty && (
-      <section className="card" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <div>
-          <div className="eyebrow">{t("acc.total", { currency: f.baseCurrency })}</div>
-          <div className="hero-value" style={{ marginTop: 6 }}>
-            {formatMoney(totalBase, f.baseCurrency)}
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="eyebrow">{t("acc.total", { currency: f.baseCurrency })}</div>
+            <div className={cn(heroValue, "mt-1.5")}>{formatMoney(totalBase, f.baseCurrency)}</div>
           </div>
-        </div>
-        <span className="sub">
-          {t("acc.sub")} · {t("acc.totalNote")}
-        </span>
-      </section>
+          <span className={sub}>
+            {t("acc.sub")} · {t("acc.totalNote")}
+          </span>
+        </Card>
       )}
 
       {sections.map(({ key, title }) =>
         groups[key].length === 0 ? null : (
-          <section key={key} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2 style={{ fontSize: 17, fontWeight: 600 }}>{title}</h2>
-            <div className="acc-grid">
+          <section key={key} className="flex flex-col gap-3.5">
+            <h2 className="text-title font-semibold">{title}</h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
               {groups[key].map((item) => {
                 const { account } = item;
                 const hasHistory = item.totalCount > 0;
@@ -172,102 +180,75 @@ export function AccountsView() {
                 const money = (value: number) => formatMoney(isZero(value) ? 0 : value, account.currency);
                 const signed = (sign: string, value: number) => `${isZero(value) ? "" : sign}${money(value)}`;
                 return (
-                  <article key={account.id} className="card acc-card">
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {account.accountAlias}
-                        </div>
-                        <div className="sub">{account.currency}</div>
+                  <Card as="article" key={account.id} className="flex flex-col gap-3.5 p-5 max-sm:p-4.5">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <div className="truncate text-[15px] font-semibold">{account.accountAlias}</div>
+                        <div className={sub}>{account.currency}</div>
                       </div>
-                      <span className="chip">{tag}</span>
+                      <Badge>{tag}</Badge>
                     </div>
 
                     <div>
                       <div className="eyebrow">{t("acc.balance")}</div>
-                      <div className="kpi-value" style={{ marginTop: 4 }}>
-                        {formatMoney(account.currentBalance, account.currency)}
-                      </div>
-                      {account.currency !== f.baseCurrency && <div className="sub">≈ {formatMoney(item.balanceBase, f.baseCurrency)}</div>}
+                      <div className={cn(kpiValue, "mt-1")}>{formatMoney(account.currentBalance, account.currency)}</div>
+                      {account.currency !== f.baseCurrency && <div className={sub}>≈ {formatMoney(item.balanceBase, f.baseCurrency)}</div>}
                     </div>
 
                     {hasHistory ? (
                       <>
-                        <Sparkline values={item.series} color="#0f766e" height={44} />
-                        <div className="acc-stats">
-                          <div>
-                            <div className="eyebrow">{t("acc.income")}</div>
-                            <div className={`num ${isZero(item.income) ? "" : "positive"}`} style={{ fontWeight: 600 }}>
-                              {money(item.income)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="eyebrow">{t("acc.expense")}</div>
-                            <div className={`num ${isZero(item.expense) ? "" : "negative"}`} style={{ fontWeight: 600 }}>
-                              {money(item.expense)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="eyebrow">{t("acc.net")}</div>
-                            <div className={`num ${isZero(item.net) ? "" : item.net > 0 ? "positive" : "negative"}`} style={{ fontWeight: 600 }}>
-                              {money(item.net)}
-                            </div>
-                          </div>
+                        <Sparkline values={item.series} color="var(--primary)" height={44} />
+                        {/* As many columns as fit: an amount is never split in two. */}
+                        <div className="flex flex-wrap gap-x-3 gap-y-2">
+                          {stat(t("acc.income"), money(item.income), isZero(item.income) ? "" : "text-good")}
+                          {stat(t("acc.expense"), money(item.expense), isZero(item.expense) ? "" : "text-bad")}
+                          {stat(t("acc.net"), money(item.net), isZero(item.net) ? "" : item.net > 0 ? "text-good" : "text-bad")}
                         </div>
-                        <div className="sub">
-                          {t("acc.internal", { in: signed("+", item.internalIn), out: signed("−", item.internalOut) })}
-                        </div>
-                        <div className="sub">
+                        <div className={sub}>{t("acc.internal", { in: signed("+", item.internalIn), out: signed("−", item.internalOut) })}</div>
+                        <div className={sub}>
                           {t("acc.ops", { count: item.count })}
                           {item.lastDate ? ` · ${t("acc.last", { date: formatDate(item.lastDate) })}` : ""}
                         </div>
                         {dataOf.has(account.id) && <DataDates data={dataOf.get(account.id)!} />}
                       </>
                     ) : (
-                      <p className="sub">{t("acc.noHistory")}</p>
+                      <p className={sub}>{t("acc.noHistory")}</p>
                     )}
 
-                    {active?.id === account.id && active.action === "edit" && (
-                      <AccountForm account={account} onClose={() => setActive(null)} />
-                    )}
+                    {active?.id === account.id && active.action === "edit" && <AccountForm account={account} onClose={() => setActive(null)} />}
                     {active?.id === account.id && active.action === "delete" && (
-                      <div className="edit-form danger" role="alert">
+                      <div className={dangerBox} role="alert">
                         <strong>{t("edit.deleteAccountTitle", { name: account.accountAlias })}</strong>
-                        <p className="sub">
+                        <p className={sub}>
                           {t("edit.deleteAccountBody", {
                             transactions: account.transactionCount,
                             planned: f.allTransactions.filter((row) => row.isPlanned && row.accountId === account.id).length,
                           })}
                         </p>
-                        <div className="chips">
-                          <button type="button" className="btn danger" disabled={busy} onClick={() => void remove(account)}>
+                        <Chips>
+                          <Button variant="destructive" disabled={busy} onClick={() => void remove(account)}>
                             {t("edit.deleteAccountConfirm")}
-                          </button>
+                          </Button>
                           {/* Focus lands on the harmless choice, next to the other one. */}
-                          <button type="button" className="btn" autoFocus onClick={() => setActive(null)}>
+                          <Button autoFocus onClick={() => setActive(null)}>
                             {t("edit.cancel")}
-                          </button>
-                        </div>
+                          </Button>
+                        </Chips>
                       </div>
                     )}
 
-                    <div className="chips" style={{ marginTop: "auto" }}>
-                      <button type="button" className="btn" onClick={() => open(account, "/")}>
-                        {t("acc.openOverview")}
-                      </button>
-                      {hasHistory && (
-                        <button type="button" className="btn" onClick={() => open(account, "/transactions")}>
-                          {t("acc.openTransactions")}
-                        </button>
-                      )}
-                      <button type="button" className="btn" aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "edit" }))}>
+                    <Chips className="mt-auto">
+                      <Button onClick={() => open(account, "/")}>{t("acc.openOverview")}</Button>
+                      {hasHistory && <Button onClick={() => open(account, "/transactions")}>{t("acc.openTransactions")}</Button>}
+                      <Button aria-label={t("edit.editRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "edit" }))}>
                         {t("edit.edit")}
-                      </button>
-                      <button type="button" className="btn quiet-danger" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "delete" }))}>
+                      </Button>
+                      {/* Quiet, and apart from the everyday actions. */}
+                      <Button variant="quietDanger" className="ml-auto" aria-label={t("edit.deleteRow", { name: account.accountAlias })} onClick={() => accountOnly(() => setActive({ id: account.id, action: "delete" }))}>
                         {t("edit.delete")}
-                      </button>
-                    </div>
-                  </article>
+                      </Button>
+                    </Chips>
+                  </Card>
                 );
               })}
             </div>

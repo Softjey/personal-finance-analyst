@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Notices, useAccountOnly } from "@/components/manual/client";
 import { PlannedSection } from "@/components/manual/planned";
-import { Dot } from "@/components/ui";
+import { Dot, FoldCard, heroValue, Note, RankList, RankName, rankRow, Trend } from "@/components/bits";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { isoDay } from "@/lib/analytics/dashboard";
 import { regularPayments, SECTIONS, type RegularPayment } from "@/lib/analytics/regular";
 import { useCatalog } from "@/lib/catalog-context";
@@ -61,130 +64,129 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
   };
 
   const line = (item: RegularPayment, action: "hide" | "show") => (
-    <li key={item.key} className="regular-row">
-      <button
-        type="button"
-        className="regular-name"
-        onClick={() => router.push(f.jumpTo("/transactions", { period: "all", search: item.merchant }))}
-      >
-        <Dot color={catalog.color(item.category)} />
-        <span>
+    <li key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2.5 max-[641px]:grid-cols-[minmax(0,1fr)_auto] max-[641px]:gap-y-1">
+      <button type="button" className="group/name flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 text-left" onClick={() => router.push(f.jumpTo("/transactions", { period: "all", search: item.merchant }))}>
+        <Dot color={catalog.color(item.category)} className="mt-1.5" />
+        <span className="min-w-0 [overflow-wrap:anywhere] group-hover/name:underline">
           {item.merchant}
-          <span className="sub">
+          <span className="block text-xs text-muted-foreground">
             {t(`regular.every.${item.cadence}`)}
             {" · "}
-            {item.next
-              ? t("regular.next", { date: formatDate(item.next < today ? today : item.next) })
-              : t("regular.stopped", { date: formatDate(item.last) })}
+            {item.next ? t("regular.next", { date: formatDate(item.next < today ? today : item.next) }) : t("regular.stopped", { date: formatDate(item.last) })}
           </span>
           {item.priceChange && item.next && (
-            <span className={`chip ${item.priceChange.to > item.priceChange.from ? "bad" : "good"}`}>
+            <Trend tone={item.priceChange.to > item.priceChange.from ? "bad" : "good"} className="mt-1 px-2.5 py-1 whitespace-normal">
               {t(item.priceChange.to > item.priceChange.from ? "regular.priceUp" : "regular.priceDown", {
                 from: money(item.priceChange.from),
                 to: money(item.priceChange.to),
                 month: formatMonth(item.priceChange.since.slice(0, 7)),
               })}
-            </span>
+            </Trend>
           )}
         </span>
       </button>
-      <span className="regular-sum num">
+      <span className="num text-right font-semibold whitespace-nowrap">
         {money(item.amount)}
-        {item.next && <span className="sub">{t("regular.perYear", { amount: money(item.perYear) })}</span>}
+        {item.next && <span className="block text-xs font-normal text-muted-foreground">{t("regular.perYear", { amount: money(item.perYear) })}</span>}
       </span>
-      <button type="button" className="chip regular-hide" onClick={() => accountOnly(() => void setHiddenKey(item.key, action === "hide"))}>
+      <Button variant="chip" size="chip" className="max-[641px]:col-start-2 max-[641px]:justify-self-end" onClick={() => accountOnly(() => void setHiddenKey(item.key, action === "hide"))}>
         {t(action === "hide" ? "regular.hide" : "regular.unhide")}
-      </button>
+      </Button>
     </li>
   );
 
   const coming = allComing ? report.coming : report.coming.slice(0, COMING_SHOWN);
   const nothing = !report.active.length && !report.stopped.length && !report.hidden.length;
+  const sub = "text-ui text-muted-foreground";
 
   return (
-    <div className="stack regular">
+    <div className="flex min-w-0 flex-col gap-5">
       {failed && (
-        <p className="note negative" role="alert">
+        <Note className="my-0 text-bad" role="alert">
           {t("regular.failed")}
-        </p>
+        </Note>
       )}
       {nothing && (
-        <section className="card">
-          <p className="sub">{t("regular.empty")}</p>
-        </section>
+        <Card>
+          <p className={sub}>{t("regular.empty")}</p>
+        </Card>
       )}
 
       {report.active.length > 0 && (
-        <section className="card dark">
-          <div className="eyebrow">{t("regular.total")}</div>
-          <div className="hero-value">{t("regular.perMonth", { amount: money(report.perMonth) })}</div>
-          <div className="sub on-dark">{t("regular.perYear", { amount: money(report.perYear) })}</div>
-        </section>
+        <Card className="border-dark bg-dark text-white">
+          <div className="eyebrow text-on-dark">{t("regular.total")}</div>
+          <div className={heroValue}>{t("regular.perMonth", { amount: money(report.perMonth) })}</div>
+          <div className="text-ui text-on-dark">{t("regular.perYear", { amount: money(report.perYear) })}</div>
+        </Card>
       )}
 
       {report.coming.length > 0 && (
-        <section className="card">
-          <h2>{t("regular.coming")}</h2>
-          <p className="month-verdict">
+        <Card>
+          <CardTitle className="mb-1.5">{t("regular.coming")}</CardTitle>
+          <p>
             <strong>{t("regular.comingTotal", { amount: money(report.comingTotal) })}</strong>{" "}
-            <span className="sub">{t("regular.after", { amount: `${spendable < report.comingTotal ? "−" : ""}${money(Math.abs(spendable - report.comingTotal))}` })}</span>
+            <span className={sub}>{t("regular.after", { amount: `${spendable < report.comingTotal ? "−" : ""}${money(Math.abs(spendable - report.comingTotal))}` })}</span>
           </p>
-          <ul className="rank-list">
+          <RankList>
             {coming.map((item, index) => (
-              <li key={`${item.date}-${item.merchant}-${index}`} className="rank-row plain">
-                <span className="rank-name">
-                  <span>
-                    {item.merchant}
-                    <span className="sub">
+              <li key={`${item.date}-${item.merchant}-${index}`} className={rankRow}>
+                <RankName
+                  detail={
+                    <>
                       {formatDate(item.date)}
                       {item.planned && ` · ${t("badge.planned")}`}
-                    </span>
-                  </span>
-                </span>
-                <span className="rank-value num">{money(item.amount)}</span>
+                    </>
+                  }
+                >
+                  {item.merchant}
+                </RankName>
+                <span className="num font-semibold whitespace-nowrap">{money(item.amount)}</span>
               </li>
             ))}
-          </ul>
+          </RankList>
           {report.coming.length > COMING_SHOWN && (
-            <button type="button" className="chip accent" aria-expanded={allComing} onClick={() => setAllComing(!allComing)}>
+            <Button variant="accent" size="chip" aria-expanded={allComing} onClick={() => setAllComing(!allComing)}>
               {t(allComing ? "regular.less" : "regular.more", { count: report.coming.length })}
-            </button>
+            </Button>
           )}
-          <p className="sub">
+          <p className={sub}>
             {t("regular.estimate")}
             {report.until && ` ${t("regular.until", { date: formatDate(report.until) })}`}
           </p>
-        </section>
+        </Card>
       )}
 
       {SECTIONS.map((section) => {
         const items = report.active.filter((item) => item.section === section);
         if (!items.length) return null;
         return (
-          <section className="card" key={section}>
-            <div className="card-head">
-              <h2>{t(`regular.section.${section}`)}</h2>
-              <span className="sub num">{t("regular.perYear", { amount: money(items.reduce((sum, item) => sum + item.perYear, 0)) })}</span>
-            </div>
-            <ul className="rank-list">{items.map((item) => line(item, "hide"))}</ul>
-          </section>
+          <Card key={section}>
+            <CardHeader>
+              <CardTitle>{t(`regular.section.${section}`)}</CardTitle>
+              <span className="num text-ui text-muted-foreground">{t("regular.perYear", { amount: money(items.reduce((sum, item) => sum + item.perYear, 0)) })}</span>
+            </CardHeader>
+            <RankList>{items.map((item) => line(item, "hide"))}</RankList>
+          </Card>
         );
       })}
 
       {report.stopped.length > 0 && (
-        <section className="card">
-          <h2>{t("regular.stoppedTitle")}</h2>
-          <ul className="rank-list">{report.stopped.map((item) => line(item, "hide"))}</ul>
-        </section>
+        <Card>
+          <CardTitle className="mb-1.5">{t("regular.stoppedTitle")}</CardTitle>
+          <RankList>{report.stopped.map((item) => line(item, "hide"))}</RankList>
+        </Card>
       )}
 
       {report.hidden.length > 0 && (
-        <details className="card edit-section">
-          <summary>
-            {t("regular.hiddenTitle")} <span className="chip">{report.hidden.length}</span>
-          </summary>
-          <ul className="rank-list">{report.hidden.map((item) => line(item, "show"))}</ul>
-        </details>
+        <FoldCard
+          title={
+            <>
+              {t("regular.hiddenTitle")} <Badge>{report.hidden.length}</Badge>
+            </>
+          }
+        >
+          <RankList>{report.hidden.map((item) => line(item, "show"))}</RankList>
+        </FoldCard>
       )}
 
       <PlannedSection open />

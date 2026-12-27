@@ -2,10 +2,14 @@
 
 /** Categories by group: rename, recolour, regroup, hide, add. */
 import { useState } from "react";
-import { Field, CategoryOptions } from "@/components/manual/fields";
+import { CategoryOptions, editForm, editGrid, editInput, editSelect, Field } from "@/components/manual/fields";
 import { useAccountOnly } from "@/components/manual/client";
 import type { PersonalData, usePersonal } from "@/components/personal/use-personal";
-import { Dot } from "@/components/ui";
+import { Chips, Dot, editList } from "@/components/bits";
+import { item as row, itemName, note, section, sectionTitle } from "@/components/personal/styles";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import { formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { createCatalog, PROTECTED_CATEGORIES } from "@/lib/personal/catalog";
@@ -34,41 +38,41 @@ export function CategoriesSection({ data, apply, busy }: { data: PersonalData; a
   const run = (...args: Parameters<Apply>) => void apply(...args).then((ok) => ok && close());
 
   return (
-    <section className="card personal-section">
-      <h2>{t("rules.categories.title")}</h2>
-      <p className="sub">{t("rules.categories.hint")}</p>
-      <div className="chips">
-        <button type="button" className="btn primary" onClick={() => open({ kind: "category", id: null })}>
+    <Card className={section}>
+      <h2 className={sectionTitle}>{t("rules.categories.title")}</h2>
+      <p className={note}>{t("rules.categories.hint")}</p>
+      <Chips>
+        <Button variant="default" onClick={() => open({ kind: "category", id: null })}>
           + {t("rules.categories.add")}
-        </button>
-        <button type="button" className="btn" onClick={() => open({ kind: "group", id: null })}>
+        </Button>
+        <Button onClick={() => open({ kind: "group", id: null })}>
           + {t("rules.groups.add")}
-        </button>
-      </div>
+        </Button>
+      </Chips>
       {editing?.kind === "category" && editing.id === null && (
         <CategoryForm data={data} onCancel={close} busy={busy} onSave={(item) => run({ type: "categories.create", items: [item] }, t("rules.saved"))} />
       )}
       {editing?.kind === "group" && editing.id === null && (
         <GroupForm onCancel={close} busy={busy} onSave={(item) => run({ type: "groups.create", items: [item] }, t("rules.saved"))} />
       )}
-      <div className="personal-groups">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))] items-start gap-x-6 gap-y-3">
         {groups.map((groupId) => {
           const members = listed.filter((item) => item.group === groupId);
           const group = catalog.group(groupId);
           const solo = members.length === 1 && members[0].id === groupId;
           return (
-            <div key={groupId} className="personal-group">
+            <div key={groupId} className="min-w-0">
               {!solo && (
-                <div className="personal-group-head">
+                <div className="flex flex-wrap items-center gap-2">
                   <Dot color={catalog.color(groupId)} />
                   <strong>{categoryName(groupId)}</strong>
-                  <button type="button" className="btn small" onClick={() => open({ kind: "group", id: groupId })}>
+                  <Button onClick={() => open({ kind: "group", id: groupId })}>
                     {t("edit.edit")}
-                  </button>
+                  </Button>
                   {group && !group.builtIn && (
-                    <button type="button" className="btn small" disabled={busy} onClick={() => accountOnly(() => run({ type: "groups.delete", ids: [groupId] }, t("rules.deleted")))}>
+                    <Button disabled={busy} onClick={() => accountOnly(() => run({ type: "groups.delete", ids: [groupId] }, t("rules.deleted")))}>
                       {t("edit.delete")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -82,41 +86,40 @@ export function CategoriesSection({ data, apply, busy }: { data: PersonalData; a
                   }
                 />
               )}
-              <ul className="edit-list">
+              <ul className={editList}>
                 {members.map((item) => (
-                  <li key={item.id} className="personal-item">
+                  <li key={item.id} className={row}>
                     <Dot color={item.color} />
-                    <span className="edit-name">
+                    <span className={`flex flex-col ${itemName}`}>
                       <strong>{categoryName(item.id)}</strong>
-                      <span className="sub">
+                      <span className={note}>
                         {t("rules.categories.count", { count: formatNumber(data.counts[item.id] ?? 0) })}
                         {item.hidden &&
                           ` · ${item.replacedBy ? t("rules.categories.hiddenMoved", { category: categoryName(item.replacedBy) }) : t("rules.categories.hidden")}`}
                       </span>
                     </span>
-                    <span className="chips">
-                      <button type="button" className="btn small" aria-label={t("edit.editRow", { name: categoryName(item.id) })} onClick={() => open({ kind: "category", id: item.id })}>
+                    <span className="flex flex-wrap gap-2">
+                      <Button aria-label={t("edit.editRow", { name: categoryName(item.id) })} onClick={() => open({ kind: "category", id: item.id })}>
                         {t("edit.edit")}
-                      </button>
+                      </Button>
                       {!PROTECTED_CATEGORIES.has(item.id) &&
                         (item.hidden ? (
-                          <button
-                            type="button"
-                            className="btn small"
+                          <Button
+                            
                             disabled={busy}
                             onClick={() => accountOnly(() => run({ type: "categories.update", items: [{ id: item.id, hidden: false }] }, t("rules.saved")))}
                           >
                             {t("rules.categories.show")}
-                          </button>
+                          </Button>
                         ) : (
-                          <button type="button" className="btn small" onClick={() => open({ kind: "hide", id: item.id })}>
+                          <Button onClick={() => open({ kind: "hide", id: item.id })}>
                             {t("rules.categories.hide")}
-                          </button>
+                          </Button>
                         ))}
                       {!item.builtIn && (
-                        <button type="button" className="btn small" onClick={() => open({ kind: "remove", id: item.id })}>
+                        <Button onClick={() => open({ kind: "remove", id: item.id })}>
                           {t("edit.delete")}
-                        </button>
+                        </Button>
                       )}
                     </span>
                     {editing?.kind === "category" && editing.id === item.id && (
@@ -162,7 +165,7 @@ export function CategoriesSection({ data, apply, busy }: { data: PersonalData; a
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -191,43 +194,44 @@ function CategoryForm({
   const catalog = createCatalog(data.catalog);
   return (
     <form
-      className="edit-form personal-form"
+      data-slot="edit-form"
+      className={editForm}
       onSubmit={(event) => {
         event.preventDefault();
         onSave({ name: name.trim(), ...(group ? { group } : {}), color });
       }}
     >
-      <div className="edit-grid">
+      <div className={editGrid}>
         <Field label={t("rules.categories.name")}>
-          <input required maxLength={40} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+          <input className={editInput} required maxLength={40} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
         </Field>
         <Field label={t("rules.categories.group")}>
-          <select value={group} onChange={(event) => setGroup(event.target.value)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={group} onChange={(event) => setGroup(event.target.value)}>
             <option value="">{t("rules.categories.noGroup")}</option>
             {catalog.groups.map((item) => (
               <option key={item.id} value={item.id}>
                 {categoryName(item.id)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label={t("rules.categories.color")}>
-          <input type="color" value={color} onChange={(event) => setColor(event.target.value)} />
+          <input className={editInput} type="color" value={color} onChange={(event) => setColor(event.target.value)} />
         </Field>
       </div>
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
+      <Chips>
+        <Button type="submit" variant="default" disabled={busy || !name.trim()}>
           {t("edit.save")}
-        </button>
+        </Button>
         {builtIn && (
-          <button type="button" className="btn" disabled={busy} onClick={onReset}>
+          <Button disabled={busy} onClick={onReset}>
             {t("rules.categories.reset")}
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn" onClick={onCancel}>
+        <Button onClick={onCancel}>
           {t("edit.cancel")}
-        </button>
-      </div>
+        </Button>
+      </Chips>
     </form>
   );
 }
@@ -248,28 +252,29 @@ function GroupForm({
   const [color, setColor] = useState(initial?.color ?? "#64748b");
   return (
     <form
-      className="edit-form personal-form"
+      data-slot="edit-form"
+      className={editForm}
       onSubmit={(event) => {
         event.preventDefault();
         onSave({ name: name.trim(), color });
       }}
     >
-      <div className="edit-grid">
+      <div className={editGrid}>
         <Field label={t("rules.groups.name")}>
-          <input required maxLength={40} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+          <input className={editInput} required maxLength={40} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
         </Field>
         <Field label={t("rules.categories.color")}>
-          <input type="color" value={color} onChange={(event) => setColor(event.target.value)} />
+          <input className={editInput} type="color" value={color} onChange={(event) => setColor(event.target.value)} />
         </Field>
       </div>
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
+      <Chips>
+        <Button type="submit" variant="default" disabled={busy || !name.trim()}>
           {t("edit.save")}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        </Button>
+        <Button onClick={onCancel}>
           {t("edit.cancel")}
-        </button>
-      </div>
+        </Button>
+      </Chips>
     </form>
   );
 }
@@ -294,27 +299,28 @@ function MoveForm({
   const [target, setTarget] = useState(remove ? "Other Expense" : "");
   return (
     <form
-      className="edit-form personal-form"
+      data-slot="edit-form"
+      className={editForm}
       onSubmit={(event) => {
         event.preventDefault();
         onSave(target || null);
       }}
     >
-      <p className="sub">{t(remove ? "rules.categories.removeText" : "rules.categories.hideText", { count: formatNumber(count) })}</p>
+      <p className={note}>{t(remove ? "rules.categories.removeText" : "rules.categories.hideText", { count: formatNumber(count) })}</p>
       <Field label={t("rules.categories.moveTo")}>
-        <select value={target} onChange={(event) => setTarget(event.target.value)}>
+        <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={target} onChange={(event) => setTarget(event.target.value)}>
           {!remove && <option value="">{t("rules.categories.keepThere")}</option>}
           <CategoryOptions />
-        </select>
+        </NativeSelect>
       </Field>
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy || target === id || target === "Internal Transfer"}>
+      <Chips>
+        <Button type="submit" variant="default" disabled={busy || target === id || target === "Internal Transfer"}>
           {t(remove ? "edit.delete" : "rules.categories.hide")}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        </Button>
+        <Button onClick={onCancel}>
           {t("edit.cancel")}
-        </button>
-      </div>
+        </Button>
+      </Chips>
     </form>
   );
 }

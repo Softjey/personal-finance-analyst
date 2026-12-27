@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
+import { LanguageSwitch } from "@/components/language-switch";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
 import { AppFooter } from "./app-footer";
+import { cardTitle, settingsCard } from "./styles";
 
 export interface PrivacyProps {
   /** Null when AI is not configured. `host` is set when requests go to an address the operator chose. */
@@ -14,7 +16,7 @@ export interface PrivacyProps {
 const NAMES = { anthropic: "Anthropic (Claude)", openai: "OpenAI" };
 
 export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
 
   const providerName = () => {
     if (!ai) return "";
@@ -24,37 +26,33 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
   };
 
   const section = (title: string, ...keys: string[]) => (
-    <section className="card">
-      <h2>{t(title)}</h2>
+    <Card className={settingsCard}>
+      <h2 className={cardTitle}>{t(title)}</h2>
       {keys.map((key) => (
         <p key={key}>{t(key)}</p>
       ))}
-    </section>
+    </Card>
   );
 
   return (
-    <main className="privacy">
-      <div className="privacy-top">
-        <Link href="/">{t("privacy.back")}</Link>
-        <div className="seg" role="group" aria-label={t("lang.switch")}>
-          {LANGS.map((option) => (
-            <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
-              {LANG_LABELS[option]}
-            </button>
-          ))}
-        </div>
+    <main className="mx-auto flex max-w-[720px] flex-col gap-4 px-4 pt-6 pb-12 leading-[1.55]">
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/" className="underline">
+          {t("privacy.back")}
+        </Link>
+        <LanguageSwitch />
       </div>
-      <h1>{t("privacy.title")}</h1>
+      <h1 className="text-[32px] font-bold">{t("privacy.title")}</h1>
       <p>{t("privacy.intro")}</p>
 
       {section("privacy.stored.title", ...["data", "upload", "identity", "limits", "rates"].map((id) => `privacy.stored.${id}`))}
 
-      <section className="card">
-        <h2>{t("privacy.ai.title")}</h2>
+      <Card className={settingsCard}>
+        <h2 className={cardTitle}>{t("privacy.ai.title")}</h2>
         {ai ? (
           <>
             <p>{t("privacy.ai.provider", { provider: providerName() })}</p>
-            <ul>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
               <li>{t("privacy.ai.sample")}</li>
               <li>{t("privacy.ai.merchants")}</li>
               <li>{t("privacy.ai.import")}</li>
@@ -67,20 +65,22 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
         ) : (
           <p>{t("privacy.ai.off")}</p>
         )}
-      </section>
+      </Card>
 
       {section("privacy.mcp.title", "privacy.mcp.body", "privacy.mcp.full")}
       {section("privacy.history.title", "privacy.history.body")}
       {section("privacy.access.title", "privacy.access.users", "privacy.access.operator")}
 
-      <section className="card">
-        <h2>{t("privacy.delete.title")}</h2>
+      <Card className={settingsCard}>
+        <h2 className={cardTitle}>{t("privacy.delete.title")}</h2>
         <p>{t("privacy.delete.body")}</p>
         {retentionDays > 0 && <p>{t("privacy.delete.retention", { days: retentionDays })}</p>}
         <p>
-          <Link href="/settings">{t("privacy.delete.link")}</Link>
+          <Link href="/settings" className="underline">
+            {t("privacy.delete.link")}
+          </Link>
         </p>
-      </section>
+      </Card>
 
       <AppFooter />
     </main>

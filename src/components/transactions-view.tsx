@@ -1,7 +1,17 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { SearchIcon } from "lucide-react";
+import { catSelect, kpiValue } from "@/components/bits";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MerchantSorter, type SorterItem } from "@/components/import/merchant-sorter";
 import { Notices, send, showNotice, useAccountOnly, useChange, type Result } from "@/components/manual/client";
 import { CategoryOptions, DemoNotice, useAddEntry } from "@/components/manual/fields";
@@ -23,10 +33,15 @@ import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
 import { chipStyle } from "@/lib/color";
 import { CloseIcon, EditIcon } from "@/components/icons";
+import { cn } from "@/lib/utils";
 
 type TypeFilter = "all" | "expense" | "income" | "internal" | "sort";
 
 const PAGE = 100;
+
+// The row that opens under another: the table can be wider than its card, so what is in it stays in view.
+const editCell = "bg-[#f9fafb] @max-[901px]:block @max-[901px]:p-2.5";
+const stuck = "sticky left-0 w-[calc(100cqi-24px)] @max-[901px]:w-auto";
 
 // What is left of adding cents counts as zero: no sign, no colour.
 const isZero = (value: number) => Math.abs(value) < 0.005;
@@ -226,29 +241,43 @@ export function TransactionsView() {
 
   const addSection = !adding ? (
     <div>
-      <button type="button" className="btn primary" onClick={add}>
+      <Button variant="default" onClick={add}>
         + {t("edit.addTransaction")}
-      </button>
+      </Button>
     </div>
   ) : f.isDemo ? (
     <DemoNotice onClose={() => setAdding(false)} />
   ) : (
-    <section className="card">
+    <Card>
       <TransactionForm onClose={() => setAdding(false)} />
-    </section>
+    </Card>
   );
+
+  const sumCard = (title: string, value: ReactNode, tone = "") => (
+    <Card as="article" className="col-span-3 px-5 py-4.5 max-lg:col-span-12">
+      <div className="eyebrow">{title}</div>
+      <div className={cn(kpiValue, "mt-1.5", tone)}>{value}</div>
+    </Card>
+  );
+
+  const hideTable = sorting || rows.length === 0;
+  // The table needs about 910px; narrower than that, each transaction becomes a small card. It follows
+  // the card's width, not the window's: the sidebar takes a part of it.
+  const narrowRow =
+    "@max-[901px]:grid @max-[901px]:grid-cols-[28px_minmax(0,1fr)_auto] @max-[901px]:[grid-template-areas:'pick_name_amount'_'pick_date_after'_'pick_cat_actions'_'pick_account_account'] @max-[901px]:gap-x-2 @max-[901px]:border-t @max-[901px]:border-line-soft @max-[901px]:py-2.5 @max-[901px]:hover:[&>td]:bg-transparent";
+  const cell = "@max-[901px]:min-w-0 @max-[901px]:border-0 @max-[901px]:px-0 @max-[901px]:py-0.5 @min-[901px]:@max-[1001px]:px-1";
+  const headCell = "@max-[901px]:hidden @min-[901px]:@max-[1001px]:px-1";
+  const iconLook = "hover:bg-segment hover:text-foreground";
 
   return (
     <>
       {addSection}
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-        <label className="search">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#667085" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <circle cx="8" cy="8" r="5.5" />
-            <path d="M12.5 12.5L16 16" />
-          </svg>
+      <section className="flex flex-wrap items-center gap-3">
+        <label className="flex min-h-11 min-w-60 flex-1 items-center gap-2.5 rounded-lg border border-input bg-card px-3.5 focus-within:border-primary focus-within:ring-3 focus-within:ring-brand-soft">
+          <SearchIcon aria-hidden="true" className="size-4.5 flex-none text-faint" />
           <input
             type="search"
+            className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none"
             value={f.txSearch}
             placeholder={t("tx.searchHint")}
             aria-label={t("tx.search")}
@@ -258,33 +287,32 @@ export function TransactionsView() {
             }}
           />
         </label>
-        <div className="seg" role="group" aria-label={t("th.category")}>
+        <Segmented
+          aria-label={t("th.category")}
+          value={type}
+          onValueChange={(next) => {
+            setType(next as TypeFilter);
+            setLimit(PAGE);
+          }}
+        >
           {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={type === tab.id ? "on" : ""}
-              onClick={() => {
-                setType(tab.id);
-                setLimit(PAGE);
-              }}
-            >
+            <SegmentedItem key={tab.id} value={tab.id}>
               {tab.label}
-            </button>
+            </SegmentedItem>
           ))}
-        </div>
+        </Segmented>
         {labels.length > 0 && (
-          <select className="plain-select" value={activeLabel} aria-label={t("labels.filter")} onChange={(event) => showLabel(event.target.value)}>
+          <NativeSelect className="min-h-9" value={activeLabel} aria-label={t("labels.filter")} onChange={(event) => showLabel(event.target.value)}>
             <option value="">{t("labels.all")}</option>
             {labels.map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </NativeSelect>
         )}
       </section>
 
       {summary && (
-        <section className="card tx-label-summary" role="status">
+        <Card className="flex flex-col gap-1 px-5 py-3.5" role="status">
           <strong>
             {t("labels.summary", {
               name: activeLabel,
@@ -294,258 +322,239 @@ export function TransactionsView() {
               to: formatDate(summary.to),
             })}
           </strong>
-          <span className="sub">{summary.categories.map(([id, value]) => `${categoryName(id)} ${formatMoney(value, currency)}`).join(" · ")}</span>
-        </section>
+          <span className="text-ui text-muted-foreground">{summary.categories.map(([id, value]) => `${categoryName(id)} ${formatMoney(value, currency)}`).join(" · ")}</span>
+        </Card>
       )}
 
-      <section className="grid-12" style={{ gap: 16 }}>
-        <article className="card span-3" style={{ padding: "18px 20px" }}>
-          <div className="eyebrow">{t("tx.sum.found")}</div>
-          <div className="kpi-value" style={{ marginTop: 6 }}>
-            {formatNumber(rows.length)}
-          </div>
-        </article>
-        <article className="card span-3" style={{ padding: "18px 20px" }}>
-          <div className="eyebrow">{t("tx.sum.income")}</div>
-          <div className={`kpi-value ${isZero(sums.income) ? "" : "positive"}`} style={{ marginTop: 6 }}>
-            {isZero(sums.income) ? "" : "+"}
-            {formatMoney(sums.income, currency)}
-          </div>
-        </article>
-        <article className="card span-3" style={{ padding: "18px 20px" }}>
-          <div className="eyebrow">{t("tx.sum.expense")}</div>
-          <div className={`kpi-value ${isZero(sums.expense) ? "" : "negative"}`} style={{ marginTop: 6 }}>
-            {isZero(sums.expense) ? "" : "−"}
-            {formatMoney(Math.abs(sums.expense), currency)}
-          </div>
-        </article>
-        <article className="card span-3" style={{ padding: "18px 20px" }}>
-          <div className="eyebrow">{t("tx.sum.internal")}</div>
-          <div className="kpi-value" style={{ marginTop: 6, color: "var(--muted)" }}>
-            {formatMoney(sums.internal, currency)}
-          </div>
-        </article>
+      <section className="grid grid-cols-12 gap-4">
+        {sumCard(t("tx.sum.found"), formatNumber(rows.length))}
+        {sumCard(t("tx.sum.income"), `${isZero(sums.income) ? "" : "+"}${formatMoney(sums.income, currency)}`, isZero(sums.income) ? "" : "text-good")}
+        {sumCard(t("tx.sum.expense"), `${isZero(sums.expense) ? "" : "−"}${formatMoney(Math.abs(sums.expense), currency)}`, isZero(sums.expense) ? "" : "text-bad")}
+        {sumCard(t("tx.sum.internal"), formatMoney(sums.internal, currency), "text-muted-foreground")}
       </section>
 
-      <section className="card" style={{ padding: "12px 16px 16px" }}>
+      <Card className="px-4 pt-3 pb-4 max-sm:px-4 max-sm:pt-3">
         {selected.length > 0 && (
-          <div className="bulk-bar">
+          <div className="sticky top-2 z-20 mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft p-2 max-[701px]:gap-1.5 max-[701px]:text-ui max-[701px]:[&_button]:min-h-[34px] max-[701px]:[&_button]:px-2.5">
             <strong>{t("edit.selected", { count: selected.length })}</strong>
-            <select className="plain-select" value="" disabled={busy} aria-label={t("edit.bulkCategory")} onChange={(event) => accountOnly(() => void bulk({ category: event.target.value }))}>
+            <NativeSelect className="min-h-9" value="" disabled={busy} aria-label={t("edit.bulkCategory")} onChange={(event) => accountOnly(() => void bulk({ category: event.target.value }))}>
               <option value="" disabled>
                 {t("edit.bulkCategory")}
               </option>
               <CategoryOptions />
-            </select>
+            </NativeSelect>
             <form
-              className="tx-label-add"
+              className="flex flex-wrap gap-1.5"
               onSubmit={(event) => {
                 event.preventDefault();
                 const name = labelName(newLabel);
                 if (name) accountOnly(() => void bulk({ addLabels: [name] }).then((done) => done && setNewLabel("")));
               }}
             >
-              <input list="tx-labels" value={newLabel} maxLength={LABEL_LIMITS.length} placeholder={t("labels.addPlaceholder")} aria-label={t("labels.add")} onChange={(event) => setNewLabel(event.target.value)} />
+              <Input className="min-h-8 px-2.5 py-1.5" list="tx-labels" value={newLabel} maxLength={LABEL_LIMITS.length} placeholder={t("labels.addPlaceholder")} aria-label={t("labels.add")} onChange={(event) => setNewLabel(event.target.value)} />
               <datalist id="tx-labels">
                 {labels.map((name) => (
                   <option key={name} value={name} />
                 ))}
               </datalist>
-              <button type="submit" className="btn" disabled={busy || !labelName(newLabel)}>
+              <Button type="submit" disabled={busy || !labelName(newLabel)}>
                 {t("labels.add")}
-              </button>
+              </Button>
             </form>
             {activeLabel && (
-              <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ removeLabels: [activeLabel] }))}>
+              <Button disabled={busy} onClick={() => accountOnly(() => void bulk({ removeLabels: [activeLabel] }))}>
                 {t("labels.remove", { name: activeLabel })}
-              </button>
+              </Button>
             )}
-            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: true }))}>
+            <Button disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: true }))}>
               {t("edit.markInternal")}
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: false }))}>
+            </Button>
+            <Button disabled={busy} onClick={() => accountOnly(() => void bulk({ internal: false }))}>
               {t("edit.unmarkInternal")}
-            </button>
-            <button type="button" className="btn" disabled={busy || asked} onClick={() => accountOnly(() => setAsked(true))}>
+            </Button>
+            <Button disabled={busy || asked} onClick={() => accountOnly(() => setAsked(true))}>
               {t("edit.delete")}
-            </button>
-            <button type="button" className="btn" onClick={() => setPicked(new Set())}>
-              {t("edit.clear")}
-            </button>
+            </Button>
+            <Button onClick={() => setPicked(new Set())}>{t("edit.clear")}</Button>
             {asked && (
-              <span className="bulk-confirm" role="alert">
+              // The second question before several rows are deleted.
+              <span className="flex w-full flex-wrap items-center gap-2" role="alert">
                 <span>{t("changes.selected.question", { count: selected.length })}</span>
-                <button type="button" className="btn" disabled={deleting} onClick={() => void removeSelected()}>
+                <Button disabled={deleting} onClick={() => void removeSelected()}>
                   {t("edit.delete")}
-                </button>
-                <button type="button" className="btn" autoFocus onClick={() => setAsked(false)}>
+                </Button>
+                <Button autoFocus onClick={() => setAsked(false)}>
                   {t("settings.cancel")}
-                </button>
+                </Button>
               </span>
             )}
           </div>
         )}
         {sorting && (
           <>
-            <p className="sub">{t("tx.sort.hint")}</p>
+            <p className="text-ui text-muted-foreground">{t("tx.sort.hint")}</p>
             <MerchantSorter items={payees} onPick={sortPayee} />
           </>
         )}
         {rows.length === 0 && (
-          <div className="tx-none" role="status">
+          <div className="flex flex-wrap items-center gap-2.5 px-2 py-5 text-muted-foreground" role="status">
             <span>{f.txSearch.trim() ? t("tx.none", { query: f.txSearch.trim() }) : t("tx.noneHere")}</span>
-            {f.period !== "all" && (
-              <button type="button" className="btn" onClick={() => f.handlePeriodChange("all")}>
-                {t("tx.searchAll")}
-              </button>
-            )}
-            {f.txSearch.trim() && (
-              <button type="button" className="btn" onClick={() => f.setTxSearch("")}>
-                {t("tx.clearSearch")}
-              </button>
-            )}
+            {f.period !== "all" && <Button onClick={() => f.handlePeriodChange("all")}>{t("tx.searchAll")}</Button>}
+            {f.txSearch.trim() && <Button onClick={() => f.setTxSearch("")}>{t("tx.clearSearch")}</Button>}
           </div>
         )}
-        <div className="table-wrap" style={sorting || rows.length === 0 ? { display: "none" } : undefined}>
-          <table className="tx-table">
-            <thead>
-              <tr>
-                <th className="pick-col">
-                  <label className="pick-all">
-                  <input
-                    type="checkbox"
+        <Table containerClassName={cn("@container", hideTable && "hidden")} className="@max-[901px]:block @max-[901px]:[&_tbody]:block @max-[901px]:[&_thead]:block">
+          <TableHeader>
+            <TableRow className="@max-[901px]:block">
+              <TableHead className="w-7 @max-[901px]:block @max-[901px]:w-auto @max-[901px]:px-0 @max-[901px]:py-1 @min-[901px]:@max-[1001px]:px-1">
+                <label className="flex items-center gap-2 @max-[901px]:min-h-11">
+                  <Checkbox
+                    className="size-4.5"
                     aria-label={t("edit.selectAll")}
                     checked={selectable.length > 0 && selected.length === selectable.length}
-                    onChange={(event) => setPicked(new Set(event.target.checked ? selectable : []))}
+                    onCheckedChange={(state) => setPicked(new Set(state === true ? selectable : []))}
                   />
-                    <span aria-hidden="true">{t("edit.selectAll")}</span>
-                  </label>
-                </th>
-                <th>{t("th.date")}</th>
-                <th>{t("th.merchant")}</th>
-                <th>{t("th.category")}</th>
-                <th>{t("th.account")}</th>
-                <th className="num-col">{t("th.amount")}</th>
-                <th className="num-col">{t("th.balanceAfter")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((transaction) => {
-                const source = stored.get(transaction.id) ?? transaction;
-                const color = catalog.color(source.category);
-                // Computed rows (the other side of a transfer) change by changing what they mirror.
-                const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
-                const name = merchantName(transaction);
-                // Money that came in and may be somebody paying back.
-                const incoming = !locked && source.amount > 0 && !transaction.isInternalTransfer;
-                return (
-                  <Fragment key={transaction.id}>
-                    <tr className={transaction.isPlanned ? "planned-row" : transaction.isInternalTransfer ? "internal-row" : ""}>
-                      <td className="pick-col">
-                        {!locked && (
-                          <input type="checkbox" aria-label={t("edit.select", { name })} checked={picked.has(transaction.id)} onChange={() => toggle(transaction.id)} />
-                        )}
-                      </td>
-                      <td className="date-col">{formatDate(transaction.bookingDateISO)}</td>
-                      <td className="name-col">
-                        <div className="tx-name">
-                          {transaction.isPlanned && <span className="chip">{t("badge.planned")}</span>} {name}
+                  {/* The words are for the narrow layout, where the table has no headings. */}
+                  <span aria-hidden="true" className="hidden @max-[901px]:inline">{t("edit.selectAll")}</span>
+                </label>
+              </TableHead>
+              <TableHead className={headCell}>{t("th.date")}</TableHead>
+              <TableHead className={headCell}>{t("th.merchant")}</TableHead>
+              <TableHead className={headCell}>{t("th.category")}</TableHead>
+              <TableHead className={headCell}>{t("th.account")}</TableHead>
+              <TableHead className={cn(headCell, "text-right whitespace-nowrap")}>{t("th.amount")}</TableHead>
+              <TableHead className={cn(headCell, "text-right whitespace-nowrap")}>{t("th.balanceAfter")}</TableHead>
+              <TableHead className={headCell} />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map((transaction) => {
+              const source = stored.get(transaction.id) ?? transaction;
+              const color = catalog.color(source.category);
+              // Computed rows (the other side of a transfer) change by changing what they mirror.
+              const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
+              const name = merchantName(transaction);
+              // Money that came in and may be somebody paying back.
+              const incoming = !locked && source.amount > 0 && !transaction.isInternalTransfer;
+              // Internal and planned rows are not counted. They look muted, but stay readable.
+              const muted = transaction.isPlanned || transaction.isInternalTransfer;
+              const td = cn(cell, muted && "text-muted-foreground");
+              return (
+                <Fragment key={transaction.id}>
+                  <TableRow className={cn(narrowRow, muted && "bg-hover hover:[&>td]:bg-transparent")}>
+                    <TableCell className={cn(td, "w-7 @max-[901px]:[grid-area:pick]")}>
+                      {!locked && <Checkbox className="size-4.5" aria-label={t("edit.select", { name })} checked={picked.has(transaction.id)} onCheckedChange={() => toggle(transaction.id)} />}
+                    </TableCell>
+                    <TableCell className={cn(td, "whitespace-nowrap text-muted-foreground @max-[901px]:text-xs @max-[901px]:[grid-area:date]")}>{formatDate(transaction.bookingDateISO)}</TableCell>
+                    <TableCell className={cn(td, "max-w-[260px] @max-[901px]:max-w-none @max-[901px]:[grid-area:name]")}>
+                      <div className="truncate font-semibold">
+                        {transaction.isPlanned && <Badge>{t("badge.planned")}</Badge>} {name}
+                      </div>
+                      {/* What the bank wrote, when the name is not the same words. */}
+                      {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="truncate text-ui text-muted-foreground">{transaction.description}</div>}
+                      {incoming && (
+                        <MoneyBackNote
+                          row={source}
+                          purchase={source.refundOf ? stored.get(source.refundOf) : undefined}
+                          busy={busy}
+                          onUnlink={() => accountOnly(() => void change(() => send("PATCH", `/api/transactions/${transaction.id}`, { moneyBack: null }), () => t("edit.saved")))}
+                        />
+                      )}
+                      {transaction.labels && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {transaction.labels.map((item) => (
+                            <button key={item} type="button" className="cursor-pointer rounded-full border bg-transparent px-2 py-px text-xs text-muted-foreground" title={t("labels.show", { name: item })} onClick={() => showLabel(item)}>
+                              {item}
+                            </button>
+                          ))}
                         </div>
-                        {/* What the bank wrote, when the name is not the same words. */}
-                        {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="sub tx-name-sub">{transaction.description}</div>}
-                        {incoming && (
-                          <MoneyBackNote
-                            row={source}
-                            purchase={source.refundOf ? stored.get(source.refundOf) : undefined}
-                            busy={busy}
-                            onUnlink={() => accountOnly(() => void change(() => send("PATCH", `/api/transactions/${transaction.id}`, { moneyBack: null }), () => t("edit.saved")))}
-                          />
-                        )}
-                        {transaction.labels && (
-                          <div className="tx-labels">
-                            {transaction.labels.map((item) => (
-                              <button key={item} type="button" className="tx-label" title={t("labels.show", { name: item })} onClick={() => showLabel(item)}>
-                                {item}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                      <td className="cat-col">
-                        <select
-                          className="cat-select"
-                          style={chipStyle(color)}
-                          aria-label={t("edit.categoryOf", { name })}
-                          value={source.category}
-                          disabled={locked}
-                          onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
-                        >
-                          <CategoryOptions current={source.category} />
-                        </select>
-                        {transaction.isInternalTransfer && source.category !== "Internal Transfer" && <span className="sub"> {t("tx.internal")}</span>}
-                      </td>
-                      <td className="account-col">{transaction.accountAlias}</td>
-                      <td className={`num-col num amount-col ${transaction.amount >= 0 ? "positive" : ""}`}>
-                        {transaction.amount >= 0 ? "+" : "−"}
-                        {formatMoney(Math.abs(transaction.amount), transaction.currency)}
-                      </td>
-                      <td className="num-col num after-col" data-label={t("th.balanceAfter")}>{formatMoney(transaction.balanceAfter, transaction.currency)}</td>
-                      <td className="act-col">
-                        {!locked && (
-                          <span className="row-actions">
-                            {incoming && !source.refundOf && !source.refundCategory && (
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                aria-label={`${t("back.button")}: ${name}`}
-                                aria-expanded={refunding === transaction.id}
-                                title={t("back.button")}
-                                onClick={() =>
-                                  accountOnly(() => {
-                                    setEditing(null);
-                                    setRefunding(refunding === transaction.id ? null : transaction.id);
-                                  })
-                                }
-                              >
-                                <span aria-hidden="true">↩</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              id={`edit-${transaction.id}`}
-                              aria-label={t("edit.editRow", { name })}
-                              aria-expanded={editing === transaction.id}
-                              title={t("edit.edit")}
-                              onClick={() => accountOnly(() => setEditing(editing === transaction.id ? null : transaction.id))}
+                      )}
+                    </TableCell>
+                    <TableCell className={cn(td, "@max-[901px]:self-center @max-[901px]:[grid-area:cat]")}>
+                      <select
+                        className={cn(catSelect, "@min-[901px]:@max-[1001px]:max-w-[150px]")}
+                        style={chipStyle(color)}
+                        aria-label={t("edit.categoryOf", { name })}
+                        value={source.category}
+                        disabled={locked}
+                        onChange={(event) => accountOnly(() => void changeCategory(source, event.target.value))}
+                      >
+                        <CategoryOptions current={source.category} />
+                      </select>
+                      {transaction.isInternalTransfer && source.category !== "Internal Transfer" && <span className="text-ui text-muted-foreground"> {t("tx.internal")}</span>}
+                    </TableCell>
+                    <TableCell className={cn(td, "text-ink-2 @max-[901px]:text-xs @max-[901px]:[grid-area:account]", muted && "text-muted-foreground")}>{transaction.accountAlias}</TableCell>
+                    <TableCell className={cn(td, "num text-right text-sm font-semibold whitespace-nowrap @max-[901px]:[grid-area:amount]", transaction.amount >= 0 && !muted && "text-good")}>
+                      {transaction.amount >= 0 ? "+" : "−"}
+                      {formatMoney(Math.abs(transaction.amount), transaction.currency)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(td, "num text-right whitespace-nowrap text-muted-foreground @max-[901px]:text-xs @max-[901px]:before:content-[attr(data-label)':_'] @max-[901px]:[grid-area:after]")}
+                      data-label={t("th.balanceAfter")}
+                    >
+                      {formatMoney(transaction.balanceAfter, transaction.currency)}
+                    </TableCell>
+                    <TableCell className={cn(td, "@max-[901px]:text-right @max-[901px]:[grid-area:actions]")}>
+                      {!locked && (
+                        <span className="inline-flex whitespace-nowrap">
+                          {incoming && !source.refundOf && !source.refundCategory && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={iconLook}
+                              aria-label={`${t("back.button")}: ${name}`}
+                              aria-expanded={refunding === transaction.id}
+                              title={t("back.button")}
+                              onClick={() =>
+                                accountOnly(() => {
+                                  setEditing(null);
+                                  setRefunding(refunding === transaction.id ? null : transaction.id);
+                                })
+                              }
                             >
-                              <EditIcon />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              disabled={busy}
-                              aria-label={t("edit.deleteRow", { name })}
-                              title={t("edit.delete")}
-                              onClick={() => accountOnly(() => void remove([transaction.id]))}
-                            >
-                              <CloseIcon />
-                            </button>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                    {refunding === transaction.id && incoming && (
-                      <tr className="edit-row">
-                        <td colSpan={8}>
+                              <span aria-hidden="true">↩</span>
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={iconLook}
+                            id={`edit-${transaction.id}`}
+                            aria-label={t("edit.editRow", { name })}
+                            aria-expanded={editing === transaction.id}
+                            title={t("edit.edit")}
+                            onClick={() => accountOnly(() => setEditing(editing === transaction.id ? null : transaction.id))}
+                          >
+                            <EditIcon />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={iconLook}
+                            disabled={busy}
+                            aria-label={t("edit.deleteRow", { name })}
+                            title={t("edit.delete")}
+                            onClick={() => accountOnly(() => void remove([transaction.id]))}
+                          >
+                            <CloseIcon />
+                          </Button>
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  {refunding === transaction.id && incoming && (
+                    <TableRow className="@max-[901px]:block">
+                      <TableCell colSpan={8} className={editCell}>
+                        <div className={stuck}>
                           <MoneyBack row={source} onClose={() => setRefunding(null)} />
-                        </td>
-                      </tr>
-                    )}
-                    {editing === transaction.id && (
-                      <tr className="edit-row">
-                        <td colSpan={8}>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {editing === transaction.id && (
+                    <TableRow className="@max-[901px]:block">
+                      <TableCell colSpan={8} className={editCell}>
+                        <div className={stuck}>
                           <TransactionForm
                             row={source}
                             onClose={() => {
@@ -553,44 +562,34 @@ export function TransactionsView() {
                               requestAnimationFrame(() => document.getElementById(`edit-${transaction.id}`)?.focus());
                             }}
                           />
-                          <div className="rule-from-row">
+                          <div className="mt-2 flex flex-wrap items-center gap-2.5">
                             <Why id={transaction.id} />
                             {incoming && !source.refundOf && !source.refundCategory && (
-                              <button
-                                type="button"
-                                className="btn"
+                              <Button
                                 onClick={() => {
                                   setEditing(null);
                                   setRefunding(transaction.id);
                                 }}
                               >
                                 {t("back.button")}
-                              </button>
+                              </Button>
                             )}
-                            {named(transaction) && (
-                              <button type="button" className="btn" onClick={() => makeRule(transaction, source.category)}>
-                                {t("edit.always", { merchant: short(transaction) })}
-                              </button>
-                            )}
+                            {named(transaction) && <Button onClick={() => makeRule(transaction, source.category)}>{t("edit.always", { merchant: short(transaction) })}</Button>}
                           </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+        <div className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-2 pt-3.5", hideTable && "hidden")}>
+          <span className="text-ui text-muted-foreground">{t("tx.shown", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })}</span>
+          {rows.length > shown.length && <Button onClick={() => setLimit((current) => current + PAGE)}>{t("tx.more")}</Button>}
         </div>
-        <div style={{ display: sorting || rows.length === 0 ? "none" : "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 8px 0", borderTop: "1px solid var(--line-soft)" }}>
-          <span className="sub">{t("tx.shown", { shown: formatNumber(shown.length), total: formatNumber(rows.length) })}</span>
-          {rows.length > shown.length && (
-            <button type="button" className="btn" onClick={() => setLimit((current) => current + PAGE)}>
-              {t("tx.more")}
-            </button>
-          )}
-        </div>
-      </section>
+      </Card>
       {rule && <RuleDialog initial={rule} onClose={() => setRule(null)} />}
       <Notices />
     </>

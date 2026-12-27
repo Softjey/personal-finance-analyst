@@ -2,14 +2,20 @@
 
 import { useRef, useState } from "react";
 import { ChangeHistory } from "@/components/changes/history";
+import { Chips, Field, inFieldInput } from "@/components/bits";
 import { DemoSettings } from "@/components/demo-button";
+import { LanguageSwitch } from "@/components/language-switch";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useFinance } from "@/lib/finance-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
-import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { errorKey, reloadHome, send } from "./api";
 import { AccountCard, type AccountInfo, type GoogleResult } from "./account-card";
 import { GuestPrompt } from "./guest-prompt";
+import { cardTitle, note, settingsCard, settingsField, settingsForm } from "./styles";
 
 export interface SettingsProps {
   /** A guest or an account: there is data of theirs to export and delete. */
@@ -22,7 +28,7 @@ export interface SettingsProps {
 
 export function SettingsView({ hasUser, account, google, googleResult }: SettingsProps) {
   return (
-    <div className="stack settings">
+    <div className="flex min-w-0 max-w-[720px] flex-col gap-5 [&_[data-slot=button]]:min-h-10 [&_[data-slot=button]]:text-ui">
       {account ? <AccountCard account={account} google={google} result={googleResult} /> : <GuestPrompt />}
       <Display />
       <Business />
@@ -37,33 +43,26 @@ export function SettingsView({ hasUser, account, google, googleResult }: Setting
 
 /** Currency and language: on a phone this is their only place. */
 function Display() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const f = useFinance();
   return (
-    <section className="card">
-      <h2>{t("settings.display.title")}</h2>
-      <div className="settings-form">
+    <Card className={settingsCard}>
+      <h2 className={cardTitle}>{t("settings.display.title")}</h2>
+      <div className={settingsForm}>
         {f.allAccounts.length > 0 && (
-          <label className="field settings-input">
-            <span>{t("side.baseCurrency")}</span>
-            <select value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
+          <Field label={t("side.baseCurrency")} className={settingsField}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
               {SUPPORTED_CURRENCIES.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
-            </select>
-          </label>
+            </NativeSelect>
+          </Field>
         )}
-        <div className="seg" role="group" aria-label={t("lang.switch")}>
-          {LANGS.map((option) => (
-            <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
-              {LANG_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <LanguageSwitch />
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -73,31 +72,30 @@ function Business() {
   const f = useFinance();
   if (!f.hasTaxes) return null;
   return (
-    <section className="card">
-      <h2>{t("settings.business.title")}</h2>
-      <p className="sub">{t("filter.deductTaxes.title")}</p>
-      <label className="toggle-row">
-        <input type="checkbox" checked={f.deductTaxes} onChange={(event) => f.setDeductTaxes(event.target.checked)} />
+    <Card className={settingsCard}>
+      <h2 className={cardTitle}>{t("settings.business.title")}</h2>
+      <p className={note}>{t("filter.deductTaxes.title")}</p>
+      <label className="flex min-h-9 cursor-pointer items-center gap-2 text-ui">
+        <Checkbox checked={f.deductTaxes} onCheckedChange={(state) => f.setDeductTaxes(state === true)} />
         {t("filter.deductTaxes")}
       </label>
       {f.deductTaxes && (
-        <label className="field settings-input" title={t("filter.mandatory.title")}>
-          <span>{t("filter.mandatory")}</span>
-          <input type="number" min={0} step={1} value={f.mandatoryMonthly} onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))} />
-        </label>
+        <Field label={t("filter.mandatory")} className={settingsField} title={t("filter.mandatory.title")}>
+          <input className={inFieldInput} type="number" min={0} step={1} value={f.mandatoryMonthly} onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))} />
+        </Field>
       )}
-    </section>
+    </Card>
   );
 }
 
-function Card({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
+function Section({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <section className="card">
-      <h2>{t(title)}</h2>
-      <p className="sub">{t(body)}</p>
+    <Card className={settingsCard}>
+      <h2 className={cardTitle}>{t(title)}</h2>
+      <p className={note}>{t(body)}</p>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -105,7 +103,7 @@ function Failure({ message }: { message: string | null }) {
   const { t } = useI18n();
   if (!message) return null;
   return (
-    <p className="negative" role="alert">
+    <p className="text-bad" role="alert">
       {t(message)}
     </p>
   );
@@ -114,16 +112,20 @@ function Failure({ message }: { message: string | null }) {
 function Export() {
   const { t, lang } = useI18n();
   return (
-    <Card title="settings.export.title" body="settings.export.body">
-      <div className="chips">
-        <a className="btn" href="/api/account/export?format=json" download>
-          {t("settings.export.json")}
-        </a>
-        <a className="btn" href={`/api/account/export?format=csv&lang=${lang}`} download>
-          {t("settings.export.csv")}
-        </a>
-      </div>
-    </Card>
+    <Section title="settings.export.title" body="settings.export.body">
+      <Chips>
+        <Button asChild>
+          <a href="/api/account/export?format=json" download>
+            {t("settings.export.json")}
+          </a>
+        </Button>
+        <Button asChild>
+          <a href={`/api/account/export?format=csv&lang=${lang}`} download>
+            {t("settings.export.csv")}
+          </a>
+        </Button>
+      </Chips>
+    </Section>
   );
 }
 
@@ -155,16 +157,16 @@ function Import() {
   };
 
   return (
-    <Card title="settings.import.title" body="settings.import.body">
+    <Section title="settings.import.title" body="settings.import.body">
       {/* The browser's own file field speaks the browser's language, not the page's. */}
-      <button type="button" className="btn" disabled={busy} onClick={() => file.current?.click()}>
+      <Button disabled={busy} onClick={() => file.current?.click()}>
         {t("settings.import.pick")}
-      </button>
+      </Button>
       <input ref={file} type="file" hidden accept=".json,application/json" onChange={(event) => void upload(event.target)} />
       {busy && <p role="status">{t("settings.import.busyText")}</p>}
       {done && <p role="status">{t("settings.import.done", done)}</p>}
       <Failure message={error} />
-    </Card>
+    </Section>
   );
 }
 
@@ -185,23 +187,22 @@ function DeleteAll() {
   };
 
   return (
-    <Card title="settings.delete.title" body="settings.delete.body">
+    <Section title="settings.delete.title" body="settings.delete.body">
       <form
-        className="settings-form"
+        className={settingsForm}
         onSubmit={(event) => {
           event.preventDefault();
           if (confirmed) void remove();
         }}
       >
-        <label className="field settings-input">
-          <span>{t("settings.delete.label", { word })}</span>
-          <input autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </label>
-        <button type="submit" className="btn settings-danger" disabled={!confirmed || busy}>
+        <Field label={t("settings.delete.label", { word })} className={settingsField}>
+          <input className={inFieldInput} autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
+        </Field>
+        <Button type="submit" variant="destructive" disabled={!confirmed || busy}>
           {t("settings.delete.button")}
-        </button>
+        </Button>
       </form>
       <Failure message={error} />
-    </Card>
+    </Section>
   );
 }

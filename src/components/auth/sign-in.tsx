@@ -2,11 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Field } from "@/components/bits";
+import { BrandLogo } from "@/components/brand-logo";
+import { LanguageSwitch } from "@/components/language-switch";
 import { send } from "@/components/settings/api";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PASSWORD_MIN } from "@/lib/auth/rules";
-import { LANGS, LANG_LABELS, langButtonProps } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { PasswordInput } from "./password-input";
+import { authField, authInput } from "./styles";
 
 export interface SignInProps {
   next: string;
@@ -33,10 +38,15 @@ const ERRORS = [
   "invalid_email", "weak_password", "email_taken", "wrong_credentials", "invalid_token",
   "already_signed_in", "rate_limited", "busy", "limit", "google_failed",
 ];
+const wide = "min-h-11 w-full gap-2.5 text-sm";
+const textLink = "min-h-9 cursor-pointer border-0 bg-transparent text-ui text-primary underline";
+const sub = "text-ui text-muted-foreground";
+const warning = "flex flex-col gap-2.5 rounded-[10px] bg-bad-soft px-3.5 py-3 text-ui";
+
 const errorText = (code: string) => `auth.error.${ERRORS.includes(code) ? code : "unknown"}`;
 
 export function SignIn(props: SignInProps) {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang } = useI18n();
   // Undefined until the page runs in the browser, which alone can see the part after "#".
   const token = useSyncExternalStore(subscribeHash, resetToken, () => undefined);
   const [mode, setMode] = useState<Mode>(props.mode ?? (props.isGuest ? "signup" : "signin"));
@@ -101,93 +111,85 @@ export function SignIn(props: SignInProps) {
     void submit();
   };
 
-  const googleForm = (agreed: "discard" | "replace" | null, label: string, className: string) => (
+  const googleForm = (agreed: "discard" | "replace" | null, label: string, variant: "outline" | "destructive") => (
     <form method="post" action="/api/auth/google">
       <input type="hidden" name="next" value={props.next} />
       {agreed && <input type="hidden" name={agreed} value="1" />}
-      <button type="submit" className={className}>
+      <Button type="submit" variant={variant} className={wide}>
         {!agreed && <GoogleMark />}
         {label}
-      </button>
+      </Button>
     </form>
   );
 
   if (leaving) return null;
 
   return (
-    <main className="auth">
-      <div className="auth-top">
-        <Link href="/">{t("auth.home")}</Link>
-        <div className="seg" role="group" aria-label={t("lang.switch")}>
-          {LANGS.map((option) => (
-            <button key={option} type="button" className={lang === option ? "on" : ""} {...langButtonProps(option, lang)} onClick={() => setLang(option)}>
-              {LANG_LABELS[option]}
-            </button>
-          ))}
-        </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center gap-4 px-4 pt-6 pb-10">
+      <div className="flex items-center justify-between gap-3 text-ui">
+        <Link href="/" className="underline">
+          {t("auth.home")}
+        </Link>
+        <LanguageSwitch />
       </div>
 
-      <div className="auth-brand">
-        <span className="brand-mark">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M3 14V9M9 14V4M15 14v-6" />
-          </svg>
-        </span>
+      <div className="flex items-center justify-center gap-2.5 font-num text-lg font-semibold">
+        <BrandLogo />
         Personal Finance Analyst
       </div>
 
-      <section className="card auth-card">
+      <Card className="flex flex-col gap-4 px-5 py-6 max-sm:px-5 max-sm:py-6">
         <div>
-          <h1>{t(`auth.title.${view}`)}</h1>
-          <p className="sub">
+          <h1 className="mb-1 text-[26px] font-bold">{t(`auth.title.${view}`)}</h1>
+          <p className={sub}>
             {t(connecting && view !== "forgot" && view !== "reset" ? "auth.lead.connect" : `auth.lead.${view}`)}
           </p>
         </div>
 
         {notice && (
-          <p className="auth-notice" role="status">
+          <p className="rounded-[10px] bg-brand-soft px-3.5 py-3 text-ui" role="status">
             {t(`auth.${notice}`)}
           </p>
         )}
 
         {taken && (
-          <div className="auth-warning" role="alert">
+          <div className={warning} role="alert">
             <p>{t("auth.taken.what")}</p>
             <p>{t(props.reset ? "auth.taken.reset" : "auth.taken.password")}</p>
             {!props.reset && props.google && (
               <>
                 <p>{t("auth.taken.replace")}</p>
-                {googleForm("replace", t("auth.taken.replaceButton"), "btn auth-danger")}
+                {googleForm("replace", t("auth.taken.replaceButton"), "destructive")}
               </>
             )}
           </div>
         )}
 
         {guestData && (
-          <div className="auth-warning" role="alert">
+          <div className={warning} role="alert">
             <p>{t("auth.guest.warning")}</p>
             {guestData === "google" && props.google ? (
-              googleForm("discard", t("auth.guest.google"), "btn auth-danger")
+              googleForm("discard", t("auth.guest.google"), "destructive")
             ) : (
-              <button type="button" className="btn auth-danger" disabled={busy} onClick={() => void submit(true)}>
+              <Button variant="destructive" className={wide} disabled={busy} onClick={() => void submit(true)}>
                 {t("auth.guest.confirm")}
-              </button>
+              </Button>
             )}
           </div>
         )}
 
         {props.google && !taken && (view === "signin" || view === "signup") && (
           <>
-            {googleForm(null, t("auth.google"), "btn auth-google")}
-            <div className="auth-or">{t("auth.or")}</div>
+            {googleForm(null, t("auth.google"), "outline")}
+            <div className="flex items-center gap-2.5 text-xs text-muted-foreground before:flex-1 before:border-t after:flex-1 after:border-t">{t("auth.or")}</div>
           </>
         )}
 
-        <form className="auth-form" noValidate onSubmit={onSubmit}>
+        <form className="flex flex-col gap-3" noValidate onSubmit={onSubmit}>
           {view !== "reset" && (
-            <label className="field">
-              <span>{t("auth.email")}</span>
+            <Field label={t("auth.email")} className={authField}>
               <input
+                className={authInput}
                 type="email"
                 name="email"
                 autoComplete="username"
@@ -200,7 +202,7 @@ export function SignIn(props: SignInProps) {
                 aria-invalid={error === "invalid_email" || undefined}
                 onChange={(event) => setEmail(event.target.value)}
               />
-            </label>
+            </Field>
           )}
           {view !== "forgot" && (
             <PasswordInput
@@ -214,42 +216,45 @@ export function SignIn(props: SignInProps) {
             />
           )}
           {(view === "signup" || view === "reset") && (
-            <p className="sub" id="password-hint">
+            <p className={sub} id="password-hint">
               {t("auth.password.hint", { min: PASSWORD_MIN })}
               {view === "signup" && !props.reset && ` ${t("auth.noRecovery")}`}
             </p>
           )}
           {error && (
-            <p className="negative" role="alert">
+            <p className="text-bad" role="alert">
               {t(error === "email_taken" && props.google ? "auth.error.email_taken_google" : errorText(error), { min: PASSWORD_MIN })}
             </p>
           )}
-          <button type="submit" className="btn primary" disabled={busy || token === undefined}>
+          <Button type="submit" variant="default" className={wide} disabled={busy || token === undefined}>
             {t(busy ? "auth.busyText" : `auth.submit.${view}`)}
-          </button>
+          </Button>
         </form>
 
-        <div className="auth-links">
+        <div className="flex flex-col items-center gap-1">
           {view === "signin" && props.reset && (
-            <button type="button" onClick={() => change("forgot")}>
+            <button type="button" className={textLink} onClick={() => change("forgot")}>
               {t("auth.forgot")}
             </button>
           )}
           {(view === "signin" || view === "signup") && (
-            <button type="button" onClick={() => change(view === "signin" ? "signup" : "signin")}>
+            <button type="button" className={textLink} onClick={() => change(view === "signin" ? "signup" : "signin")}>
               {t(view === "signin" ? "auth.switch.signup" : "auth.switch.signin")}
             </button>
           )}
           {view === "forgot" && (
-            <button type="button" onClick={() => change("signin")}>
+            <button type="button" className={textLink} onClick={() => change("signin")}>
               {t("auth.back")}
             </button>
           )}
         </div>
-      </section>
+      </Card>
 
-      <p className="sub auth-privacy">
-        {t("auth.privacy")} <Link href="/privacy">{t("auth.privacy.link")}</Link>
+      <p className={`text-center ${sub}`}>
+        {t("auth.privacy")}{" "}
+        <Link href="/privacy" className="underline">
+          {t("auth.privacy.link")}
+        </Link>
       </p>
     </main>
   );

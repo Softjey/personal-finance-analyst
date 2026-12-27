@@ -7,10 +7,13 @@
  */
 import { useRef, useState } from "react";
 import { CategoryOptions } from "@/components/manual/fields";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useCatalog } from "@/lib/catalog-context";
 import { chipStyle } from "@/lib/color";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 export interface SorterItem {
   key: string;
@@ -51,8 +54,8 @@ export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick:
   };
 
   return (
-    <div className="imp-sorter">
-      <ul ref={list} className="imp-list">
+    <div>
+      <ul ref={list} className="my-2">
         {items.slice(0, limit).map((item) => {
           const current = UNSORTED.has(item.category) ? [] : [item.category];
           const usual = LIKELY[item.person ? "person" : item.sum > 0 ? "in" : "out"];
@@ -63,21 +66,22 @@ export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick:
             })
             .slice(0, 4);
           return (
-            <li key={item.key} className="imp-sorter-item">
-              <div className="imp-sorter-head">
-                <strong>{item.name}</strong>
-                <span className={`num ${item.sum > 0 ? "positive" : ""}`}>{formatMoney(item.sum, item.currency)}</span>
-                <span className="sub">{t("imp.sorter.count", { count: formatNumber(item.count) })}</span>
+            <li key={item.key} className="border-t border-line-soft py-3">
+              <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <strong className="min-w-0 flex-[1_1_160px] [overflow-wrap:anywhere]">{item.name}</strong>
+                <span className={cn("num", item.sum > 0 && "text-good")}>{formatMoney(item.sum, item.currency)}</span>
+                <span className="text-ui text-muted-foreground">{t("imp.sorter.count", { count: formatNumber(item.count) })}</span>
               </div>
-              {item.person && <p className="sub imp-sorter-note">{t("imp.sorter.person")}</p>}
-              <div className="imp-sorter-answers" role="group" aria-label={t("imp.sorter.category", { name: item.name })}>
+              {item.person && <p className="mb-2 text-ui text-muted-foreground">{t("imp.sorter.person")}</p>}
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("imp.sorter.category", { name: item.name })}>
                 {likely.map((id) => (
-                  <button key={id} type="button" className="btn imp-sorter-pick" style={chipStyle(catalog.color(id))} onClick={() => pick(item, id)}>
+                  <Button key={id} className="min-h-9 max-w-full" style={chipStyle(catalog.color(id))} onClick={() => pick(item, id)}>
                     {categoryName(id)}
-                  </button>
+                  </Button>
                 ))}
-                <select
-                  className="btn imp-sorter-other"
+                <NativeSelect
+                  className="min-h-9 text-xs font-semibold text-ink-2"
+                  wrapperClassName="max-w-full"
                   aria-label={t("imp.sorter.category", { name: item.name })}
                   value=""
                   onChange={(event) => pick(item, event.target.value)}
@@ -86,17 +90,13 @@ export function MerchantSorter({ items, onPick }: { items: SorterItem[]; onPick:
                     {t("imp.sorter.other")}
                   </option>
                   <CategoryOptions />
-                </select>
+                </NativeSelect>
               </div>
             </li>
           );
         })}
       </ul>
-      {items.length > limit && (
-        <button type="button" className="btn" onClick={() => setLimit(limit + STEP)}>
-          {t("imp.sorter.more", { count: formatNumber(items.length - limit) })}
-        </button>
-      )}
+      {items.length > limit && <Button onClick={() => setLimit(limit + STEP)}>{t("imp.sorter.more", { count: formatNumber(items.length - limit) })}</Button>}
     </div>
   );
 }

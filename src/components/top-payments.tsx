@@ -3,10 +3,13 @@
 /** The biggest single payments of the period, and the places the most money goes to. */
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { RankList, RankName, rankRow } from "@/components/bits";
+import { Card, CardTitle } from "@/components/ui/card";
 import { merchantOf } from "@/lib/analytics/summary";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 const SHOWN = 5;
 
@@ -38,32 +41,25 @@ export function TopPayments() {
   const find = (search: string) => router.push(f.jumpTo("/transactions", { search }));
   const line = (key: string, name: string, detail: string, value: number) => (
     <li key={key}>
-      <button type="button" className="rank-row" onClick={() => find(name)}>
-        <span className="rank-name">
-          <span>
-            {name}
-            <span className="sub">{detail}</span>
-          </span>
-        </span>
-        <span className="rank-value num">{money(value)}</span>
+      <button type="button" className={cn(rankRow, "cursor-pointer")} onClick={() => find(name)}>
+        <RankName detail={detail}>{name}</RankName>
+        <span className="num font-semibold whitespace-nowrap">{money(value)}</span>
       </button>
     </li>
   );
 
   return (
-    <section className="top-lists">
-      <article className="card">
-        <h2>{t("top.largest")}</h2>
-        <ul className="rank-list">
-          {largest.map((row) => line(row.id, merchantOf(row), `${formatDate(row.bookingDateISO)} · ${categoryName(row.category)}`, -row.amount))}
-        </ul>
-      </article>
+    <section className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
+      <Card as="article">
+        <CardTitle className="mb-1.5">{t("top.largest")}</CardTitle>
+        <RankList>{largest.map((row) => line(row.id, merchantOf(row), `${formatDate(row.bookingDateISO)} · ${categoryName(row.category)}`, -row.amount))}</RankList>
+      </Card>
       {/* With one payment everywhere the second list would repeat the first. */}
       {places.some(([, place]) => place.count > 1) && (
-      <article className="card">
-        <h2>{t("top.places")}</h2>
-        <ul className="rank-list">{places.map(([name, place]) => line(name, name, t("top.times", { count: place.count }), place.sum))}</ul>
-      </article>
+        <Card as="article">
+          <CardTitle className="mb-1.5">{t("top.places")}</CardTitle>
+          <RankList>{places.map(([name, place]) => line(name, name, t("top.times", { count: place.count }), place.sum))}</RankList>
+        </Card>
       )}
     </section>
   );

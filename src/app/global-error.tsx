@@ -1,6 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import "./globals.css";
+import { Button } from "@/components/ui/button";
 import { cookieLang, langStore } from "@/lib/i18n-context";
 import { DEFAULT_LANG, detectLang, translate } from "@/lib/i18n";
 
@@ -21,45 +23,15 @@ export default function GlobalError({
 
   return (
     <html lang={lang}>
-      <body style={{ margin: 0, fontFamily: "Segoe UI, sans-serif", background: "#f4f6fb" }}>
-        <main
-          style={{
-            minHeight: "100vh",
-            display: "grid",
-            placeItems: "center",
-            padding: "24px",
-          }}
-        >
-          <section
-            style={{
-              maxWidth: "680px",
-              width: "100%",
-              background: "#fff",
-              border: "1px solid #d7dfec",
-              borderRadius: "12px",
-              padding: "20px",
-            }}
-          >
-            <h1 style={{ marginTop: 0 }}>{t("error.title")}</h1>
+      <body>
+        <main className="grid min-h-screen place-items-center p-6">
+          <section className="w-full max-w-[680px] rounded-xl border bg-card p-5">
+            <h1 className="mb-4 text-[2em] font-bold">{t("error.title")}</h1>
             <p>{t("error.body")}</p>
-            <p style={{ color: "#475569", fontSize: "0.92rem" }}>
-              {error?.message || t("error.unknown")}
-            </p>
-            <button
-              type="button"
-              onClick={() => reset()}
-              style={{
-                marginTop: "10px",
-                border: "none",
-                borderRadius: "8px",
-                background: "#0f766e",
-                color: "#fff",
-                padding: "10px 14px",
-                cursor: "pointer",
-              }}
-            >
+            <p className="text-sm text-muted-foreground">{error?.message || t("error.unknown")}</p>
+            <Button variant="default" className="mt-2.5 min-h-10" onClick={() => reset()}>
               {t("error.retry")}
-            </button>
+            </Button>
           </section>
         </main>
       </body>

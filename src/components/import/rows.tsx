@@ -4,7 +4,13 @@ import { RuleDialog } from "@/components/personal/rule-dialog";
 import type { RuleDraft } from "@/components/personal/rule-editor";
 import { shopConditions } from "@/lib/personal/pattern";
 import { useEffect, useState } from "react";
-import { CategoryOptions, Field, MIN_DATE } from "@/components/manual/fields";
+import { CategoryOptions, editInput, editSelect, Field, MIN_DATE } from "@/components/manual/fields";
+import { catSelect, Chips } from "@/components/bits";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { useCatalog } from "@/lib/catalog-context";
 import { chipStyle } from "@/lib/color";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -12,6 +18,7 @@ import type { DraftEdit, DraftPage, DraftSummary } from "@/lib/import/service";
 import { useI18n } from "@/lib/i18n-context";
 import type { TransactionCategory } from "@/types/bank";
 import type { Query } from "./api";
+import { importFields, importItem, importList, importSub } from "./styles";
 
 export const PAGE_SIZE = 50;
 
@@ -42,19 +49,21 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
     row.refundOf && t("imp.row.refund"),
   ].filter(Boolean) as string[];
 
+  // Off-screen rows of a long page are not laid out.
   return (
-    <li className={`imp-row ${skipped ? "skipped" : ""}`}>
-      <div className="imp-row-name">
+    <li className={cn(importItem, "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 [contain-intrinsic-size:auto_110px] [content-visibility:auto]")}>
+      <div className={cn("flex min-w-0 flex-col", skipped && "opacity-60")}>
         <strong>{name}</strong>
-        {name !== row.description && <span className="sub">{row.description}</span>}
-        <span className="sub">
+        {name !== row.description && <span className={importSub}>{row.description}</span>}
+        <span className={importSub}>
           {formatDate(row.date)} · {account}
         </span>
       </div>
-      <span className={`num imp-row-amount ${row.amount > 0 ? "positive" : ""}`}>{formatMoney(row.amount, row.currency)}</span>
-      <div className="imp-row-tools">
+      <span className={cn("num text-right font-semibold whitespace-nowrap", row.amount > 0 && "text-good", skipped && "line-through opacity-60")}>{formatMoney(row.amount, row.currency)}</span>
+      <div className="col-span-full flex flex-wrap items-center gap-1.5">
         <select
-          className="cat-select"
+          // Below 16px iOS zooms the page on focus.
+          className={cn(catSelect, "min-h-9 max-w-full max-[701px]:text-base")}
           aria-label={t("imp.row.category", { name })}
           style={chipStyle(color)}
           value={row.category}
@@ -67,32 +76,23 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
           <CategoryOptions current={row.category} />
         </select>
         {flags.map((flag) => (
-          <span key={flag} className="chip">
-            {flag}
-          </span>
+          <Badge key={flag}>{flag}</Badge>
         ))}
-        <button
-          type="button"
-          className="btn imp-row-more"
-          aria-expanded={expanded}
-          aria-label={t("imp.row.moreLabel", { name })}
-          onClick={() => setExpanded(!expanded)}
-        >
+        <Button data-row-more className="ml-auto" aria-expanded={expanded} aria-label={t("imp.row.moreLabel", { name })} onClick={() => setExpanded(!expanded)}>
           {t(expanded ? "imp.row.less" : "imp.row.more")}
-        </button>
+        </Button>
       </div>
 
       {chosen && (
-        <button
-          type="button"
-          className="btn imp-apply"
+        <Button
+          className="col-span-full justify-self-start border-primary text-primary"
           onClick={() => {
             onEdit({ type: "merchant", merchant: row.merchantId, category: chosen, rule: true });
             setChosen(null);
           }}
         >
           {t("imp.row.applyAll", { category: categoryName(chosen), merchant: name })}
-        </button>
+        </Button>
       )}
 
       {rule && (
@@ -106,33 +106,25 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
 
       {expanded && (
         <div
-          className="imp-row-panel"
+          className="col-span-full rounded-[10px] bg-subtle p-2.5"
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
             setExpanded(false);
-            event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(".imp-row-more")?.focus();
+            event.currentTarget.parentElement?.querySelector<HTMLButtonElement>("[data-row-more]")?.focus();
           }}
         >
-          <div className="chips">
-            <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, include: skipped })}>
-              {t(skipped ? "imp.row.include" : "imp.row.exclude")}
-            </button>
-            <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, internal: !row.internal })}>
+          <Chips>
+            <Button onClick={() => onEdit({ type: "row", id: row.id, include: skipped })}>{t(skipped ? "imp.row.include" : "imp.row.exclude")}</Button>
+            <Button onClick={() => onEdit({ type: "row", id: row.id, internal: !row.internal })}>
               {t(row.internal ? "imp.row.unmarkTransfer" : "imp.row.markTransfer")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onEdit({ type: "merchant", merchant: row.merchantId, category: row.category, rule: true })}
-            >
+            </Button>
+            <Button onClick={() => onEdit({ type: "merchant", merchant: row.merchantId, category: row.category, rule: true })}>
               {t("imp.row.applyAll.short")}
-            </button>
-            <button type="button" className="btn" onClick={() => makeRule(row.category)}>
-              {t("rules.always")}
-            </button>
-          </div>
+            </Button>
+            <Button onClick={() => makeRule(row.category)}>{t("rules.always")}</Button>
+          </Chips>
           <form
-            className="imp-edit"
+            className={importFields}
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -155,19 +147,19 @@ function RowItem({ row, account, onEdit }: { row: Row; account: string; onEdit: 
             }}
           >
             <Field label={t("imp.row.date")}>
-              <input type="date" name="date" defaultValue={row.date} min={MIN_DATE} required />
+              <input className={editInput} type="date" name="date" defaultValue={row.date} min={MIN_DATE} required />
             </Field>
             <Field label={t("imp.row.amount")}>
-              <input name="amount" defaultValue={row.amount} inputMode="text" required />
+              <input className={editInput} name="amount" defaultValue={row.amount} inputMode="text" required />
             </Field>
             <Field label={t("imp.row.description")} wide>
-              <input name="description" defaultValue={row.description} maxLength={500} />
+              <input className={editInput} name="description" defaultValue={row.description} maxLength={500} />
             </Field>
-            <button type="submit" className="btn primary">
+            <Button type="submit" variant="default">
               {t("imp.row.save")}
-            </button>
+            </Button>
             {invalid && (
-              <p className="negative" role="alert">
+              <p className="text-bad" role="alert">
                 {t("imp.row.invalid")}
               </p>
             )}
@@ -201,55 +193,57 @@ export function Rows({ summary, page, query, onQuery, onEdit }: Props) {
   const offset = page?.offset ?? 0;
 
   return (
-    <section className="card" aria-labelledby="imp-rows-title">
-      <h2 id="imp-rows-title">{t("imp.rows")}</h2>
-      <div className="imp-filters">
+    <Card aria-labelledby="imp-rows-title">
+      <CardTitle id="imp-rows-title" className="mb-2">
+        {t("imp.rows")}
+      </CardTitle>
+      <div className="flex flex-wrap items-stretch gap-2">
         <Field label={t("imp.search")} wide>
-          <input type="search" value={search} maxLength={100} placeholder={t("imp.search.placeholder")} onChange={(event) => setSearch(event.target.value)} />
+          <input className={editInput} type="search" value={search} maxLength={100} placeholder={t("imp.search.placeholder")} onChange={(event) => setSearch(event.target.value)} />
         </Field>
         <Field label={t("imp.filter")}>
-          <select value={query.filter} onChange={(event) => onQuery({ filter: event.target.value as Query["filter"], offset: 0 })}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={query.filter} onChange={(event) => onQuery({ filter: event.target.value as Query["filter"], offset: 0 })}>
             {FILTERS.map((filter) => (
               <option key={filter} value={filter}>
                 {t(`imp.filter.${filter}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         {summary.accounts.length > 1 && (
           <Field label={t("imp.filter.account")}>
-            <select value={query.account} onChange={(event) => onQuery({ account: event.target.value, offset: 0 })}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={query.account} onChange={(event) => onQuery({ account: event.target.value, offset: 0 })}>
               <option value="">{t("imp.filter.account.all")}</option>
               {summary.accounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.name} ({account.currency})
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
         )}
       </div>
 
-      {page && total === 0 && <p className="sub">{t("imp.rows.none")}</p>}
-      <ul className="imp-rows" aria-busy={!page}>
+      {page && total === 0 && <p className={importSub}>{t("imp.rows.none")}</p>}
+      <ul className={importList} aria-busy={!page}>
         {page?.rows.map((row) => (
           <RowItem key={row.id} row={row} account={accounts.get(row.account) ?? ""} onEdit={onEdit} />
         ))}
       </ul>
 
       {total > 0 && (
-        <nav className="imp-pager" aria-label={t("imp.rows")}>
-          <button type="button" className="btn" hidden={total <= PAGE_SIZE} disabled={offset === 0} onClick={() => onQuery({ offset: Math.max(0, offset - PAGE_SIZE) })}>
+        <nav className="mt-2 flex items-center justify-between gap-2" aria-label={t("imp.rows")}>
+          <Button hidden={total <= PAGE_SIZE} disabled={offset === 0} onClick={() => onQuery({ offset: Math.max(0, offset - PAGE_SIZE) })}>
             {t("imp.rows.prev")}
-          </button>
-          <span className="sub" role="status">
+          </Button>
+          <span className={importSub} role="status">
             {t("imp.rows.range", { from: formatNumber(offset + 1), to: formatNumber(offset + (page?.rows.length ?? 0)), total: formatNumber(total) })}
           </span>
-          <button type="button" className="btn" hidden={total <= PAGE_SIZE} disabled={offset + PAGE_SIZE >= total} onClick={() => onQuery({ offset: offset + PAGE_SIZE })}>
+          <Button hidden={total <= PAGE_SIZE} disabled={offset + PAGE_SIZE >= total} onClick={() => onQuery({ offset: offset + PAGE_SIZE })}>
             {t("imp.rows.next")}
-          </button>
+          </Button>
         </nav>
       )}
-    </section>
+    </Card>
   );
 }

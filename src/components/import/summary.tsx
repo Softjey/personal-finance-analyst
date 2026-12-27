@@ -1,11 +1,16 @@
 /** What confirming will add, account by account, with each account's name and type editable. */
 import { useState } from "react";
-import { Field } from "@/components/manual/fields";
+import { editInput, editSelect, Field } from "@/components/manual/fields";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { DraftEdit, DraftSummary } from "@/lib/import/service";
 import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { accountEdit, isolate, leftOut } from "./logic";
+import { importFields, importItem, importList, importSub } from "./styles";
 
 type Account = DraftSummary["accounts"][number];
 
@@ -35,48 +40,40 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
   const money = (value: number) => formatMoney(value, account.currency);
 
   return (
-    <li className="imp-account">
-      <div className="imp-account-head">
-        <div className="imp-grow">
+    <li className={importItem}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-[1_1_180px] flex-col">
           <strong>{account.name}</strong>
-          <span className="sub">
+          <span className={importSub}>
             {[account.number, account.currency, t("imp.account.count", { count: formatNumber(sums.count) })].filter(Boolean).join(" · ")}
           </span>
         </div>
-        <span className={`chip ${account.status === "question" ? "bad" : account.status === "new" ? "accent" : ""}`}>
+        <Badge variant={account.status === "question" ? "bad" : account.status === "new" ? "accent" : "default"}>
           {t(`imp.account.${account.status === "matched" ? "existing" : account.status}`)}
-        </span>
-        <button
-          type="button"
-          className="btn"
-          aria-expanded={editing}
-          aria-label={t("imp.account.editLabel", { name: account.name })}
-          onClick={() => setEditing(!editing)}
-        >
+        </Badge>
+        <Button aria-expanded={editing} aria-label={t("imp.account.editLabel", { name: account.name })} onClick={() => setEditing(!editing)}>
           {t("imp.account.edit")}
-        </button>
+        </Button>
       </div>
-      <div className="imp-flow">
+      <div className="mt-1.5 flex flex-wrap gap-x-7 gap-y-1.5 [&>span]:flex [&>span]:flex-col">
         <span>
-          <span className="sub">{t("imp.account.in")}</span>
-          <span className="num positive">{money(sums.in - sums.transfersIn)}</span>
+          <span className={importSub}>{t("imp.account.in")}</span>
+          <span className="num text-lg font-semibold text-good">{money(sums.in - sums.transfersIn)}</span>
         </span>
         <span>
-          <span className="sub">{t("imp.account.out")}</span>
-          <span className="num negative">{money(sums.out - sums.transfersOut)}</span>
+          <span className={importSub}>{t("imp.account.out")}</span>
+          <span className="num text-lg font-semibold text-bad">{money(sums.out - sums.transfersOut)}</span>
         </span>
       </div>
       {sums.transfersIn + sums.transfersOut > 0 && (
-        <p className="sub">{t("imp.account.transfers", { in: money(sums.transfersIn), out: money(sums.transfersOut) })}</p>
+        <p className={importSub}>{t("imp.account.transfers", { in: money(sums.transfersIn), out: money(sums.transfersOut) })}</p>
       )}
       {account.separated && (
-        <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "auto" })}>
-          {t("imp.account.rechoose")}
-        </button>
+        <Button onClick={() => onEdit({ type: "account", id: account.id, target: "auto" })}>{t("imp.account.rechoose")}</Button>
       )}
       {editing && (
         <form
-          className="imp-edit"
+          className={importFields}
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -91,34 +88,34 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
           }}
         >
           <Field label={t("imp.account.name")} wide>
-            <input name="name" defaultValue={account.name} maxLength={80} autoFocus />
+            <input className={editInput} name="name" defaultValue={account.name} maxLength={80} autoFocus />
           </Field>
           <Field label={t("imp.account.type")}>
-            <select name="type" defaultValue={account.type}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} name="type" defaultValue={account.type}>
               {TYPES.map((type) => (
                 <option key={type} value={type}>
                   {t(`imp.type.${type}`)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={t("imp.account.kind")}>
-            <select name="kind" defaultValue={account.kind}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} name="kind" defaultValue={account.kind}>
               {KINDS.map((kind) => (
                 <option key={kind} value={kind}>
                   {t(`kind.${kind}`)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           {account.status === "matched" && (
-            <label className="imp-check">
-              <input type="checkbox" name="separate" /> {t("imp.account.separate")}
+            <label className="flex min-h-9 items-center gap-2 text-ui">
+              <Checkbox name="separate" /> {t("imp.account.separate")}
             </label>
           )}
-          <button type="submit" className="btn primary">
+          <Button type="submit" variant="default">
             {t("imp.row.save")}
-          </button>
+          </Button>
         </form>
       )}
     </li>
@@ -133,13 +130,13 @@ export function Totals({ summary, onEdit }: { summary: DraftSummary; onEdit: (ed
 
   return (
     <>
-      <p className="imp-headline">
+      <p className="text-xl font-semibold">
         {/* With duplicates still unanswered it is too early to say that nothing is new. */}
         {counts.included > 0 || questions.duplicates > 0
           ? t("imp.toAdd", { count: formatNumber(counts.included) })
           : t(counts.rows > 0 ? "imp.nothing" : "imp.empty")}
       </p>
-      <p className="sub">
+      <p className={importSub}>
         {[
           period,
           skipped > 0 && t("imp.leftOut", { count: formatNumber(skipped) }),
@@ -148,12 +145,12 @@ export function Totals({ summary, onEdit }: { summary: DraftSummary; onEdit: (ed
           .filter(Boolean)
           .join(" · ")}
       </p>
-      <ul className="imp-list">
+      <ul className={importList}>
         {summary.accounts.map((account) => (
           <AccountRow key={account.id} account={account} summary={summary} onEdit={onEdit} />
         ))}
       </ul>
-      <p className="sub imp-files">{t("imp.files", { files: summary.files.map(isolate).join(", ") })}</p>
+      <p className={`mt-1 ${importSub}`}>{t("imp.files", { files: summary.files.map(isolate).join(", ") })}</p>
     </>
   );
 }

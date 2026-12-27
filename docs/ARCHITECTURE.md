@@ -249,6 +249,6 @@ One Docker image (`Dockerfile`, Node 24, Next standalone output, data in `/data`
 
 ## Conventions
 
-- UI text only through `src/lib/i18n.ts`, in every language; each feature has its own `src/lib/i18n/<feature>.ts` (Ukrainian and English), `src/lib/i18n/pl/<feature>.ts` (Polish) and `src/app/styles/<feature>.css`. A test fails on a missing key or a differing `{placeholder}`. Code, comments, docs and commits in English; Conventional Commits.
+- UI text only through `src/lib/i18n.ts`, in every language; each feature has its own `src/lib/i18n/<feature>.ts` (Ukrainian and English) and `src/lib/i18n/pl/<feature>.ts` (Polish). Styling is Tailwind utilities on the shadcn/ui components in `src/components/ui` (shared small parts in `src/components/bits.tsx`); colours, radii, type and breakpoints are tokens in `src/app/globals.css`, and there are no per-feature stylesheets. A test fails on a missing key or a differing `{placeholder}`. Code, comments, docs and commits in English; Conventional Commits.
 - Tests next to code as `*.test.ts` (vitest). All fixtures are synthetic.
 - No personal data of the author or any real person anywhere: code, tests, docs, history.

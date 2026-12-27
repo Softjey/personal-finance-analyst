@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalog } from "@/lib/catalog-context";
 import { CashflowPanel } from "@/components/cashflow-panel";
 import { CategoryDetails } from "@/components/category-details";
@@ -13,14 +13,15 @@ import { isoDay, monthOfPeriod } from "@/lib/analytics/dashboard";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatMonth, formatMonthLong, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
-import { Dot, Sparkline } from "@/components/ui";
+import { Chips, ChartLoading, chevronButton, Dot, heroValue, kpiValue, Note, rowButton, RowTop, Sparkline, Sums, toneClass, Trend } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { ChevronIcon } from "@/components/icons";
+import { cn } from "@/lib/utils";
 
-const ChartLoader = () => {
-  const { t } = useI18n();
-  return <div className="chart-placeholder">{t("chart.loading")}</div>;
-};
-const loading = () => <ChartLoader />;
+const loading = () => <ChartLoading />;
 
 const CapitalChart = dynamic(() => import("@/components/charts").then((m) => m.CapitalChart), { ssr: false, loading });
 const StructureDonut = dynamic(() => import("@/components/charts").then((m) => m.StructureDonut), { ssr: false, loading });
@@ -30,7 +31,7 @@ type ShareBase = "expense" | "income";
 const signed = (value: number, currency: string) =>
   `${isZeroMoney(value) ? "" : value > 0 ? "+" : "−"}${formatMoney(Math.abs(value), currency)}`;
 /** Green for money gained, red for money lost, neither for zero. */
-const tone = (value: number) => (isZeroMoney(value) ? "" : value > 0 ? "positive" : "negative");
+const tone = (value: number) => (isZeroMoney(value) ? "" : toneClass(value));
 
 /** Marks a scrolling list with `data-more` while something is hidden below, so CSS can fade its end. */
 function useMoreBelow() {
@@ -85,7 +86,7 @@ export function Overview() {
   const breakdown = useRef<HTMLElement>(null);
   useEffect(() => {
     const card = breakdown.current;
-    const details = card?.querySelector(".details-panel");
+    const details = card?.querySelector('[data-slot="details-panel"]');
     if (card && details && details.getBoundingClientRect().top > window.innerHeight * 0.55) {
       card.scrollIntoView({ block: "start", behavior: "smooth" });
     }
@@ -163,119 +164,111 @@ export function Overview() {
   if (f.selectedAccount && f.selectedAccount.transactionCount === 0) {
     const account = f.selectedAccount;
     return (
-      <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
+      <Card className="flex max-w-[560px] flex-col gap-3">
         <div className="eyebrow">{account.accountAlias}</div>
-        <div className="hero-value">{formatMoney(account.currentBalance, account.currency)}</div>
+        <div className={heroValue}>{formatMoney(account.currentBalance, account.currency)}</div>
         {account.currency !== f.baseCurrency && (
-          <div className="sub">≈ {formatMoney(account.currentBalance * f.rateToBase(account.currency), f.baseCurrency)}</div>
+          <div className="text-ui text-muted-foreground">≈ {formatMoney(account.currentBalance * f.rateToBase(account.currency), f.baseCurrency)}</div>
         )}
         <div>
-          <Link href="/accounts" className="chip accent">
-            {t("nav.accounts")} →
-          </Link>
+          <Button asChild variant="accent" size="chip">
+            <Link href="/accounts">{t("nav.accounts")} →</Link>
+          </Button>
         </div>
-      </section>
+      </Card>
     );
   }
+
+  const onDark = "text-ui text-on-dark";
+  const range = cn(onDark, "flex flex-wrap justify-between gap-2.5");
+  const kpi = (title: string, value: ReactNode, note: ReactNode, className = "") => (
+    <Card as="article" className="flex flex-col gap-2">
+      <div className="eyebrow">{title}</div>
+      <div className={cn(kpiValue, className)}>{value}</div>
+      {note}
+    </Card>
+  );
+  const sub = (text: ReactNode) => <span className="text-ui text-muted-foreground">{text}</span>;
+  const shareOf = (value: number, of: number) => formatPercent(of > 0 ? value / of : 0);
+  const share = (value: string) => <span className="font-medium text-muted-foreground">· {value}</span>;
 
   return (
     <>
       {/* HERO */}
-      <section className="grid-12">
-        <div className="card dark span-5" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="eyebrow" style={{ color: "#98a2b3" }}>
-            {past ? t("hero.capitalOn", { date: formatDate(f.range.end!) }) : t("hero.capital")}
-          </div>
-          <div className="hero-value">{formatMoney(past ? f.periodBalance.closing : f.totals.currentBalance, currency)}</div>
-          <div className="chips">
-            <span className={`chip ${isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "good" : "bad"}`}>
+      <section className="grid grid-cols-12 gap-5">
+        <Card as="div" className="col-span-5 flex flex-col gap-3.5 border-dark bg-dark text-white max-lg:col-span-12">
+          <div className="eyebrow text-on-dark">{past ? t("hero.capitalOn", { date: formatDate(f.range.end!) }) : t("hero.capital")}</div>
+          <div className={heroValue}>{formatMoney(past ? f.periodBalance.closing : f.totals.currentBalance, currency)}</div>
+          <Chips>
+            <Trend
+              tone={isZeroMoney(f.periodBalance.change) ? "default" : f.periodBalance.change > 0 ? "good" : "bad"}
+              className="px-2.5 py-1"
+            >
               {isZeroMoney(f.periodBalance.change) ? "" : f.periodBalance.change > 0 ? "▲" : "▼"} {signed(f.periodBalance.change, currency)}
-            </span>
-          </div>
-          <div className="sub on-dark">
+            </Trend>
+          </Chips>
+          <div className={onDark}>
             {t("hero.change", { from: formatMoney(f.periodBalance.opening, currency), to: formatMoney(f.periodBalance.closing, currency) })}
           </div>
           {f.runwayMonths !== null && !past && (
-            <div className="sub on-dark">
+            <div className={onDark}>
               {t("hero.enough", { count: formatNumber(Number(f.runwayMonths.toFixed(1))) })}
               {f.deductTaxes && f.mandatoryMonthly > 0 && ` (${t("hint.runwayMandatory", { amount: formatMoney(f.mandatoryMonthly, f.baseCurrency) })})`}
             </div>
           )}
           {line.length > 1 && (
-            <div className="sub on-dark chart-range">
+            <div className={range}>
               <span>{t("hero.lowest", { amount: formatMoney(lowest, currency) })}</span>
               <span>{t("hero.highest", { amount: formatMoney(highest, currency) })}</span>
             </div>
           )}
-          <div className="chart-box short" style={{ height: 110 }}>
+          <div className="h-[110px] w-full">
             <CapitalChart data={line} currency={currency} />
           </div>
-          <div className="sub on-dark chart-range">
+          <div className={range}>
             <span>{line[0]?.label ?? ""}</span>
             <span>{lastLabel}</span>
           </div>
-        </div>
+        </Card>
 
-        <div className="kpi-grid span-7">
-          <article className="card kpi">
-            <div className="eyebrow">{label("stat.income", "stat.incomeIn", "stat.incomeDays")}</div>
-            <div className="kpi-value">{formatMoney(f.avgMonthlyIncome, currency)}</div>
-            <span className="sub">{periodTotal(f.averagedTotals.income)}</span>
-          </article>
-          <article className="card kpi">
-            <div className="eyebrow">{label("stat.expense", "stat.expenseIn", "stat.expenseDays")}</div>
-            <div className="kpi-value">{formatMoney(f.avgMonthlySpend, currency)}</div>
-            <span className="sub">{periodTotal(f.averagedTotals.expense)}</span>
-          </article>
-          <article className="card kpi">
-            <div className="eyebrow">{label("stat.net", "stat.netIn", "stat.netDays")}</div>
-            <div className={`kpi-value ${tone(f.avgMonthlyNet)}`}>{signed(f.avgMonthlyNet, currency)}</div>
-            <span className="sub">{periodTotal(f.averagedTotals.net, true)}</span>
-          </article>
-          <article className="card kpi">
-            <div className="eyebrow">{t("stat.savingsRate")}</div>
-            <div className={`kpi-value ${(f.totals.savingsRate ?? 0) >= 0 ? "" : "negative"}`}>
-              {f.totals.savingsRate === null ? "—" : formatPercent(f.totals.savingsRate)}
-            </div>
-            <div className="bar" role="img" aria-label={t("stat.savingsRate")}>
-              <i style={{ width: `${Math.max(0, Math.min(100, (f.totals.savingsRate ?? 0) * 100))}%`, background: "var(--accent)" }} />
-            </div>
-            <span className="sub">{t("hint.netOverIncome")}</span>
-          </article>
+        <div className="col-span-7 grid grid-cols-2 gap-5 max-lg:col-span-12 max-sm:gap-3">
+          {kpi(label("stat.income", "stat.incomeIn", "stat.incomeDays"), formatMoney(f.avgMonthlyIncome, currency), sub(periodTotal(f.averagedTotals.income)))}
+          {kpi(label("stat.expense", "stat.expenseIn", "stat.expenseDays"), formatMoney(f.avgMonthlySpend, currency), sub(periodTotal(f.averagedTotals.expense)))}
+          {kpi(label("stat.net", "stat.netIn", "stat.netDays"), signed(f.avgMonthlyNet, currency), sub(periodTotal(f.averagedTotals.net, true)), tone(f.avgMonthlyNet))}
+          {kpi(
+            t("stat.savingsRate"),
+            f.totals.savingsRate === null ? "—" : formatPercent(f.totals.savingsRate),
+            <>
+              <Progress value={(f.totals.savingsRate ?? 0) * 100} aria-label={t("stat.savingsRate")} />
+              {sub(t("hint.netOverIncome"))}
+            </>,
+            (f.totals.savingsRate ?? 0) >= 0 ? "" : "text-bad"
+          )}
         </div>
       </section>
 
       {/* The whole period, the same sums as the Transactions page; the cards above are per month. */}
-      <section className="card period-total" aria-labelledby="period-total-title">
-        <div className="card-head">
+      <Card aria-labelledby="period-total-title">
+        <CardHeader>
           <div>
-            <h2 id="period-total-title">{t("ov.total")}</h2>
-            <div className="sub">{f.periodLabel}</div>
+            <CardTitle id="period-total-title">{t("ov.total")}</CardTitle>
+            <div className="text-ui text-muted-foreground">{f.periodLabel}</div>
           </div>
-          <Link href="/transactions" className="chip accent">
-            {t("nav.transactions")} →
-          </Link>
-        </div>
-        <dl className="month-sums">
-          <div>
-            <dt>{t("month.in")}</dt>
-            <dd className="num">{formatMoney(f.totals.income, currency)}</dd>
-          </div>
-          <div>
-            <dt>{t("month.out")}</dt>
-            <dd className="num">{formatMoney(f.totals.expense, currency)}</dd>
-          </div>
-          <div>
-            <dt>{t("month.left")}</dt>
-            <dd className={`num ${tone(f.totals.net)}`}>{signed(f.totals.net, currency)}</dd>
-          </div>
-        </dl>
-      </section>
+          <Button asChild variant="accent" size="chip">
+            <Link href="/transactions">{t("nav.transactions")} →</Link>
+          </Button>
+        </CardHeader>
+        <Sums
+          items={[
+            { label: t("month.in"), value: formatMoney(f.totals.income, currency) },
+            { label: t("month.out"), value: formatMoney(f.totals.expense, currency) },
+            { label: t("month.left"), value: signed(f.totals.net, currency), className: tone(f.totals.net) },
+          ]}
+        />
+      </Card>
 
       {(whole || f.partialMonths.length > 0 || f.uncountedRows > 0 || f.leftOutRefunds > 0 || f.shortDays !== null) && (
-        <p className="note" role="note">
-          {/* One child: the note lays its children side by side. */}
-          <span>
+        <Note role="note">
           {whole && t("ov.average", { count: f.comparableMonths.length, months: formatMonths(f.comparableMonths) })}
           {f.leftOut.map((item) => ` ${t("ov.leftOut", { month: formatMonth(item.after.slice(0, 7)), account: item.account })}`)}
           {!whole && f.partialMonths.length > 0 &&
@@ -286,7 +279,7 @@ export function Overview() {
             <>
               {" "}
               {t("ov.coverage.missing", { accounts: f.missingAccounts.join(", ") })}{" "}
-              <Link href="/import" className="text-link">
+              <Link href="/import" className="font-semibold text-primary max-md:inline-flex max-md:min-h-11 max-md:items-center">
                 {t("ov.coverage.upload")}
               </Link>
             </>
@@ -294,8 +287,7 @@ export function Overview() {
           {!whole && f.uncountedRows > 0 && ` ${t("ov.coverage.outside", { count: f.uncountedRows })}`}
           {f.shortDays !== null && ` ${t("ov.coverage.short", { count: f.shortDays })}`}
           {f.leftOutRefunds > 0 && ` ${t("ov.coverage.refunds", { amount: formatMoney(f.leftOutRefunds, currency) })}`}
-          </span>
-        </p>
+        </Note>
       )}
 
       <MonthCard picked={month} onPick={setMonth} />
@@ -303,93 +295,85 @@ export function Overview() {
       <TopPayments />
 
       {/* CASHFLOW + MOVERS | STRUCTURE */}
-      <section className="grid-12" style={{ alignItems: "stretch" }}>
-        <div className="stack span-8">
+      <section className="grid grid-cols-12 items-stretch gap-5">
+        <div className="col-span-8 flex min-w-0 flex-col gap-5 max-lg:col-span-12 [&>*]:flex-1">
           <CashflowPanel onMonth={setMonth} />
 
-          <article className="card">
-            <div className="card-head">
+          <Card as="article">
+            <CardHeader>
               <div>
-                <h2>{t("ov.movers")}</h2>
+                <CardTitle>{t("ov.movers")}</CardTitle>
                 {f.comparedMonths && (
-                  <div className="sub">
+                  <div className="text-ui text-muted-foreground">
                     {t("ov.compared", { last: formatMonths(f.comparedMonths.last), previous: formatMonths(f.comparedMonths.previous) })}
                   </div>
                 )}
               </div>
-              <Link href="/categories" className="chip accent">
-                {t("ov.movers.open")}
-              </Link>
-            </div>
-            {movers.length === 0 && <p className="sub">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>}
+              <Button asChild variant="accent" size="chip">
+                <Link href="/categories">{t("ov.movers.open")}</Link>
+              </Button>
+            </CardHeader>
+            {movers.length === 0 && <p className="text-ui text-muted-foreground">{t(f.comparedMonths ? "catview.movers.none" : "catview.movers.short")}</p>}
             {movers.map((item) => {
               const color = catalog.color(item.category);
               const up = item.change > 0;
               return (
-                <div key={item.category} className="mover-row">
-                  <span className="mover-name">
+                <div key={item.category} className="grid grid-cols-[minmax(120px,200px)_1fr_120px_110px] items-center gap-5 border-t border-line-soft py-3 max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-2">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                     <Dot color={color} />
                     {categoryName(item.category)}
                   </span>
-                  <Sparkline values={item.spark} color={color} />
-                  <span className="num" style={{ fontSize: 14, fontWeight: 600, textAlign: "right" }}>
-                    {formatMoney(item.last, currency)}
-                  </span>
-                  <span className={`chip ${up ? "bad" : "good"}`} style={{ justifyContent: "center" }}>
+                  <Sparkline values={item.spark} color={color} className="max-md:hidden" />
+                  <span className="num text-right text-sm font-semibold">{formatMoney(item.last, currency)}</span>
+                  <Trend tone={up ? "bad" : "good"} className="justify-center self-center px-2.5 py-1">
                     {up ? "▲" : "▼"} {formatMoney(Math.abs(item.change), currency)}
-                  </span>
+                  </Trend>
                 </div>
               );
             })}
-          </article>
+          </Card>
         </div>
 
-        <article ref={breakdown} className="card span-4" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="card-head" style={{ marginBottom: 0 }}>
+        <Card as="article" ref={breakdown} className="col-span-4 flex flex-col gap-3.5 max-lg:col-span-12">
+          <CardHeader className="mb-0">
             <div>
-              <h2>{t("panel.breakdown")}</h2>
+              <CardTitle>{t("panel.breakdown")}</CardTitle>
             </div>
-            <Link href="/categories" className="sub text-link">
+            <Link href="/categories" className="inline-flex items-center text-ui font-semibold text-primary max-md:min-h-11">
               {t("ov.structure.timeline")}
             </Link>
-          </div>
-          <div className="seg" role="group" aria-label={t("panel.breakdown")} style={{ alignSelf: "flex-start" }}>
-            <button type="button" className={base === "expense" ? "on" : ""} onClick={() => setBase("expense")}>
-              {t("ov.structure.byExpense")}
-            </button>
-            <button type="button" className={base === "income" ? "on" : ""} onClick={() => setBase("income")}>
-              {t("ov.structure.byIncome")}
-            </button>
-          </div>
-          <div className="donut-wrap">
+          </CardHeader>
+          <Segmented className="self-start" aria-label={t("panel.breakdown")} value={base} onValueChange={(next) => setBase(next as ShareBase)}>
+            <SegmentedItem value="expense">{t("ov.structure.byExpense")}</SegmentedItem>
+            <SegmentedItem value="income">{t("ov.structure.byIncome")}</SegmentedItem>
+          </Segmented>
+          <div className="relative mx-auto size-60 flex-none">
             <StructureDonut data={donut} onHover={setHovered} onSelect={selectSlice} />
-            <div className="donut-center">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
               {center ? (
                 <>
-                  <div className="eyebrow" style={{ fontSize: 10, maxWidth: 130 }}>
-                    {categoryName(center.name)}
-                  </div>
-                  <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
+                  <div className="eyebrow max-w-[130px] text-[10px]">{categoryName(center.name)}</div>
+                  <div className="num text-xl font-semibold">
                     {center.name === remainsName ? formatMoney(Math.max(f.avgMonthlyNet, 0), currency) : monthly(center.name)}
                   </div>
-                  <div className="sub" style={{ fontSize: 11.5 }}>
+                  <div className="text-[11.5px] text-muted-foreground">
                     {formatPercent(center.share)}
                     {months > 1 && ` · ${formatMoney(center.value, currency)}`}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="eyebrow" style={{ fontSize: 10 }}>
+                  <div className="eyebrow text-[10px]">
                     {base === "income" ? t("ov.structure.spentOfIncome") : label("ov.structure.total", "stat.expenseIn", "stat.expenseDays")}
                   </div>
-                  <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>
+                  <div className="num text-xl font-semibold">
                     {base === "income"
                       ? spentOfIncome === null
                         ? "—"
                         : formatPercent(spentOfIncome)
                       : formatMoney(f.avgMonthlySpend, currency)}
                   </div>
-                  <div className="sub" style={{ fontSize: 12 }}>
+                  <div className="text-xs text-muted-foreground">
                     {base === "income"
                       ? spentOfIncome === null
                         ? ""
@@ -403,7 +387,11 @@ export function Overview() {
             </div>
           </div>
           {open && <CategoryDetails name={open} onSelect={setPicked} />}
-          <div className="cat-list cat-scroll" ref={listRef} hidden={Boolean(open)}>
+          <div
+            className="flex max-h-[440px] flex-col gap-[11px] overflow-y-auto overscroll-contain pr-1.5 max-md:max-h-none max-md:overflow-visible max-md:pr-0 md:data-[more=true]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-48px),transparent)] md:[&_button]:scroll-mb-12 [&[hidden]]:hidden"
+            ref={listRef}
+            hidden={Boolean(open)}
+          >
             {tree.map((node, index) => {
               const color = catalog.color(node.group, index);
               const hasKids = node.kids.length > 0;
@@ -411,10 +399,10 @@ export function Overview() {
               const maxKid = Math.max(...node.kids.map((kid) => kid.value), 1);
               return (
                 <div key={node.group}>
-                  <div className="grow">
+                  <div className="flex items-center gap-1 pr-1.5">
                     <button
                       type="button"
-                      className={`chev ${hasKids ? "" : "none"}`}
+                      className={cn(chevronButton, !hasKids && "pointer-events-none invisible")}
                       aria-label={categoryName(node.group)}
                       aria-expanded={isOpen}
                       onClick={() => toggleExpanded(node.group)}
@@ -423,50 +411,32 @@ export function Overview() {
                     </button>
                     <button
                       type="button"
-                      className="gbtn"
+                      className={cn(rowButton, "min-w-0 flex-1")}
                       onClick={() => selectSlice(node.group)}
                       {...rowHover(node.group, node.total, denominator > 0 ? node.total / denominator : 0)}
                     >
-                      <div className="row-top">
-                        <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                          <Dot color={color} />
-                          {categoryName(node.group)}
-                        </span>
-                        <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                          {monthly(node.group)}{" "}
-                          <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(denominator > 0 ? node.total / denominator : 0)}</span>
-                        </span>
-                      </div>
-                      <div className="bar">
-                        <i style={{ width: `${(node.total / maxGroup) * 100}%`, background: color }} />
-                      </div>
+                      <RowTop color={color} name={categoryName(node.group)}>
+                        {monthly(node.group)} {share(shareOf(node.total, denominator))}
+                      </RowTop>
+                      <Progress value={(node.total / maxGroup) * 100} color={color} aria-hidden="true" />
                     </button>
                   </div>
                   {isOpen && (
-                    <div className="kids">
+                    <div className="mt-1 mb-2 ml-[34px] flex flex-col gap-0.5 border-l-2 pl-2.5 max-md:ml-[50px]">
                       {node.kids.map((kid) => {
                         const kidColor = catalog.color(kid.category);
                         return (
                           <button
                             key={kid.category}
                             type="button"
-                            className="kid"
+                            className={rowButton}
                             onClick={() => selectSlice(kid.category)}
                             {...rowHover(kid.category, kid.value, denominator > 0 ? kid.value / denominator : 0)}
                           >
-                            <div className="row-top" style={{ fontSize: 12.5 }}>
-                              <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                                <Dot color={kidColor} />
-                                {categoryName(kid.category)}
-                              </span>
-                              <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                                {monthly(kid.category)}{" "}
-                                <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {formatPercent(node.total > 0 ? kid.value / node.total : 0)}</span>
-                              </span>
-                            </div>
-                            <div className="bar" style={{ height: 6 }}>
-                              <i style={{ width: `${(kid.value / maxKid) * 100}%`, background: kidColor }} />
-                            </div>
+                            <RowTop color={kidColor} name={categoryName(kid.category)} className="text-[12.5px]">
+                              {monthly(kid.category)} {share(shareOf(kid.value, node.total))}
+                            </RowTop>
+                            <Progress value={(kid.value / maxKid) * 100} color={kidColor} className="h-1.5" aria-hidden="true" />
                           </button>
                         );
                       })}
@@ -476,7 +446,7 @@ export function Overview() {
               );
             })}
           </div>
-        </article>
+        </Card>
       </section>
     </>
   );

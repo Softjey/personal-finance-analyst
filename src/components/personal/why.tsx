@@ -32,7 +32,7 @@ export function Why({ id }: { id: string }) {
           })
         : t("rules.why.import");
   return (
-    <p className="sub rule-why">
+    <p className="text-ui text-muted-foreground">
       <strong>{t("rules.why.title", { category: categoryName(explanation.category) })}</strong> {reason}
       {explanation.replaced && ` ${t("rules.why.replaced", { category: categoryName(explanation.replaced) })}`}
     </p>

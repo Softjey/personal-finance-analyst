@@ -3,7 +3,11 @@
 /** "History of changes" and "Delete all transactions" on the settings page. */
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Chips } from "@/components/bits";
 import { errorKey, send } from "@/components/settings/api";
+import { cardTitle, note, settingsCard } from "@/components/settings/styles";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
 import { LANG_LOCALE } from "@/lib/i18n";
 import type { Change } from "@/lib/history";
@@ -18,30 +22,29 @@ function Sure({ label, question, danger, disabled, onYes }: { label: string; que
   if (!asking) {
     return (
       <div>
-        <button type="button" className={danger ? "btn settings-danger" : "btn"} disabled={disabled} onClick={() => setAsking(true)}>
+        <Button variant={danger ? "destructive" : "outline"} disabled={disabled} onClick={() => setAsking(true)}>
           {label}
-        </button>
+        </Button>
       </div>
     );
   }
   return (
     <div role="alert">
       <p>{question}</p>
-      <div className="chips">
-        <button
-          type="button"
-          className="btn settings-danger"
+      <Chips>
+        <Button
+          variant="destructive"
           onClick={() => {
             setAsking(false);
             onYes();
           }}
         >
           {label}
-        </button>
-        <button type="button" className="btn" autoFocus onClick={() => setAsking(false)}>
+        </Button>
+        <Button autoFocus onClick={() => setAsking(false)}>
           {t("settings.cancel")}
-        </button>
-      </div>
+        </Button>
+      </Chips>
     </div>
   );
 }
@@ -103,35 +106,35 @@ export function ChangeHistory() {
   };
 
   return (
-    <section className="card" id="history">
-      <h2>{t("changes.title")}</h2>
-      <p className="sub">{t("changes.body")}</p>
+    <Card className={settingsCard} id="history">
+      <h2 className={cardTitle}>{t("changes.title")}</h2>
+      <p className={note}>{t("changes.body")}</p>
       {message && <p role="status">{message}</p>}
-      {changes?.length === 0 && <p className="sub">{t("changes.empty")}</p>}
+      {changes?.length === 0 && <p className={note}>{t("changes.empty")}</p>}
       {changes && changes.length > 0 && (
-        <ul className="change-list">
+        <ul className="max-h-[420px] overflow-auto">
           {changes.map((change) => (
-            <li key={change.id}>
-              <div>
+            <li key={change.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft py-2.5">
+              <div className="flex min-w-0 flex-col">
                 <strong>{actionOf(change)}</strong>
-                <span className="sub">
+                <span className={note}>
                   {date.format(change.createdAt)} · {t(`changes.source.${change.source}`)}
                 </span>
-                <span className="sub">{describeCounts(t, change.counts)}</span>
+                <span className={note}>{describeCounts(t, change.counts)}</span>
               </div>
               {change.undoneAt ? (
-                <span className="sub">{t("changes.wasUndone")}</span>
+                <span className={note}>{t("changes.wasUndone")}</span>
               ) : (
-                <button type="button" className="btn" disabled={busy} aria-label={`${t("changes.undo")}: ${actionOf(change)}, ${date.format(change.createdAt)}`} onClick={() => void undo(change.id)}>
+                <Button disabled={busy} aria-label={`${t("changes.undo")}: ${actionOf(change)}, ${date.format(change.createdAt)}`} onClick={() => void undo(change.id)}>
                   {t("changes.undo")}
-                </button>
+                </Button>
               )}
               {conflict?.id === change.id && (
                 <div role="alert">
                   <p>{t("changes.conflict", { count: conflict.count })}</p>
-                  <button type="button" className="btn" disabled={busy} onClick={() => void undo(change.id, true)}>
+                  <Button disabled={busy} onClick={() => void undo(change.id, true)}>
                     {t("changes.undoRest")}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>
@@ -142,6 +145,6 @@ export function ChangeHistory() {
         <Sure label={t("changes.clear")} question={t("changes.clearQuestion")} disabled={busy} onYes={() => void act("/api/changes", "DELETE")} />
       )}
       <Sure label={t("changes.deleteAll")} question={t("changes.deleteAllQuestion")} danger disabled={busy} onYes={() => void removeAll()} />
-    </section>
+    </Card>
   );
 }

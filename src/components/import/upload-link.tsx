@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ACCEPT, MAX_FILES, UPLOAD_ERRORS } from "@/components/chat/logic";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import type { UploadResult } from "@/lib/import/service";
 
 type Outcome = { files: UploadResult[] } | { error: string };
@@ -39,18 +41,18 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
   const sent = outcome !== null && "files" in outcome;
 
   return (
-    <main className="mcp-consent">
-      <section className="card">
-        <h1>{t("mcp.link.title")}</h1>
+    <main className="mx-auto flex max-w-[560px] flex-col items-end gap-3 px-4 py-6">
+      <Card className="w-full [overflow-wrap:anywhere] [&_p]:my-2">
+        <h1 className="text-[22px] font-bold">{t("mcp.link.title")}</h1>
         {state !== "ready" ? (
           <p>{t(`mcp.link.${state}`)}</p>
         ) : sent ? (
           <div role="status">
-            <ul className="mcp-list">
+            <ul>
               {outcome.files.map((file, index) => (
-                <li key={index}>
+                <li key={index} className="border-t border-line-soft py-2.5">
                   <bdi>{file.name}</bdi>
-                  <span className={file.ok ? "sub" : "negative"}> · {file.ok ? t("mcp.link.ok") : errorText(file.error)}</span>
+                  <span className={file.ok ? "text-ui text-muted-foreground" : "text-bad"}> · {file.ok ? t("mcp.link.ok") : errorText(file.error)}</span>
                 </li>
               ))}
             </ul>
@@ -58,9 +60,12 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
           </div>
         ) : (
           <>
-            <p className="sub">{t("mcp.link.intro")}</p>
+            <p className="text-ui text-muted-foreground">{t("mcp.link.intro")}</p>
             <label
-              className={over ? "mcp-drop over" : "mcp-drop"}
+              className={cn(
+                "flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed px-4 py-7 text-center focus-within:border-primary focus-within:bg-brand-soft",
+                over && "border-primary bg-brand-soft"
+              )}
               onDragOver={(event) => {
                 event.preventDefault();
                 setOver(true);
@@ -74,6 +79,7 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
             >
               <span>{t(sending ? "mcp.link.sending" : "mcp.link.drop")}</span>
               <input
+                className="max-w-full"
                 type="file"
                 multiple
                 accept={ACCEPT}
@@ -85,13 +91,13 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
               />
             </label>
             {outcome && "error" in outcome && (
-              <p className="negative" role="alert">
+              <p className="text-bad" role="alert">
                 {errorText(outcome.error)}
               </p>
             )}
           </>
         )}
-      </section>
+      </Card>
     </main>
   );
 }

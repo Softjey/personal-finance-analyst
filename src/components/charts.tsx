@@ -51,6 +51,8 @@ interface TooltipProps {
   payload?: TooltipEntry[];
 }
 
+const tooltipBox = "min-w-40 rounded-lg border bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-[0_10px_24px_rgb(15_23_42/0.12)]";
+
 const asNumber = (value: unknown): number | null => {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
@@ -70,15 +72,15 @@ const MoneyTooltip = ({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="chart-tooltip">
-      {label !== undefined && <p className="chart-tooltip-title">{titleOf(String(label))}</p>}
+    <div className={tooltipBox}>
+      {label !== undefined && <p className="mb-1.5 font-semibold">{titleOf(String(label))}</p>}
       {payload.map((entry, index) => {
         const numeric = asNumber(entry.value);
         return (
-          <p key={`${entry.dataKey ?? index}`} className="chart-tooltip-row">
-            <span className="chart-tooltip-dot" style={{ background: entry.color }} />
-            <span className="chart-tooltip-name">{entry.name}</span>
-            <span className="chart-tooltip-value">{numeric === null ? "—" : formatMoney(numeric, currency)}</span>
+          <p key={`${entry.dataKey ?? index}`} className="my-[3px] flex items-center gap-2">
+            <span className="size-2 rounded-full" style={{ background: entry.color }} />
+            <span className="flex-1 text-muted-foreground">{entry.name}</span>
+            <span className="font-semibold">{numeric === null ? "—" : formatMoney(numeric, currency)}</span>
           </p>
         );
       })}
@@ -100,14 +102,14 @@ function DayTooltip({ active, label, currency, points }: TooltipProps & { curren
   const point = active ? points.get(String(label)) : undefined;
   if (!point) return null;
   return (
-    <div className="chart-tooltip">
-      <p className="chart-tooltip-title">{point.title}</p>
-      <p className="chart-tooltip-row">
-        {t("chart.expense")}: <span className="chart-tooltip-value">{formatMoney(point.expense, currency)}</span>
+    <div className={tooltipBox}>
+      <p className="mb-1.5 font-semibold">{point.title}</p>
+      <p className="my-[3px] flex items-center gap-2">
+        {t("chart.expense")}: <span className="font-semibold">{formatMoney(point.expense, currency)}</span>
       </p>
       {point.income > 0 && (
-        <p className="chart-tooltip-row">
-          {t("chart.income")}: <span className="chart-tooltip-value">{formatMoney(point.income, currency)}</span>
+        <p className="my-[3px] flex items-center gap-2">
+          {t("chart.income")}: <span className="font-semibold">{formatMoney(point.income, currency)}</span>
         </p>
       )}
     </div>
@@ -141,7 +143,7 @@ export function CashflowChart({
   return (
     <ResponsiveContainer>
       <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }} barGap={dense ? 0 : 2} barCategoryGap={dense ? "8%" : "10%"} onClick={clicked(data.map((point) => point.key), onSelect)}>
-        <CartesianGrid stroke="#eef0f3" vertical={false} />
+        <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
         <XAxis dataKey="key" tickFormatter={(key: string) => points.get(key)?.tick ?? key} minTickGap={12} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} domain={byDay ? [0, Math.ceil(top * 1.2)] : undefined} />
         <Tooltip
@@ -156,23 +158,23 @@ export function CashflowChart({
         />
         {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
         <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
-        <ReferenceLine y={0} stroke="#cbd5e1" />
+        <ReferenceLine y={0} stroke="var(--chart-baseline)" />
         {!byDay && (
-          <Bar dataKey="income" name={t("chart.income")} fill="#0f766e" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+          <Bar dataKey="income" name={t("chart.income")} fill="var(--chart-income)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
           {bars()}
         </Bar>
         )}
-        <Bar dataKey="expense" name={t("chart.expense")} fill="#f97066" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+        <Bar dataKey="expense" name={t("chart.expense")} fill="var(--chart-expense)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
           {bars()}
         </Bar>
         {byDay ? (
           <Line
             dataKey={(point: CashflowPoint) => (point.income > 0 ? top * 1.1 : null)}
             name={t("chart.incomeDay")}
-            stroke="#0f766e"
+            stroke="var(--chart-income)"
             strokeWidth={0}
             legendType="circle"
-            dot={{ r: 5, fill: "#0f766e", stroke: "#ffffff", strokeWidth: 2 }}
+            dot={{ r: 5, fill: "var(--chart-income)", stroke: "var(--card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
         ) : (
@@ -180,7 +182,7 @@ export function CashflowChart({
           type="linear"
           dataKey="net"
           name={t("chart.net")}
-          stroke="#0f172a"
+          stroke="var(--chart-net)"
           strokeWidth={dense ? 1.5 : 2}
           dot={dense ? false : { r: 3 }}
           isAnimationActive={false}
@@ -219,7 +221,7 @@ export function StructureDonut({
           innerRadius="72%"
           outerRadius="98%"
           paddingAngle={0.8}
-          stroke="#ffffff"
+          stroke="var(--card)"
           strokeWidth={1.5}
           isAnimationActive={false}
           onMouseEnter={(entry: unknown) => onHover?.((entry as { name?: string })?.name ?? null)}
@@ -242,10 +244,10 @@ const DarkTooltip = ({ active, label, payload, currency }: TooltipProps & { curr
   if (!active || !payload?.length) return null;
   const numeric = asNumber(payload[0]?.value);
   return (
-    <div className="chart-tooltip">
-      <p className="chart-tooltip-title">{label}</p>
-      <p className="chart-tooltip-row">
-        <span className="chart-tooltip-value">{numeric === null ? "—" : formatMoney(numeric, currency)}</span>
+    <div className={tooltipBox}>
+      <p className="mb-1.5 font-semibold">{label}</p>
+      <p className="my-[3px] flex items-center gap-2">
+        <span className="font-semibold">{numeric === null ? "—" : formatMoney(numeric, currency)}</span>
       </p>
     </div>
   );
@@ -258,8 +260,8 @@ export function CapitalChart({ data, currency }: { data: BalancePoint[]; currenc
       <AreaChart data={data} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="capitalFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#34d399" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
+            <stop offset="0%" stopColor="var(--chart-capital)" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="var(--chart-capital)" stopOpacity={0} />
           </linearGradient>
         </defs>
         <XAxis dataKey="label" hide />
@@ -269,11 +271,11 @@ export function CapitalChart({ data, currency }: { data: BalancePoint[]; currenc
         <Area
           type="stepAfter"
           dataKey="balance"
-          stroke="#34d399"
+          stroke="var(--chart-capital)"
           strokeWidth={2.5}
           fill="url(#capitalFill)"
           dot={false}
-          activeDot={{ r: 4, fill: "#0f172a", stroke: "#34d399", strokeWidth: 2.5 }}
+          activeDot={{ r: 4, fill: "var(--dark)", stroke: "var(--chart-capital)", strokeWidth: 2.5 }}
           isAnimationActive={false}
         />
       </AreaChart>
@@ -329,12 +331,12 @@ export function CategoryLines({
             if (Number.isFinite(index)) onSelectIndex(index);
           }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
           <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
           <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
           {selectedIndex !== null && labels[selectedIndex] !== undefined && (
-            <ReferenceLine x={labels[selectedIndex]} stroke="#0f766e" strokeDasharray="4 4" />
+            <ReferenceLine x={labels[selectedIndex]} stroke="var(--chart-income)" strokeDasharray="4 4" />
           )}
           <Bar dataKey={only.category} name={only.category} fill={only.color} radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
         </ComposedChart>
@@ -352,12 +354,12 @@ export function CategoryLines({
           if (Number.isFinite(index)) onSelectIndex(index);
         }}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebf5" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
         <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
         <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
         <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
         {selectedIndex !== null && labels[selectedIndex] !== undefined && (
-          <ReferenceLine x={labels[selectedIndex]} stroke="#0f766e" strokeDasharray="4 4" />
+          <ReferenceLine x={labels[selectedIndex]} stroke="var(--chart-income)" strokeDasharray="4 4" />
         )}
         {series.map((item) => (
           <Line

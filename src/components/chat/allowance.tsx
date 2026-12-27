@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n-context";
 import { LANG_LOCALE } from "@/lib/i18n";
+import { note, notice } from "./styles";
 
 export interface AllowanceState {
   available: boolean;
@@ -43,7 +45,7 @@ export function AllowanceHint({ allowance }: { allowance: AllowanceState | null 
   if (!allowance?.available || !allowance.limit || allowance.remaining === null) return null;
   const percent = Math.round((allowance.remaining / allowance.limit) * 100);
   return (
-    <p className="sub chat-allowance">
+    <p className={note}>
       {t("chat.allowance.left", { percent })}
       {allowance.resetsAt && ` · ${t("chat.allowance.renews", { date: date(allowance.resetsAt) })}`}
     </p>
@@ -58,15 +60,13 @@ export function AllowanceNotice({ allowance }: { allowance: AllowanceState | nul
   const off = allowance.reason === "not_configured";
   const budget = allowance.reason === "daily_budget" || allowance.reason === "monthly_budget";
   return (
-    <section className="chat-notice" role="status">
+    <section className={notice} role="status">
       <strong>{t(off ? "chat.allowance.off" : budget ? "chat.allowance.budget" : "chat.allowance.used")}</strong>
-      <p className="sub">{t(off ? "chat.allowance.choiceOff" : "chat.allowance.choice")}</p>
-      {!off && allowance.resetsAt && <p className="sub">{t("chat.allowance.wait", { date: date(allowance.resetsAt) })}</p>}
-      <div className="chips">
-        <Link href="/connect" className="btn primary chat-linkbtn">
-          {t("chat.allowance.connect")}
-        </Link>
-      </div>
+      <p className={note}>{t(off ? "chat.allowance.choiceOff" : "chat.allowance.choice")}</p>
+      {!off && allowance.resetsAt && <p className={note}>{t("chat.allowance.wait", { date: date(allowance.resetsAt) })}</p>}
+      <Button asChild variant="default" className="self-start">
+        <Link href="/connect">{t("chat.allowance.connect")}</Link>
+      </Button>
     </section>
   );
 }

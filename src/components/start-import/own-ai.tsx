@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Chips } from "@/components/bits";
 import { FileTray, PickFiles } from "@/components/chat/files";
+import { bigButton, chatLink, dropZone, fileName, fileRow, fileText, iconButton, note } from "@/components/chat/styles";
 import { clearFiles, useChatStore } from "@/components/chat/store";
 import { CloseIcon } from "@/components/icons";
 import { ImportReview } from "@/components/import/import-review";
@@ -11,11 +13,17 @@ import { AssistantAction } from "@/components/mcp/assistant-action";
 import { BrandMark } from "@/components/mcp/brand-mark";
 import { ASSISTANTS, assistantInfo, type AssistantInfo } from "@/components/mcp/catalog";
 import { CopyBlock } from "@/components/mcp/copy-block";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ADD_ACCOUNT_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import type { AssistantId } from "@/lib/oauth/assistants";
 import { ASSISTANT_COOKIE, handoff, phaseOf, waitingFiles, type ImportStatus, type Phase } from "./logic";
 import { remember } from "./remember";
+import { step, wayAction } from "./styles";
 
 export interface OwnAiProps {
   url: string;
@@ -28,6 +36,8 @@ export interface OwnAiProps {
 }
 
 const POLL_MS = 4000;
+
+const assistants = "grid grid-cols-[repeat(auto-fill,minmax(min(154px,calc(50%-4px)),1fr))] gap-2";
 
 /**
  * Kept outside React: saving the first import remounts the dashboard, and the page must still know
@@ -127,10 +137,23 @@ export function OwnAi({ url, publicUrl, chatgptPlugin, connected, initialAssista
   // The popular ones, and whatever this person already uses.
   const shownFirst = ({ id, main }: AssistantInfo) => main || id === assistant || connected.includes(id);
   const option = ({ id, name: label }: AssistantInfo) => (
-    <button key={id} type="button" className={`way-assistant ${id === assistant ? "on" : ""}`} aria-pressed={id === assistant} onClick={() => choose(id)}>
+    <button
+      key={id}
+      type="button"
+      className={cn(
+        "flex min-h-12 cursor-pointer items-center gap-2 rounded-[10px] border bg-card px-2.5 py-2 text-left font-semibold [&>span:first-child]:flex-none",
+        id === assistant && "border-primary bg-brand-soft"
+      )}
+      aria-pressed={id === assistant}
+      onClick={() => choose(id)}
+    >
       <BrandMark assistant={id} />
       <span>{label}</span>
-      {connected.includes(id) && <span className="way-check" aria-label={t("mcp.connected")}>✓</span>}
+      {connected.includes(id) && (
+        <span className="ml-auto text-good" aria-label={t("mcp.connected")}>
+          ✓
+        </span>
+      )}
     </button>
   );
 
@@ -140,88 +163,98 @@ export function OwnAi({ url, publicUrl, chatgptPlugin, connected, initialAssista
   };
 
   return (
-    <div className="stack">
-      <section className="card way-step" aria-labelledby="way-pick">
-        <h2 id="way-pick">{t("way.step.pick")}</h2>
-        <div className="way-assistants" role="group" aria-labelledby="way-pick">
+    <div className="flex min-w-0 flex-col gap-5">
+      <Card className={step} aria-labelledby="way-pick">
+        <CardTitle id="way-pick">{t("way.step.pick")}</CardTitle>
+        <div className={assistants} role="group" aria-labelledby="way-pick">
           {ASSISTANTS.filter((info) => shownFirst(info)).map(option)}
         </div>
-        <details className="mcp-more">
-          <summary>{t("mcp.others")}</summary>
-          <div className="way-assistants">{ASSISTANTS.filter((info) => !shownFirst(info)).map(option)}</div>
-        </details>
-      </section>
+        <Collapsible className="text-ui">
+          <CollapsibleTrigger className="w-fit cursor-pointer py-1 text-left text-muted-foreground underline underline-offset-3">{t("mcp.others")}</CollapsibleTrigger>
+          <CollapsibleContent className="pt-2">
+            <div className={assistants}>{ASSISTANTS.filter((info) => !shownFirst(info)).map(option)}</div>
+          </CollapsibleContent>
+        </Collapsible>
+      </Card>
 
-      <section className="card way-step" aria-labelledby="way-connect">
-        <h2 id="way-connect">{t("way.step.connect", { name })}</h2>
+      <Card className={step} aria-labelledby="way-connect">
+        <CardTitle id="way-connect">{t("way.step.connect", { name })}</CardTitle>
         {linked ? (
-          <p className="chip good way-connected">✓ {t("way.connected", { name })}</p>
+          <Badge variant="good" className="self-start">
+            ✓ {t("way.connected", { name })}
+          </Badge>
         ) : unreachable ? (
-          <p className="mcp-warning">{t("mcp.local", { name })}</p>
+          <p className="rounded-[10px] bg-brand-soft px-3 py-2.5 text-ui">{t("mcp.local", { name })}</p>
         ) : (
-          <div className="mcp">
+          <div className="flex flex-col gap-2.5">
             <AssistantAction key={assistant} assistant={assistant} url={url} chatgptPlugin={chatgptPlugin} />
           </div>
         )}
-        <p className="sub">
-          <Link href="/connect" className="way-link">
+        <p className={note}>
+          <Link href="/connect" className={chatLink}>
             {t("way.connect.more")}
           </Link>
         </p>
-      </section>
+      </Card>
 
-      <section className="card way-step" aria-labelledby="way-files">
-        <h2 id="way-files">{t("way.step.files")}</h2>
-        <p className="sub">{t("way.files.body")}</p>
-        <div className="chat-drop">
+      <Card className={step} id="way-files" aria-labelledby="way-files-title">
+        <CardTitle id="way-files-title">{t("way.step.files")}</CardTitle>
+        <p className={note}>{t("way.files.body")}</p>
+        <div className={dropZone}>
           <strong>{t("chat.drop.title")}</strong>
-          <PickFiles className="btn primary chat-big">{t("chat.drop.pick")}</PickFiles>
-          <p className="sub">{t("chat.drop.formats")}</p>
+          <PickFiles variant="default" className={bigButton}>
+            {t("chat.drop.pick")}
+          </PickFiles>
+          <p className={note}>{t("chat.drop.formats")}</p>
         </div>
         <FileTray />
         {earlier.length > 0 && (
-          <ul className="chat-files" aria-label={t("way.files.waiting")}>
+          <ul className="flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto" aria-label={t("way.files.waiting")}>
             {earlier.map((file) => (
-              <li key={file.id} className="chat-file done">
-                <div className="chat-file-text">
-                  <span className="chat-file-name">{file.name}</span>
-                  <span className="sub">{t("way.files.rows", { count: file.rowCount })}</span>
+              <li key={file.id} className={fileRow}>
+                <div className={fileText}>
+                  <span className={fileName}>{file.name}</span>
+                  <span className={note}>{t("way.files.rows", { count: file.rowCount })}</span>
                 </div>
-                <button type="button" className="btn chat-icon" aria-label={t("chat.files.remove", { name: file.name })} onClick={() => void remove(file.id)}>
+                <Button className={cn(iconButton, "min-h-10")} aria-label={t("chat.files.remove", { name: file.name })} onClick={() => void remove(file.id)}>
                   <CloseIcon />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <section className="card way-step" aria-labelledby="way-send">
-        <h2 id="way-send">{t("way.step.send", { name })}</h2>
+      <Card className={step} aria-labelledby="way-send">
+        <CardTitle id="way-send">{t("way.step.send", { name })}</CardTitle>
         <CopyBlock text={request} label={t("way.request.label")} />
         <Send key={assistant} name={name} request={request} links={links} />
-      </section>
+      </Card>
 
-      <section className="card way-step" aria-labelledby="way-status">
-        <h2 id="way-status">{t("way.status.title")}</h2>
-        <ol className="way-progress">
-          {(["received", "reading", "questions", "ready"] as const).map((step) => (
-            <li key={step} className={step === phase ? "on" : ""} aria-current={step === phase ? "step" : undefined}>
-              {t(`way.phase.${step}`)}
+      <Card className={step} aria-labelledby="way-status">
+        <CardTitle id="way-status">{t("way.status.title")}</CardTitle>
+        <ol className="flex flex-wrap gap-2">
+          {(["received", "reading", "questions", "ready"] as const).map((item) => (
+            <li
+              key={item}
+              className={cn("rounded-full border px-3 py-1 text-ui text-muted-foreground", item === phase && "border-primary bg-brand-soft font-semibold text-foreground")}
+              aria-current={item === phase ? "step" : undefined}
+            >
+              {t(`way.phase.${item}`)}
             </li>
           ))}
         </ol>
         <p role="status">{t(`way.status.${phase}`, { name, count: phase === "questions" ? status.questions : waiting.length })}</p>
         {status.drafts.length > 1 && (
-          <div className="chips" role="group" aria-label={t("way.drafts")}>
+          <Chips role="group" aria-label={t("way.drafts")}>
             {status.drafts.map((draft) => (
-              <button key={draft.id} type="button" className={`chip ${shown?.id === draft.id ? "accent" : ""}`} onClick={() => setReviewed({ id: draft.id, saved: false })}>
+              <Button key={draft.id} variant={shown?.id === draft.id ? "accent" : "chip"} size="chip" onClick={() => setReviewed({ id: draft.id, saved: false })}>
                 {draft.files.join(", ")}
-              </button>
+              </Button>
             ))}
-          </div>
+          </Chips>
         )}
-      </section>
+      </Card>
 
       {shown && <ImportReview draftId={shown.id} onDone={() => setReviewed(null)} />}
       {shown?.saved && <NextSteps onAnother={() => setReviewed(null)} />}
@@ -242,27 +275,29 @@ function Send({ name, request, links }: { name: string; request: string; links: 
   };
   return (
     <>
-      <div className="way-send">
+      <div className="flex flex-wrap gap-2">
         {links.web ? (
-          <a className="btn primary way-action" href={links.web} target="_blank" rel="noreferrer" onClick={copy}>
-            {t("way.send.copyOpen", { name })}
-          </a>
+          <Button asChild variant="default" className={wayAction}>
+            <a href={links.web} target="_blank" rel="noreferrer" onClick={copy}>
+              {t("way.send.copyOpen", { name })}
+            </a>
+          </Button>
         ) : links.app ? (
-          <a className="btn primary way-action" href={links.app}>
-            {t("way.send.open", { name })}
-          </a>
+          <Button asChild variant="default" className={wayAction}>
+            <a href={links.app}>{t("way.send.open", { name })}</a>
+          </Button>
         ) : (
-          <button type="button" className="btn primary way-action" onClick={copy}>
+          <Button variant="default" className={wayAction} onClick={copy}>
             {t("way.send.copy")}
-          </button>
+          </Button>
         )}
         {links.web && links.app && (
-          <a className="btn way-action" href={links.app}>
-            {t("way.send.app", { name })}
-          </a>
+          <Button asChild className={wayAction}>
+            <a href={links.app}>{t("way.send.app", { name })}</a>
+          </Button>
         )}
       </div>
-      <p className="sub" role="status">
+      <p className={note} role="status">
         {copied === null ? t(links.web || !links.app ? "way.send.hintPaste" : "way.send.hintOpen") : t(copied ? "way.send.copied" : "way.send.failed")}
       </p>
     </>
@@ -272,29 +307,28 @@ function Send({ name, request, links }: { name: string; request: string; links: 
 function NextSteps({ onAnother }: { onAnother: () => void }) {
   const { t } = useI18n();
   return (
-    <section className="card way-step" aria-labelledby="way-next">
-      <h2 id="way-next">{t("way.next.title")}</h2>
-      <div className="chips">
-        <button
-          type="button"
-          className="btn primary"
+    <Card className={step} aria-labelledby="way-next">
+      <CardTitle id="way-next">{t("way.next.title")}</CardTitle>
+      <Chips>
+        <Button
+          variant="default"
           onClick={() => {
             onAnother();
             document.getElementById("way-files")?.scrollIntoView({ block: "start" });
           }}
         >
           {t("way.next.statement")}
-        </button>
-        <Link href={ADD_ACCOUNT_PATH} className="btn">
-          {t("way.next.account")}
-        </Link>
-        <Link href="/transactions?tab=sort" className="btn">
-          {t("way.next.unsorted")}
-        </Link>
-        <Link href="/" className="btn">
-          {t("way.next.overview")}
-        </Link>
-      </div>
-    </section>
+        </Button>
+        <Button asChild>
+          <Link href={ADD_ACCOUNT_PATH}>{t("way.next.account")}</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/transactions?tab=sort">{t("way.next.unsorted")}</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/">{t("way.next.overview")}</Link>
+        </Button>
+      </Chips>
+    </Card>
   );
 }

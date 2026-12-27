@@ -1,9 +1,14 @@
 /** The questions of a draft, each answered in one click. */
 import type { ReactNode, Ref } from "react";
+import { Chips } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { DraftEdit, DraftPage, DraftRef, DraftSummary } from "@/lib/import/service";
 import { useI18n } from "@/lib/i18n-context";
 import { isolate } from "./logic";
+import { importHeading, importItem, importList, importSub } from "./styles";
 
 /** Rows of one payee that have nothing to pair with get one question and one answer. */
 const transferGroups = <T extends { id: string; merchantId: string; amount: number; internal: boolean; transferCandidates?: string[] }>(
@@ -29,9 +34,10 @@ const describe = (row: Pick<DraftRef, "date" | "amount" | "currency" | "descript
 
 function Question({ children, answers }: { children: ReactNode; answers: ReactNode }) {
   return (
-    <li className="imp-question">
-      <div className="imp-question-text">{children}</div>
-      <div className="imp-answers">{answers}</div>
+    <li className={`${importItem} flex flex-wrap items-center justify-between gap-2`}>
+      <div className="min-w-0 flex-[1_1_240px] text-ui">{children}</div>
+      {/* On a phone every answer is a full line. */}
+      <div className="flex min-w-0 flex-wrap gap-1.5 max-[701px]:flex-[1_1_100%] max-[701px]:[&>button]:flex-[1_1_100%] max-[701px]:[&>button]:min-h-11!">{answers}</div>
     </li>
   );
 }
@@ -51,8 +57,8 @@ function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
   const currencyName = new Intl.DisplayNames([lang], { type: "currency" });
   return (
     <>
-      <h3>{t("imp.q.reading")}</h3>
-      <ul className="imp-list">
+      <h3 className={importHeading}>{t("imp.q.reading")}</h3>
+      <ul className={importList}>
         {summary.reading.map((question) => {
           const { kind, example, suggested } = question;
           const options =
@@ -77,19 +83,21 @@ function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
               answers={
                 <>
                   {options.map((option) => (
-                    <button
+                    <Button
                       key={option}
-                      type="button"
-                      className={`btn ${chosen === option ? "primary" : ""}`}
+                      variant={chosen === option ? "default" : "outline"}
                       aria-pressed={chosen === option}
                       onClick={() => onEdit({ type: "reading", id: question.id, answer: option })}
                     >
                       {label(option)}
                       {!chosen && suggested === option && ` (${t("imp.q.reading.suggested")})`}
-                    </button>
+                    </Button>
                   ))}
                   {kind === "currency" && (
-                    <select
+                    <NativeSelect
+                      // The longest currency name must not set the width of the question.
+                      wrapperClassName="w-[13em] max-w-full max-[701px]:w-full"
+                      className="min-h-9 max-[701px]:min-h-11 max-[701px]:text-base"
                       aria-label={t("imp.q.reading.other")}
                       value=""
                       onChange={(event) => onEdit({ type: "reading", id: question.id, answer: event.target.value })}
@@ -104,16 +112,16 @@ function Reading({ summary, onEdit }: Pick<Props, "summary" | "onEdit">) {
                             {code} · {currencyName.of(code)}
                           </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                   )}
                 </>
               }
             >
               {t(`imp.q.reading.${question.reason}`, { file: isolate(question.files.join(", ")) })}
               {example && kind !== "date_order" && (
-                <div className="sub">{`${formatDate(example.date)} · ${formatMoney(example.amount, example.currency)}`}</div>
+                <div className={importSub}>{`${formatDate(example.date)} · ${formatMoney(example.amount, example.currency)}`}</div>
               )}
-              <div className="sub">{t(chosen ? "imp.q.reading.answered" : "imp.q.reading.pick")}</div>
+              <div className={importSub}>{t(chosen ? "imp.q.reading.answered" : "imp.q.reading.pick")}</div>
             </Question>
           );
         })}
@@ -142,13 +150,13 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
   const refs = open?.refs ?? {};
 
   return (
-    <section className="card imp-attention" aria-labelledby="imp-attention-title">
-      <h2 id="imp-attention-title" ref={headingRef} tabIndex={-1}>
+    <Card className="border-warn-line" aria-labelledby="imp-attention-title">
+      <h2 id="imp-attention-title" ref={headingRef} tabIndex={-1} className="mb-2 scroll-mt-4 text-title font-semibold">
         {t("imp.attention")}
       </h2>
 
       {summary.warnings.length + summary.fileWarnings.length > 0 && (
-        <ul className="imp-warnings">
+        <ul className="my-2 [&>li]:mb-1.5 [&>li]:rounded-[10px] [&>li]:bg-warn-soft [&>li]:px-3 [&>li]:py-2 [&>li]:text-ui">
           {summary.warnings.map((warning) => (
             <li key={warning}>
               {warning === "replaces_demo"
@@ -173,8 +181,8 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
 
       {questions.length > 0 && (
         <>
-          <h3>{t("imp.attention.accounts")}</h3>
-          <ul className="imp-list">
+          <h3 className={importHeading}>{t("imp.attention.accounts")}</h3>
+          <ul className={importList}>
             {questions.map((account) => {
               const { suggested } = account;
               const other =
@@ -188,28 +196,25 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                   answers={
                     <>
                       {other && (
-                        <button
-                          type="button"
-                          className="btn"
+                        <Button
+                          
                           onClick={() => onEdit({ type: "account", id: account.id, target: { draftAccountId: other.id } })}
                         >
                           {`${t("imp.q.sameFile", { name: isolate(other.name) })} (${t("imp.q.reading.suggested")})`}
-                        </button>
+                        </Button>
                       )}
                       {account.candidates.map((candidate) => (
-                        <button
+                        <Button
                           key={candidate.accountId}
-                          type="button"
-                          className="btn"
                           onClick={() => onEdit({ type: "account", id: account.id, target: { accountId: candidate.accountId } })}
                         >
                           {t("imp.q.same", { name: isolate(candidate.name), number: candidate.number })}
                           {suggested && "accountId" in suggested && suggested.accountId === candidate.accountId && ` (${t("imp.q.reading.suggested")})`}
-                        </button>
+                        </Button>
                       ))}
-                      <button type="button" className="btn" onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
+                      <Button onClick={() => onEdit({ type: "account", id: account.id, target: "new" })}>
                         {t("imp.q.newAccount")}
-                      </button>
+                      </Button>
                     </>
                   }
                 >
@@ -225,21 +230,21 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
 
       {summary.questions.duplicates > 0 && (
         <>
-          <div className="imp-subhead">
-            <h3>{t("imp.q.duplicates", { count: summary.questions.duplicates })}</h3>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h3 className={importHeading}>{t("imp.q.duplicates", { count: summary.questions.duplicates })}</h3>
             {summary.questions.duplicates > 1 && (
-              <div className="chips">
-                <button type="button" className="btn" onClick={() => onEdit({ type: "duplicates", include: false })}>
+              <Chips>
+                <Button onClick={() => onEdit({ type: "duplicates", include: false })}>
                   {t("imp.q.skipAll")}
-                </button>
-                <button type="button" className="btn" onClick={() => onEdit({ type: "duplicates", include: true })}>
+                </Button>
+                <Button onClick={() => onEdit({ type: "duplicates", include: true })}>
                   {t("imp.q.addAll")}
-                </button>
-              </div>
+                </Button>
+              </Chips>
             )}
           </div>
-          <p className="sub">{t("imp.q.duplicates.hint")}</p>
-          <ul className="imp-list">
+          <p className={importSub}>{t("imp.q.duplicates.hint")}</p>
+          <ul className={importList}>
             {duplicates.map((row) => {
               const other = refs[open?.duplicateOf[row.id] ?? ""];
               return (
@@ -247,18 +252,18 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                   key={row.id}
                   answers={
                     <>
-                      <button type="button" className="btn primary" onClick={() => onEdit({ type: "row", id: row.id, include: false })}>
+                      <Button variant="default" onClick={() => onEdit({ type: "row", id: row.id, include: false })}>
                         {t("imp.q.skip")}
-                      </button>
-                      <button type="button" className="btn" onClick={() => onEdit({ type: "row", id: row.id, include: true })}>
+                      </Button>
+                      <Button onClick={() => onEdit({ type: "row", id: row.id, include: true })}>
                         {t("imp.q.keep")}
-                      </button>
+                      </Button>
                     </>
                   }
                 >
                   <div>{describe(row)}</div>
                   {other && (
-                    <div className="sub">
+                    <div className={importSub}>
                       {t(other.stored ? "imp.q.match.stored" : "imp.q.match.file")} {describe(other)}
                     </div>
                   )}
@@ -271,9 +276,9 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
 
       {summary.questions.transfers > 0 && (
         <>
-          <h3>{t("imp.q.transfers", { count: summary.questions.transfers })}</h3>
-          <p className="sub">{t("imp.q.transfers.hint")}</p>
-          <ul className="imp-list">
+          <h3 className={importHeading}>{t("imp.q.transfers", { count: summary.questions.transfers })}</h3>
+          <p className={importSub}>{t("imp.q.transfers.hint")}</p>
+          <ul className={importList}>
             {transferGroups(transfers).map((group) => {
               const [row] = group;
               const candidates = row.transferCandidates ?? [];
@@ -285,30 +290,29 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                     <>
                       {candidates.slice(0, 4).map((id, index) =>
                         refs[id] ? (
-                          <button
+                          <Button
                             key={id}
-                            type="button"
-                            className={`btn ${index === 0 ? "primary" : ""}`}
+                            variant={index === 0 ? "default" : "outline"}
                             onClick={() => onEdit({ type: "row", id: row.id, internal: true, pairWith: id })}
                           >
                             {t("imp.q.pairWith", { other: [isolate(refs[id].account), describe(refs[id])].join(" · ") })}
-                          </button>
+                          </Button>
                         ) : null
                       )}
                       {/* Without a pair to pick, or with more than fit, "mine" can still be said. */}
                       {(row.internal || candidates.length === 0 || candidates.length > 4) && (
-                        <button type="button" className={`btn ${candidates.length === 0 ? "primary" : ""}`} onClick={() => answer(true)}>
+                        <Button variant={candidates.length === 0 ? "default" : "outline"} onClick={() => answer(true)}>
                           {t("imp.q.ownTransfer")}
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" className="btn" onClick={() => answer(false)}>
+                      <Button onClick={() => answer(false)}>
                         {t("imp.q.notTransfer")}
-                      </button>
+                      </Button>
                     </>
                   }
                 >
                   <div>{describe(row)}</div>
-                  {group.length > 1 && <div className="sub">{t("imp.q.alike", { count: group.length })}</div>}
+                  {group.length > 1 && <div className={importSub}>{t("imp.q.alike", { count: group.length })}</div>}
                 </Question>
               );
             })}
@@ -317,10 +321,10 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
       )}
 
       {more && (
-        <button type="button" className="btn" onClick={onMore}>
+        <Button onClick={onMore}>
           {t("imp.q.more")}
-        </button>
+        </Button>
       )}
-    </section>
+    </Card>
   );
 }

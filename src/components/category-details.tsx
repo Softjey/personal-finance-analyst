@@ -4,12 +4,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { Dot } from "@/components/ui";
+import { Chips, crumbLink, Dot, kpiValue, listRow, rowButton, RowTop, Trend } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { shiftDays, spanDays, type Span } from "@/lib/analytics/steps";
 import { useCategoryInfo } from "@/lib/category-info";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney, formatNumber, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import type { BankTransaction } from "@/types/bank";
 
 /** The period (or the last three months of all of it) and the same number of days before. */
@@ -54,49 +57,50 @@ export function CategoryDetails({ name, onSelect }: { name: string; onSelect: (n
   const window = (span: Span) => t("details.window", { from: formatDate(span.from), to: formatDate(span.to) });
 
   return (
-    <div className="details-panel">
-      <div className="crumbs">
-        <button type="button" className="crumb link" autoFocus onClick={() => onSelect(null)}>
+    // Beside the other cards it scrolls, rather than stretching the whole row.
+    <div data-slot="details-panel" className="flex flex-col gap-3.5 overscroll-contain *:flex-none lg:max-h-[520px] lg:overflow-y-auto lg:pr-1.5">
+      <Chips className="mt-1 items-center gap-1.5">
+        <button type="button" className={crumbLink} autoFocus onClick={() => onSelect(null)}>
           {t("details.back")}
         </button>
         {group !== name && (
           <>
-            <span className="sub">›</span>
-            <button type="button" className="crumb link" onClick={() => onSelect(group)}>
+            <span className="text-ui text-muted-foreground">›</span>
+            <button type="button" className={crumbLink} onClick={() => onSelect(group)}>
               {info(group).name}
             </button>
           </>
         )}
-      </div>
-      <h3>
+      </Chips>
+      <h3 className="flex items-center gap-2 text-[15px]">
         <Dot color={info(name).color} />
         {label}
       </h3>
       <div>
-        <div className="kpi-value">{formatMoney(total, currency)}</div>
-        {f.averageMonths > 1 && <span className="sub">{t("details.perMonth", { amount: formatMoney(f.monthlySpendOf(name), currency) })}</span>}
+        <div className={kpiValue}>{formatMoney(total, currency)}</div>
+        {f.averageMonths > 1 && <span className="text-ui text-muted-foreground">{t("details.perMonth", { amount: formatMoney(f.monthlySpendOf(name), currency) })}</span>}
       </div>
 
       <div>
         <div className="eyebrow">{t("details.compare")}</div>
         {comparison ? (
           <>
-            <div className="list-row">
-              <span className="sub">{window(comparison.now)}</span>
+            <div className={listRow}>
+              <span className="text-muted-foreground">{window(comparison.now)}</span>
               <b className="num">{formatMoney(comparison.current, currency)}</b>
             </div>
-            <div className="list-row">
-              <span className="sub">{window(comparison.before)}</span>
+            <div className={listRow}>
+              <span className="text-muted-foreground">{window(comparison.before)}</span>
               <b className="num">{formatMoney(comparison.previous, currency)}</b>
             </div>
             {!isZeroMoney(change) && (
-              <span className={`chip ${change > 0 ? "bad" : "good"}`}>
+              <Trend tone={change > 0 ? "bad" : "good"} className="px-2.5 py-1">
                 {change > 0 ? "▲" : "▼"} {formatMoney(Math.abs(change), currency)}
-              </span>
+              </Trend>
             )}
           </>
         ) : (
-          <p className="sub">{t("details.noEarlier")}</p>
+          <p className="text-ui text-muted-foreground">{t("details.noEarlier")}</p>
         )}
       </div>
 
@@ -104,19 +108,11 @@ export function CategoryDetails({ name, onSelect }: { name: string; onSelect: (n
         <div>
           <div className="eyebrow">{t("details.subs")}</div>
           {kids.map(([category, value]) => (
-            <button key={category} type="button" className="kid" onClick={() => onSelect(category)}>
-              <div className="row-top">
-                <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <Dot color={info(category).color} />
-                  {info(category).name}
-                </span>
-                <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                  {formatMoney(value, currency)}
-                </span>
-              </div>
-              <div className="bar" style={{ height: 6 }}>
-                <i style={{ width: `${total > 0 ? (value / total) * 100 : 0}%`, background: info(category).color }} />
-              </div>
+            <button key={category} type="button" className={cn(rowButton, "w-full")} onClick={() => onSelect(category)}>
+              <RowTop color={info(category).color} name={info(category).name}>
+                {formatMoney(value, currency)}
+              </RowTop>
+              <Progress value={total > 0 ? (value / total) * 100 : 0} color={info(category).color} className="h-1.5" aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -126,31 +122,28 @@ export function CategoryDetails({ name, onSelect }: { name: string; onSelect: (n
         <div>
           <div className="eyebrow">{t("details.largest")}</div>
           {largest.map((row) => (
-            <div key={row.id} className="list-row">
-              <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                <span className="name">{row.merchant}</span>
-                <span className="sub">{formatDate(row.bookingDateISO)}</span>
+            <div key={row.id} className={listRow}>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate">{row.merchant}</span>
+                <span className="text-muted-foreground">{formatDate(row.bookingDateISO)}</span>
               </span>
-              <span className="num" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                {formatMoney(-row.amount, currency)}
-              </span>
+              <span className="num font-semibold whitespace-nowrap">{formatMoney(-row.amount, currency)}</span>
             </div>
           ))}
         </div>
       )}
 
-      <button
-        type="button"
-        className="btn primary"
+      <Button
+        variant="default"
         disabled={!rows.length}
         onClick={() => router.push(f.jumpTo("/transactions", { categories: { mode: "only", names: kids.map(([category]) => category) }, search: "" }))}
       >
         {t("chart.showTx")} ({formatNumber(rows.length)})
-      </button>
+      </Button>
       {unsorted > 0 && (
-        <Link href="/transactions?tab=sort" className="btn">
-          {t("tx.tab.sort", { count: formatNumber(unsorted) })}
-        </Link>
+        <Button asChild>
+          <Link href="/transactions?tab=sort">{t("tx.tab.sort", { count: formatNumber(unsorted) })}</Link>
+        </Button>
       )}
     </div>
   );

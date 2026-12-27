@@ -3,13 +3,16 @@
 /** The account and category choices of the filter bar, and the removable chips of what is filtered. */
 import { useMemo } from "react";
 import { useChoiceSummary, FilterMenu, type OptionGroup } from "@/components/filter-menu";
+import { Chips as ChipRow, Note } from "@/components/bits";
 import { CloseIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { useCategoryInfo } from "@/lib/category-info";
 import { DEFAULT_FILTERS, narrows, type Filters } from "@/lib/filters";
 import { useFinance } from "@/lib/finance-context";
 import { monthOfPeriod } from "@/lib/analytics/dashboard";
 import { formatDate, formatMonth } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 function useAccountOptions(): OptionGroup[] {
   const { accounts } = useFinance();
@@ -101,27 +104,28 @@ export function FilterChips({ page }: { page: string }) {
   const ignored = chips.filter((chip) => unused.includes(chip.key as keyof Filters));
 
   return (
-    <div className="filter-chips" role="group" aria-label={t("chips.label")}>
-      <div className="chips">
+    <div className="flex flex-col gap-1.5" role="group" aria-label={t("chips.label")}>
+      <ChipRow>
         {chips.map((chip) => (
-          <button
+          <Button
             key={chip.key}
-            type="button"
-            className={`chip filter-chip ${ignored.includes(chip) ? "ignored" : "accent"}`}
+            variant={ignored.includes(chip) ? "chip" : "accent"}
+            size="chip"
+            className={cn("max-w-full", ignored.includes(chip) && "text-muted-foreground line-through")}
             aria-label={t("chips.remove", { name: chip.text })}
             title={chip.text}
             onClick={() => f.updateFilters(chip.reset)}
           >
-            <span>{chip.text}</span>
-            <CloseIcon size={12} />
-          </button>
+            <span className="truncate">{chip.text}</span>
+            <CloseIcon size={12} className="flex-none" />
+          </Button>
         ))}
-        <button type="button" className="chip" onClick={f.resetFilters}>
+        <Button variant="chip" size="chip" onClick={f.resetFilters}>
           {t("chips.clear")}
-        </button>
-      </div>
-      {ignored.length > 0 && <p className="note">{t("chips.ignored", { names: ignored.map((chip) => chip.name).join(", ") })}</p>}
-      {page === "overview" && f.hasCategoryFilter && <p className="note">{t("chips.balance")}</p>}
+        </Button>
+      </ChipRow>
+      {ignored.length > 0 && <Note className="my-0">{t("chips.ignored", { names: ignored.map((chip) => chip.name).join(", ") })}</Note>}
+      {page === "overview" && f.hasCategoryFilter && <Note className="my-0">{t("chips.balance")}</Note>}
     </div>
   );
 }

@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { Chips, Field as BoxField } from "@/components/bits";
 import { DemoButton } from "@/components/demo-button";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { useAccount } from "@/lib/account-context";
 import { useCatalog } from "@/lib/catalog-context";
 import { ADD_ACCOUNT_PATH, signInHref } from "@/lib/demo/start";
@@ -30,12 +34,18 @@ export function CategoryOptions({ current }: { current?: string }) {
   });
 }
 
+/** The layout of the forms that add or change entries. */
+export const editForm = "flex flex-col items-start gap-3 text-left";
+export const editGrid = "flex w-full flex-wrap gap-2.5";
+/** The text boxes and lists inside a form's fields. Below 16px iOS zooms the page on focus. */
+export const editInput = "min-h-[22px] w-full min-w-0 border-0 bg-transparent p-0 text-ui font-semibold outline-none disabled:text-muted-foreground max-[701px]:text-base";
+export const editSelect = "max-[701px]:text-base";
+
 export function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
-    <label className={`field ${wide ? "wide" : ""}`}>
-      <span>{label}</span>
+    <BoxField label={label} className={cn("min-w-0 flex-[1_1_140px]", wide && "flex-[2_1_220px]")}>
       {children}
-    </label>
+    </BoxField>
   );
 }
 
@@ -58,15 +68,13 @@ export function useAddEntry(open: () => void, back: string): () => void {
 export function DemoNotice({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="card edit-form">
+    <Card as="div" className={editForm}>
       <strong>{t("edit.demoTitle")}</strong>
-      <p className="sub">{t("edit.demoBody")}</p>
-      <div className="chips">
-        <DemoButton method="DELETE" after={ADD_ACCOUNT_PATH} className="btn primary" label={t("demo.remove")} />
-        <button type="button" className="btn" onClick={onClose}>
-          {t("edit.cancel")}
-        </button>
-      </div>
-    </div>
+      <p className="text-ui text-muted-foreground">{t("edit.demoBody")}</p>
+      <Chips>
+        <DemoButton method="DELETE" after={ADD_ACCOUNT_PATH} variant="default" label={t("demo.remove")} />
+        <Button onClick={onClose}>{t("edit.cancel")}</Button>
+      </Chips>
+    </Card>
   );
 }

@@ -2,8 +2,13 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { send, showNotice, useChange } from "@/components/manual/client";
-import { CategoryOptions, Field, MIN_DATE, today } from "@/components/manual/fields";
+import { Chips } from "@/components/bits";
+import { CategoryOptions, editForm, editGrid, editInput, editSelect, Field, MIN_DATE, today } from "@/components/manual/fields";
 import { useOtherSideOffer } from "@/components/manual/other-side";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { useFinance } from "@/lib/finance-context";
 import { formatMoney, formatInput } from "@/lib/format";
@@ -105,79 +110,77 @@ export function TransactionForm({
   };
 
   return (
-    <form className="edit-form" onSubmit={submit}>
-      <div className="seg" role="group" aria-label={t("edit.direction")}>
-        {[false, true].map((value) => (
-          <button key={String(value)} type="button" className={income === value ? "on" : ""} aria-pressed={income === value} onClick={() => setIncome(value)}>
-            {t(value ? "edit.income" : "edit.expense")}
-          </button>
+    <form data-slot="edit-form" className={editForm} onSubmit={submit}>
+      <Segmented aria-label={t("edit.direction")} value={income ? "income" : "expense"} onValueChange={(next) => setIncome(next === "income")}>
+        {(["expense", "income"] as const).map((value) => (
+          <SegmentedItem key={value} value={value}>
+            {t(value === "income" ? "edit.income" : "edit.expense")}
+          </SegmentedItem>
         ))}
-      </div>
-      <div className="edit-grid">
+      </Segmented>
+      <div className={editGrid}>
         <Field label={t("edit.amount")}>
-          <input ref={amountRef} autoFocus inputMode="decimal" autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input className={editInput} ref={amountRef} autoFocus inputMode="decimal" autoComplete="off" required value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
         <Field label={t("th.account")}>
-          <select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
             {f.allAccounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.accountAlias} ({account.currency})
               </option>
             ))}
             {offerCash && <option value={NEW_CASH}>{t("edit.newCash")}</option>}
-          </select>
+          </NativeSelect>
         </Field>
         {accountId === NEW_CASH && (
           <Field label={t("edit.currency")}>
-            <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={currency} onChange={(event) => setCurrency(event.target.value)}>
               {SUPPORTED_CURRENCIES.map((option) => (
                 <option key={option}>{option}</option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
         )}
         <Field label={t("th.category")}>
-          <select value={category} onChange={(event) => setCategory(event.target.value)}>
+          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={category} onChange={(event) => setCategory(event.target.value)}>
             {!row && <option value="">—</option>}
             <CategoryOptions current={row?.category} />
-          </select>
+          </NativeSelect>
         </Field>
         <Field label={t("th.date")}>
-          <input type="date" required value={date} min={MIN_DATE} max={planned ? "2100-12-31" : today()} onChange={(event) => setDate(event.target.value)} />
+          <input className={editInput} type="date" required value={date} min={MIN_DATE} max={planned ? "2100-12-31" : today()} onChange={(event) => setDate(event.target.value)} />
         </Field>
         {row && !planned && (
           <Field label={t("edit.merchant")} wide>
-            <input maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
+            <input className={editInput} maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
           </Field>
         )}
         {row && !planned && (
           <Field label={t("labels.field")} wide>
-            <input maxLength={400} placeholder={t("labels.addPlaceholder")} value={labels} onChange={(event) => setLabels(event.target.value)} />
+            <input className={editInput} maxLength={400} placeholder={t("labels.addPlaceholder")} value={labels} onChange={(event) => setLabels(event.target.value)} />
           </Field>
         )}
         <Field label={t(row ? "edit.description" : "edit.what")} wide>
-          <input maxLength={300} value={description} onChange={(event) => setDescription(event.target.value)} />
+          <input className={editInput} maxLength={300} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
       </div>
       {row && !planned && (
-        <label className="toggle-row">
-          <input type="checkbox" checked={internal} onChange={(event) => setInternal(event.target.checked)} />
+        <label className="flex items-start gap-2.5 px-1.5 text-ui leading-[1.35] text-ink-2 max-md:min-h-11 max-md:items-center">
+          <Checkbox className="mt-0.5 max-md:mt-0" checked={internal} onCheckedChange={(state) => setInternal(state === true)} />
           {t("edit.internal")}
         </label>
       )}
       {error && (
-        <p className="sub negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {error}
         </p>
       )}
-      <div className="chips">
-        <button type="submit" className="btn primary" disabled={busy}>
+      <Chips>
+        <Button type="submit" variant="default" disabled={busy}>
           {t(row ? "edit.save" : "edit.add")}
-        </button>
-        <button type="button" className="btn" onClick={onClose}>
-          {t(row ? "edit.cancel" : "edit.close")}
-        </button>
-      </div>
+        </Button>
+        <Button onClick={onClose}>{t(row ? "edit.cancel" : "edit.close")}</Button>
+      </Chips>
     </form>
   );
 }

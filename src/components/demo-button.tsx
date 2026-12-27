@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Chips } from "@/components/bits";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
 import { useAccount } from "@/lib/account-context";
 import { accountHref, UPLOAD_PATH } from "@/lib/demo/start";
 import { useFinance } from "@/lib/finance-context";
@@ -12,7 +15,12 @@ import { useI18n } from "@/lib/i18n-context";
  * Loads (POST) or removes (DELETE) the demo data. After removal the browser goes to `after` with a
  * full load, so no filter, selection or address can still point at rows that are gone.
  */
-export function DemoButton({ method, label, className, after = "/" }: { method: "POST" | "DELETE"; label: string; className: string; after?: string }) {
+export function DemoButton({
+  method,
+  label,
+  after = "/",
+  ...button
+}: Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className"> & { method: "POST" | "DELETE"; label: string; after?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -35,11 +43,11 @@ export function DemoButton({ method, label, className, after = "/" }: { method: 
   const working = busy || refreshing;
   return (
     <>
-      <button type="button" className={className} disabled={working} onClick={run}>
+      <Button {...button} disabled={working} onClick={run}>
         {working ? t(removing ? "demo.removing" : "empty.demo.loading") : label}
-      </button>
+      </Button>
       {failed && (
-        <span className="sub negative" role="alert">
+        <span className="basis-full text-ui text-bad max-sm:col-span-full max-sm:row-start-2 [order:1]" role="alert">
           {t(removing ? "demo.remove.error" : "empty.demo.error")}
         </span>
       )}
@@ -53,17 +61,18 @@ export function DemoBanner() {
   const { signedIn } = useAccount();
   const pathname = usePathname();
   return (
-    <aside className="demo-banner">
-      <strong>{t("demo.banner")}</strong>
-      <div className="chips">
-        <DemoButton method="DELETE" className="btn" label={t("demo.remove")} />
+    <aside className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-primary bg-card py-2 pr-2.5 pl-4 text-ui max-md:justify-center max-sm:gap-1.5 max-sm:p-2">
+      <strong className="max-md:basis-full max-md:text-[12.5px]">{t("demo.banner")}</strong>
+      {/* Narrow screens: both ways out side by side, so the banner stays two rows high. */}
+      <Chips className="max-md:basis-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:whitespace-normal max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:[&>[data-slot=button]]:min-h-11">
+        <DemoButton method="DELETE" label={t("demo.remove")} />
         {/* With an account, the chat already is where statements are uploaded. */}
         {!(signedIn && pathname === UPLOAD_PATH) && (
-          <Link href={accountHref(signedIn, UPLOAD_PATH)} className="btn primary">
-            {t("demo.upload")}
-          </Link>
+          <Button asChild variant="default">
+            <Link href={accountHref(signedIn, UPLOAD_PATH)}>{t("demo.upload")}</Link>
+          </Button>
         )}
-      </div>
+      </Chips>
     </aside>
   );
 }
@@ -73,12 +82,12 @@ export function DemoSettings() {
   const { t } = useI18n();
   if (!useFinance().isDemo) return null;
   return (
-    <section className="card">
-      <h2>{t("demo.settings.title")}</h2>
-      <p className="sub">{t("demo.settings.body")}</p>
-      <div className="chips">
-        <DemoButton method="DELETE" className="btn" label={t("demo.remove")} />
-      </div>
-    </section>
+    <Card>
+      <CardTitle>{t("demo.settings.title")}</CardTitle>
+      <p className="mt-1 mb-3 text-ui text-muted-foreground">{t("demo.settings.body")}</p>
+      <Chips>
+        <DemoButton method="DELETE" label={t("demo.remove")} />
+      </Chips>
+    </Card>
   );
 }

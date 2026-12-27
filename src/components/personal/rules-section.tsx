@@ -5,8 +5,13 @@ import { useState } from "react";
 import { useAccountOnly } from "@/components/manual/client";
 import { describeActions, describeConditions, type Names } from "@/components/personal/describe";
 import { RuleEditor } from "@/components/personal/rule-editor";
+import { item, itemName, note, section, sectionTitle } from "@/components/personal/styles";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { PersonalData, usePersonal } from "@/components/personal/use-personal";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 
 export function RulesSection({ data, apply, busy }: { data: PersonalData; apply: ReturnType<typeof usePersonal>["apply"]; busy: boolean }) {
   const { t, categoryName } = useI18n();
@@ -28,14 +33,12 @@ export function RulesSection({ data, apply, busy }: { data: PersonalData; apply:
   };
 
   return (
-    <section className="card personal-section">
-      <h2>{t("rules.title")}</h2>
-      <p className="sub">{t(data.rules.length === 0 ? "rules.empty" : "rules.hint")}</p>
-      <div className="chips">
-        <button type="button" className="btn primary" onClick={() => accountOnly(() => setEditing("new"))}>
-          + {t("rules.new")}
-        </button>
-      </div>
+    <Card className={section}>
+      <h2 className={sectionTitle}>{t("rules.title")}</h2>
+      <p className={note}>{t(data.rules.length === 0 ? "rules.empty" : "rules.hint")}</p>
+      <Button variant="default" className="self-start" onClick={() => accountOnly(() => setEditing("new"))}>
+        + {t("rules.new")}
+      </Button>
       {editing === "new" && (
         <RuleEditor
           data={data}
@@ -44,43 +47,38 @@ export function RulesSection({ data, apply, busy }: { data: PersonalData; apply:
           onSave={(rule) => void apply({ type: "rules.create", items: [rule] }, t("rules.saved")).then((ok) => ok && setEditing(null))}
         />
       )}
-      <ol className="edit-list rule-list">
+      <ol>
         {data.rules.map((rule, index) => {
           const sentence = `${describeConditions(rule.conditions, names)} → ${describeActions(rule.actions, names)}`;
           return (
-            <li key={rule.id} className={`personal-item ${rule.enabled ? "" : "off"}`}>
-              <label className="rule-toggle">
-                <input
-                  type="checkbox"
-                  checked={rule.enabled}
-                  disabled={busy}
-                  aria-label={t("rules.on", { rule: sentence })}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    accountOnly(() => void apply({ type: "rules.update", items: [{ id: rule.id, enabled }] }));
-                  }}
-                />
-              </label>
-              <span className="edit-name">{sentence}</span>
-              <span className="chips">
-                <button type="button" className="btn small" disabled={busy || index === 0} aria-label={t("rules.up", { rule: sentence })} onClick={() => move(index, -1)}>
+            <li key={rule.id} className={item}>
+              <Checkbox
+                checked={rule.enabled}
+                disabled={busy}
+                aria-label={t("rules.on", { rule: sentence })}
+                onCheckedChange={(state) => {
+                  const enabled = state === true;
+                  accountOnly(() => void apply({ type: "rules.update", items: [{ id: rule.id, enabled }] }));
+                }}
+              />
+              <span className={cn(itemName, !rule.enabled && "text-muted-foreground line-through")}>{sentence}</span>
+              <span className="flex flex-wrap gap-2">
+                <Button disabled={busy || index === 0} aria-label={t("rules.up", { rule: sentence })} onClick={() => move(index, -1)}>
                   ↑
-                </button>
-                <button type="button" className="btn small" disabled={busy || index === data.rules.length - 1} aria-label={t("rules.down", { rule: sentence })} onClick={() => move(index, 1)}>
+                </Button>
+                <Button disabled={busy || index === data.rules.length - 1} aria-label={t("rules.down", { rule: sentence })} onClick={() => move(index, 1)}>
                   ↓
-                </button>
-                <button type="button" className="btn small" aria-label={t("edit.editRow", { name: sentence })} onClick={() => accountOnly(() => setEditing(rule.id))}>
+                </Button>
+                <Button aria-label={t("edit.editRow", { name: sentence })} onClick={() => accountOnly(() => setEditing(rule.id))}>
                   {t("edit.edit")}
-                </button>
-                <button
-                  type="button"
-                  className="btn small"
+                </Button>
+                <Button
                   disabled={busy}
                   aria-label={t("edit.deleteRow", { name: sentence })}
                   onClick={() => accountOnly(() => void apply({ type: "rules.delete", ids: [rule.id] }, t("rules.deleted")))}
                 >
                   {t("edit.delete")}
-                </button>
+                </Button>
               </span>
               {editing === rule.id && (
                 <RuleEditor
@@ -98,6 +96,6 @@ export function RulesSection({ data, apply, busy }: { data: PersonalData; apply:
           );
         })}
       </ol>
-    </section>
+    </Card>
   );
 }

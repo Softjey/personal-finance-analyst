@@ -7,6 +7,8 @@ import { useAccount } from "@/lib/account-context";
 import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 import { CloseIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface Result {
   ok: boolean;
@@ -151,7 +153,8 @@ export function Notices() {
   return (
     <div
       ref={area}
-      className="notice-area"
+      // Above the bottom navigation of a narrow screen.
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex justify-center max-md:bottom-20"
       role="status"
       aria-live="polite"
       onPointerEnter={() => setHeld(current)}
@@ -160,24 +163,37 @@ export function Notices() {
       onBlur={() => setHeld(null)}
     >
       {current && (
-        <div className={`notice ${current.bad ? "bad" : ""}`}>
-          <span>{current.text}</span>
-          {current.actions?.map((action) => (
-            <button
+        <div
+          className={cn(
+            "pointer-events-auto flex max-w-[640px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3.5 py-2.5 text-ui text-white shadow-[0_12px_28px_rgb(15_23_42/0.25)] [overflow-wrap:anywhere]",
+            // A phone: the message on its own line, then the actions; closing stays in the corner.
+            "max-sm:relative max-sm:min-h-11 max-sm:w-full max-sm:pr-12",
+            current.bad ? "bg-bad" : "bg-dark"
+          )}
+        >
+          <span className="max-sm:basis-full">{current.text}</span>
+          {current.actions?.map((action, index, all) => (
+            <Button
               key={action.label}
-              type="button"
-              className="btn"
+              // "Always for «merchant»" takes what Undo leaves, so both stay in one row.
+              className={cn("min-h-[34px] max-w-full px-3 py-1 text-foreground max-md:min-h-11", index < all.length - 1 && "max-sm:min-w-0 max-sm:flex-1")}
               onClick={() => {
                 showNotice(null);
                 action.run();
               }}
             >
               {action.label}
-            </button>
+            </Button>
           ))}
-          <button type="button" className="icon-btn" aria-label={t("edit.close")} onClick={() => showNotice(null)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-white hover:bg-white/15 max-sm:absolute max-sm:top-1 max-sm:right-1"
+            aria-label={t("edit.close")}
+            onClick={() => showNotice(null)}
+          >
             <CloseIcon />
-          </button>
+          </Button>
         </div>
       )}
     </div>

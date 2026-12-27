@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { errorKey, reloadHome, send } from "@/components/settings/api";
+import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/account-context";
 import { signInHref } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
@@ -17,9 +18,9 @@ export function AccountNav() {
 
   if (!email) {
     return (
-      <Link href={signInHref(pathname, "signin")} className="btn primary account-sign-in">
-        {t("auth.signIn")}
-      </Link>
+      <Button asChild variant="default" className="max-md:ml-auto">
+        <Link href={signInHref(pathname, "signin")}>{t("auth.signIn")}</Link>
+      </Button>
     );
   }
   const signOut = async () => {
@@ -28,15 +29,16 @@ export function AccountNav() {
     else setError(errorKey(status));
   };
   return (
-    <div className="account-nav">
-      <Link href="/settings" className="account-email" title={email} aria-label={`${t("auth.nav.account")}: ${email}`}>
+    // Signed in on a narrow screen, the address and signing out are in Settings: the header stays one row.
+    <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
+      <Link href="/settings" className="min-w-0 flex-1 truncate py-1.5 text-xs underline" title={email} aria-label={`${t("auth.nav.account")}: ${email}`}>
         {email}
       </Link>
-      <button type="button" className="chip" onClick={() => void signOut()}>
+      <Button variant="chip" size="chip" onClick={() => void signOut()}>
         {t("auth.signOut")}
-      </button>
+      </Button>
       {error && (
-        <p className="negative" role="alert">
+        <p className="text-ui text-bad" role="alert">
           {t(error)}
         </p>
       )}
