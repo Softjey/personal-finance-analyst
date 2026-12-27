@@ -1,7 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const corePl: Dictionary = {
-  "nav.chat": "Czat",
+  "nav.chat": "Asystent",
   "nav.connect": "Połączenia",
   "nav.settings": "Ustawienia",
   "empty.upload": "Dodaj wyciągi",
@@ -100,10 +100,10 @@ export const corePl: Dictionary = {
   "chart.expense": "Wydatki",
   "chart.net": "Bilans",
 
-  "nav.overview": "Przegląd",
+  "nav.overview": "Analityka",
   "nav.categories": "W czasie",
   "nav.transactions": "Transakcje",
-  "nav.accounts": "Rachunki",
+  "nav.accounts": "Rachunki i długi",
   "cat.subs": "Podkategorie",
   "acc.sub": "Każdy rachunek osobno: saldo, przepływy w okresie i trend",
   "acc.group.bank": "Rachunki bankowe",

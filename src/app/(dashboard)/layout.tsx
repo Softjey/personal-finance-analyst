@@ -3,6 +3,7 @@ import { accountOf, getUserId } from "@/lib/auth";
 import { AccountProvider } from "@/lib/account-context";
 import { CatalogProvider } from "@/lib/catalog-context";
 import { getDataset } from "@/lib/dataset";
+import { listConnections } from "@/lib/oauth/tokens";
 import { FinanceProvider } from "@/lib/finance-context";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,8 @@ export const dynamic = "force-dynamic";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const userId = await getUserId();
   const dataset = await getDataset(userId);
-  const account = accountOf(userId);
+  const connected = userId ? listConnections(userId).flatMap(({ assistant }) => assistant ?? []) : [];
+  const account = { ...accountOf(userId), assistants: [...new Set(connected)] };
 
   // Remounts when demo or real data appears, so filters and currency start from that data. Single edits keep them.
   return (

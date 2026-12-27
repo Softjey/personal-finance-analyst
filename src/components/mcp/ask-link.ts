@@ -13,3 +13,10 @@ const ASK: Partial<Record<AssistantId, (text: string) => string>> = {
 
 /** A link that opens the assistant with this question ready, or null when there is no official one. */
 export const askLink = (assistant: AssistantId, text: string): string | null => ASK[assistant]?.(text) ?? null;
+
+/**
+ * The link of the buttons that hand an action to an assistant. ChatGPT's `?q=` is not documented by
+ * OpenAI, so it is used only here, where the person asked for it, and not on the Connect page.
+ */
+export const actionLink = (assistant: AssistantId, text: string): string | null =>
+  askLink(assistant, text) ?? (assistant === "chatgpt" ? `https://chatgpt.com/?q=${encodeURIComponent(text)}` : null);
