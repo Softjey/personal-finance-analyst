@@ -29,4 +29,9 @@ export interface AgentTool<I> {
   /** What clients are told it takes, when the full shape would be too long (see `listing.ts`). */
   listed?: z.ZodType;
   execute(ctx: ToolContext, input: I): Promise<unknown>;
+  /**
+   * The picture of a result: the `structuredContent` an MCP client that draws UI shows in the tool's
+   * MCP app. It is never put into the model's context.
+   */
+  view?(ctx: ToolContext, input: I, result: unknown): Promise<object | null>;
 }

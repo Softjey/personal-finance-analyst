@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addBlock, fromRows, isDefaultLayout, layoutSchema, moveBlock, readLayout, removeBlock, replaceBlock, resizeBlock, rowsOf } from "./layout";
 import { BUILTIN_CHARTS, defaultLayout } from "./registry";
-import { dashboardStrings } from "./strings";
+import { translations } from "@/lib/i18n";
 import { BUILTIN_IDS, type ChartId } from "./types";
 
 const OWN: ChartId = `c_${"a".repeat(32)}`;
@@ -15,16 +15,12 @@ describe("registry", () => {
     expect(layoutSchema.safeParse(defaultLayout()).success).toBe(true);
   });
 
-  it("has every word in the three languages, with the same placeholders", () => {
-    const keys = Object.keys(dashboardStrings.en).sort();
-    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    for (const dictionary of Object.values(dashboardStrings)) {
-      expect(Object.keys(dictionary).sort()).toEqual(keys);
-      for (const key of keys) expect(placeholders(dictionary[key] ?? ""), key).toEqual(placeholders(dashboardStrings.en[key] ?? ""));
-    }
-    for (const chart of BUILTIN_CHARTS) {
-      expect(dashboardStrings.en[chart.title]).toBeTruthy();
-      expect(dashboardStrings.en[chart.description]).toBeTruthy();
+  it("has a title and a description for every chart in every language", () => {
+    for (const dictionary of Object.values(translations)) {
+      for (const chart of BUILTIN_CHARTS) {
+        expect(dictionary[chart.title], chart.title).toBeTruthy();
+        expect(dictionary[chart.description], chart.description).toBeTruthy();
+      }
     }
   });
 });

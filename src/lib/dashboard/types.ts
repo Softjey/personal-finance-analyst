@@ -115,6 +115,8 @@ export interface ChartCardProps {
 export interface ChartActions {
   onAsk?: () => void;
   onChange?: () => void;
+  /** On a phone, where nothing is dragged outside edit mode. */
+  onMoveUp?: () => void;
   onRemove?: () => void;
   /** Own charts only. */
   onDelete?: () => void;

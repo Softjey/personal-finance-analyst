@@ -4,7 +4,7 @@ import type { Counts } from "@/lib/history";
 
 const SHOWN = [
   "transactions", "accounts", "planned", "rules",
-  "categories", "category_groups", "own_accounts", "memory", "settings", "chats", "imports",
+  "categories", "category_groups", "own_accounts", "memory", "settings", "chats", "imports", "charts",
 ];
 
 export const describeCounts = (t: (key: string, params?: TranslateParams) => string, counts: Counts): string =>

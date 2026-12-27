@@ -10,7 +10,7 @@ Ukrainian «Аналітика», English "Dashboard", Polish "Analityka". Code:
 | `store.ts` | Server: layout and own charts of one user |
 | `data.ts` | Pure figures of every built-in from a `ChartSource` |
 | `source.ts` | Server: a `ChartSource` from a `View` |
-| `strings.ts` | uk, en, pl (moves into `lib/i18n` when the page is built) |
+| `lib/i18n/dashboard.ts` | uk, en (`pl/dashboard.ts`), keys `dash.*` |
 
 ## For custom charts and assistants
 

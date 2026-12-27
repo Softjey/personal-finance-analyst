@@ -4,6 +4,7 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ChevronRightIcon } from "lucide-react";
 import { memo } from "react";
 import { ConfirmStep } from "@/components/changes/confirm-step";
+import { ChartToolCard } from "@/components/charts-ai/chat-card";
 import type { Counts } from "@/lib/history";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -39,6 +40,7 @@ function ToolStep({ tool, part, live }: { tool: string; part: ToolPart; live: bo
         {failed && <span className="text-bad"> · {t("chat.tool.failed")}</span>}
       </span>
       {pending?.needs_confirmation && !live && <ConfirmStep id={pending.needs_confirmation} counts={pending.counts} />}
+      <ChartToolCard tool={tool} input={part.input} output={part.output} />
       {hasDetails(tool) && (
         // The content is built only while open: results can be large.
         <Collapsible>
