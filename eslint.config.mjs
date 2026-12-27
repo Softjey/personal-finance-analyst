@@ -5,7 +5,7 @@ const config = [
   ...nextVitals,
   ...nextTypescript,
   // Built from src/mcp-view.
-  { ignores: ["src/lib/charts/mcp-view.generated.ts"] },
+  { ignores: ["src/lib/**/mcp-view.generated.ts"] },
 ];
 
 export default config;

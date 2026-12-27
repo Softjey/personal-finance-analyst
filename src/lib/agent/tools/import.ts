@@ -17,6 +17,8 @@ import {
   listDrafts,
   listUncategorizedMerchants,
   listUploads,
+  markDraftClient,
+  loadDraft,
   runParser,
   saveUploads,
   SERVICE_LIMITS,
@@ -28,6 +30,10 @@ import {
 } from "@/lib/import/service";
 import { assertHistoryRoom, noteImport, recordChange } from "@/lib/history";
 import { createUploadLink, UPLOAD_LINK_MINUTES } from "@/lib/import/links";
+import { downloadAttachment } from "@/lib/import/attachments";
+import { buildCard, runCardAction, type BuiltCard } from "@/lib/import/chat/card";
+import { cardAction } from "@/lib/import/chat/actions";
+import type { ImportCard } from "@/lib/import/chat/types";
 import { diskLow } from "@/lib/http/guard";
 import type { AgentTool, ToolContext } from "../types";
 import { withGuidance } from "../guidance";
@@ -38,8 +44,29 @@ const QUESTION_ROWS = 10;
 
 const review = (draftId?: string) => ({
   review: draftId ? `/chat?draft=${draftId}` : "/chat",
-  note: "Nothing is saved until confirmed: by the user in the app, or with finish_import if you have it and the user asks.",
+  note: draftId
+    ? "Nothing is saved until the user confirms. Next: show_import, the card they check and confirm it on."
+    : "Nothing is saved until the user confirms.",
 });
+
+/** An import that an assistant starts says so in the history; one the app's chat starts was uploaded here. */
+const markNew = (ctx: ToolContext, draftId: string, continued: boolean): void => {
+  if (ctx.source === "mcp" && !continued) markDraftClient(ctx.userId, draftId, ctx.client ?? "mcp");
+};
+
+/** What the person has filtered in the card, so that "these" in the chat has a meaning. */
+const selectionOf = (userId: string, draftId: string) => {
+  const { selection } = loadDraft(userId, draftId);
+  return selection
+    ? {
+        card_selection: {
+          filter: selection.filter,
+          rows: selection.ids.length,
+          note: 'When the user says "these", change them with update_import_draft {type: "selection", …}.',
+        },
+      }
+    : {};
+};
 
 /** The counts and questions of a draft, without the lists an agent does not need. */
 const compact = (summary: DraftSummary) => ({
@@ -91,6 +118,20 @@ const uploadInput = z.strictObject({
     .max(SERVICE_LIMITS.filesPerRequest)
     .optional(),
   link: z.boolean().optional().describe("Get a one-time upload link instead, for big files."),
+  // Filled by ChatGPT itself (`openai/fileParams`); the shape is the one it requires.
+  attachments: z
+    .array(
+      z.strictObject({
+        download_url: z.string().max(4000),
+        file_id: z.string().max(200),
+        mime_type: z.string().max(200).optional(),
+        file_name: z.string().max(200).optional(),
+      })
+    )
+    .min(1)
+    .max(SERVICE_LIMITS.filesPerRequest)
+    .optional()
+    .describe("Files the user attached to the chat, if the client can hand them over."),
 });
 
 const rows = z.array(z.looseObject({}));
@@ -104,17 +145,20 @@ const appendListed = z.object({
 const editListed = z.object({
   draftId: z.string(),
   edits: rows.describe(
-    'Each one of: {type:"row", id, include?, category?, internal?, pairWith?, amount?, date?, description?} | {type:"merchant", merchant, category, rule?} | {type:"account", id, name?, accountType?, kind?, target?: "new"|"auto"|{accountId}|{draftAccountId}} | {type:"duplicates", include}'
+    'Each one of: {type:"selection", category?, include?, internal?} | {type:"rows", ids, category?, include?, internal?} | {type:"row", id, include?, category?, internal?, pairWith?, amount?, date?, description?} | {type:"merchant", merchant, category, rule?} | {type:"account", id, name?, accountType?, kind?, target?: "new"|"auto"|{accountId}|{draftAccountId}} | {type:"duplicates", include}'
   ),
 });
 
 const uploadFiles = define({
   name: "upload_files",
   description:
-    "Hand over statement files to import: their content, or ask for a single-use link to `curl` a file to, or for the user to drop files on. Then list_import_files.",
+    "Hand over statement files to import: the attached file itself (attachments), else its content, else ask for a single-use link to `curl` a file to, or for the user to drop files on. A photo or scan you can read yourself goes to add_import_transactions. Then list_import_files.",
   input: uploadInput,
-  async run(ctx, { files, link }) {
-    if (Boolean(files) === Boolean(link)) throw new ToolError("invalid", "Give either files or link: true.");
+  async run(ctx, { files: given, link, attachments }) {
+    if ([given, link, attachments].filter(Boolean).length !== 1) {
+      throw new ToolError("invalid", "Give exactly one of files, attachments or link: true.");
+    }
+    if (attachments && ctx.source !== "mcp") throw new ToolError("invalid", "The user can attach files to the chat directly.");
     if (diskLow()) throw new ToolError("busy", "The server cannot take files right now.");
     if (link) {
       if (!ctx.baseUrl) throw new ToolError("invalid", "The user can attach files to the chat directly.");
@@ -125,7 +169,14 @@ const uploadFiles = define({
         note: `Works once, for ${UPLOAD_LINK_MINUTES} minutes. Repeat -F for several files. The page is for a person, the curl command for a terminal.`,
       };
     }
-    const inputs = files!.map((file) => {
+    const downloaded = await Promise.all(
+      (attachments ?? []).map(async (file, index) => {
+        const bytes = await downloadAttachment(file.download_url);
+        if (!bytes) throw new ToolError("invalid", "The attached file could not be fetched. Send its content, or ask for link: true.");
+        return { name: file.file_name ?? `attachment-${index + 1}`, bytes };
+      })
+    );
+    const inputs = attachments ? downloaded : given!.map((file) => {
       if ((file.text === undefined) === (file.base64 === undefined)) {
         throw new ToolError("invalid", `Give text or base64 for ${file.name}.`);
       }
@@ -139,7 +190,8 @@ const uploadFiles = define({
 const finishImport = define({
   name: "finish_import",
   description:
-    "Confirm a draft (saves it; every question must be answered by the user first), discard a draft, or undo a confirmed import. Only when the user asks.",
+    "Confirm a draft (saves it; every question must be answered by the user first), discard a draft, or undo a confirmed import. Only when the user asks. " +
+    "If the user sees the show_import card, they confirm with its button instead.",
   destructive: true,
   needsConfirmation: (_, { action }) => action !== "confirm",
   input: z.strictObject({ action: z.enum(["confirm", "discard", "undo"]), id: z.string().max(80), dry_run: z.boolean().optional() }),
@@ -172,9 +224,99 @@ const finishImport = define({
   },
 });
 
+/** The card in words, for the assistant and for clients that draw no card. */
+const spoken = ({ card, summary, pending }: BuiltCard) => {
+  if (card.state === "question") {
+    return {
+      draftId: card.draftId,
+      state: card.state,
+      question: {
+        title: card.question.title,
+        hint: card.question.hint,
+        options: card.question.options.map((option) => ({ label: option.label, edits: pending!.edits[option.id] })),
+      },
+      next: "If the user sees no card, ask them this one question and send the chosen edits with update_import_draft, then call show_import again.",
+    };
+  }
+  if (card.state === "review") {
+    return {
+      draftId: card.draftId,
+      state: card.state,
+      accounts: card.accounts,
+      period: { from: card.from, to: card.to },
+      new: card.counts.added,
+      already_there: card.counts.known,
+      uncategorized: card.counts.uncategorized,
+      changed: card.counts.changed,
+      totals: summary!.totals,
+      next: "Nothing is saved yet. The user confirms on the card. If they see none, tell them these numbers and call finish_import only after they say yes.",
+    };
+  }
+  return { draftId: card.draftId, state: card.state, ...(card.state === "done" ? { added: card.added } : {}) };
+};
+
+const showImport: AgentTool<unknown> = {
+  ...define({
+    name: "show_import",
+    description:
+      "Show the user the card of an import draft: the next question only they can answer, or what will be added, with the buttons to confirm or cancel. " +
+      "Call it after building the draft and categorizing its merchants, and again after every change. Do not repeat in text what the card shows. " +
+      "Repeated rows are decided for you: never ask about duplicates.",
+    // Not `readOnly`: showing a draft settles its repeats. Stored data is never touched.
+    input: z.object({ draftId: id }),
+    run: async ({ userId, lang }, input) => spoken(await buildCard(userId, input.draftId, lang)),
+  }),
+  app: "import",
+  view: async (ctx, input, result) => {
+    const state = (result as { state: ImportCard["state"] }).state;
+    const { draftId } = input as { draftId: string };
+    const revision = state === "question" || state === "review" ? (await buildCard(ctx.userId, draftId, ctx.lang)).card : null;
+    return { view: "import", draftId, lang: ctx.lang, origin: ctx.baseUrl, ...(revision && "revision" in revision ? { revision: revision.revision } : {}) };
+  },
+};
+
+const cardTools: AgentTool<unknown>[] = [
+  {
+    ...define({
+      name: "import_view",
+      description: "Used by the import card to read itself.",
+      input: z.object({ draftId: id }),
+      run: async ({ userId, lang }, input) => (await buildCard(userId, input.draftId, lang)).card,
+    }),
+    appOnly: true,
+    view: async (_, __, result) => result as object,
+  },
+  {
+    ...define({
+      name: "import_action",
+      description: "Used by the buttons of the import card: the user presses them, never call this yourself.",
+      destructive: true,
+      // One object at the top, as tool lists require; `cardAction` then checks what each action needs.
+      input: z.object({
+        action: z.enum(["answer", "confirm", "discard", "undo", "selection"]),
+        draftId: id,
+        questionId: z.string().max(400).optional(),
+        optionId: z.string().max(120).optional(),
+        revision: z.string().max(80).optional(),
+        ids: z.array(z.string().max(80)).max(5000).optional(),
+        filter: z.string().max(300).optional(),
+      }),
+      run: async ({ userId, source, lang }, input) => {
+        const action = cardAction.safeParse(input);
+        if (!action.success) throw new ToolError("invalid", "This action is missing something.");
+        return runCardAction(userId, source, lang, action.data);
+      },
+    }),
+    appOnly: true,
+    view: async (_, __, result) => result as object,
+  },
+];
+
 export const importTools: AgentTool<unknown>[] = [
-  uploadFiles,
+  { ...uploadFiles, meta: { "openai/fileParams": ["attachments"] } },
   finishImport,
+  showImport,
+  ...cardTools,
   tool(
     "list_import_files",
     true,
@@ -215,8 +357,9 @@ export const importTools: AgentTool<unknown>[] = [
     false,
     "Make a draft from parsed files (other files of a known or already parsed layout are read automatically). Pass all files of one import together, so transfers between the user's accounts are found. draftId adds to an existing draft.",
     z.object({ uploadIds: z.array(id).min(1).max(30), draftId: id.optional() }),
-    async ({ userId }, input) => {
-      const summary = await buildDraft(userId, input);
+    async (ctx, input) => {
+      const summary = await buildDraft(ctx.userId, input);
+      markNew(ctx, summary.id, Boolean(input.draftId));
       return { draftId: summary.id, ...compact(summary), ...review(summary.id) };
     }
   ),
@@ -226,8 +369,9 @@ export const importTools: AgentTool<unknown>[] = [
     "Add rows you read yourself (when you cannot upload the file), at most 200 per call, to a new or existing draft. " +
       "One `statement` name per statement, batches from 0; resending a batch replaces it.",
     appendInputSchema,
-    async ({ userId }, input) => {
-      const result = await appendTransactions(userId, input);
+    async (ctx, input) => {
+      const result = await appendTransactions(ctx.userId, input);
+      if (result.draftId) markNew(ctx, result.draftId, Boolean(input.draftId));
       if (!result.ok || !result.summary) return { ok: false, errors: result.errors, ...review(input.draftId) };
       return { ok: true, draftId: result.draftId, ...compact(result.summary), ...review(result.draftId) };
     },
@@ -261,7 +405,8 @@ export const importTools: AgentTool<unknown>[] = [
     "update_import_draft",
     false,
     "Answer a draft's questions and change it as the user asks. Ask the user each question (accounts, how a file reads, rows to decide, people), "
-      + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later.",
+      + "offering its suggested answer; never answer for them. A merchant edit with rule: true keeps the category for later. "
+      + 'What the user filtered in the card is {type: "selection", category?, include?, internal?}. Then show_import again.',
     z.object({ draftId: id, edits: z.array(draftEditSchema).min(1).max(100) }),
     async ({ userId }, input) => ({
       draftId: input.draftId,
@@ -289,6 +434,7 @@ export const importTools: AgentTool<unknown>[] = [
       });
       return {
         ...compact(page.summary),
+        ...selectionOf(userId, input.draftId),
         totals: page.summary.totals,
         matching: page.total,
         rows: page.rows.map(({ id: rowId, account, date, amount, merchant, category, include, duplicate, internal, transferCandidates }) => ({

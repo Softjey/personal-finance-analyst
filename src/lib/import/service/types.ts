@@ -115,6 +115,12 @@ export interface DraftData {
   readings?: Record<string, ReadingAnswer>;
   /** Answer for all possible duplicates that have no own answer. */
   includePossible?: boolean;
+  /** Payees (merchant ids) the person already said something about, or passed over: not asked again. */
+  asked?: string[];
+  /** Category of each row when the import was first shown, to say what has changed since. */
+  baseline?: Record<string, TransactionCategory>;
+  /** The rows the person has filtered in the import card, so "these" in the chat means them. */
+  selection?: { ids: string[]; filter: string };
 }
 
 export interface DraftAccount {

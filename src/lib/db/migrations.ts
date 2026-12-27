@@ -353,4 +353,6 @@ export const USER_MIGRATIONS: readonly string[] = [
     deleted_at INTEGER,
     block TEXT
   );`,
+  // Which assistant made an import (lib/import/client.ts). NULL: it was uploaded in the app.
+  `ALTER TABLE import_drafts ADD COLUMN client TEXT;`,
 ];

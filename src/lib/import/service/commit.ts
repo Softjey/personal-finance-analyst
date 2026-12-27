@@ -22,6 +22,8 @@ interface Anchor {
 
 export interface ImportRecord {
   id: string;
+  /** The assistant that made it; null: it was uploaded in the app. */
+  client?: string | null;
   status: "confirmed" | "undone";
   confirmedAt: number;
   files: string[];
@@ -297,10 +299,11 @@ export const commitDraft = async (userId: string, draftId: string, revision: str
 };
 
 const records = (db: Database): ImportRecord[] =>
-  (db.prepare("SELECT data, status FROM import_drafts WHERE status != 'draft' ORDER BY updated_at DESC, rowid DESC").all() as {
+  (db.prepare("SELECT data, status, client FROM import_drafts WHERE status != 'draft' ORDER BY updated_at DESC, rowid DESC").all() as {
     data: string;
     status: ImportRecord["status"];
-  }[]).map((row) => ({ ...(JSON.parse(row.data) as ImportRecord), status: row.status }));
+    client: string | null;
+  }[]).map((row) => ({ ...(JSON.parse(row.data) as ImportRecord), status: row.status, client: row.client }));
 
 export const listImports = (userId: string): ImportRecord[] => records(openUserDb(userId)).map(summaryOf);
 

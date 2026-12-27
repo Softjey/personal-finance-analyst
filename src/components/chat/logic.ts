@@ -92,7 +92,7 @@ export const linkKind = (href: string | undefined): "internal" | "external" | "n
 export const DRAFT_ID = /^[\w-]{1,80}$/;
 
 /** Tools whose finished call leaves a draft for the user to review. */
-const DRAFT_TOOLS = ["build_import_draft", "update_import_draft", "add_import_transactions", "apply_import_categories"];
+const DRAFT_TOOLS = ["build_import_draft", "update_import_draft", "add_import_transactions", "apply_import_categories", "show_import"];
 
 export const draftIdOf = (tool: string, part: { state?: string; input?: unknown; output?: unknown }): string | null => {
   if (!DRAFT_TOOLS.includes(tool) || part.state !== "output-available") return null;
@@ -121,6 +121,7 @@ export const draftPlaces = (
 const IMPORT_STEPS = [
   "list_import_files", "run_import_parser", "build_import_draft", "add_import_transactions",
   "list_uncategorized_merchants", "apply_import_categories", "update_import_draft", "get_import_draft",
+  "show_import", "import_view", "import_action",
 ];
 
 /** An import step's data is file ids and parser code; only results worth checking are offered. */

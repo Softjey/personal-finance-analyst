@@ -60,7 +60,8 @@ const compareEntries = (a: Entry, b: Entry): number =>
   compareText(a.row.externalId ?? "", b.row.externalId ?? "") ||
   compareText(a.row.id, b.row.id);
 
-const similarText = (a: string, b: string): boolean => {
+/** Of two normalized descriptions. */
+export const similarText = (a: string, b: string): boolean => {
   if (!a || !b) return false;
   if (` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `)) return true;
   const left = new Set(a.split(" "));

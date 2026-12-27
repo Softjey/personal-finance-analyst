@@ -36,6 +36,9 @@ const compact = (result: unknown): unknown => {
   return JSON.parse(json);
 };
 
+/** Without those that only a card's buttons may call. */
+const modelTools = agentTools.filter((item) => !item.appOnly);
+
 export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean }): ToolSet => {
   // OpenAI's Responses API makes schemas strict unless told not to, and then the model sends null for
   // fields that are optional here.
@@ -43,7 +46,7 @@ export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean 
   // One set of tools serves one turn.
   let readsStatements = filesTurn;
   return Object.fromEntries(
-    agentTools.map((item) => [
+    modelTools.map((item) => [
       item.name,
       tool({
         description: item.description,
@@ -76,5 +79,5 @@ export const chatTools = (ctx: ToolContext, { filesTurn }: { filesTurn: boolean 
 /** Changes when the tools do, e.g. after an update of the app: earlier thinking is then not replayed. */
 export const toolsSignature = (): string =>
   JSON.stringify(
-    agentTools.map((item) => [item.name, item.description, z.toJSONSchema(item.input, { io: "input", unrepresentable: "any" })])
+    modelTools.map((item) => [item.name, item.description, z.toJSONSchema(item.input, { io: "input", unrepresentable: "any" })])
   );

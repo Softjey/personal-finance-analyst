@@ -46,7 +46,7 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 describe("MCP Apps", () => {
   it("declares the app on the tools that draw, and serves one page that may load nothing", async () => {
     const { tools } = await client.listTools();
-    const withUi = tools.filter((tool) => tool._meta?.ui).map((tool) => tool.name);
+    const withUi = tools.filter((tool) => tool._meta?.["ui/resourceUri"] === CHART_APP_URI).map((tool) => tool.name);
     expect(withUi).toEqual(["show_chart", "save_chart"]);
     const { contents } = await client.readResource({ uri: CHART_APP_URI });
     expect(contents[0]!.mimeType).toBe("text/html;profile=mcp-app");
