@@ -18,10 +18,10 @@ const account: DraftSummary["accounts"][number] = {
 const summary = (included: number, duplicates: number, open: number): DraftSummary => ({
   id: "d",
   revision: "r",
-  files: ["a.csv"], period: null,
+  files: ["a.csv"],
   accounts: [account],
   reading: [],
-  counts: { rows: 14, included, duplicates, possible: 1, skipped: 0, internal: 0, refunds: 0, uncategorized: 0, transferQuestions: 0 },
+  counts: { rows: 14, included, duplicates, possible: 1, internal: 0, refunds: 0, uncategorized: 0, transferQuestions: 0 },
   totals: [],
   questions: { accounts: [], duplicates: open, transfers: 0, reading: 0 },
   payees: [], warnings: [],

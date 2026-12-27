@@ -69,7 +69,7 @@ export const transactionsPl: Dictionary = {
   "edit.deleteAccountBody": "Razem z nim znikną transakcje: {transactions}, zaplanowane płatności: {planned}.",
   "edit.deleteAccountConfirm": "Usuń rachunek i wszystko w nim",
   "edit.planned.title": "Płatności zaplanowane",
-  "edit.planned.hint": "Spodziewane przychody i wydatki. Przegląd uwzględnia je, gdy włączona jest opcja „Uwzględnij zaplanowane”.",
+  "edit.planned.hint": "Spodziewane przychody i wydatki. Analityka uwzględnia je, gdy włączona jest opcja „Uwzględnij zaplanowane”.",
   "edit.planned.empty": "Nic nie zaplanowano.",
   "edit.needsAccount": "Aby coś zmienić lub usunąć, najpierw załóż konto.",
   "tx.searchHint": "Nazwa, kwota, kategoria… np. orlen, shell albo >1000",

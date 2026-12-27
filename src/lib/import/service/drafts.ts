@@ -354,10 +354,8 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     transfers: rows.filter((row) => row.transferCandidates).length,
     reading: computed.reading.filter((question) => !question.answer).length,
   };
-  const dates = rows.filter((row) => row.include === true).map((row) => row.date).sort();
   const summary = {
     id: draftId,
-    period: dates.length ? { from: dates[0], to: dates[dates.length - 1] } : null,
     files: [...new Set(data.sources.map((source) => source.name))],
     accounts: accounts.map((account) => ({
       id: account.id,
@@ -382,7 +380,6 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
       included: rows.filter((row) => row.include === true).length,
       duplicates: rows.filter((row) => row.duplicate === "exact").length,
       possible: rows.filter((row) => row.duplicate === "possible").length,
-      skipped: rows.filter((row) => row.duplicate && row.include === false).length,
       internal: rows.filter((row) => row.internal).length,
       refunds: rows.filter((row) => row.refundOf).length,
       uncategorized: rows.filter((row) => row.uncategorized).length,

@@ -183,16 +183,12 @@ export interface DraftSummary {
   /** Changes whenever anything confirming would write does; confirming sends back the one seen. */
   revision: string;
   files: string[];
-  /** First and last day among the rows that will be saved. */
-  period: { from: string; to: string } | null;
   accounts: DraftAccount[];
   counts: {
     rows: number;
     included: number;
     duplicates: number;
     possible: number;
-    /** Repeats that confirming leaves out, so an overlapping statement is not counted twice. */
-    skipped: number;
     internal: number;
     refunds: number;
     uncategorized: number;
