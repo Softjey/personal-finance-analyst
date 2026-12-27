@@ -11,7 +11,8 @@ export function LanguageSwitch({ className }: { className?: string }) {
   return (
     <Segmented className={cn("flex-none max-xs:flex-nowrap max-md:p-px", className)} aria-label={t("lang.switch")} value={lang} onValueChange={(next) => setLang(next as Lang)}>
       {LANGS.map((option) => (
-        <SegmentedItem key={option} value={option} className="px-2.5" {...langButtonProps(option, lang)}>
+        // The item is a radio and says "checked" itself; "pressed" is not allowed on one.
+        <SegmentedItem key={option} value={option} className="px-2.5" {...langButtonProps(option, lang)} aria-pressed={undefined}>
           {LANG_LABELS[option]}
         </SegmentedItem>
       ))}
