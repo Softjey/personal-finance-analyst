@@ -22,7 +22,10 @@ const transferGroups = <T extends { id: string; merchantId: string; amount: numb
   return [...groups.values()];
 };
 
-const KNOWN_WARNINGS = new Set(["ambiguous_dates", "all_amounts_positive", "zero_amount", "skipped_rows"]);
+const KNOWN_WARNINGS = new Set([
+  "ambiguous_dates", "all_amounts_positive", "zero_amount", "skipped_rows",
+  "from_picture", "unreadable_rows", "balance_mismatch", "totals_mismatch", "sign_error", "day_month_swapped", "implausible_date",
+]);
 
 export const hasAttention = (summary: DraftSummary): boolean =>
   summary.questions.accounts.length + summary.questions.duplicates + summary.questions.transfers > 0 ||
@@ -172,6 +175,17 @@ export function Attention({ summary, open, onEdit, onMore, headingRef }: Props) 
                 file: isolate(warning.file),
                 message: t(`imp.warn.${KNOWN_WARNINGS.has(warning.code) ? warning.code : "other"}`, { count: warning.count }),
               })}
+              {warning.details && (
+                <ul className="mt-1 list-disc pl-5">
+                  {warning.details.map((row, at) => (
+                    <li key={at}>
+                      {row.page ? `${t("imp.unread.page", { page: row.page })} · ` : ""}
+                      {t(`imp.unread.${row.reason}`)}
+                      {row.seen && `: ${isolate(row.seen)}`}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

@@ -26,8 +26,21 @@ const redact = <T>(error: T): T => {
   return error;
 };
 
+/**
+ * The most an attached file costs: an image is at most 4,784 visual tokens; a PDF page is an image of
+ * at most 1,568 plus its text, and no more than ten pages are ever sent.
+ */
+const FILE_TOKENS = { image: 4800, pdf: 46_000 };
+
 const estimate = (params: CallOptions): { inputTokens: number; outputTokens: number; cacheWriteTokens: number } => {
-  const inputTokens = estimateTokens(JSON.stringify([params.prompt, params.tools, params.responseFormat]));
+  // Files are billed by what they show, not by the length of their bytes.
+  let fileTokens = 0;
+  const text = JSON.stringify([params.prompt, params.tools, params.responseFormat], function (key, value) {
+    if (key !== "data" || (this as { type?: string }).type !== "file") return value;
+    fileTokens += (this as { mediaType: string }).mediaType === "application/pdf" ? FILE_TOKENS.pdf : FILE_TOKENS.image;
+    return "";
+  });
+  const inputTokens = estimateTokens(text) + fileTokens;
   // Priced as if the whole prompt were written to the cache, the most expensive way to read it.
   return { inputTokens, cacheWriteTokens: inputTokens, outputTokens: params.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS };
 };

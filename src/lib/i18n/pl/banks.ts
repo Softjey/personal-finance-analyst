@@ -22,7 +22,7 @@ export const bankPl: Dictionary = {
   "banks.country.INT": "Międzynarodowe",
   "banks.other": "Nie ma mojego banku",
   "banks.none": "Tego banku nie ma na liście. Skorzystaj z ogólnej instrukcji.",
-  "banks.general": "Prawie każdy bank daje wyciąg w bankowości internetowej lub aplikacji. Szukaj „Historia”, „Wyciąg” albo „Eksport”. Najlepszy jest CSV lub Excel; PDF też się nada, jeśli to plik tekstowy, a nie zdjęcie czy skan.",
+  "banks.general": "Prawie każdy bank daje wyciąg w bankowości internetowej lub aplikacji. Szukaj „Historia”, „Wyciąg” albo „Eksport”. Najlepszy jest CSV lub Excel; PDF, zdjęcie lub zrzut ekranu też się nadają, ale wynik sprawdź dokładniej.",
   "banks.confidence.official": "Kroki z pomocy samego banku",
   "banks.confidence.reported": "Kroki z zewnętrznych źródeł: menu banku mogło się zmienić",
   "banks.confidence.unconfirmed": "Nie udało się potwierdzić dokładnego menu: to kroki ogólne",

@@ -1,4 +1,4 @@
-export type FileFormat = "csv" | "tsv" | "txt" | "xls" | "xlsx" | "pdf";
+export type FileFormat = "csv" | "tsv" | "txt" | "xls" | "xlsx" | "pdf" | "image";
 
 export interface ExtractedFile {
   name: string;
@@ -40,13 +40,26 @@ export type ExtractErrorCode =
   | "zip_bomb"
   | "corrupt"
   | "timeout"
-  | "busy";
+  | "busy"
+  // Pictures and scans, which a vision model reads.
+  | "heic"
+  | "image_too_big"
+  | "image_too_long"
+  | "too_many_scan_pages"
+  | "image_needs_ai"
+  | "image_too_dense"
+  | "unreadable"
+  | "ai_limit"
+  | "ai_failed";
 
 export class ExtractError extends Error {
   readonly code: ExtractErrorCode;
-  constructor(code: ExtractErrorCode) {
+  /** Of a scanned PDF, so that the model is not sent more pages than allowed. */
+  readonly pages?: number;
+  constructor(code: ExtractErrorCode, pages?: number) {
     super(code);
     this.code = code;
+    this.pages = pages;
     this.name = "ExtractError";
   }
 }

@@ -98,7 +98,7 @@ describe("canSubmit", () => {
 });
 
 it("offers a retry only when it can help", () => {
-  expect(UPLOAD_ERRORS.filter(canRetryUpload)).toEqual(["timeout", "busy", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal"]);
+  expect(UPLOAD_ERRORS.filter(canRetryUpload)).toEqual(["timeout", "busy", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal", "ai_limit", "ai_failed"]);
 });
 
 it("offers details of calculations, not of import steps", () => {

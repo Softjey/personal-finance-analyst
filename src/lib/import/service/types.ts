@@ -1,4 +1,5 @@
 import type { ParsedStatement } from "@/lib/import/postprocess";
+import type { PictureWarning } from "@/lib/import/vision/read";
 import type { Doubts, ReadingAnswer } from "./reading";
 import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
 
@@ -60,7 +61,7 @@ export interface DraftSource {
   code?: string;
   statement: ParsedStatement;
   /** Validation warnings about this file, for the review screen. */
-  warnings?: { code: string; count: number }[];
+  warnings?: PictureWarning[];
   /** What the file does not say and whoever read it had to guess. */
   doubts?: Doubts;
 }
@@ -218,6 +219,6 @@ export interface DraftSummary {
   /** Payees without a category, biggest sums first. */
   payees: DraftPayee[];
   warnings: string[];
-  fileWarnings: { file: string; code: string; count: number }[];
+  fileWarnings: ({ file: string } & PictureWarning)[];
   canConfirm: boolean;
 }

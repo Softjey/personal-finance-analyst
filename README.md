@@ -18,7 +18,7 @@ The link is at the top of the [repository page](https://github.com/Softjey/perso
 1. Open the site and press the demo button to look around with made-up data. No account needed.
 2. Create an account (email and password, or Google) and go to **Chat**. It keeps your data, so you can
    come back from any browser.
-3. Drop in your statements: CSV, TSV, TXT, XLS, XLSX or PDF with selectable text.
+3. Drop in your statements: CSV, TSV, TXT, XLS, XLSX, PDF, or photos and screenshots (JPG, PNG, WebP).
 4. Check the result and confirm it. Nothing is saved as your data before that.
 
 The hosted version has a weekly AI allowance. Everything else keeps working when it runs out, and you
@@ -110,7 +110,8 @@ ChatGPT and Claude on the web can only reach a public `https` address, not `loca
   a password (kept only as a hash) or Google sign-in. No names, no trackers.
 - Statement files are deleted when you confirm or discard the import, at the latest after about 7 days.
 - The AI provider sees samples of unknown formats (numbers and most names masked), shop names for
-  categories, and, when you chat, your messages and whatever data the answer needs, unmasked.
+  categories, photos, screenshots and scanned PDFs as they are, and, when you chat, your messages and
+  whatever data the answer needs, unmasked.
 - Whoever runs the server can technically read its disk. Run your own copy if that matters.
 - You can export or delete everything in Settings.
 
@@ -119,7 +120,8 @@ The full text is on the `/privacy` page of the app.
 ## Limits
 
 - No bank connections: you upload statements yourself.
-- Scans and photos of statements are not read.
+- Photos, screenshots and scanned PDFs (up to 10 pages) are read by the AI, so they need it switched
+  on, count against the allowance and can be misread. HEIC is not read.
 - Up to 10 files at once, 10 MB each, 30 MB together.
 - Check the import before confirming, and check important figures: the AI can be wrong.
 - It is not financial advice.
