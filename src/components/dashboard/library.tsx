@@ -2,6 +2,7 @@
 
 /** "Додати графік": the ready-made charts with their preview, the person's own, and making one. */
 import { SparklesIcon } from "lucide-react";
+import { AssistantChartTab } from "@/components/charts-ai/assistant-chart-tab";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
@@ -10,7 +11,6 @@ import { BUILTIN_CHARTS, builtinChart, type ChartKind, type TileGroup } from "@/
 import type { ChartId, DashboardLayout, SavedChart } from "@/lib/dashboard/types";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
-import { AssistantChartTab } from "./assistant-slot";
 import { Block, useChartTitle, type PageData } from "./block";
 
 export const LIBRARY_TABS = ["ready", "own"] as const;
@@ -157,7 +157,7 @@ export function Library({ open, onClose, tab, onTab, preview, onPreview, layout,
             </SegmentedItem>
           </Segmented>
           {tab === "own" ? (
-            <AssistantChartTab initialText={initialText} />
+            <AssistantChartTab initialText={initialText} onLeave={onClose} />
           ) : (
             <>
               {section(t("dash.library.available"), available)}

@@ -107,6 +107,14 @@ const show = (chat: Chat<UIMessage>) => {
 
 export const newChat = () => show(createChat(newId()));
 
+/** A new chat that begins with this request, sent at once; for dialogs elsewhere in the app. */
+export const startChat = (text: string): Chat<UIMessage> => {
+  const chat = createChat(newId());
+  show(chat);
+  void chat.sendMessage({ role: "user", parts: [{ type: "text", text }] });
+  return chat;
+};
+
 /** Opens a saved chat; false when it could not be loaded. */
 export const openChat = async (id: string): Promise<boolean> => {
   const live = chats.get(id);

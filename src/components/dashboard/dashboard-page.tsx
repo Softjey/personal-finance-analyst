@@ -4,8 +4,9 @@
 import { PlusIcon, SlidersHorizontalIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AskChartDialog, ChangeChartDialog, FixChartDialog } from "@/components/charts-ai/chart-dialogs";
 import { PageHeader } from "@/components/shared/page-header";
-import { PeriodPicker } from "@/components/shared/period-picker";
+import { PeriodPicker, usePeriodLabel } from "@/components/shared/period-picker";
 import { dialogButton, ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -20,7 +21,6 @@ import { periodOf } from "@/lib/period";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useParams, usePeriodParam, useQueryPatch } from "@/lib/use-query-state";
 import { cn } from "@/lib/utils";
-import { AskChartDialog, ChangeChartDialog, FixChartDialog } from "./assistant-slot";
 import { Block, useChartTitle, type PageData } from "./block";
 import { cellClass, EditList, Grid } from "./grid";
 import { Library, LIBRARY_TABS } from "./library";
@@ -40,6 +40,7 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
   const patch = useQueryPatch();
   const phone = useMediaQuery("(max-width: 900px)");
   const [period, setPeriod] = usePeriodParam(DEFAULT_PERIOD);
+  const periodLabel = usePeriodLabel(period);
   const source = useChartSource(period);
   const range = rangeOf(period);
   const data: PageData = { source, past: Boolean(range.to && range.to < new Date().toISOString().slice(0, 10)), range, version: f.allTransactions };
@@ -122,6 +123,7 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
     chartId: asked?.id ?? ("capital" as ChartId),
     title: asked ? title(asked.id) : "",
     open: asked?.dialog === dialog,
+    periodLabel,
     onOpenChange: (open: boolean) => !open && setAsked(null),
   });
 
