@@ -16,8 +16,6 @@ export const coreStrings: Strings = {
     "demo.removing": "Прибираємо…",
     "demo.remove.error": "Не вдалося прибрати демо. Спробуй ще раз.",
     "demo.upload": "Завантажити мої виписки",
-    "demo.settings.title": "Демо-дані",
-    "demo.settings.body": "Зараз тут вигадані рахунки й операції. Їх можна прибрати, твої власні дані це не зачепить.",
     // App / topbar
     "lang.switch": "Мова інтерфейсу",
 
@@ -209,7 +207,7 @@ export const coreStrings: Strings = {
     "ov.total": "Разом за весь вибраний період",
     "empty.rows.title": "Операцій поки немає",
     "empty.rows.balance": "На рахунках зараз: {amount}",
-    "empty.rows.body": "Додай виписку, щоб побачити доходи й витрати. Якщо операції видалено, це можна скасувати в історії змін протягом 30 днів.",
+    "empty.rows.body": "Додай виписку, щоб побачити доходи й витрати. Якщо операції видалено, протягом 30 днів їх може повернути асистент.",
     "empty.rows.undo": "Скасувати видалення",
     "month.largest": "найбільша оплата: {merchant}, {amount}",
     "month.nothing": "цього місяця нічого",
@@ -258,7 +256,6 @@ export const coreStrings: Strings = {
     "filters.buttonCount": "Фільтри ({count})",
     "filters.reset": "Скинути",
     "filters.show": "Показати",
-    "settings.display.title": "Валюта та мова",
     "settings.business.title": "Бізнес",
     "hero.capitalOn": "Капітал на {date}",
     "hero.change": "За період: {from} → {to}",
@@ -299,8 +296,6 @@ export const coreStrings: Strings = {
     "demo.removing": "Removing…",
     "demo.remove.error": "The demo could not be removed. Please try again.",
     "demo.upload": "Upload my statements",
-    "demo.settings.title": "Demo data",
-    "demo.settings.body": "What you see here are made-up accounts and transactions. Removing them does not touch your own data.",
     // App / topbar
     "lang.switch": "Interface language",
 
@@ -492,7 +487,7 @@ export const coreStrings: Strings = {
     "ov.total": "Total for the whole period",
     "empty.rows.title": "No transactions yet",
     "empty.rows.balance": "On your accounts now: {amount}",
-    "empty.rows.body": "Add a statement to see your income and spending. If you deleted them, you can undo that in the history of changes for 30 days.",
+    "empty.rows.body": "Add a statement to see your income and spending. If you deleted them, the assistant can bring them back for 30 days.",
     "empty.rows.undo": "Undo the deletion",
     "month.largest": "largest payment: {merchant}, {amount}",
     "month.nothing": "nothing this month",
@@ -541,7 +536,6 @@ export const coreStrings: Strings = {
     "filters.buttonCount": "Filters ({count})",
     "filters.reset": "Reset",
     "filters.show": "Show",
-    "settings.display.title": "Currency and language",
     "settings.business.title": "Business",
     "hero.capitalOn": "Capital on {date}",
     "hero.change": "Over the period: {from} → {to}",

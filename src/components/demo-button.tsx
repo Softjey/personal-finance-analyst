@@ -5,10 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Chips } from "@/components/bits";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { useAccount } from "@/lib/account-context";
-import { accountHref, UPLOAD_PATH } from "@/lib/demo/start";
-import { useFinance } from "@/lib/finance-context";
+import { signInHref, UPLOAD_PATH } from "@/lib/demo/start";
 import { useI18n } from "@/lib/i18n-context";
 
 /**
@@ -55,39 +53,32 @@ export function DemoButton({
   );
 }
 
-/** On every page while demo data is shown: says so, removes it, or moves on to real statements. */
+/**
+ * On every page while demo data is shown. Without an account there is only demo data, so the one way on
+ * is to create one; an account that loaded the demo removes it or moves on to its own statements.
+ */
 export function DemoBanner() {
   const { t } = useI18n();
   const { signedIn } = useAccount();
   const pathname = usePathname();
   return (
     <aside className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-primary bg-card py-2 pr-2.5 pl-4 text-ui max-md:justify-center max-sm:gap-1.5 max-sm:p-2">
-      <strong className="max-md:basis-full max-md:text-[12.5px]">{t("demo.banner")}</strong>
-      {/* Narrow screens: both ways out side by side, so the banner stays two rows high. */}
-      <Chips className="max-md:basis-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:whitespace-normal max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:[&>[data-slot=button]]:min-h-11">
-        <DemoButton method="DELETE" label={t("demo.remove")} />
-        {/* With an account, the chat already is where statements are uploaded. */}
-        {!(signedIn && pathname === UPLOAD_PATH) && (
-          <Button asChild variant="default">
-            <Link href={accountHref(signedIn, UPLOAD_PATH)}>{t("demo.upload")}</Link>
-          </Button>
-        )}
-      </Chips>
+      <strong className="max-md:basis-full max-md:text-center max-md:text-[12.5px]">{t("demo.banner")}</strong>
+      {!signedIn ? (
+        <Button asChild variant="default" className="max-sm:min-h-11 max-sm:w-full">
+          <Link href={signInHref(pathname, "signup")}>{t("account.guest.button")}</Link>
+        </Button>
+      ) : (
+        /* Narrow screens: both ways out side by side, so the banner stays two rows high. */
+        <Chips className="max-md:basis-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:whitespace-normal max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:[&>[data-slot=button]]:min-h-11">
+          <DemoButton method="DELETE" label={t("demo.remove")} />
+          {pathname !== UPLOAD_PATH && (
+            <Button asChild variant="default">
+              <Link href={UPLOAD_PATH}>{t("demo.upload")}</Link>
+            </Button>
+          )}
+        </Chips>
+      )}
     </aside>
-  );
-}
-
-/** The same removal as a section of the settings page; nothing without demo data. */
-export function DemoSettings() {
-  const { t } = useI18n();
-  if (!useFinance().isDemo) return null;
-  return (
-    <Card>
-      <CardTitle>{t("demo.settings.title")}</CardTitle>
-      <p className="mt-1 mb-3 text-ui text-muted-foreground">{t("demo.settings.body")}</p>
-      <Chips>
-        <DemoButton method="DELETE" label={t("demo.remove")} />
-      </Chips>
-    </Card>
   );
 }

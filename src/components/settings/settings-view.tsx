@@ -1,138 +1,113 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChangeHistory } from "@/components/changes/history";
-import { Chips, Field, inFieldInput } from "@/components/bits";
-import { DemoSettings } from "@/components/demo-button";
-import { LanguageSwitch } from "@/components/language-switch";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { NativeSelect } from "@/components/ui/native-select";
-import { useFinance } from "@/lib/finance-context";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
+import { useFinance } from "@/lib/finance-context";
+import { LANG_LABELS, LANGS, langButtonProps, type Lang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { AccountGroup, type AccountInfo, type GoogleResult } from "./account-group";
 import { errorKey, reloadHome, send } from "./api";
-import { AccountCard, type AccountInfo, type GoogleResult } from "./account-card";
-import { cardTitle, note, settingsCard, settingsField, settingsForm } from "./styles";
+import { DeleteGroup } from "./delete-group";
+import { ActionRow, Group, Row } from "./rows";
 
 export interface SettingsProps {
-  /** A guest or an account: there is data of theirs to export and delete. */
-  hasUser: boolean;
-  /** Null for guests and signed-out visitors. */
-  account: AccountInfo | null;
+  account: AccountInfo;
   google: boolean;
   googleResult: GoogleResult | null;
 }
 
-export function SettingsView({ hasUser, account, google, googleResult }: SettingsProps) {
+export function SettingsView({ account, google, googleResult }: SettingsProps) {
+  const { t } = useI18n();
+  const f = useFinance();
   return (
-    <div className="flex min-w-0 max-w-[720px] flex-col gap-5 [&_[data-slot=button]]:min-h-10 [&_[data-slot=button]]:text-ui">
-      {account && <AccountCard account={account} google={google} result={googleResult} />}
-      <Display />
-      <Business />
-      {hasUser && <Export />}
-      {account && <Import />}
-      {account && <ChangeHistory />}
-      <DemoSettings />
-      {hasUser && <DeleteAll />}
+    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
+      <PageHeader title={t("nav.settings")} />
+      <AccountGroup account={account} google={google} result={googleResult} />
+      <General />
+      {f.hasBusiness && <Business />}
+      <Data />
+      <DeleteGroup />
     </div>
   );
 }
 
-/** Currency and language: on a phone this is their only place. */
-function Display() {
-  const { t } = useI18n();
+/** The design writes the Ukrainian button out in Ukrainian. */
+const SHORT_NAMES: Record<Lang, string> = { ...LANG_LABELS, uk: "УКР" };
+
+/** Currency and language. */
+function General() {
+  const { t, lang, setLang } = useI18n();
   const f = useFinance();
   return (
-    <Card className={settingsCard}>
-      <h2 className={cardTitle}>{t("settings.display.title")}</h2>
-      <div className={settingsForm}>
-        {f.allAccounts.length > 0 && (
-          <Field label={t("side.baseCurrency")} className={settingsField}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" value={f.baseCurrency} onChange={(event) => f.setBaseCurrency(event.target.value)}>
-              {SUPPORTED_CURRENCIES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-        )}
-        <LanguageSwitch />
-      </div>
-    </Card>
+    <Group title={t("settings.general")}>
+      <Row label={t("side.baseCurrency")}>
+        <Select value={f.baseCurrency} onValueChange={f.setBaseCurrency}>
+          <SelectTrigger aria-label={t("side.baseCurrency")} className="min-h-9 border-transparent bg-muted font-semibold max-md:min-h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {SUPPORTED_CURRENCIES.map((currency) => (
+              <SelectItem key={currency} value={currency}>
+                {currency}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Row>
+      <Row label={t("side.language")}>
+        <Segmented className="flex-none max-xs:flex-nowrap" aria-label={t("lang.switch")} value={lang} onValueChange={(next) => setLang(next as Lang)}>
+          {LANGS.map((option) => (
+            // The item is a radio and says "checked" itself; "pressed" is not allowed on one.
+            <SegmentedItem key={option} value={option} className="px-2.5" {...langButtonProps(option, lang)} aria-pressed={undefined}>
+              {SHORT_NAMES[option]}
+            </SegmentedItem>
+          ))}
+        </Segmented>
+      </Row>
+    </Group>
   );
 }
 
-/** How company taxes are counted; only for someone with a business account. */
+/** How company taxes are counted. */
 function Business() {
   const { t } = useI18n();
   const f = useFinance();
-  if (!f.hasTaxes) return null;
   return (
-    <Card className={settingsCard}>
-      <h2 className={cardTitle}>{t("settings.business.title")}</h2>
-      <p className={note}>{t("filter.deductTaxes.title")}</p>
-      <label className="flex min-h-9 cursor-pointer items-center gap-2 text-ui">
-        <Checkbox checked={f.deductTaxes} onCheckedChange={(state) => f.setDeductTaxes(state === true)} />
-        {t("filter.deductTaxes")}
-      </label>
-      {f.deductTaxes && (
-        <Field label={t("filter.mandatory")} className={settingsField} title={t("filter.mandatory.title")}>
-          <input className={inFieldInput} type="number" min={0} step={1} value={f.mandatoryMonthly} onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))} />
-        </Field>
+    <Group title={t("settings.business.title")}>
+      <Row label={t("filter.deductTaxes")} hint={t("filter.deductTaxes.title")} htmlFor="deduct-taxes">
+        <Switch id="deduct-taxes" checked={f.deductTaxesChoice} onCheckedChange={f.setDeductTaxes} />
+      </Row>
+      {f.deductTaxesChoice && (
+        <Row label={t("filter.mandatory")} hint={t("filter.mandatory.title")} htmlFor="mandatory">
+          <span className="flex flex-none items-center gap-2 text-ui">
+            <input
+              id="mandatory"
+              className="num h-9 w-24 rounded-lg border-0 bg-muted px-3 text-right text-ui font-semibold max-md:h-11"
+              type="number"
+              min={0}
+              step={1}
+              value={f.mandatoryMonthly}
+              onChange={(event) => f.setMandatoryMonthly(Math.max(0, Number(event.target.value) || 0))}
+            />
+            {f.baseCurrency}
+          </span>
+        </Row>
       )}
-    </Card>
-  );
-}
-
-function Section({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <Card className={settingsCard}>
-      <h2 className={cardTitle}>{t(title)}</h2>
-      <p className={note}>{t(body)}</p>
-      {children}
-    </Card>
-  );
-}
-
-function Failure({ message }: { message: string | null }) {
-  const { t } = useI18n();
-  if (!message) return null;
-  return (
-    <p className="text-bad" role="alert">
-      {t(message)}
-    </p>
-  );
-}
-
-function Export() {
-  const { t, lang } = useI18n();
-  return (
-    <Section title="settings.export.title" body="settings.export.body">
-      <Chips>
-        <Button asChild>
-          <a href="/api/account/export?format=json" download>
-            {t("settings.export.json")}
-          </a>
-        </Button>
-        <Button asChild>
-          <a href={`/api/account/export?format=csv&lang=${lang}`} download>
-            {t("settings.export.csv")}
-          </a>
-        </Button>
-      </Chips>
-    </Section>
+    </Group>
   );
 }
 
 const IMPORT_ERRORS = ["not_empty", "invalid_file", "unsupported_version", "too_big", "busy"];
 
-function Import() {
+/** Taking the data away, and bringing a copy back. */
+function Data() {
+  const { t, lang } = useI18n();
   const file = useRef<HTMLInputElement>(null);
-  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ accounts: number; transactions: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -155,53 +130,30 @@ function Import() {
     }
   };
 
-  return (
-    <Section title="settings.import.title" body="settings.import.body">
-      {/* The browser's own file field speaks the browser's language, not the page's. */}
-      <Button disabled={busy} onClick={() => file.current?.click()}>
-        {t("settings.import.pick")}
-      </Button>
-      <input ref={file} type="file" hidden accept=".json,application/json" onChange={(event) => void upload(event.target)} />
-      {busy && <p role="status">{t("settings.import.busyText")}</p>}
-      {done && <p role="status">{t("settings.import.done", done)}</p>}
-      <Failure message={error} />
-    </Section>
+  const copy = (format: "json" | "csv") => (
+    <Button asChild variant="chip" size="sm">
+      <a href={`/api/account/export?format=${format}${format === "csv" ? `&lang=${lang}` : ""}`} download aria-label={t(`settings.export.${format}`)}>
+        {format.toUpperCase()}
+      </a>
+    </Button>
   );
-}
-
-function DeleteAll() {
-  const { t } = useI18n();
-  const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const word = t("settings.delete.word");
-  const confirmed = typed.trim().toUpperCase() === word;
-
-  const remove = async () => {
-    setBusy(true);
-    const { status } = await send("/api/account", "DELETE", { confirm: "delete" });
-    if (status === 200) return reloadHome();
-    setBusy(false);
-    setError(errorKey(status));
-  };
 
   return (
-    <Section title="settings.delete.title" body="settings.delete.body">
-      <form
-        className={settingsForm}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (confirmed) void remove();
-        }}
-      >
-        <Field label={t("settings.delete.label", { word })} className={settingsField}>
-          <input className={inFieldInput} autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </Field>
-        <Button type="submit" variant="destructive" disabled={!confirmed || busy}>
-          {t("settings.delete.button")}
-        </Button>
-      </form>
-      <Failure message={error} />
-    </Section>
+    <Group title={t("settings.data")}>
+      <Row label={t("settings.export.title")} hint={t("settings.export.body")} className="max-sm:flex-wrap">
+        <span className="flex flex-none gap-2">
+          {copy("json")}
+          {copy("csv")}
+        </span>
+      </Row>
+      <ActionRow label={t("settings.import.title")} hint={t("settings.import.body")} disabled={busy} onClick={() => file.current?.click()} />
+      {/* The browser's own file field speaks the browser's language, not the page's. */}
+      <input ref={file} type="file" hidden accept=".json,application/json" onChange={(event) => void upload(event.target)} />
+      {(busy || done || error) && (
+        <p className={error ? "py-3 text-bad" : "py-3"} role={error ? "alert" : "status"}>
+          {error ? t(error) : done ? t("settings.import.done", done) : t("settings.import.busyText")}
+        </p>
+      )}
+    </Group>
   );
 }

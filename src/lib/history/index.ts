@@ -56,7 +56,7 @@ export interface Change {
 
 export class HistoryFullError extends Error {
   constructor() {
-    super("The change history is full. The user can clear it in Settings, History of changes.");
+    super("The change history is full, so nothing was changed. Room appears as changes get older than 30 days.");
   }
 }
 
