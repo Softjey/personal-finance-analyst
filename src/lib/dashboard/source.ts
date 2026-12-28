@@ -18,7 +18,8 @@ export const sourceOfView = (dataset: BankDataset, view: View): ChartSource => {
   const span: Span | null = from && to && from <= to ? { from, to } : null;
 
   const steps = span ? bucketsOf(span, spanDays(span) > 750 ? "week" : "day") : [];
-  const { opening, closing } = capitalSeries(view.accounts, own, steps, view.currency, fxOf(dataset));
+  // A period that starts after the last row has no steps: the balance stood where it is now.
+  const { opening, closing } = span ? capitalSeries(view.accounts, own, steps, view.currency, fxOf(dataset)) : { opening: view.balance, closing: [] };
   const history = steps.map((bucket, index) => ({ date: bucket.to, balance: round2(closing[index] ?? opening) }));
   const end = history.at(-1)?.balance ?? round2(opening);
 
