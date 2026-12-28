@@ -106,13 +106,14 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Search (`lib/search.ts`, one pure function): words narrow, commas widen, numbers are amounts (`459` any 459.xx, `459,00` exactly, `>1000`, `100-200`), in any diacritics, spacing or alphabet.
 - Labels (`lib/labels.ts`) are the person's words on rows, at most 50 names and 10 on a row. `transactions.labels` stores what was done by hand (`name` added, `-name` taken off); a rule action `label` adds them on read. They change no figure.
 - Money back: an incoming row is linked to a payment (`refund_of`) or counted against a category (`money_back_category`), `money_back` when only part of it is. `netRefunds` lowers that spending; the rest of the row stays income.
-- "To sort" (`unsorted`): rows in Other Expense, Other Income or Online Payments that nothing but the import decided. One answer per payee becomes a rule. `/transactions?tab=sort` opens it.
+- "To sort" (`unsorted`): rows in Other Expense, Other Income or Online Payments that nothing but the import decided. One answer per payee becomes a rule. `/transactions?tab=sort` lists them.
 
 ## Pages
 
 - Six main entries: Overview `/`, Over time `/categories`, Transactions, Regular payments `/recurring`, Accounts, Chat. Add statement, rules, Connect and Settings are under "More". A phone's bottom bar holds Overview, Over time, Transactions, Regular and Chat; Accounts is under "More" there, and the account, type, currency, category and money switches are a sheet behind "Filters".
 - `analytics/month.ts` (the month card) and `analytics/regular.ts` (regular payments) look at all time, whatever the period filter says.
-- "Not a regular payment" is the user setting `hiddenRegular` (keys, `POST /api/recurring`).
+- The recurring payments are a tab of Transactions (`/transactions?tab=recurring`, `/recurring` redirects there). The user setting `hiddenRegular` (keys once marked "not a regular payment") is still honoured; nothing adds to it any more.
+- Transactions is read only apart from `POST /api/operations` (an expense, income or own transfer added by hand); its filters and period are its own (`lib/operations/`).
 - Currency and language are in Settings (and in the sidebar of a desktop); company taxes are in Settings only.
 
 ## Demo (`src/lib/demo/`)
