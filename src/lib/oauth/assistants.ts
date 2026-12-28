@@ -17,7 +17,6 @@ export type AssistantId =
   | "goose"
   | "raycast"
   | "zed"
-  | "jetbrains"
   | "devin";
 
 /** Google's account-linking relay, which any Google project can use; only Gemini's own ids have an underscore. */
@@ -79,7 +78,6 @@ const NAMES: readonly [AssistantId, RegExp][] = [
   ["goose", /^goose\b/i],
   ["raycast", /^raycast\b/i],
   ["zed", /^zed\b/i],
-  ["jetbrains", /^(jetbrains|intellij)\b/i],
   ["devin", /^(devin|windsurf)\b/i],
 ];
 

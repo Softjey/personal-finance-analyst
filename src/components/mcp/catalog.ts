@@ -1,4 +1,7 @@
-/** Every assistant on the Connect page and the one thing to do for each. Sources: docs/ASSISTANTS.md. */
+/**
+ * Every assistant that can connect and everything the screens need to say about it: the Connect page,
+ * the Connect dialog and onboarding all read it from here. Sources and check dates: docs/ASSISTANTS.md.
+ */
 import type { AssistantId } from "@/lib/oauth/assistants";
 
 /** The name the server has in assistants' settings and commands. */
@@ -14,28 +17,31 @@ export interface AssistantInfo {
   cloud?: boolean;
   /** Numbered `mcp.steps.<id>.<n>` strings shown under the button, or under the fallback for links. */
   steps?: number;
+  /** It has limits worth saying before the person tries: the `mcp.note.<id>` string. */
+  note?: true;
+  /** Its settings file, offered by hand instead of the bare address: `settingsFile(url)`. */
+  file?: "mcp.json";
 }
 
 /** In the order of how many ordinary people are likely to use each one, the most useful first. */
 export const ASSISTANTS: readonly AssistantInfo[] = [
-  { id: "chatgpt", name: "ChatGPT", main: true, cloud: true, steps: 3 },
-  { id: "claude", name: "Claude", main: true, cloud: true, steps: 3 },
-  { id: "gemini", name: "Gemini", main: true, cloud: true, steps: 2 },
-  { id: "grok", name: "Grok", main: true, cloud: true, steps: 2 },
-  { id: "perplexity", name: "Perplexity", main: true, cloud: true, steps: 3 },
-  { id: "mistral", name: "Le Chat (Vibe)", cloud: true, steps: 2 },
+  { id: "chatgpt", name: "ChatGPT", main: true, cloud: true, steps: 3, note: true },
+  { id: "claude", name: "Claude", main: true, cloud: true, steps: 3, note: true },
+  { id: "gemini", name: "Gemini", main: true, cloud: true, steps: 2, note: true },
+  { id: "grok", name: "Grok", main: true, cloud: true, steps: 2, note: true },
+  { id: "perplexity", name: "Perplexity", main: true, cloud: true, steps: 3, note: true },
+  { id: "mistral", name: "Le Chat (Vibe)", cloud: true, steps: 2, note: true },
   { id: "vscode", name: "VS Code", steps: 1 },
-  { id: "cursor", name: "Cursor", steps: 1 },
+  { id: "cursor", name: "Cursor", steps: 1, file: "mcp.json" },
   { id: "claude-code", name: "Claude Code" },
   { id: "codex", name: "Codex" },
-  { id: "gemini-cli", name: "Gemini CLI" },
-  { id: "antigravity", name: "Antigravity", steps: 2 },
-  { id: "lmstudio", name: "LM Studio", steps: 1 },
+  { id: "gemini-cli", name: "Gemini CLI", note: true },
+  { id: "antigravity", name: "Antigravity", steps: 3, note: true },
+  { id: "lmstudio", name: "LM Studio", steps: 1, file: "mcp.json" },
   { id: "goose", name: "Goose", steps: 1 },
   { id: "kiro", name: "Kiro", steps: 1 },
-  { id: "raycast", name: "Raycast", steps: 2 },
+  { id: "raycast", name: "Raycast", steps: 2, note: true },
   { id: "zed", name: "Zed", steps: 1 },
-  { id: "jetbrains", name: "JetBrains", steps: 1 },
   { id: "devin", name: "Devin (Windsurf)" },
 ];
 
@@ -57,6 +63,9 @@ export interface ActionContext {
   chatgptPlugin?: string | null;
 }
 
+/** The `mcpServers` settings that Cursor, LM Studio and Raycast read. */
+export const settingsFile = (url: string): string => JSON.stringify({ mcpServers: { [SERVER]: { url } } }, null, 2);
+
 const json = (value: unknown): string => JSON.stringify(value, null, 2);
 /** Base64 of JSON, as Cursor and LM Studio read it. The address is ASCII. */
 const base64 = (value: unknown): string => encodeURIComponent(btoa(JSON.stringify(value)));
@@ -74,13 +83,14 @@ export const connectAction = (id: AssistantId, { url, chatgptPlugin }: ActionCon
         true
       );
     case "gemini":
-      return open("https://gemini.google.com/apps");
+      // Not documented by Google: seen on 2026-12-28 to open "Connect to an MCP server" with the address filled in.
+      return link(`https://gemini.google.com/customize/connectors?mcp_url=${encodeURIComponent(url)}`, true);
     case "grok":
       return open("https://grok.com/connectors");
     case "perplexity":
       return open("https://www.perplexity.ai/computer/plugins");
     case "mistral":
-      return open("https://chat.mistral.ai/");
+      return open("https://chat.mistral.ai/connections");
     case "vscode":
       return link(`vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER, type: "http", url }))}`);
     case "cursor":
@@ -111,7 +121,6 @@ export const connectAction = (id: AssistantId, { url, chatgptPlugin }: ActionCon
     case "zed":
       return { kind: "copy", text: json({ context_servers: servers }) };
     case "raycast":
-    case "jetbrains":
-      return { kind: "copy", text: json({ mcpServers: servers }) };
+      return { kind: "copy", text: settingsFile(url) };
   }
 };

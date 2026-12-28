@@ -24,6 +24,6 @@ describe("the connect dialog", () => {
   it("has a button for one click and for opening a page", () => {
     expect(assistantSetup("claude", { url }).install?.href).toContain("claude.ai");
     expect(assistantSetup("grok", { url }).open).toEqual({ href: "https://grok.com/connectors", copy: url });
-    expect(assistantSetup("cursor", { url })).toMatchObject({ block: { kind: "file", name: "mcp.json" } });
+    for (const id of ["cursor", "lmstudio"] as const) expect(assistantSetup(id, { url })).toMatchObject({ block: { kind: "file", name: "mcp.json" } });
   });
 });

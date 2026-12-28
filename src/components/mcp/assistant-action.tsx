@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useI18n } from "@/lib/i18n-context";
 import type { AssistantId } from "@/lib/oauth/assistants";
-import { assistantInfo, connectAction, SERVER, type AssistantInfo, type ConnectAction } from "./catalog";
+import { assistantInfo, connectAction, settingsFile, type AssistantInfo, type ConnectAction } from "./catalog";
 import { CopyBlock } from "./copy-block";
 
 // Keeps the buttons of one row of cards level.
@@ -61,11 +61,8 @@ function LinkAction({ info, action, url, variant }: { info: AssistantInfo; actio
             </a>
           </p>
         )}
-        <CopyBlock
-          text={id === "cursor" ? JSON.stringify({ mcpServers: { [SERVER]: { url } } }, null, 2) : url}
-          label={id === "cursor" ? "mcp.json" : t("mcp.url")}
-        />
-        {id === "claude" && <p className={note}>{t("mcp.manual.claude.note")}</p>}
+        <CopyBlock text={info.file ? settingsFile(url) : url} label={info.file ?? t("mcp.url")} />
+        <Note info={info} />
       </More>
     </>
   );
@@ -74,7 +71,7 @@ function LinkAction({ info, action, url, variant }: { info: AssistantInfo; actio
 /** No install link exists, so the button does what a link could: copy the address and open the page. */
 function OpenAction({ info, action, variant }: { info: AssistantInfo; action: Of<"open">; variant: "default" | "outline" }) {
   const { t } = useI18n();
-  const { id, name } = info;
+  const { name } = info;
   const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <>
@@ -102,7 +99,7 @@ function OpenAction({ info, action, variant }: { info: AssistantInfo; action: Of
       <Steps info={info} />
       <More label={t("mcp.failed")} name={name}>
         <CopyBlock text={action.copy} label={t("mcp.url")} />
-        {(id === "chatgpt" || id === "mistral" || id === "perplexity") && <p className={note}>{t(`mcp.note.${id}`)}</p>}
+        <Note info={info} />
       </More>
     </>
   );
@@ -115,6 +112,7 @@ function CommandAction({ info, action, quiet }: { info: AssistantInfo; action: O
     <>
       <CopyBlock text={action.command} label={name} action={t("mcp.action.copyCommand")} quiet={quiet} />
       <p className={note}>{t(id === "gemini-cli" ? "mcp.action.command.gemini" : "mcp.action.command")}</p>
+      <Note info={info} />
       {action.noBrowser && (
         <More label={t("mcp.more.cli")} name={name}>
           <p>{t(id === "codex" ? "mcp.manual.nobrowser.codex" : "mcp.manual.nobrowser")}</p>
@@ -137,8 +135,15 @@ function CopyAction({ info, action, quiet }: { info: AssistantInfo; action: Of<"
         quiet={quiet}
       />
       <Steps info={info} />
+      <Note info={info} />
     </>
   );
+}
+
+/** The assistant's limits, in one place for every kind of action. */
+function Note({ info }: { info: AssistantInfo }) {
+  const { t } = useI18n();
+  return info.note ? <p className={note}>{t(`mcp.note.${info.id}`)}</p> : null;
 }
 
 function Steps({ info }: { info: AssistantInfo }) {

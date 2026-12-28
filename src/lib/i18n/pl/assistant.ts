@@ -64,7 +64,7 @@ export const assistantPl: Dictionary = {
   "asst.manual.gemini-cli.2": "Potem w Gemini CLI wpisz /mcp auth i kliknij „Zezwól” w przeglądarce.",
   "asst.manual.vscode.1": "Otwórz paletę poleceń, uruchom „MCP: Add Server”, wybierz HTTP i wklej adres.",
   "asst.manual.cursor.1": "Dodaj to do pliku ~/.cursor/mcp.json i zaloguj się na stronie „Customize” w edytorze.",
-  "asst.manual.lmstudio.1": "W ustawieniach MCP dodaj zdalny serwer (HTTP) z tym adresem.",
-  "asst.manual.goose.1": "W ustawieniach MCP dodaj zdalny serwer (HTTP) z tym adresem.",
+  "asst.manual.lmstudio.1": "Na karcie „Program” naciśnij „Install”, „Edit mcp.json” i dodaj to.",
+  "asst.manual.goose.1": "W „Extensions” naciśnij „Add custom extension”, wybierz „Streamable HTTP” i wklej adres.",
   "asst.manual.kiro.1": "W ustawieniach MCP dodaj zdalny serwer (HTTP) z tym adresem.",
 };

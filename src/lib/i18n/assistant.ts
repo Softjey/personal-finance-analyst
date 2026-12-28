@@ -65,8 +65,8 @@ export const assistantStrings: Strings = {
     "asst.manual.gemini-cli.2": "Потім у Gemini CLI набери /mcp auth і натисни «Дозволити» в браузері.",
     "asst.manual.vscode.1": "Відкрий палітру команд, запусти «MCP: Add Server», вибери HTTP і встав адресу.",
     "asst.manual.cursor.1": "Додай це у файл ~/.cursor/mcp.json і увійди на сторінці «Customize» в редакторі.",
-    "asst.manual.lmstudio.1": "Додай у налаштуваннях MCP віддалений сервер (HTTP) з цією адресою.",
-    "asst.manual.goose.1": "Додай у налаштуваннях MCP віддалений сервер (HTTP) з цією адресою.",
+    "asst.manual.lmstudio.1": "На вкладці «Program» натисни «Install», «Edit mcp.json» і додай це.",
+    "asst.manual.goose.1": "У «Extensions» натисни «Add custom extension», вибери «Streamable HTTP» і встав адресу.",
     "asst.manual.kiro.1": "Додай у налаштуваннях MCP віддалений сервер (HTTP) з цією адресою.",
   },
   en: {
@@ -133,8 +133,8 @@ export const assistantStrings: Strings = {
     "asst.manual.gemini-cli.2": "Then in Gemini CLI type /mcp auth and press Allow in the browser.",
     "asst.manual.vscode.1": "Open the command palette, run “MCP: Add Server”, pick HTTP and paste the address.",
     "asst.manual.cursor.1": "Add this to ~/.cursor/mcp.json and sign in on the “Customize” page of the editor.",
-    "asst.manual.lmstudio.1": "In the MCP settings, add a remote (HTTP) server with this address.",
-    "asst.manual.goose.1": "In the MCP settings, add a remote (HTTP) server with this address.",
+    "asst.manual.lmstudio.1": "In the “Program” tab, press “Install”, “Edit mcp.json” and add this.",
+    "asst.manual.goose.1": "Under “Extensions”, press “Add custom extension”, choose “Streamable HTTP” and paste the address.",
     "asst.manual.kiro.1": "In the MCP settings, add a remote (HTTP) server with this address.",
   },
 };
