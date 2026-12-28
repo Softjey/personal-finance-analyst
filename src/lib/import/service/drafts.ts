@@ -51,6 +51,23 @@ export const draftEditSchema = z.discriminatedUnion("type", [
       .optional(),
   }),
   z.object({ type: z.literal("duplicates"), include: z.boolean() }),
+  // Many rows at once, by id or as filtered in the import card ("make these Shopping").
+  z.object({
+    type: z.literal("rows"),
+    ids: z.array(rowId).min(1).max(5000),
+    include: z.boolean().optional(),
+    category: category.optional(),
+    internal: z.boolean().optional(),
+    // Also a rule for each of their merchants: meant for all of a kind, future ones too.
+    rule: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("selection"),
+    include: z.boolean().optional(),
+    category: category.optional(),
+    internal: z.boolean().optional(),
+    rule: z.boolean().optional(),
+  }),
   // `answer`: a currency code, "dmy" or "mdy", or "spending", "income" or "as_read".
   z.object({ type: z.literal("reading"), id: z.string().max(300), answer: z.string().max(10) }),
 ]);
@@ -188,6 +205,7 @@ const replaceDrafts = (userId: string, uploadIds: readonly string[], sources: re
     data.rules = [...data.rules, ...old.rules];
     data.includePossible = old.includePossible ?? data.includePossible;
     if (old.readings) data.readings = { ...data.readings, ...old.readings };
+    if (old.asked) data.asked = [...(data.asked ?? []), ...old.asked];
     db.prepare("DELETE FROM import_drafts WHERE id = ?").run(record.id);
   }
   return data;
@@ -399,7 +417,7 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
   return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow)])) };
 };
 
-const computeDraft = async (userId: string, draftId: string): Promise<{ data: DraftData; computed: Computed }> => {
+export const computeDraft = async (userId: string, draftId: string): Promise<{ data: DraftData; computed: Computed }> => {
   const rates = await getRates();
   const data = loadDraft(userId, draftId);
   return { data, computed: compute(userId, data, rates) };
@@ -460,7 +478,7 @@ export const getDraft = async (userId: string, draftId: string, options: PageOpt
   const matching = computed.rows
     .filter(FILTERS[options.filter ?? "all"])
     .filter((row) => !options.account || row.account === options.account)
-    .filter((row) => !search || `${row.merchant} ${row.description}`.toLowerCase().includes(search))
+    .filter((row) => !search || `${row.displayMerchant ?? ""} ${row.merchant} ${row.description}`.toLowerCase().includes(search))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const page = matching.slice(offset, offset + limit);
 
@@ -498,7 +516,32 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
   const unknown = (id: string) => new ImportError("invalid", { id });
 
   const catalog = loadCatalog(userId);
-  for (const edit of parsed) {
+  const asked = new Set(data.asked);
+  // Edits of many rows are the same edit of each.
+  const each = parsed.flatMap((edit): DraftEdit[] => {
+    if (edit.type !== "rows" && edit.type !== "selection") return [edit];
+    const ids = edit.type === "rows" ? edit.ids : data.selection?.ids;
+    if (!ids?.length) throw unknown("selection");
+    const { include, category: chosen, internal, rule } = edit;
+    const merchants: DraftEdit[] =
+      rule !== undefined && chosen
+        ? [...new Set(ids.flatMap((id) => rows.get(id)?.merchantId ?? []))].map((merchant) => ({ type: "merchant", merchant, category: chosen, rule }))
+        : [];
+    return [...merchants, ...ids.map((id): DraftEdit => ({
+      type: "row",
+      id,
+      ...(include === undefined ? {} : { include }),
+      ...(chosen === undefined ? {} : { category: chosen }),
+      ...(internal === undefined ? {} : { internal }),
+    }))];
+  });
+  for (const edit of each) {
+    if (edit.type === "rows" || edit.type === "selection") continue;
+    if (edit.type === "row" && (edit.category !== undefined || edit.internal !== undefined)) {
+      const merchant = rows.get(edit.id)?.merchantId;
+      if (merchant) asked.add(merchant);
+    }
+    if (edit.type === "merchant") asked.add(edit.merchant);
     if ((edit.type === "row" || edit.type === "merchant") && edit.category) {
       const info = catalog.get(edit.category);
       if (!info || info.removed) throw unknown(edit.category);
@@ -532,9 +575,11 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       if (own.length === 0) throw unknown(edit.merchant);
       data.merchants[edit.merchant] = edit.category;
       for (const row of own) if (data.rows[row.id]) delete data.rows[row.id].category;
-      const pattern = edit.rule ? payeePattern(own[0].merchant) : null;
+      const pattern = edit.rule === undefined ? null : payeePattern(own[0].merchant);
       if (pattern) {
-        data.rules = [...data.rules.filter((rule) => rule.pattern !== pattern), { pattern, category: edit.category }];
+        const others = data.rules.filter((rule) => rule.pattern !== pattern);
+        // `rule: false` takes a rule of this import back.
+        data.rules = edit.rule ? [...others, { pattern, category: edit.category }] : others;
       }
     } else {
       const account = computed.accounts.find((item) => item.id === edit.id);
@@ -558,8 +603,17 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       if (target === "auto") delete data.accounts[edit.id].target;
     }
   }
+  if (asked.size) data.asked = [...asked];
   saveDraft(userId, draftId, data);
   return getDraftSummary(userId, draftId);
+};
+
+/** Stores what the import card decided or remembered. Call it without awaiting anything since the data was read. */
+export const storeDraft = (userId: string, draftId: string, data: DraftData): void => saveDraft(userId, draftId, data);
+
+/** Says which assistant made a draft, once. */
+export const markDraftClient = (userId: string, draftId: string, client: string): void => {
+  openUserDb(userId).prepare("UPDATE import_drafts SET client = COALESCE(client, ?) WHERE id = ? AND status = 'draft'").run(client, draftId);
 };
 
 export const listDrafts = (userId: string): { id: string; files: string[]; updatedAt: number; expiresAt: number }[] => {
@@ -615,7 +669,7 @@ export const listUncategorizedMerchants = async (userId: string, draftId: string
   return {
     merchants: sorted.slice(0, SERVICE_LIMITS.merchantsPerCall).map(({ row, count }) => ({
       id: row.merchantId,
-      name: mask(row.merchant, maskMode(row)),
+      name: mask(row.displayMerchant ?? row.merchant, maskMode(row)),
       sign: row.amount < 0 ? ("out" as const) : ("in" as const),
       count,
     })),

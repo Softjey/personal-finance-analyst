@@ -86,10 +86,10 @@ export const suggestAccounts = (data: DraftData, groups: AccountGroup[], rows: C
 };
 
 /** Legal forms: a payee carrying one is a business, not a person. */
-const BUSINESS = /(?<![\p{L}\p{N}])(?:sp\.?\s*z|s\.a\.|ltd|llc|inc|gmbh|s\.r\.o|тов|фоп|bank|банк)(?![\p{L}\p{N}])/iu;
+export const BUSINESS = /(?<![\p{L}\p{N}])(?:sp\.?\s*z|s\.a\.|ltd|llc|inc|gmbh|s\.r\.o|тов|фоп|bank|банк)(?![\p{L}\p{N}])/iu;
 /** Two to four words of letters only, each capitalized. */
-const PERSON = /^(?:\p{Lu}[\p{L}'’-]+\.?)(?:\s+\p{Lu}[\p{L}'’.-]*){1,3}$/u;
-const TRANSFER_TEXT = /transfer|przelew|переказ|перевод|^(to|from|від|от|od|dla)[\s:]/i;
+export const PERSON = /^(?:\p{Lu}[\p{L}'’-]+\.?)(?:\s+\p{Lu}[\p{L}'’.-]*){1,3}$/u;
+export const TRANSFER_TEXT = /transfer|przelew|переказ|перевод|^(to|from|від|от|od|dla)[\s:]/i;
 /** Amounts this close every time look like rent or another fixed payment. */
 const STEADY = 1.15;
 
@@ -124,11 +124,13 @@ export const unknownPayees = (rows: readonly ComputedRow[], stored: Stored, rate
     .map(([key, own]) => {
       const [first] = own;
       const merchant = first.merchant === "—" ? first.description : first.merchant;
+      // Shown as the person's rules name it; `merchant` stays for matching history.
+      const shown = first.displayMerchant ?? merchant;
       const sum = own.reduce((total, row) => total + (row.amount * worth(row.currency)) / worth(first.currency), 0);
       const person = regularPerson(own, history.get(payeeKey(merchant, first.amount)) ?? []);
       return {
         key,
-        name: cleanMerchant(merchant),
+        name: cleanMerchant(shown),
         count: own.length,
         sum: Math.round(sum * 100) / 100,
         currency: first.currency,

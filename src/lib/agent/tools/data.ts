@@ -1,6 +1,7 @@
 /** Free-form reading: the schema of the user's data and read-only SQL over it. */
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
+import { getDataset } from "@/lib/dataset";
 import { basisWithCautions } from "@/lib/analytics/review";
 import { loadCatalog } from "@/lib/personal";
 import { withGuidance } from "../guidance";
@@ -18,6 +19,11 @@ const describe = tool({
   async run({ userId }) {
     const db = openUserDb(userId);
     const list = (sql: string) => db.prepare(sql).all();
+    // Rows as the person sees them: rules rename merchants, so never read them from the table as stored.
+    const rows = (await getDataset(userId)).transactions.filter((row) => !row.isPlanned);
+    const dates = rows.map((row) => row.bookingDateISO).sort();
+    const merchants = new Map<string, number>();
+    for (const row of rows) merchants.set(row.merchant, (merchants.get(row.merchant) ?? 0) + 1);
     return withGuidance(userId, {
       dialect: "SQLite, SELECT and WITH only. Dates are yyyy-MM-dd text.",
       tables: Object.fromEntries(
@@ -28,14 +34,15 @@ const describe = tool({
       ),
       values: {
         accounts: list("SELECT id, name, type, currency FROM accounts ORDER BY created_at, rowid"),
-        data: db.prepare("SELECT MIN(date) AS first, MAX(date) AS last, COUNT(*) AS rows FROM transactions").get(),
+        data: { first: dates[0] ?? null, last: dates.at(-1) ?? null, rows: rows.length },
         categories: loadCatalog(userId)
           .categories.filter((item) => !item.removed && !item.hidden)
           .map((item) => item.name ?? item.id),
         // The most frequent, as "name (rows)".
-        merchants: list("SELECT merchant || ' (' || COUNT(*) || ')' AS name FROM transactions GROUP BY merchant ORDER BY COUNT(*) DESC LIMIT 30").map(
-          (row) => (row as { name: string }).name
-        ),
+        merchants: [...merchants]
+          .sort(([, a], [, b]) => b - a)
+          .slice(0, 30)
+          .map(([name, count]) => `${name} (${count})`),
       },
       counting:
         "Every result states `counting`. To match what the person sees, pass the switches of their dashboard address: no parameter means the default. planned=1 -> includePlanned; investments=1 -> includeInvestments; debts=0 -> includeDebts: false; deposits=1 -> includeDeposits; taxes=1 -> withholdTaxes (company taxes netted against company income); nointernal=0 -> includeInternalTransfers; period, from, to, currency, kind -> accountKind; account -> account; not -> excludeCategories.",

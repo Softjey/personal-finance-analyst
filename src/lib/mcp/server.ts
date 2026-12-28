@@ -1,4 +1,4 @@
-/** An MCP server for one request: the shared tool registry, and the MCP app that draws charts. */
+/** An MCP server for one request: the shared tool registry, and the MCP apps (chart, import card). */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
@@ -15,7 +15,7 @@ import { explainInput, listedSchema } from "@/lib/agent/listing";
 import { agentTools, runTool } from "@/lib/agent/registry";
 import type { ToolContext } from "@/lib/agent/types";
 import { mcpInstructions, mcpPrompts } from "./guidance";
-import { CHART_APP_URI, chartApp, uiMeta } from "./ui";
+import { apps, toolMeta } from "./ui";
 
 const failure = (text: string): CallToolResult => ({ isError: true, content: [{ type: "text", text }] });
 
@@ -51,14 +51,15 @@ export const createMcpServer = (ctx: ToolContext): Server => {
       description: tool.description,
       inputSchema: listedSchema(tool),
       annotations: tool.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: Boolean(tool.destructive) },
-      ...(tool.view ? { _meta: uiMeta } : {}),
+      ...(toolMeta(tool) ? { _meta: toolMeta(tool) } : {}),
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }) => callTool(ctx, params.name, params.arguments));
-  server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: [chartApp.resource] }));
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: apps.map((app) => app.resource) }));
   server.setRequestHandler(ReadResourceRequestSchema, ({ params }) => {
-    if (params.uri !== CHART_APP_URI) throw new McpError(ErrorCode.InvalidParams, "Unknown resource");
-    return { contents: [chartApp.contents] };
+    const app = apps.find((item) => item.resource.uri === params.uri);
+    if (!app) throw new McpError(ErrorCode.InvalidParams, "Unknown resource");
+    return { contents: [app.contents] };
   });
 
   if (prompts.length) {

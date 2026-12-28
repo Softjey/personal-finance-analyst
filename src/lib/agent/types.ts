@@ -10,6 +10,8 @@ export interface ToolContext {
   confirmed?: boolean;
   /** Where this app is reachable, for links given to an external assistant. */
   baseUrl?: string;
+  /** Which assistant is calling over MCP; an import it makes is marked with it. */
+  client?: string;
 }
 
 export interface AgentTool<I> {
@@ -29,6 +31,12 @@ export interface AgentTool<I> {
   /** What clients are told it takes, when the full shape would be too long (see `listing.ts`). */
   listed?: z.ZodType;
   execute(ctx: ToolContext, input: I): Promise<unknown>;
+  /** Only an MCP app's buttons call it: hidden from the model, here and (by `_meta`) in hosts. */
+  appOnly?: boolean;
+  /** Which MCP app shows its result; the chart app when a `view` names none. */
+  app?: "import";
+  /** More `_meta` for the MCP tool listing. */
+  meta?: Record<string, unknown>;
   /**
    * The picture of a result: the `structuredContent` an MCP client that draws UI shows in the tool's
    * MCP app. It is never put into the model's context.

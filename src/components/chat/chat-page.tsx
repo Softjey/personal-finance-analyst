@@ -4,10 +4,9 @@ import { useChat } from "@ai-sdk/react";
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { ArrowUpIcon, BrainIcon, HistoryIcon, PaperclipIcon, PlusIcon, SquareIcon } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Recommend } from "@/components/assistant/recommend";
-import { ImportReview } from "@/components/import/import-review";
+import { AppImportCard } from "@/components/import-card/app-bridge";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,9 +19,9 @@ import { ChatList } from "./chat-list";
 import { FileTray, PickFiles } from "./files";
 import { canSubmit, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, MAX_TEXT_CHARS, needsNoAi, noAiState, plainText } from "./logic";
 import { Message } from "./messages";
-import { addFiles, clearFiles, discardDraft, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
+import { addFiles, clearFiles, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
 import { SignInAgain } from "./sign-in-again";
-import { note, notice as noticeBox, noticeRow } from "./styles";
+import { note, noticeRow } from "./styles";
 import { useFollow } from "./use-follow";
 import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
@@ -247,17 +246,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
     void regenerate();
   };
 
-  /** The review reports both confirming and discarding; only the server knows which it was. */
-  const onReviewDone = useCallback(async (id: string) => {
-    const response = await fetch(`/api/import/drafts/${encodeURIComponent(id)}?limit=1`).catch(() => null);
-    if (response?.status === 404 || response?.status === 401) discardDraft(id);
-    else finishDraft(id);
-  }, []);
-
-  const renderDraft = useCallback(
-    (id: string) => <DraftSlot key={id} draftId={id} onDone={onReviewDone} />,
-    [onReviewDone]
-  );
+  const renderDraft = useCallback((id: string) => <DraftSlot key={id} draftId={id} version={answered} />, [answered]);
 
   const standalone = draftId && !places.has(draftId) && !discarded.includes(draftId) ? draftId : null;
   const welcome = !hasData && !messages.length && !standalone && !done.length;
@@ -449,24 +438,17 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
   );
 }
 
-function DraftSlot({ draftId, onDone }: { draftId: string; onDone: (id: string) => void }) {
-  const { t } = useI18n();
-  const { done, discarded } = useChatStore();
-  if (discarded.includes(draftId)) return null;
+/** The import card of one draft; it reads the draft again after each answer. */
+function DraftSlot({ draftId, version }: { draftId: string; version: number }) {
   // `chat-draft` is what the page scrolls to (use-follow.ts).
-  if (!done.includes(draftId)) {
-    return (
-      <div className="chat-draft">
-        <ImportReview draftId={draftId} onDone={() => onDone(draftId)} />
-      </div>
-    );
-  }
   return (
-    <section className={`chat-draft ${noticeBox}`}>
-      <strong role="status">{t("chat.done.title")}</strong>
-      <Button asChild variant="default" className="self-start">
-        <Link href="/">{t("chat.done.dashboard")}</Link>
-      </Button>
-    </section>
+    <div className="chat-draft">
+      <AppImportCard
+        draftId={draftId}
+        refresh={version}
+        // A finished card stays where it is, saying so; this only keeps it from being offered as unfinished.
+        onFinished={(card) => (card.state === "done" ? finishDraft(draftId) : undefined)}
+      />
+    </div>
   );
 }

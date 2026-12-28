@@ -1,6 +1,7 @@
 /** `/api/mcp`: stateless Streamable HTTP behind a bearer token. */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { rateLimit } from "@/lib/ai";
+import { clientOfToken } from "@/lib/import/client";
 import { readBody } from "@/lib/http/body";
 import { CORS_HEADERS, json, limited } from "@/lib/oauth/http";
 import { verifyBearer } from "@/lib/oauth/tokens";
@@ -50,6 +51,7 @@ export const handleMcp = async (request: Request): Promise<Response> => {
       source: "mcp",
       lang: grant.lang,
       baseUrl: base,
+      client: clientOfToken(token!),
     });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

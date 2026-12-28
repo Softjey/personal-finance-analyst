@@ -359,4 +359,6 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE accounts ADD COLUMN installment_amount REAL;
   -- What was left to pay when the two above were stated: payments made since lower the count.
   ALTER TABLE accounts ADD COLUMN installment_balance REAL;`,
+  // Which assistant made an import (lib/import/client.ts). NULL: it was uploaded in the app.
+  `ALTER TABLE import_drafts ADD COLUMN client TEXT;`,
 ];

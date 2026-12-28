@@ -105,7 +105,8 @@ it("offers details of calculations, not of import steps", () => {
   expect(agentTools.filter((tool) => !hasDetails(tool.name)).map((tool) => tool.name).sort()).toEqual(
     [
       "add_import_transactions", "apply_import_categories", "build_import_draft", "get_import_draft",
-      "list_import_files", "list_uncategorized_merchants", "run_import_parser", "update_import_draft",
+      "import_action", "import_view", "list_import_files", "list_uncategorized_merchants", "run_import_parser", "show_import",
+      "update_import_draft",
     ]
   );
 });
