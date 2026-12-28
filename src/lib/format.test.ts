@@ -12,12 +12,19 @@ describe("formatMoney", () => {
       for (const currency of ["EUR", "PLN", "UAH"]) {
         expect(formatMoney(-950, currency)).toContain("−");
         expect(formatMoney(-950, currency)).not.toContain("-");
-        expect(formatMoneyCompact(-1500, currency)).not.toContain("-");
+        expect(formatMoneyCompact(-1500)).not.toContain("-");
         expect(formatMoney(-0, currency)).toBe(formatMoney(0, currency));
         expect(formatMoney(-0.001, currency)).toBe(formatMoney(0, currency));
       }
     }
   });
+});
+
+it("writes the amount, then the currency code, in every language", () => {
+  setFormatLocale("uk-UA");
+  expect([plain(formatMoney(9183, "PLN")), plain(formatMoney(-143.5, "EUR"))]).toEqual(["9 183 PLN", "−143,50 EUR"]);
+  setFormatLocale("en-US");
+  expect(plain(formatMoney(9183, "PLN"))).toBe("9,183 PLN");
 });
 
 describe("dates and months", () => {
@@ -35,7 +42,7 @@ describe("dates and months", () => {
 
 it("keeps enough digits of a small exchange rate", () => {
   setFormatLocale("en-US");
-  expect(formatRate(0.0208, "EUR")).toBe("€0.0208");
+  expect(formatRate(0.0208, "EUR")).toBe("0.0208\u00a0EUR");
 });
 
 it("shortens thousands the way the language writes them", () => {

@@ -23,7 +23,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
         aria-describedby={undefined}
         className={cn(
           // Centred without a transform, so that fixed things inside (the notice) still sit on the screen.
-          "fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-24px)] w-[min(640px,calc(100vw-24px))] overflow-auto rounded-2xl border bg-popover p-5 text-popover-foreground outline-none",
+          "fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-24px)] w-[min(640px,calc(100vw-24px))] overflow-auto rounded-card bg-popover p-6 text-popover-foreground shadow-dialog outline-none",
           className
         )}
         {...props}
@@ -35,7 +35,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-title font-semibold", className)} {...props} />;
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-lg font-semibold", className)} {...props} />;
 }
 
 export { Dialog, DialogContent, DialogTitle };

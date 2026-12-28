@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
+import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { control } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +18,12 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      className={cn(control, "flex min-h-10 cursor-pointer items-center justify-between gap-2 py-1.5 pr-3 pl-3 text-left text-sm max-md:min-h-11 [&>span:first-child]:truncate", className)}
+      className={cn(control, "flex min-h-10 cursor-pointer items-center justify-between gap-2 py-1.5 pr-3 pl-3 text-left text-sm font-medium [&>span:first-child]:truncate", className)}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+        <ChevronDownIcon className="size-3.5 flex-none text-muted-foreground" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -37,7 +37,7 @@ function SelectContent({ className, children, ...props }: React.ComponentProps<t
         position="popper"
         sideOffset={4}
         collisionPadding={8}
-        className={cn("z-[60] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-menu", className)}
+        className={cn("z-[60] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-popover", className)}
         {...props}
       >
         <SelectPrimitive.Viewport className="p-1.5">{children}</SelectPrimitive.Viewport>
@@ -51,14 +51,14 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 text-sm outline-none select-none data-highlighted:bg-muted data-[state=checked]:font-medium data-disabled:opacity-50 max-md:min-h-11",
+        "flex min-h-[34px] cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 text-sm outline-none select-none data-highlighted:bg-muted data-[state=checked]:bg-brand-soft data-[state=checked]:font-semibold data-[state=checked]:text-primary data-disabled:opacity-50 max-md:min-h-10",
         className
       )}
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator>
-        <CheckIcon aria-hidden="true" className="size-4 text-primary" />
+        <CheckIcon className="size-4 text-primary" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );

@@ -4,7 +4,7 @@
  * Groups and their categories, the person's own included, with a search box and three-way group ticks.
  * Everything is ticked until something is taken off. Controlled by a `Choice` (`useChoiceParam`).
  */
-import { ChevronRightIcon, SearchIcon } from "lucide-react";
+import { ChevronDownIcon, SearchIcon } from "@/components/icons";
 import { useId, useMemo, useState } from "react";
 import { Dot } from "@/components/bits";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export function CategoryTree({ value, onChange, unsorted, className }: CategoryT
           {ticked === all.length ? t("tree.none") : t("tree.all")}
         </Button>
       </div>
-      <label className="flex min-h-10 flex-none items-center gap-2 rounded-lg border border-input px-3 text-muted-foreground focus-within:border-primary focus-within:ring-3 focus-within:ring-brand-soft max-md:min-h-11">
+      <label className="flex min-h-10 flex-none items-center gap-2 rounded-md border border-input px-3 text-muted-foreground focus-within:border-primary focus-within:ring-3 focus-within:ring-brand-soft max-md:min-h-11">
         <SearchIcon aria-hidden="true" className="size-4 flex-none" />
         <input type="search" className="min-w-0 flex-1 border-0 bg-transparent text-sm text-foreground outline-none" value={query} placeholder={t("tree.search")} aria-label={t("tree.search")} onChange={(event) => setQuery(event.target.value)} />
       </label>
@@ -102,7 +102,7 @@ function Group({
         </label>
         {!single && (
           <button type="button" className="grid size-8 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted max-md:size-11" aria-expanded={open} aria-controls={listId} aria-label={t("tree.expand", { name: group.name })} onClick={onToggle}>
-            <ChevronRightIcon aria-hidden="true" className={cn("size-4", open && "rotate-90")} />
+            <ChevronDownIcon className={cn("size-3.5", open && "rotate-180")} />
           </button>
         )}
       </div>

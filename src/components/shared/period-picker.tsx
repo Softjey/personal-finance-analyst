@@ -4,8 +4,8 @@
  * Which stretch of time a page shows: a drop-down on a computer, a sheet on a phone, and a small
  * dialog for a range of one's own. Controlled; `usePeriodParam` keeps the value in the address.
  */
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
+import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { dialogButton, ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,7 +59,7 @@ export function PeriodPicker({ value, onChange, defaultPeriod = "all", className
   const list = (
     <div role="listbox" aria-label={t("control.period")} className="flex flex-col" onKeyDown={walk}>
       {PERIOD_GROUPS.map((group, index) => (
-        <div key={group[0]} role="group" className={cn("flex flex-col", index > 0 && "mt-1.5 border-t pt-1.5")}>
+        <div key={group[0]} role="group" className={cn("flex flex-col", index > 0 && "mt-1 border-t pt-1")}>
           {group.map((period) => {
             const chosen = value.period === period;
             return (
@@ -70,12 +70,12 @@ export function PeriodPicker({ value, onChange, defaultPeriod = "all", className
                 aria-selected={chosen}
                 autoFocus={chosen}
                 className={cn(
-                  "flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-2.5 text-left text-sm max-md:min-h-11",
-                  chosen ? "bg-brand-soft font-medium text-primary" : "bg-transparent text-foreground hover:bg-muted"
+                  "flex min-h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-md border-0 px-2.5 text-left text-sm max-md:min-h-10",
+                  chosen ? "bg-brand-soft font-semibold text-primary" : "bg-transparent text-foreground hover:bg-muted"
                 )}
                 onClick={() => pick(period)}
               >
-                <CheckIcon aria-hidden="true" className={cn("size-4 flex-none", !chosen && "invisible")} />
+                <CheckIcon className={cn("size-4 flex-none", !chosen && "invisible")} />
                 {t(`period.${period}`)}
               </button>
             );
@@ -86,9 +86,9 @@ export function PeriodPicker({ value, onChange, defaultPeriod = "all", className
   );
 
   const trigger = (
-    <Button size="none" className={cn("inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-foreground max-md:min-h-11", className)} aria-haspopup="listbox" aria-expanded={open} aria-label={`${t("control.period")}: ${label}`} {...(phone && { onClick: () => setOpen(true) })}>
+    <Button className={cn("min-w-0", className)} aria-haspopup="listbox" aria-expanded={open} aria-label={`${t("control.period")}: ${label}`} {...(phone && { onClick: () => setOpen(true) })}>
       <span className="truncate">{label}</span>
-      <ChevronDownIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+      <ChevronDownIcon className="size-3.5 flex-none" />
     </Button>
   );
 

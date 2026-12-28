@@ -4,16 +4,17 @@
  * The frame of every page of the app: a sidebar on a wide window, a rail of icons on a narrow one, a
  * header and a bottom bar on a phone. Pages bring their own heading and controls.
  */
-import { LogInIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { LogInIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { DemoBanner } from "@/components/demo-button";
+import { AddIcon, UploadIcon } from "@/components/icons";
 import { GuestStart } from "@/components/guest/start";
 import { AppFooter } from "@/components/settings/app-footer";
 import { AccountMenu } from "@/components/shell/account-menu";
-import { DATA_PATHS, NAV, type NavItem } from "@/components/shell/nav";
+import { CANVAS_PATHS, DATA_PATHS, NAV, type NavItem } from "@/components/shell/nav";
 import { StartScreen } from "@/components/start-screen";
 import { useAccount } from "@/lib/account-context";
 import { showsStart, signInHref, UPLOAD_PATH } from "@/lib/demo/start";
@@ -51,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         current(item) ? "bg-brand-soft font-semibold text-primary hover:text-primary" : "font-medium text-ink-2 hover:bg-muted"
       )}
     >
-      <item.icon aria-hidden="true" className="size-4.5 flex-none" />
+      <item.icon className="size-4.5 flex-none" />
       <span className="truncate max-lg:sr-only">{t(`nav.${item.label}`)}</span>
     </Link>
   );
@@ -61,22 +62,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       key={item.href}
       href={item.href}
       aria-current={current(item) ? "page" : undefined}
-      className={cn("flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-center text-2xs", current(item) ? "font-semibold text-primary" : "font-medium text-muted-foreground")}
+      className={cn("flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-center text-2xs font-medium", current(item) ? "text-primary" : "text-muted-foreground")}
     >
-      <item.icon aria-hidden="true" className="size-5 flex-none" />
+      <item.icon className="size-5 flex-none" />
       <span className="w-full truncate">{t(`nav.${item.short}`)}</span>
     </Link>
   );
 
   return (
-    <div className="flex min-h-dvh max-md:flex-col">
+    <div className={cn("flex min-h-dvh max-md:flex-col", CANVAS_PATHS.includes(pathname) && "bg-canvas")}>
       <aside className="sticky top-0 flex h-dvh w-60 flex-none flex-col gap-4 overflow-y-auto bg-sidebar px-3 py-4 max-lg:w-16 max-md:hidden">
         <Link href="/" className="flex h-10 flex-none items-center gap-2.5 rounded-lg px-1.5 text-base font-semibold max-lg:justify-center max-lg:px-0">
-          <BrandLogo size={16} className="rounded-lg" />
+          <BrandLogo />
           <span className="max-lg:sr-only">My Finance</span>
         </Link>
         <Link href={UPLOAD_PATH} title={t("nav.add")} className="flex h-10 flex-none items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">
-          <UploadIcon aria-hidden="true" className="size-4.5 flex-none" />
+          <UploadIcon className="size-4.5 flex-none" />
           <span className="max-lg:sr-only">{t("nav.add")}</span>
         </Link>
         <nav className="flex flex-col gap-0.5" aria-label={t("a11y.sections")}>
@@ -88,14 +89,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <header className="flex items-center gap-2.5 py-2 pr-2.5 pl-4 md:hidden">
-        <BrandLogo size={16} className="rounded-lg" />
+      <header className="flex items-center gap-2.5 py-3 pr-2.5 pl-4 md:hidden">
+        <BrandLogo />
         <span className="min-w-0 flex-1 truncate text-base font-semibold">My Finance</span>
         {signIn}
         <AccountMenu variant="bar" />
       </header>
 
-      <main className="flex min-w-0 flex-1 flex-col gap-4 p-6 max-md:px-4 max-md:pt-1 max-md:pb-28">
+      <main className={cn("flex min-w-0 flex-1 flex-col gap-4 p-6 max-md:pt-1 max-md:pb-28", CANVAS_PATHS.includes(pathname) ? "max-md:px-3.5 max-md:[--page-gutter:14px]" : "max-md:px-4")}>
         {f.isDemo && <DemoBanner />}
         {start ? <StartScreen /> : children}
         <AppFooter />
@@ -105,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 bg-sidebar px-1 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden [body:has(.chat-composer_textarea:focus,[data-chat-instructions]:focus)_&]:hidden" aria-label={t("a11y.sections")}>
         {NAV.slice(0, 2).map(barLink)}
         <Link href={UPLOAD_PATH} aria-label={t("nav.add")} className="grid size-12 place-items-center self-center justify-self-center rounded-full bg-primary text-primary-foreground hover:text-primary-foreground">
-          <PlusIcon aria-hidden="true" className="size-6" />
+          <AddIcon size={22} />
         </Link>
         {NAV.slice(2).map(barLink)}
       </nav>
