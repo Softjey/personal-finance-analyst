@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { openUserDb, transaction } from "@/lib/db";
 import { round2 } from "@/lib/currencies";
 import { createRules, listRules } from "@/lib/personal/store";
-import type { AccountKind, AccountType, TransactionCategory } from "@/types/bank";
+import type { AccountKind, AccountType, Installment, TransactionCategory } from "@/types/bank";
 
 export interface NewAccount {
   id?: string;
@@ -18,6 +18,7 @@ export interface NewAccount {
   balanceDate?: string | null;
   isDemo?: boolean;
   importId?: string | null;
+  installment?: Installment | null;
 }
 
 export interface NewTransaction {
@@ -91,8 +92,9 @@ export const createAccount = (userId: string, account: NewAccount): string => {
   const digits = (account.number ?? "").replace(/\D/g, "");
   openUserDb(userId)
     .prepare(
-      `INSERT INTO accounts (id, name, number, currency, kind, type, balance, balance_date, is_demo, import_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO accounts (id, name, number, currency, kind, type, balance, balance_date, is_demo, import_id, created_at,
+         installment_payments, installment_amount, installment_balance)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -105,7 +107,11 @@ export const createAccount = (userId: string, account: NewAccount): string => {
       account.balanceDate ?? null,
       account.isDemo ? 1 : 0,
       account.importId ?? null,
-      Date.now()
+      Date.now(),
+      account.installment?.payments ?? null,
+      account.installment ? round2(account.installment.amount) : null,
+      // A new account's balance is all there is to it, so it is what is left to pay.
+      account.installment ? round2(Math.abs(account.balance ?? 0)) : null
     );
   return id;
 };

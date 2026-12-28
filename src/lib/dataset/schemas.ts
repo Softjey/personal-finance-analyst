@@ -67,6 +67,13 @@ export const bulkPatch = z.union([
   z.object({ ids, internal: z.boolean() }),
 ]);
 
+export const installment = z.strictObject({
+  /** Payments still to make. */
+  payments: z.number().int().min(1).max(600),
+  /** The size of each, in the account currency. */
+  amount: z.number().min(0.01).max(MAX_AMOUNT),
+});
+
 const accountFields = {
   name: z.string().trim().min(1).max(80),
   type: z.enum(["bank", "cash", "investment", "debt", "deposit"]),
@@ -80,14 +87,20 @@ export const newAccount = z.object({
   currency: z.string().trim().toUpperCase().refine((code): boolean => isSupportedCurrency(code), "Unsupported currency"),
   kind: accountFields.kind.optional(),
   balance: accountFields.balance.optional(),
+  /** Debts only. */
+  installment: installment.nullish(),
   clearDemo: z.boolean().optional(),
 });
 
 export const accountPatch = z
   .object(accountFields)
   .partial()
-  /** The day `balance` is true for; today when omitted. */
-  .extend({ balanceDate: date.optional() });
+  .extend({
+    /** The day `balance` is true for; today when omitted. */
+    balanceDate: date.optional(),
+    /** Debts only; null: no instalment plan after all. */
+    installment: installment.nullable().optional(),
+  });
 
 export const plannedFields = z.object({
   accountId: id,

@@ -153,6 +153,8 @@ const overview = tool(
         from: account.periodStart,
         to: account.exportDate,
         transactions: account.transactionCount,
+        ...(account.updatedAt === undefined ? {} : { updated: isoDay(new Date(account.updatedAt)) }),
+        ...(account.installment ? { installment: account.installment } : {}),
         included: counted.has(account.id),
       })),
       currencies: [...new Set(data.accounts.map((account) => account.currency))],

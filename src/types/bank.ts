@@ -69,6 +69,12 @@ export type AccountKind = "Business" | "Personal" | "Unknown";
 /** Where the money sits. Everything except "bank" has its own capital toggle or group. */
 export type AccountType = "bank" | "cash" | "investment" | "debt" | "deposit";
 
+/** A debt paid in instalments: how many payments are left and the size of each, in the account currency. */
+export interface Installment {
+  payments: number;
+  amount: number;
+}
+
 export interface AccountSummary {
   id: string;
   /** Masked account number for display (e.g. "**** 1234"), or "" when there is none. */
@@ -95,6 +101,15 @@ export interface AccountSummary {
   isDemo?: boolean;
   /** Nobody stated a balance, so it is counted from zero. */
   balanceUnknown?: boolean;
+  /**
+   * When the figure was last brought up to date, in epoch milliseconds: the last statement import, or,
+   * for an account no statement fed, the last change by a person or an assistant.
+   */
+  updatedAt?: number;
+  /** Statements feed the account, so an old `updatedAt` means missing data. */
+  fromStatements?: boolean;
+  /** Only on a debt with payments still to make. */
+  installment?: Installment;
 }
 
 export interface BankTransaction {

@@ -123,6 +123,11 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     sourceKey: row.source_key,
     importId: row.import_id,
     createdAt: row.created_at,
+    // Only where set, so that a file without them still loads into the previous version.
+    ...(row.updated_at !== null && { updatedAt: row.updated_at }),
+    ...(row.installment_payments !== null && {
+      installment: { payments: row.installment_payments, amount: row.installment_amount, balance: row.installment_balance },
+    }),
   }));
   yield `],"transactions":[`;
   yield* items(rows(userId, "transactions", max.transactions), (row) =>

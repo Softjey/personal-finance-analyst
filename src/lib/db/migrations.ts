@@ -353,4 +353,10 @@ export const USER_MIGRATIONS: readonly string[] = [
     deleted_at INTEGER,
     block TEXT
   );`,
+  // Instalment plans on debts, and when a person last changed an account's figure.
+  `ALTER TABLE accounts ADD COLUMN updated_at INTEGER;
+  ALTER TABLE accounts ADD COLUMN installment_payments INTEGER;
+  ALTER TABLE accounts ADD COLUMN installment_amount REAL;
+  -- What was left to pay when the two above were stated: payments made since lower the count.
+  ALTER TABLE accounts ADD COLUMN installment_balance REAL;`,
 ];
