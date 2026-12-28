@@ -43,20 +43,20 @@ describe("extra filters in the address", () => {
 describe("own transfers", () => {
   it("shows the two sides as one entry", () => {
     const [out, into] = move();
-    expect(pairTransfers([into!, out!], context.rateToBase)).toEqual([{ type: "transfer", id: out!.id, out, in: into }]);
+    expect(pairTransfers([into!, out!], context.rateOn)).toEqual([{ type: "transfer", id: out!.id, out, in: into }]);
   });
 
   it("keeps a side without a partner and does not pair distant or unequal rows", () => {
     const [out] = move("2026-12-01");
     const [, late] = move("2026-12-20");
-    expect(pairTransfers([out!, late!], context.rateToBase).map((entry) => entry.type)).toEqual(["single", "single"]);
+    expect(pairTransfers([out!, late!], context.rateOn).map((entry) => entry.type)).toEqual(["single", "single"]);
   });
 
   it("gives each row the closest partner", () => {
     const small = row({ accountId: "a", amount: -100, isInternalTransfer: true });
     const exact = row({ accountId: "a", amount: -110, isInternalTransfer: true });
     const into = row({ accountId: "b", amount: 110, isInternalTransfer: true });
-    const entries = pairTransfers([small, exact, into], context.rateToBase);
+    const entries = pairTransfers([small, exact, into], context.rateOn);
     expect(entries.find((entry) => entry.type === "transfer")?.id).toBe(exact.id);
   });
 });
