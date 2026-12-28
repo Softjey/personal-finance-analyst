@@ -5,7 +5,7 @@
 import { addDays, addMonths, format, getDaysInMonth, parseISO, startOfMonth } from "date-fns";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
-import type { NewAccount, NewPlannedTransaction, NewTransaction } from "@/lib/dataset/store";
+import type { NewAccount, NewTransaction } from "@/lib/dataset/store";
 import type { TransactionCategory } from "@/types/bank";
 
 const MONTHS = 13;
@@ -13,7 +13,6 @@ const MONTHS = 13;
 export interface DemoData {
   accounts: (NewAccount & { id: string })[];
   transactions: (NewTransaction & { id: string })[];
-  planned: (NewPlannedTransaction & { id: string })[];
 }
 
 /** mulberry32: tiny seeded PRNG. */
@@ -136,16 +135,6 @@ export const generateDemo = (endDate: string): DemoData => {
     rest: Partial<NewAccount> = {}
   ): DemoData["accounts"][number] => ({ id, name, currency, balance: opening, isDemo: true, ...rest });
 
-  const next = startOfMonth(addMonths(end, 1));
-  const planned = (id: number, offset: number, description: string, amount: number): DemoData["planned"][number] => ({
-    id: `demo-plan-${id}`,
-    accountId: "demo-main",
-    date: format(addDays(next, offset), "yyyy-MM-dd"),
-    description,
-    amount,
-    category: categorize({ description, amount }),
-  });
-
   return {
     accounts: [
       account("demo-main", "Main card (demo)", "EUR", 2400, { number: "0001" }),
@@ -159,6 +148,5 @@ export const generateDemo = (endDate: string): DemoData => {
       account("demo-deposit", "Deposit · apartment (demo)", "EUR", 0, { type: "deposit" }),
     ],
     transactions,
-    planned: [planned(1, 0, "Northwind Studio SALARY", 2900), planned(2, 1, "Rent, Maple Street apartment", -950)],
   };
 };

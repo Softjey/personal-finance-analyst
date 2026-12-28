@@ -34,7 +34,6 @@ export const corePl: Dictionary = {
   "filter.currency": "Waluta",
   "filter.currency.all": "Wszystkie",
   "filter.currency.tooltip": "Wszystko w {base} po aktualnym kursie (EBC, NBU): {rates}. Wybierz jedną walutę, aby zobaczyć kwoty bez przeliczania.",
-  "filter.includePlanned": "Uwzględnij zaplanowane ({count})",
   "filter.includeInvestments": "Wliczaj inwestycje do majątku",
   "filter.includeDebts": "Wliczaj długi do majątku",
   "filter.includeDebts.title": "Włączone: rachunki długów wchodzą do majątku. Pożyczki i spłaty to przelewy wewnętrzne, nie wydatki",
@@ -85,7 +84,6 @@ export const corePl: Dictionary = {
   "th.merchant": "Sprzedawca",
   "th.balanceAfter": "Saldo po",
   "th.savings": "Oszcz.",
-  "badge.planned": "plan",
   "tx.internal": "(wewnętrzny)",
 
   "quarter.changed": "Co się zmieniło: {from} → {to}",

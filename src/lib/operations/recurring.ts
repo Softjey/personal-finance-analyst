@@ -40,8 +40,8 @@ export interface Guesses {
  * @param hidden keys the person once said are not regular payments: those stay hidden
  */
 export const recurringGuesses = (rows: readonly BankTransaction[], hidden: string[], today: string): Guesses => {
-  const real = rows.filter((row) => !row.isPlanned && !row.isInternalTransfer && !row.excluded && row.bookingDateISO <= today);
-  const report = regularPayments(real, [], hidden, today);
+  const real = rows.filter((row) => !row.isInternalTransfer && !row.excluded && row.bookingDateISO <= today);
+  const report = regularPayments(real, hidden, today);
 
   const groups = new Map<string, BankTransaction[]>();
   for (const row of real) {

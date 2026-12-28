@@ -188,7 +188,7 @@ not `f.filteredTransactions` and friends. When the last page has moved, delete `
 - `lib/operations/**`, `lib/i18n/operations-page.ts`, `lib/i18n/pl/operations-page.ts`
 
 **Neither edits** (stop importing what you no longer need): the shell, `components/shared/**`,
-`components/legacy/data-frame.tsx`, `filter-bar-menus.tsx`, `components/manual/{client,fields,money-back,planned}.tsx`,
+`components/legacy/data-frame.tsx`, `filter-bar-menus.tsx`, `components/manual/{client,fields,money-back}.tsx`,
 `lib/query-state.ts`, `lib/period.ts`, `lib/i18n/{core,shared,transactions}.ts`. A new form part that
 both need goes into one branch first.
 

@@ -16,7 +16,6 @@ import {
   compare,
   defaultSmall,
   guessCheck,
-  merchantOf,
   monthRows,
   paymentShape,
   totalsOf,
@@ -48,7 +47,6 @@ export const filters = {
   accountCurrency: currency.optional(),
   accountKind: z.enum(["Personal", "Business"]).optional(),
   currency: currency.optional(),
-  includePlanned: z.boolean().optional(),
   includeInvestments: z.boolean().optional(),
   includeDebts: z.boolean().optional(),
   includeDeposits: z.boolean().optional(),
@@ -117,7 +115,6 @@ const overview = tool(
       (openUserDb(userId).prepare("SELECT id FROM accounts WHERE balance IS NULL").all() as { id: string }[]).map((row) => row.id)
     );
     const latest = data.accounts.reduce((max, account) => ((account.exportDate ?? "") > max ? account.exportDate! : max), "");
-    const real = data.transactions.filter((row) => !row.isPlanned);
     const reach = new Map(accountData(data.accounts, data.transactions).map((item) => [item.account.id, item]));
     const gaps = data.accounts.flatMap((account) => {
       const found: { account: string; issue: string }[] = [];
@@ -158,7 +155,6 @@ const overview = tool(
         included: counted.has(account.id),
       })),
       currencies: [...new Set(data.accounts.map((account) => account.currency))],
-      plannedRows: data.transactions.length - real.length,
       dataGaps: gaps.slice(0, 20),
       uncategorizedShare: view.expense
         ? round2(uncategorized.reduce((total, row) => total + Math.abs(Math.min(row.amount, 0)), 0) / view.expense)
@@ -239,27 +235,14 @@ const predict = tool(
   async (userId, input) => {
     const { months = 6, ...rest } = input;
     const data = await dataset(userId);
-    const view = buildView(data, { ...rest, includePlanned: false });
-    const planned = buildView(data, { ...rest, includePlanned: true }).analyzed.filter((row) => row.isPlanned);
-    return {
-      basis: basisWithCautions(view),
-      ...forecast(view.months, months),
-      ...(planned.length
-        ? {
-            plannedRows: planned.slice(0, 10).map((row) => ({
-              date: row.bookingDateISO,
-              amount: round2(row.amount),
-              merchant: clip(merchantOf(row)),
-            })),
-          }
-        : {}),
-    };
+    const view = buildView(data, rest);
+    return { basis: basisWithCautions(view), ...forecast(view.months, months) };
   }
 );
 
 const check = tool(
   "check_data",
-  "What a total does not show: own transfers counted as spending, money in that may be paid back, double charges, price changes, started and stopped payments, new payees, missing months, planned rows already paid, unsorted payees. Call it first for open questions (what matters, what am I missing, before year end, a saving plan, can I trust the figures) and when a warning points here.",
+  "What a total does not show: own transfers counted as spending, money in that may be paid back, double charges, price changes, started and stopped payments, new payees, missing months, unsorted payees. Call it first for open questions (what matters, what am I missing, before year end, a saving plan, can I trust the figures) and when a warning points here.",
   filters,
   async (userId, input) => {
     const data = await dataset(userId);
@@ -271,7 +254,7 @@ const check = tool(
 
 const analysis = tool(
   "run_analysis",
-  "Your JavaScript in a sandbox, for what query cannot do: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, planned, inMonthlyAverage}] (monthly figure = sum of inMonthlyAverage rows / averageMonths), accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
+  "Your JavaScript in a sandbox, for what query cannot do: define function analyze(data) returning JSON. data = {currency, period, averageMonths, transactions: [{date, month, amount (negative = out), category, group, merchant, description, account, internal, inMonthlyAverage}] (monthly figure = sum of inMonthlyAverage rows / averageMonths), accounts: [{name, type, kind, currency, balance}]}. No imports or network.",
   {
     ...filters,
     code: z.string().min(1).max(20_000),

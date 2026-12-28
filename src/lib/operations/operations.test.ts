@@ -13,7 +13,7 @@ const row = (values: Partial<BankTransaction> = {}): BankTransaction => {
     id: `t${next}`, accountId: "main", accountAlias: "Main", accountKind: "Personal", accountNumber: "", currency: "PLN",
     bookingDate: date, valueDate: date, bookingDateISO: date, monthKey: date.slice(0, 7), description: "Biedronka", merchant: "Biedronka",
     counterparty: null, counterpartyAccount: null, amount: -100, balanceAfter: 0, amountPivot: 0, balanceAfterPivot: 0,
-    category: "Groceries", isInternalTransfer: false, isPlanned: false, order: next, ...values,
+    category: "Groceries", isInternalTransfer: false, order: next, ...values,
   };
 };
 

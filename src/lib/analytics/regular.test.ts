@@ -13,7 +13,6 @@ const row = (date: string, merchant: string, amount: number, over: Partial<BankT
     description: merchant,
     amount,
     category: "Subscriptions & Apps",
-    isPlanned: false,
     isInternalTransfer: false,
     ...over,
   }) as unknown as BankTransaction;
@@ -27,7 +26,7 @@ describe("regularPayments", () => {
     ...monthly("Gym", [100, 100, 100], {}, 6),
     ...monthly("Rent", [950, 950, 950, 950, 950, 950], { category: "Housing" }),
   ];
-  const report = regularPayments(rows, [], [], "2026-12-26");
+  const report = regularPayments(rows, [], "2026-12-26");
 
   it("totals what is active and says what changed price", () => {
     expect(report.active.map((item) => item.merchant)).toEqual(["Rent", "Netflix"]);
@@ -41,7 +40,7 @@ describe("regularPayments", () => {
     const rows = [...Array.from({ length: 9 }, () => 43), 60, 60, 60].map((amount, index) =>
       row(`2026-${String(index + 1).padStart(2, "0")}-05`, "Netflix", -amount)
     );
-    const result = regularPayments(rows, [], [], "2026-12-26");
+    const result = regularPayments(rows, [], "2026-12-26");
     expect(result.stopped).toEqual([]);
     expect(result.active).toHaveLength(1);
     expect(result.active[0]).toMatchObject({ amount: 60, priceChange: { from: 43, to: 60, since: "2026-10-05" } });
@@ -53,17 +52,17 @@ describe("regularPayments", () => {
       // Every amount differs, but for one repeat about a year later.
       return row(date, "Grocer", index === 41 ? -23 : -(20 + index * 3), { category: "Groceries" });
     });
-    expect(regularPayments(shop, [], [], "2026-12-26").active.map((item) => item.cadence)).not.toContain("yearly");
+    expect(regularPayments(shop, [], "2026-12-26").active.map((item) => item.cadence)).not.toContain("yearly");
   });
 
   it("states a yearly payment as exactly its amount per year", () => {
     const rows = [row("2025-03-15", "Insurer", -1225), row("2026-03-16", "Insurer", -1225)];
-    expect(regularPayments(rows, [], [], "2026-12-26").active[0].perYear).toBe(1225);
+    expect(regularPayments(rows, [], "2026-12-26").active[0].perYear).toBe(1225);
   });
 
   it("does not call a swinging bill a price change", () => {
     const bills = monthly("Power", [80, 62, 75, 57, 69, 52]);
-    expect(regularPayments(bills, [], [], "2026-12-26").active[0].priceChange).toBeNull();
+    expect(regularPayments(bills, [], "2026-12-26").active[0].priceChange).toBeNull();
   });
 
   it("lists what stopped separately", () => {
@@ -72,13 +71,12 @@ describe("regularPayments", () => {
 
   it("does not call a payment stopped when its account has no newer statement", () => {
     const old = monthly("Old", [10, 10, 10], { accountId: "b" }, 3);
-    expect(regularPayments([...rows, ...old], [], [], "2026-12-26").active.map((item) => item.merchant)).toContain("Old");
+    expect(regularPayments([...rows, ...old], [], "2026-12-26").active.map((item) => item.merchant)).toContain("Old");
   });
 
-  it("expects the next 30 days once, planned ones included, and leaves hidden ones out", () => {
-    const planned = [row("2027-01-05", "Rent", -960, { isPlanned: true })];
-    const next = regularPayments(rows, planned, [report.active[1].key], "2026-12-26");
-    expect(next.coming).toEqual([{ date: "2027-01-05", merchant: "Rent", amount: 960, planned: true }]);
+  it("expects the next 30 days once and leaves hidden ones out", () => {
+    const next = regularPayments(rows, [report.active[1].key], "2026-12-26");
+    expect(next.coming.map((item) => item.merchant)).toEqual(["Rent"]);
     expect(next.hidden.map((item) => item.merchant)).toEqual(["Netflix"]);
   });
 });

@@ -12,7 +12,6 @@ import { POST as chat } from "./chat/route";
 import { DELETE as revoke, POST as createToken } from "./connections/route";
 import { PATCH as editDraft } from "./import/drafts/[id]/route";
 import { POST as createDraft } from "./import/drafts/route";
-import { POST as addPlanned } from "./planned/route";
 import { POST as preferences } from "./preferences/route";
 import { POST as addTransaction } from "./transactions/route";
 
@@ -60,7 +59,6 @@ describe("JSON bodies over the shared limit", () => {
       "revoke token": revoke,
       "edit draft": (request: Request) => editDraft(request, params),
       "new draft": createDraft,
-      planned: addPlanned,
       preferences,
       transactions: addTransaction,
     })

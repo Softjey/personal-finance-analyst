@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "@/lib/auth/session";
+import { openUserDb } from "@/lib/db";
 import { loadDemo, removeDemo } from "@/lib/demo/load";
 import { FinanceProvider, useFinance, type FinanceModel } from "@/lib/finance-context";
 import { LanguageProvider } from "@/lib/i18n-context";
@@ -9,21 +10,18 @@ import { useTempDataDir } from "@/test-utils";
 import type { BankDataset } from "@/types/bank";
 import {
   addAccount,
-  addPlanned,
   addTransaction,
   deleteAccount,
-  deletePlanned,
   deleteRule,
   deleteTransactions,
   setCategory,
   setInternal,
   updateAccount,
-  updatePlanned,
   updateTransaction,
 } from "./edit";
 import { getDataset } from "./index";
 import { amount, newTransaction } from "./schemas";
-import { createAccount, insertTransactions, listCategoryRules, saveCategoryRule } from "./store";
+import { createAccount, insertPlanned, insertTransactions, listCategoryRules, saveCategoryRule } from "./store";
 import { rememberUndo, undo } from "./undo";
 
 const rates = { EUR: 1, USD: 0.5 };
@@ -170,24 +168,17 @@ describe("delete and undo", () => {
   it("removes an account with its rows and brings everything back once", async () => {
     const accountId = cashAccount();
     spend(accountId, -10);
-    addPlanned(userId, [{ accountId, date: "2030-01-01", amount: -5, description: "Rent" }]);
+    insertPlanned(userId, [{ accountId, date: "2030-01-01", amount: -5, description: "Rent" }]);
+    const stored = () => openUserDb(userId).prepare("SELECT * FROM planned_transactions").all();
+    const kept = stored();
     const before = await data();
     const token = rememberUndo(userId, deleteAccount(userId, accountId));
     expect(await data()).toMatchObject({ accounts: [], transactions: [] });
     expect(undo(userId, "wrong")).toBe(false);
     expect(undo(userId, token)).toBe(true);
     expect(await data()).toEqual(before);
+    expect(stored()).toEqual(kept);
     expect(undo(userId, token)).toBe(false);
-  });
-
-  it("edits and removes planned payments without touching the balance", async () => {
-    const accountId = cashAccount();
-    const [id] = addPlanned(userId, [{ accountId, date: "2030-01-01", amount: -5, description: "Rent" }]);
-    updatePlanned(userId, id, { amount: -7, description: "New rent", category: "Housing" });
-    expect(await row(id)).toMatchObject({ isPlanned: true, amount: -7, merchant: "New rent", balanceAfter: 493 });
-    expect((await data()).accounts[0].currentBalance).toBe(500);
-    deletePlanned(userId, id);
-    expect((await data()).transactions).toEqual([]);
   });
 
   it("never reaches into another user's rows", () => {
@@ -206,9 +197,6 @@ describe("demo data", () => {
     const entry = { name: "Mine", currency: "EUR", type: "cash" as const };
     expect(() => addAccount(userId, entry)).toThrow("demo_data");
     expect(() => spend("demo-cash", -1)).toThrow("demo_data");
-    expect(() => addPlanned(userId, [{ accountId: "demo-main", date: "2030-01-01", amount: -1, description: "x" }])).toThrow(
-      "demo_data"
-    );
     // Playing with the demo rows themselves is fine.
     setCategory(userId, ["demo-tx-1"], "Income");
     addAccount(userId, { ...entry, clearDemo: true });

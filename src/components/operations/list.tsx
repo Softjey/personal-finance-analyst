@@ -3,7 +3,6 @@
 /** The operations, day by day. */
 import { Dot } from "@/components/bits";
 import { MoneyAmount } from "@/components/shared/money-amount";
-import { Badge } from "@/components/ui/badge";
 import { shiftDays } from "@/lib/analytics/steps";
 import { useCatalog } from "@/lib/catalog-context";
 import { useI18n } from "@/lib/i18n-context";
@@ -58,7 +57,7 @@ function Item({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void })
     <button type="button" className={itemRow} onClick={() => onOpen(entry.id)}>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[15px] font-medium">
-          {row.isPlanned && <Badge>{t("badge.planned")}</Badge>} {entryName(entry)}
+          {entryName(entry)}
         </span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2" />

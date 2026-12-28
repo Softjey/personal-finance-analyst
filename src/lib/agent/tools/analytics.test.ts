@@ -112,7 +112,6 @@ describe("questions", () => {
     expect(result.expense.backtest.averageError).toBeLessThan(0.6);
     expect(result.expense.likelyRange[0]).toBeLessThan(result.expense.total);
     expect(result.horizon).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
-    expect(result.plannedRows.length).toBe(2);
   });
 
   it("says when the history is too short to forecast", async () => {
@@ -181,7 +180,6 @@ describe("questions", () => {
     expect(result.accounts).toHaveLength(9);
     expect(result.capital).toBeCloseTo((await view()).balance, 2);
     expect(result.accounts.find((account: { type: string }) => account.type === "deposit").included).toBe(false);
-    expect(result.plannedRows).toBe(2);
   });
 });
 

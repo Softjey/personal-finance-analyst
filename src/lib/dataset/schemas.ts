@@ -21,7 +21,7 @@ export const date = z
   }, "Invalid date")
   .refine((value) => value >= "1990-01-01" && value <= "2100-12-31", "Date out of range");
 
-/** A transaction that happened: today at the latest (a day of slack for time zones). Later ones are "planned". */
+/** A transaction that happened: today at the latest (a day of slack for time zones). */
 export const pastDate = date.refine(
   (value) => value <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
   "Date is in the future"
@@ -102,19 +102,9 @@ export const accountPatch = z
     installment: installment.nullable().optional(),
   });
 
-export const plannedFields = z.object({
-  accountId: id,
-  date,
-  amount,
-  description: text.min(1),
-  category: category.optional(),
-});
-export const newPlanned = plannedFields.extend({ clearDemo: z.boolean().optional() });
-export const plannedPatch = plannedFields.partial();
 
 export type NewTransactionInput = z.infer<typeof newTransaction>;
 export type MoneyBackInput = z.infer<typeof moneyBack>;
 export type TransactionPatch = z.infer<typeof transactionPatch>;
 export type NewAccountInput = z.infer<typeof newAccount>;
 export type AccountPatch = z.infer<typeof accountPatch>;
-export type PlannedInput = z.infer<typeof plannedFields>;

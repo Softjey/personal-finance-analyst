@@ -10,7 +10,6 @@ import type { ToolContext } from "@/lib/agent/types";
 import { createUser } from "@/lib/auth/session";
 import { CatalogProvider } from "@/lib/catalog-context";
 import { getDataset } from "@/lib/dataset";
-import { addPlanned } from "@/lib/dataset/edit";
 import { createAccount, insertTransactions } from "@/lib/dataset/store";
 import { FinanceProvider, useFinance, type FinanceModel } from "@/lib/finance-context";
 import { LanguageProvider } from "@/lib/i18n-context";
@@ -70,7 +69,6 @@ beforeAll(async () => {
       row(broker, month, -5, "Broker fee", "Bank Fees"),
     ])
   );
-  addPlanned(userId, [{ accountId: main, date: "2026-06-25", amount: -500, description: "Dentist", category: "Healthcare" }]);
   dataset = await getDataset(userId);
 });
 afterAll(() => temp.cleanup());
@@ -95,7 +93,6 @@ const CASES: [string, object, string?][] = [
   ["", {}],
   ["taxes=1", { withholdTaxes: true }],
   ["investments=1&debts=0&deposits=1", { includeInvestments: true, includeDebts: false, includeDeposits: true }],
-  ["planned=1", { includePlanned: true }],
   ["nointernal=0", { includeInternalTransfers: true }],
   ["not=CLIMBING", { excludeCategories: ["Climbing"] }],
   ["only=CLIMBING", {}, "category = 'Climbing'"],

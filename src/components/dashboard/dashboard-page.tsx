@@ -128,7 +128,7 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
   });
 
   const noRows = f.allTransactions.length === 0;
-  const latest = f.allTransactions.reduce((max, row) => (!row.isPlanned && row.bookingDateISO > max ? row.bookingDateISO : max), "");
+  const latest = f.allTransactions.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
   const headerButton = "min-h-10 rounded-lg text-sm max-md:size-10 max-md:px-0";
 
   return (

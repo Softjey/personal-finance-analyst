@@ -84,7 +84,7 @@ describe("the question set", () => {
   });
   it("has every level in three languages, investigations and long conversations", () => {
     const at = (depth: number) => questions.filter((q) => q.depth === depth);
-    for (const [depth, least] of [[1, 9], [2, 16], [3, 25], [4, 20], [5, 15], [6, 10]]) expect(at(depth).length).toBeGreaterThanOrEqual(least);
+    for (const [depth, least] of [[1, 6], [2, 16], [3, 25], [4, 20], [5, 15], [6, 10]]) expect(at(depth).length).toBeGreaterThanOrEqual(least);
     for (const lang of ["uk", "en", "pl"]) expect(questions.filter((q) => q.depth && q.lang === lang).length).toBeGreaterThanOrEqual(30);
     for (const q of at(6)) expect((q.then?.length ?? 0) + 1).toBeGreaterThanOrEqual(5);
     for (const q of at(5)) {

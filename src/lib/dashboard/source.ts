@@ -1,25 +1,24 @@
 /** The chart source of a server-side view of the data, for the assistant tools. */
-import { convert, type View } from "@/lib/analytics/view";
-import { balanceSeries, bucketsOf, spanDays, type Span } from "@/lib/analytics/steps";
+import { capitalSeries } from "@/lib/analytics/capital";
+import { bucketsOf, spanDays, type Span } from "@/lib/analytics/steps";
+import { fxOf, type View } from "@/lib/analytics/view";
 import { round2 } from "@/lib/currencies";
 import type { BankDataset } from "@/types/bank";
 import type { ChartSource } from "./data";
 
 export const sourceOfView = (dataset: BankDataset, view: View): ChartSource => {
   const ids = new Set(view.accounts.map((account) => account.id));
-  const moves = dataset.transactions
-    .filter((row) => ids.has(row.accountId) && !row.isPlanned)
-    .map((row) => (row.currency === view.currency ? row : { ...row, amount: convert(dataset, row.amount, row.currency, view.currency) }));
-  const start = view.accounts.reduce((sum, account) => sum + convert(dataset, account.startBalance, account.currency, view.currency), 0);
+  // Rows in their own currencies: a past balance is converted at its own day's rate, not movement by movement.
+  const own = dataset.transactions.filter((row) => ids.has(row.accountId));
 
-  const dates = moves.map((row) => row.bookingDateISO).sort();
+  const dates = own.map((row) => row.bookingDateISO).sort();
   const from = view.range.start ?? dates[0];
   const last = dates.at(-1);
   const to = view.range.end && last && view.range.end > last ? last : (view.range.end ?? last);
   const span: Span | null = from && to && from <= to ? { from, to } : null;
 
   const steps = span ? bucketsOf(span, spanDays(span) > 750 ? "week" : "day") : [];
-  const { opening, closing } = balanceSeries(start, moves, steps);
+  const { opening, closing } = capitalSeries(view.accounts, own, steps, view.currency, fxOf(dataset));
   const history = steps.map((bucket, index) => ({ date: bucket.to, balance: round2(closing[index] ?? opening) }));
   const end = history.at(-1)?.balance ?? round2(opening);
 

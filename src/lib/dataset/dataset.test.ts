@@ -89,9 +89,9 @@ describe("getDataset", () => {
       balanceAfterPivot: 50,
       bookingDate: "10-01-2026",
       monthKey: "2026-01",
-      isPlanned: false,
     });
-    expect(data.transactions[2]).toMatchObject({ isPlanned: true, balanceAfter: 94, category: "Other Expense" });
+    // A stored planned payment is kept for later but not read.
+    expect(data.transactions).toHaveLength(2);
     expect(data.displayCurrency).toBe("USD");
     setSetting(userId, "displayCurrency", "UAH");
     expect((await getDataset(userId, { rates })).displayCurrency).toBe("UAH");

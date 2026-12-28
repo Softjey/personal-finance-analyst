@@ -50,7 +50,7 @@ function MoneySwitch({ label, detail, checked, onChange, title }: { label: strin
 function MoneySwitches() {
   const { t } = useI18n();
   const f = useFinance();
-  if (!f.hasInvestmentAccounts && !f.hasDebtAccounts && !f.hasDepositAccounts && !f.plannedCount) return null;
+  if (!f.hasInvestmentAccounts && !f.hasDebtAccounts && !f.hasDepositAccounts) return null;
   const base = f.baseCurrency;
   return (
     <>
@@ -72,7 +72,6 @@ function MoneySwitches() {
         {f.hasDepositAccounts && (
           <MoneySwitch label={t("money.deposits")} detail={formatMoney(f.depositsTotal, base)} checked={f.includeDeposits} onChange={f.setIncludeDeposits} title={t("filter.includeDeposits.title")} />
         )}
-        {f.plannedCount > 0 && <MoneySwitch label={t("filter.includePlanned", { count: f.plannedCount })} checked={f.includePlanned} onChange={f.setIncludePlanned} />}
       </section>
     </>
   );

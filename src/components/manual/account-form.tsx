@@ -95,10 +95,7 @@ export function AccountForm({ account, hasBusiness, onSaved }: { account?: Accou
       <div className="flex flex-col gap-3" role="alert">
         <strong>{t("edit.deleteAccountTitle", { name: account.accountAlias })}</strong>
         <p className="text-ui text-muted-foreground">
-          {t("edit.deleteAccountBody", {
-            transactions: account.transactionCount,
-            planned: f.allTransactions.filter((row) => row.isPlanned && row.accountId === account.id).length,
-          })}
+          {t("edit.deleteAccountBody", { transactions: account.transactionCount })}
         </p>
         <Button variant="destructive" className={submitLook} disabled={busy} onClick={() => void remove(account)}>
           {t("edit.deleteAccountConfirm")}

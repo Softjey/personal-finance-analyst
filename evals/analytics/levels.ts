@@ -90,11 +90,6 @@ const templates: Template[] = [
     expect: (t) => ({ figures: [value(t.spent({ months: SOFAR, payee: "coffee" }), 0.015, t.spent({ months: Y2026, payee: "coffee" }))] }),
   },
   {
-    name: "still-to-pay", depth: 1, area: "forecast",
-    text: { pl: "Ile jeszcze muszę zapłacić do końca tego miesiąca z tego, co zaplanowane?", uk: "Скільки мені ще треба заплатити до кінця цього місяця із запланованого?", en: "How much do I still have to pay before the end of this month, going by what is planned?" },
-    expect: (t) => ({ inProse: true, figures: [value(-t.house.planned.filter((p) => p.date.startsWith("2026-12")).reduce((sum, p) => sum + p.amount, 0))] }),
-  },
-  {
     name: "dropbox-still", depth: 1, area: "subscriptions",
     text: { pl: "Czy nadal płacę za Dropboxa? Jeśli nie, to od kiedy?", uk: "Чи я досі плачу за Dropbox? Якщо ні, то коли платив востаннє?", en: "Am I still paying for Dropbox? If not, when did I last pay?" },
     expect: () => ({ verdict: "no", month: "2026-07" }),

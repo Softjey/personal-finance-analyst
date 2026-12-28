@@ -6,7 +6,7 @@ import { getDataset } from "./index";
 import { updateAccount } from "./edit";
 import { getRateHistory } from "./rate-history";
 import { createRules } from "@/lib/personal/store";
-import { createAccount, insertPlanned, insertTransactions } from "./store";
+import { createAccount, insertTransactions } from "./store";
 import { getUserFx } from "./user-fx";
 
 let temp: ReturnType<typeof useTempDataDir>;
@@ -83,21 +83,19 @@ describe("getDataset with past rates", () => {
   const history = { from: "2026-01-01", rates: { EUR: Array<number>(40).fill(1), USD: [...Array<number>(20).fill(0.5), ...Array<number>(20).fill(0.8)] } };
   const rates = { EUR: 1, USD: 0.9 };
 
-  it("converts rows and mirrored transfers at their own date and planned payments at today's", async () => {
+  it("converts rows and mirrored transfers at their own date", async () => {
     const userId = createUser();
     const card = createAccount(userId, { name: "Card", currency: "EUR", balance: 1000 });
     const cash = createAccount(userId, { name: "Cash", currency: "USD", type: "cash" });
     const row = { accountId: card, description: "ATM withdrawal", amount: -40, category: "Other Expense" as const };
     insertTransactions(userId, [{ ...row, date: "2026-01-10" }, { ...row, date: "2026-01-30" }]);
     createRules(userId, [{ conditions: { description: ["atm"] }, actions: { transferAccountId: cash } }]);
-    insertPlanned(userId, [{ accountId: cash, date: "2026-01-15", description: "Gift", amount: 10 }]);
 
     const data = await getDataset(userId, { rates, history });
-    const mirrored = data.transactions.filter((item) => item.accountId === cash && !item.isPlanned);
+    const mirrored = data.transactions.filter((item) => item.accountId === cash);
     expect(mirrored.map((item) => item.amount)).toEqual([80, 50]);
     expect(mirrored.map((item) => item.amountPivot)).toEqual([40, 40]);
     expect(data.accounts.find((account) => account.id === cash)!.currentBalance).toBe(130);
-    expect(data.transactions.find((item) => item.isPlanned)!.amountPivot).toBe(9);
   });
 
   it("keeps a balance stated by hand, with transfers mirrored at past rates", async () => {

@@ -1,7 +1,7 @@
 /**
  * Three households as untidy as real exports: raw bank wording, so one payee is many; payment
  * gateways hiding the shop; own top-ups and paybacks the app has not recognised; a company account
- * next to private ones; a missing statement month, an unfinished month and planned rows.
+ * next to private ones; a missing statement month and an unfinished month.
  * Everything is invented.
  */
 import { builder, EUR_PER, type Currency, type Household, type Stored } from "./household.ts";
@@ -276,14 +276,6 @@ const build = (home: Home): { house: Household; facts: Facts } => {
   for (let i = 0; i < 2; i += 1) row("main", "2026-11", 18, -facts.duplicate, w.card(twice, w.city, "004182"), "Transport", { payee: "parking", tags: ["car", "odd"] });
   row("main", "2026-11", 23, -facts.foreign, "PAYPAL *XGAMEHUB 35314369001 LU 88121", "Entertainment", { payee: "xgamehub", tags: ["odd"] });
   for (const month of ["2026-10", "2026-11"]) row("main", month, 30, -facts.fee, `${w.fee} ${month.slice(5)}/${month.slice(0, 4)}`, "Bank Fees", { payee: "fee" });
-
-  b.house.planned.push(
-    { account: "main", date: "2026-12-15", amount: -s(1450), description: w.lessor, category: "Transport" },
-    { account: "main", date: "2026-12-18", amount: -s(220), description: w.power, category: "Utilities" },
-    { account: "main", date: "2026-12-20", amount: -s(79), description: w.phone, category: "Phone & Internet" },
-    { account: "main", date: "2027-01-14", amount: -s(96), description: "OVH DOMENA", category: "Cloud & Dev" },
-    { account: "main", date: "2027-02-04", amount: -s(2400), description: w.carInsurer, category: "Insurance" }
-  );
   return { house: b.house, facts };
 };
 

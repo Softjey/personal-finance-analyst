@@ -16,7 +16,7 @@ const TOLERANCE = 0.15;
  * stay single. The entry's id is the outgoing row's.
  */
 export const pairTransfers = (rows: readonly BankTransaction[], rateToBase: (currency: string) => number): Entry[] => {
-  const internal = rows.filter((row) => row.isInternalTransfer && !row.isPlanned);
+  const internal = rows.filter((row) => row.isInternalTransfer);
   const incoming = internal.filter((row) => row.amount > 0);
   const byId = new Map(internal.map((row) => [row.id, row]));
   const partner = new Map<string, BankTransaction>();

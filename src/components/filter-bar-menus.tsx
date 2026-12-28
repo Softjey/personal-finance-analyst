@@ -90,7 +90,6 @@ export function FilterChips({ page }: { page: string }) {
   if (f.hasCategoryFilter) add("categories", t("filter.categories"), summarize(f.categoryFilter, categoryOptions));
   if (filters.search) add("search", t("chips.search"), filters.search);
   if (!filters.excludeTransfers) add("excludeTransfers", t("chips.transfers"));
-  if (filters.planned && f.plannedCount > 0) add("planned", t("filter.includePlanned", { count: f.plannedCount }));
   if (filters.investments && f.hasInvestmentAccounts) add("investments", t("filter.includeInvestments"));
   if (!filters.debts && f.hasDebtAccounts) add("debts", t("chips.noDebts"));
   if (filters.deposits && f.hasDepositAccounts) add("deposits", t("filter.includeDeposits"));

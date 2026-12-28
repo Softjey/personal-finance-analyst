@@ -5,7 +5,6 @@ import { PlusIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Notices, useAccountOnly } from "@/components/manual/client";
 import { today as isoToday } from "@/components/manual/fields";
-import { PlannedSection } from "@/components/manual/planned";
 import { ActionChooser } from "@/components/shared/action-chooser";
 import { PageHeader } from "@/components/shared/page-header";
 import { PeriodPicker } from "@/components/shared/period-picker";
@@ -141,8 +140,6 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
       {onRecurring ? (
         <>
           <RecurringList guesses={guesses} currency={baseCurrency} today={today} onOpen={recurring.open} />
-          {/* Planned payments are a parked feature: shown only to who has some. */}
-          {allTransactions.some((row) => row.isPlanned) && <PlannedSection />}
         </>
       ) : (
         <>

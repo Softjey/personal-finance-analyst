@@ -26,7 +26,6 @@ export const runAnalysis = async (userId: string, dashboardView: View, code: str
       description: row.description,
       account: row.accountAlias,
       internal: row.isInternalTransfer,
-      planned: row.isPlanned,
       inMonthlyAverage: averaged.has(row.id),
     })),
     // Balances are in each account's own currency.

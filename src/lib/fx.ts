@@ -31,6 +31,5 @@ export const createFx = (latest: Rates, history?: RateHistory, today: string = f
   return { rate, convert: (amount, from, to, date) => amount * rate(from, to, date) };
 };
 
-/** The date whose rate applies to a row: none, so today's, for a planned payment. */
-export const rateDate = (row: { bookingDateISO: string; isPlanned: boolean }): string | undefined =>
-  row.isPlanned ? undefined : row.bookingDateISO;
+/** The date whose rate applies to a row. */
+export const rateDate = (row: { bookingDateISO: string }): string => row.bookingDateISO;

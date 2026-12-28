@@ -19,8 +19,8 @@ import { fold } from "@/lib/personal/match";
 import { storedId } from "@/lib/personal/split";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
-import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
-import type { AccountPatch, MoneyBackInput, NewAccountInput, NewTransactionInput, PlannedInput, TransactionPatch } from "./schemas";
+import { createAccount, insertTransactions, type RowIdentity } from "./store";
+import type { AccountPatch, MoneyBackInput, NewAccountInput, NewTransactionInput, TransactionPatch } from "./schemas";
 import type { Row, Snapshot } from "./undo";
 
 /** Ceilings for what can be added by hand, far above real use; they only stop a script filling the disk. */
@@ -379,7 +379,7 @@ const mirroredFlow = (userId: string, accountId: string, asOf: string, fx: Fx): 
     .reduce((sum, row) => sum + row.amount, 0);
 };
 
-/** Removes the account with its transactions and planned payments. */
+/** Removes the account with its transactions. */
 export const deleteAccount = (userId: string, id: string): Snapshot => {
   const db = openUserDb(userId);
   const account = rowById(db, "accounts", id);
@@ -388,47 +388,6 @@ export const deleteAccount = (userId: string, id: string): Snapshot => {
   const snapshot = { accounts: [account], transactions: owned("transactions"), planned: owned("planned_transactions") };
   db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
   return snapshot;
-};
-
-/* ---------- Planned ---------- */
-
-/** Returns the new ids. */
-export const addPlanned = (userId: string, items: readonly PlannedInput[], clearDemo = false): string[] => {
-  requireNoDemo(userId, clearDemo);
-  const db = openUserDb(userId);
-  for (const item of items) {
-    rowById(db, "accounts", item.accountId);
-    assertCategory(userId, item.category);
-  }
-  if (count(db, "planned_transactions") + items.length > LIMITS.planned) throw new EditError("limit");
-  const rows = items.map((item) => ({ ...item, id: crypto.randomUUID() }));
-  insertPlanned(userId, rows);
-  return rows.map((row) => row.id);
-};
-
-export const updatePlanned = (userId: string, id: string, patch: Partial<PlannedInput>): Snapshot => {
-  assertCategory(userId, patch.category);
-  const db = openUserDb(userId);
-  const before = rowById(db, "planned_transactions", id);
-  if (patch.accountId) rowById(db, "accounts", patch.accountId);
-  const next: Row = {};
-  if (patch.accountId) next.account_id = patch.accountId;
-  if (patch.date) next.date = patch.date;
-  if (patch.amount !== undefined) next.amount = round2(patch.amount);
-  if (patch.description) {
-    next.description = patch.description;
-    next.counterparty = null;
-  }
-  if (patch.category) next.category = patch.category;
-  update(db, "planned_transactions", id, next);
-  return { planned: [before] };
-};
-
-export const deletePlanned = (userId: string, id: string): Snapshot => {
-  const db = openUserDb(userId);
-  const before = rowById(db, "planned_transactions", id);
-  db.prepare("DELETE FROM planned_transactions WHERE id = ?").run(id);
-  return { planned: [before] };
 };
 
 /* ---------- Rules ---------- */

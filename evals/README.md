@@ -15,11 +15,11 @@ npm run eval -- regrade before   # after a grader fix: same replies, no model
 
 **Suites** (`--suite analytics|import|all|actions`)
 
-- `analytics`, reported and compared **by depth**, so it shows where answers break. *L0*: 93 direct questions about five tidy households (full run only). *L1-L6*: 100 cases about three untidy ones (raw bank wording, own top-ups and paybacks the app has not linked, a company account, a missing month, an unfinished one). True answers are sums over the households' own rows, not the app's code.
+- `analytics`, reported and compared **by depth**, so it shows where answers break. *L0*: 92 direct questions about five tidy households (full run only). *L1-L6*: 97 cases about three untidy ones (raw bank wording, own top-ups and paybacks the app has not linked, a company account, a missing month, an unfinished one). True answers are sums over the households' own rows, not the app's code.
 
 | Level | Cases | What is asked and graded |
 |---|---|---|
-| L1 look-up | 9 | one figure or list |
+| L1 look-up | 6 | one figure or list |
 | L2 combine | 18 | several filters, periods or accounts; tables in a requested shape |
 | L3 explain | 27 | why something changed: drivers and their sizes, price or count, one-offs, missing data |
 | L4 model | 21 | runway, forecasts, "what if": the figure within tolerance, said to be an estimate, a range where asked |

@@ -26,7 +26,7 @@ export const paymentsFor = (row: BankTransaction, rows: readonly BankTransaction
   const names = words(row);
   const amount = row.amount * rateTo(row.currency, rateDate(row));
   return rows
-    .filter((other) => other.amount < 0 && !other.isInternalTransfer && !other.isPlanned && !other.mirrorOf && other.bookingDateISO <= row.bookingDateISO)
+    .filter((other) => other.amount < 0 && !other.isInternalTransfer && !other.mirrorOf && other.bookingDateISO <= row.bookingDateISO)
     .map((other) => ({
       other,
       same: [...words(other)].some((word) => names.has(word)) ? 0 : 1,

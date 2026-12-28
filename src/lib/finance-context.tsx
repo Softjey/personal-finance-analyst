@@ -80,7 +80,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     debts: includeDebts,
     deposits: includeDeposits,
     excludeTransfers: excludeInternalTransfers,
-    planned: includePlanned,
     taxes: deductTaxes,
   } = filters;
   // Investment portfolios (e.g. XTB) are excluded from capital unless explicitly included.
@@ -181,20 +180,13 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
   const filteredAccounts = useMemo(() => scopedAccounts(accounts, scope), [accounts, scope]);
 
-  const plannedCount = useMemo(() => transactions.filter((transaction) => transaction.isPlanned).length, [transactions]);
-
-  const baseTransactions = useMemo(
-    () => (includePlanned ? transactions : transactions.filter((transaction) => !transaction.isPlanned)),
-    [includePlanned, transactions]
-  );
-
   // Amounts are restated in the base currency unless the accounts in view share one.
   const ownCurrency = scopeCurrency(scope);
   const restateBase = ownCurrency === null;
 
   const scopedTransactions = useMemo(
-    () => scopedRows(baseTransactions, scope, baseCurrency, fx),
-    [baseTransactions, scope, baseCurrency, fx]
+    () => scopedRows(transactions, scope, baseCurrency, fx),
+    [transactions, scope, baseCurrency, fx]
   );
 
   const maxDateISO = useMemo(
@@ -214,7 +206,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const today = isoDay(new Date());
   /** Every month with a real payment in scope, newest first: the single months of the period list. */
   const dataMonths = useMemo(
-    () => [...new Set(scopedTransactions.filter((row) => !row.isPlanned && row.bookingDateISO <= today).map((row) => row.monthKey))].sort().reverse(),
+    () => [...new Set(scopedTransactions.filter((row) => row.bookingDateISO <= today).map((row) => row.monthKey))].sort().reverse(),
     [scopedTransactions, today]
   );
   const range = useMemo(
@@ -228,7 +220,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     if (inRange(scopedTransactions, range).length) return null;
     return (
       scopedTransactions.reduce(
-        (max, row) => (!row.isPlanned && row.bookingDateISO <= today && row.bookingDateISO > max ? row.bookingDateISO : max),
+        (max, row) => (row.bookingDateISO <= today && row.bookingDateISO > max ? row.bookingDateISO : max),
         ""
       ) || null
     );
@@ -239,8 +231,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // In their own currencies: a balance is converted at the rate of the moment it is shown for.
   const balanceRows = useMemo(() => {
     const ids = new Set(filteredAccounts.map((account) => account.id));
-    return baseTransactions.filter((transaction) => ids.has(transaction.accountId));
-  }, [baseTransactions, filteredAccounts]);
+    return transactions.filter((transaction) => ids.has(transaction.accountId));
+  }, [transactions, filteredAccounts]);
 
   const filteredTransactions = useMemo(() => inRange(scopedTransactions, range), [scopedTransactions, range]);
 
@@ -378,9 +370,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       closing: Number(closing.toFixed(2)),
       change: Number((closing - opening).toFixed(2)),
     };
-    // Planned rows are not in the current balance, so with them the two rightly differ.
     const reachesToday = !range.end || range.end >= format(new Date(), "yyyy-MM-dd");
-    if (!reachesToday || balanceRows.some((transaction) => transaction.isPlanned)) return result;
+    if (!reachesToday) return result;
     return settleClosing(result, totals.currentBalance, balanceRows.length);
   }, [balanceRows, filteredAccounts, range, effectiveCurrency, fx, totals.currentBalance]);
 
@@ -576,7 +567,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const accountStats = useMemo(() => {
     const byAccount = new Map<string, BankTransaction[]>();
     modelRows.forEach((transaction) => {
-      if (!includePlanned && transaction.isPlanned) return;
       // Push, never copy: copying the list per row freezes the browser on a few thousand rows.
       const list = byAccount.get(transaction.accountId);
       if (list) list.push(transaction);
@@ -620,7 +610,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         series: series.map((value) => Number(value.toFixed(2))),
       };
     });
-  }, [modelRows, includePlanned, allAccounts, range, chartSpan, rateToBase]);
+  }, [modelRows, allAccounts, range, chartSpan, rateToBase]);
 
   // Which expense categories moved most: the last comparable months against the ones before them.
   const categoryMovers = useMemo(() => {
@@ -648,7 +638,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const setIncludeDebts = (debts: boolean) => update({ debts });
   const setIncludeDeposits = (deposits: boolean) => update({ deposits });
   const setExcludeInternalTransfers = (excludeTransfers: boolean) => update({ excludeTransfers });
-  const setIncludePlanned = (planned: boolean) => update({ planned });
   const setDeductTaxes = (taxes: boolean) => update({ taxes });
   const setSelectedCurrency = (currency: string) => update({ currency });
   const setSelectedKind = (kind: string) => update({ kind });
@@ -658,7 +647,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   return {
     isDemo,
-    /** Every stored and planned row, unfiltered and in its account currency: what editing works on. */
+    /** Every stored row, unfiltered and in its account currency: what editing works on. */
     allTransactions: rawTransactions,
     filters, updateFilters: update, jumpTo: jump, resetFilters, analyze,
     expenseTree,
@@ -667,7 +656,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     accounts, allAccounts, ratesToBase, rateToBase, rateOn, fx, ratesToPivot, rateHistory, baseCurrency, setBaseCurrency, kindOptions, currencyOptions,
     selectedAccounts, accountFilter, setAccountFilter, setSelectedAccountId, selectedCurrency, setSelectedCurrency, selectedKind, setSelectedKind,
     selectedAccount, filteredAccounts, filteredTransactions, analyzedTransactions,
-    excludeInternalTransfers, setExcludeInternalTransfers, includePlanned, setIncludePlanned, plannedCount,
+    excludeInternalTransfers, setExcludeInternalTransfers,
     includeInvestments, setIncludeInvestments, hasInvestmentAccounts, investmentsTotal,
     includeDebts, setIncludeDebts, hasDebtAccounts, debtsTotal,
     includeDeposits, setIncludeDeposits, hasDepositAccounts, depositsTotal,

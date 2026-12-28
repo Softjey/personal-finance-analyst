@@ -72,6 +72,8 @@ describe("export and import", () => {
 
     const data = parseExport(file);
     expect(data.accounts).toHaveLength(1);
+    // Planned payments are switched off, but a backup still carries the stored ones.
+    expect(data.planned).toMatchObject([{ date: "2026-04-01", description: "Оренда", amount: -500 }]);
     const to = createUser();
     loadDemo(to, "2026-03-01");
     expect(importData(to, data)).toEqual({ accounts: 1, transactions: 2 });
@@ -81,7 +83,7 @@ describe("export and import", () => {
     const dataset = await getDataset(to);
     expect(dataset.isDemo).toBe(false);
     expect(dataset.displayCurrency).toBe("UAH");
-    expect(dataset.transactions.find((row) => !row.isPlanned)?.category).toBe("Shopping");
+    expect(dataset.transactions[0]?.category).toBe("Shopping");
   });
 
   it("streams a large history in pages", async () => {

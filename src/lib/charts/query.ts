@@ -18,7 +18,7 @@ export const chartQuerySchema = z.strictObject({
   accountCurrency: filters.accountCurrency,
   accountKind: filters.accountKind,
   withholdTaxes: filters.withholdTaxes,
-  includePlanned: filters.includePlanned,
+  
   includeInvestments: filters.includeInvestments,
   includeDebts: filters.includeDebts,
   includeDeposits: filters.includeDeposits,

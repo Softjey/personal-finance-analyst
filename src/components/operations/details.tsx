@@ -48,9 +48,9 @@ export function OperationFacts({
   const own = isOwnTransfer(entry);
   const name = merchantName(row);
 
-  const valueDate = (of: BankTransaction) => (of.isPlanned || of.mirrorOf ? null : fullDay(isoOfBankDate(of.valueDate), lang));
+  const valueDate = (of: BankTransaction) => (of.mirrorOf ? null : fullDay(isoOfBankDate(of.valueDate), lang));
   const balance = (of: BankTransaction) =>
-    of.isPlanned || accounts.find((item) => item.id === of.accountId)?.balanceUnknown ? null : formatMoney(of.balanceAfter, of.currency);
+    accounts.find((item) => item.id === of.accountId)?.balanceUnknown ? null : formatMoney(of.balanceAfter, of.currency);
   const bankText = (of: BankTransaction) => <span className="font-normal">{of.description}</span>;
   const purchase = row.refundOf ? all.find((item) => item.id === row.refundOf) : undefined;
   const group = row.unsorted ? "" : rowGroup(row);

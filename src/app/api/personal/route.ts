@@ -20,7 +20,7 @@ export async function GET() {
   const counts: Record<string, number> = {};
   const merchants = new Map<string, Map<string, number>>();
   for (const row of (await getDataset(userId)).transactions) {
-    if (row.isPlanned || row.mirrorOf) continue;
+    if (row.mirrorOf) continue;
     counts[row.category] = (counts[row.category] ?? 0) + 1;
     let names = merchants.get(row.category);
     if (!names) merchants.set(row.category, (names = new Map()));

@@ -6,10 +6,10 @@ import { modelRowsOf, visibleAccounts, visibleRows } from "@/lib/analytics/dashb
 import { useFinance } from "@/lib/finance-context";
 
 export function useOperationRows() {
-  const { allAccounts, allTransactions, includeInvestments, includeDebts, includeDeposits, includePlanned } = useFinance();
+  const { allAccounts, allTransactions, includeInvestments, includeDebts, includeDeposits } = useFinance();
   return useMemo(() => {
     const accounts = visibleAccounts(allAccounts, { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits });
     const shown = visibleRows(modelRowsOf(allTransactions, allAccounts, includeInvestments), accounts, allAccounts);
-    return { accounts, rows: includePlanned ? shown : shown.filter((row) => !row.isPlanned) };
-  }, [allAccounts, allTransactions, includeInvestments, includeDebts, includeDeposits, includePlanned]);
+    return { accounts, rows: shown };
+  }, [allAccounts, allTransactions, includeInvestments, includeDebts, includeDeposits]);
 }

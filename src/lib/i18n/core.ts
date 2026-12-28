@@ -38,7 +38,6 @@ export const coreStrings: Strings = {
     "filter.currency": "Валюта",
     "filter.currency.all": "Усі валюти",
     "filter.currency.tooltip": "Усе в {base} за поточним курсом (ЄЦБ, НБУ): {rates}. Щоб бачити без перерахунку, вибери одну валюту.",
-    "filter.includePlanned": "Враховувати заплановані ({count})",
     "filter.includeInvestments": "Враховувати інвестиції в капіталі",
     "filter.includeDebts": "Враховувати борги в капіталі",
     "filter.includeDebts.title": "Увімкнено: рахунки боргів входять у капітал. Позики й повернення — внутрішні перекази, не витрати",
@@ -95,7 +94,6 @@ export const coreStrings: Strings = {
     "th.merchant": "Продавець",
     "th.balanceAfter": "Баланс після",
     "th.savings": "Заощадж.",
-    "badge.planned": "план",
     "tx.internal": "(переказ)",
 
     // Quarter drivers
@@ -318,7 +316,6 @@ export const coreStrings: Strings = {
     "filter.currency": "Currency",
     "filter.currency.all": "All currencies",
     "filter.currency.tooltip": "All in {base} at current rates (ECB, NBU): {rates}. Pick one currency to see native amounts.",
-    "filter.includePlanned": "Include planned ({count})",
     "filter.includeInvestments": "Include investments in capital",
     "filter.includeDebts": "Include debts in capital",
     "filter.includeDebts.title": "On: debt accounts are part of capital. Loans and repayments are internal transfers, not spending",
@@ -375,7 +372,6 @@ export const coreStrings: Strings = {
     "th.merchant": "Merchant",
     "th.balanceAfter": "Balance after",
     "th.savings": "Savings",
-    "badge.planned": "plan",
     "tx.internal": "(internal)",
 
     // Quarter drivers

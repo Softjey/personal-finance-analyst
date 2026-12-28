@@ -27,7 +27,6 @@ export interface Filters {
   categories: Choice;
   search: string;
   excludeTransfers: boolean;
-  planned: boolean;
   investments: boolean;
   debts: boolean;
   deposits: boolean;
@@ -44,17 +43,15 @@ export const DEFAULT_FILTERS: Filters = {
   categories: ALL,
   search: "",
   excludeTransfers: true,
-  planned: false,
   investments: false,
   debts: true,
   deposits: false,
   taxes: false,
 };
 
-const TOGGLES = ["excludeTransfers", "planned", "investments", "debts", "deposits", "taxes"] as const;
+const TOGGLES = ["excludeTransfers", "investments", "debts", "deposits", "taxes"] as const;
 const TOGGLE_PARAMS: Record<(typeof TOGGLES)[number], string> = {
   excludeTransfers: "nointernal",
-  planned: "planned",
   investments: "investments",
   debts: "debts",
   deposits: "deposits",
@@ -116,7 +113,6 @@ export const parseFilters = (query: string): Filters => {
     categories: choice("only", "not"),
     search: (params.get("q") ?? "").slice(0, 200),
     excludeTransfers: toggle("excludeTransfers"),
-    planned: toggle("planned"),
     investments: toggle("investments"),
     debts: toggle("debts"),
     deposits: toggle("deposits"),
