@@ -47,7 +47,7 @@ export const onboardingPl: Dictionary = {
   "ob.tour.month.nov": "Lis",
   "ob.tour.month.dec": "Gru",
   "ob.tour.vacation.ask": "Policz, czy stać mnie w czerwcu na urlop za {amount}",
-  "ob.tour.vacation.counted": "Policzył dochody, wydatki i zaplanowane płatności",
+  "ob.tour.vacation.counted": "Policzył dochody i wydatki",
   "ob.tour.vacation.now": "Masz teraz",
   "ob.tour.vacation.saved": "Odłożysz do czerwca",
   "ob.tour.vacation.after": "Po urlopie zostanie",

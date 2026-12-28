@@ -12,7 +12,7 @@ import type { Change } from "@/lib/personal/changes";
 import { cn } from "@/lib/utils";
 import { ColorPicker } from "./color-picker";
 import type { AutomationPage } from "./page-context";
-import { suggestColor } from "./palette";
+import { leastSimilarColor as suggestColor } from "@/lib/personal/palette";
 import { field, label, primary, quiet } from "./ui";
 
 const NONE = "none";

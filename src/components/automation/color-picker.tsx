@@ -3,7 +3,7 @@
 /** The suggested colour, the palette and any colour of one's own. */
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
-import { PALETTE } from "./palette";
+import { CATEGORY_PALETTE as PALETTE } from "@/lib/personal/palette";
 import { label } from "./ui";
 
 export function ColorPicker({ value, suggested, onChange }: { value: string; suggested?: string; onChange: (color: string) => void }) {

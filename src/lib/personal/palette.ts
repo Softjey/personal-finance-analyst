@@ -3,10 +3,9 @@ import { hexChannels } from "@/lib/color";
 import type { CatalogData } from "./types";
 
 export const CATEGORY_PALETTE: string[] = [
-  "#0f766e", "#0d9488", "#0891b2", "#0369a1", "#2563eb", "#4338ca",
-  "#7c3aed", "#9333ea", "#c026d3", "#db2777", "#e11d48", "#dc2626",
-  "#ea580c", "#d97706", "#ca8a04", "#65a30d", "#16a34a", "#047857",
-  "#92400e", "#78716c", "#475569", "#1e3a8a", "#831843", "#3f6212",
+  "#b91c1c", "#ef4444", "#f97316", "#fb923c", "#ca8a04", "#facc15", "#65a30d", "#16a34a",
+  "#059669", "#0d9488", "#0891b2", "#0ea5e9", "#2563eb", "#1d4ed8", "#4338ca", "#6366f1",
+  "#7c3aed", "#9333ea", "#c026d3", "#db2777", "#f472b6", "#a16207", "#64748b", "#a1a1aa",
 ];
 
 /** OKLab, where the distance between two points is about how different they look. */
@@ -26,7 +25,7 @@ const lab = (hex: string): [number, number, number] => {
 };
 
 /** The palette colour whose nearest neighbour among `taken` is farthest; the first of equals. */
-const leastSimilar = (taken: readonly string[]): string => {
+export const leastSimilarColor = (taken: readonly string[]): string => {
   const points = taken.map(lab);
   let best = CATEGORY_PALETTE[0];
   let far = -1;
@@ -51,8 +50,8 @@ export const suggestCategoryColor = (catalog: CatalogData, group: string | null,
     group && group !== ownId
       ? shown.filter((item) => item.group === group)
       : [...catalog.groups, ...shown.filter((item) => item.group === item.id)];
-  return leastSimilar(siblings.map((item) => item.color));
+  return leastSimilarColor(siblings.map((item) => item.color));
 };
 
 export const suggestGroupColor = (catalog: CatalogData, ownId?: string): string =>
-  leastSimilar(catalog.groups.filter((group) => group.id !== ownId).map((group) => group.color));
+  leastSimilarColor(catalog.groups.filter((group) => group.id !== ownId).map((group) => group.color));

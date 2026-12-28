@@ -157,39 +157,5 @@ The default value of anything is not written.
 
 ## Words
 
-New strings go into the page's own module, so that two branches never edit one dictionary:
-`lib/i18n/accounts-page.ts` and `lib/i18n/operations-page.ts`, with Polish in `lib/i18n/pl/`. Both are
-registered already. The shared ones are in `lib/i18n/shared.ts`.
-
-## The temporary frame
-
-`components/legacy/data-frame.tsx` draws the old heading and filter bar around pages that are not
-redesigned yet, and only those pages write the old shared filters to the address
-(`useLegacyFilterSync`). A redesigned page removes `<DataFrame>` from its `page.tsx`, brings its own
-`PageHeader`, and reads `f.allAccounts` / `f.allTransactions` from `useFinance()` with its own filters,
-not `f.filteredTransactions` and friends. When the last page has moved, delete `components/legacy/`,
-`filter-bar-menus.tsx` and the address sync in `lib/use-filters.ts`.
-
-## Who owns which files
-
-**Accounts page session**
-
-- `app/(dashboard)/accounts/**`, `app/api/accounts/**`
-- `components/accounts-view.tsx`, `components/accounts/**`, `components/manual/account-form.tsx`
-- `lib/accounts/**`, `lib/i18n/accounts-page.ts`, `lib/i18n/pl/accounts-page.ts`
-
-**Operations page session**
-
-- `app/(dashboard)/transactions/**`, `app/(dashboard)/recurring/**`, `app/api/operations/**`,
-  `app/api/transactions/**`, `app/api/recurring/**`
-- `components/transactions-view.tsx`, `components/operations/**`, `components/recurring/**`,
-  `components/manual/transaction-form.tsx`, `components/legacy/recurring-link.tsx` (delete it once
-  "Регулярні" is a tab; redirect `/recurring` to the tab)
-- `lib/operations/**`, `lib/i18n/operations-page.ts`, `lib/i18n/pl/operations-page.ts`
-
-**Neither edits** (stop importing what you no longer need): the shell, `components/shared/**`,
-`components/legacy/data-frame.tsx`, `filter-bar-menus.tsx`, `components/manual/{client,fields,money-back}.tsx`,
-`lib/query-state.ts`, `lib/period.ts`, `lib/i18n/{core,shared,transactions}.ts`. A new form part that
-both need goes into one branch first.
-
-Both append to `lib/db/migrations.ts` if they need to: keep every entry when merging.
+New strings go into the page's own module, for example
+`lib/i18n/accounts-page.ts` and `lib/i18n/operations-page.ts`, with Polish in `lib/i18n/pl/`. The shared ones are in `lib/i18n/shared.ts`.
