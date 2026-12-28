@@ -2,6 +2,7 @@
  * Files sent to a single-use upload link, by `curl` or by the page of that link. The link is the whole
  * authorisation: this route never reads cookies, so another site gains nothing by calling it.
  */
+import { clientIp } from "@/lib/ai/ip";
 import { limitByIp } from "@/lib/ai/rate-limit";
 import { claimSlot, diskFull, diskLow } from "@/lib/http/guard";
 import { findUploadLink, takeUploadLink } from "@/lib/import/links";
@@ -33,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       const inputs = await Promise.all(
         files.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))
       );
-      const results = await saveUploads(userId, inputs);
+      const results = await saveUploads(userId, inputs, { ip: clientIp(request) });
       return { files: results.map((item) => ({ ...item, name: shortNumbers(item.name) })) };
     });
   } finally {

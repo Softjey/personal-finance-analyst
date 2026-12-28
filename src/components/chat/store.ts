@@ -8,6 +8,7 @@ import { Chat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useSyncExternalStore } from "react";
 import { langStore } from "@/lib/i18n-context";
+import { shrinkPicture } from "./shrink";
 import { codeFrom, MAX_FILE_BYTES, MAX_FILES, newId, UPLOAD_ERRORS } from "./logic";
 
 export interface UploadedFile {
@@ -15,6 +16,8 @@ export interface UploadedFile {
   name: string;
   knownRecipe: boolean;
   parsed: boolean;
+  /** Rows of a picture that could not be read. */
+  unread?: number;
 }
 
 export interface FileItem {
@@ -157,7 +160,7 @@ const patchFile = (key: string, patch: Partial<FileItem>) =>
 type Outcome = { upload: UploadedFile } | { error: (typeof UPLOAD_ERRORS)[number] } | null;
 
 /** XMLHttpRequest, because fetch reports no upload progress. Resolves to null when aborted. */
-const send = (key: string, file: File): Promise<Outcome> =>
+const send = (key: string, original: File): Promise<Outcome> =>
   new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     active = { key, xhr };
@@ -176,15 +179,19 @@ const send = (key: string, file: File): Promise<Outcome> =>
       }
       const result = body?.files?.[0];
       if (result?.ok) {
-        const { id, name, knownRecipe, parsed } = result;
-        return resolve({ upload: { id, name, knownRecipe, parsed } });
+        const { id, name, knownRecipe, parsed, unread } = result;
+        return resolve({ upload: { id, name, knownRecipe, parsed, unread } });
       }
       const status = xhr.status === 413 ? "too_large" : xhr.status === 429 ? "rate_limited" : "internal";
       resolve({ error: codeFrom(result ?? body, UPLOAD_ERRORS) ?? status });
     };
-    const form = new FormData();
-    form.append("files", file);
-    xhr.send(form);
+    void shrinkPicture(original).then((file) => {
+      // Removed while its picture was being redrawn: an unsent request reports no abort.
+      if (!pending.has(key)) return resolve(null);
+      const form = new FormData();
+      form.append("files", file);
+      xhr.send(form);
+    });
   });
 
 /** One file at a time: parallel first requests of a new visitor would each create a separate user. */

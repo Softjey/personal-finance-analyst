@@ -2,17 +2,20 @@
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_FILES = 30;
-export const ACCEPT = ".csv,.tsv,.txt,.xls,.xlsx,.pdf";
+// The image types too, so that an iPhone hands over a JPEG rather than HEIC.
+export const ACCEPT = ".csv,.tsv,.txt,.xls,.xlsx,.pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
 export const UPLOAD_ERRORS = [
   "unsupported_type", "too_big", "encrypted", "scanned_pdf", "empty", "too_many_rows", "too_many_pages",
   "zip_bomb", "corrupt", "timeout", "busy", "quota", "too_large", "invalid", "rate_limited", "forbidden_origin",
   "network", "sign_in_required", "internal",
+  "heic", "image_too_big", "image_too_long", "too_many_scan_pages", "image_needs_ai", "image_too_dense", "unreadable",
+  "ai_limit", "ai_failed",
 ] as const;
 
 /** Failures that the same file can get past later; for the others "Retry" would only repeat the answer. */
 export const canRetryUpload = (error: (typeof UPLOAD_ERRORS)[number] | undefined): boolean =>
-  ["busy", "timeout", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal"].includes(error ?? "");
+  ["busy", "timeout", "quota", "invalid", "rate_limited", "network", "sign_in_required", "internal", "ai_limit", "ai_failed"].includes(error ?? "");
 
 export const DRAFT_ERRORS = [
   "not_found", "needs_parser", "busy", "invalid", "too_large", "too_many_drafts", "not_a_draft", "unresolved",
