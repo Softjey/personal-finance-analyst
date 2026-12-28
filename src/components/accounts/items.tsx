@@ -1,7 +1,7 @@
 "use client";
 
 /** One account on the page: a tile (bank, cash, investments) or a row (debts, deposits). */
-import { BanknoteIcon, HandCoinsIcon, KeyRoundIcon, LandmarkIcon, TrendingUpIcon } from "lucide-react";
+import { BanknoteIcon, CreditCardIcon, HouseIcon, SmartphoneIcon, TrendingUpIcon, UserRoundIcon } from "lucide-react";
 import { MoneyAmount, useMoneyParts } from "@/components/shared/money-amount";
 import { installmentKey } from "@/lib/accounts/installment";
 import { isStale } from "@/lib/accounts/overview";
@@ -11,16 +11,17 @@ import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
 import type { AccountSummary, AccountType } from "@/types/bank";
 
-const ICONS: Record<AccountType, typeof LandmarkIcon> = {
-  bank: LandmarkIcon,
+const ICONS: Record<AccountType, typeof CreditCardIcon> = {
+  bank: CreditCardIcon,
   cash: BanknoteIcon,
   investment: TrendingUpIcon,
-  debt: HandCoinsIcon,
-  deposit: KeyRoundIcon,
+  debt: UserRoundIcon,
+  deposit: HouseIcon,
 };
 
-function Icon({ type }: { type: AccountType }) {
-  const Glyph = ICONS[type];
+function Icon({ account }: { account: AccountSummary }) {
+  // A debt paid in parts is for a thing; any other is with a person.
+  const Glyph = account.installment ? SmartphoneIcon : ICONS[account.type];
   return (
     <span className="grid size-9 flex-none place-items-center rounded-[10px] bg-card text-primary">
       <Glyph aria-hidden="true" className="size-4.5" />
@@ -57,7 +58,7 @@ export function AccountTile({ account, now, onOpen }: ItemProps) {
   return (
     <button type="button" onClick={onOpen} className="flex min-w-0 cursor-pointer flex-col items-stretch gap-2.5 rounded-2xl border-0 bg-muted p-3.5 text-left text-foreground hover:bg-segment">
       <span className="flex min-w-0 items-center gap-2">
-        <Icon type={account.type} />
+        <Icon account={account} />
         <span className="min-w-0 text-sm leading-tight font-medium [overflow-wrap:anywhere]">{account.accountAlias}</span>
       </span>
       {/* Room for the exact amount of a converted one, so that all tiles line up. */}
@@ -80,7 +81,7 @@ export function AccountRow({ account, now, onOpen }: ItemProps) {
   const tone = !debt || isZeroMoney(account.currentBalance) ? "" : account.currentBalance > 0 ? "text-good" : "text-bad";
   return (
     <button type="button" onClick={onOpen} className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-3.5 py-1.5 text-left text-foreground hover:bg-segment">
-      <Icon type={account.type} />
+      <Icon account={account} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[15px] font-medium [overflow-wrap:anywhere]">{account.accountAlias}</span>
         <span className="text-xs text-muted-foreground">

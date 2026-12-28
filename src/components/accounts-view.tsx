@@ -98,7 +98,7 @@ export function AccountsView() {
           </section>
         ))}
 
-        <button type="button" onClick={add} className="flex min-h-11 cursor-pointer items-center gap-1.5 self-center border-0 bg-transparent text-ui text-muted-foreground hover:text-primary">
+        <button type="button" onClick={add} className="flex min-h-11 cursor-pointer items-center gap-1.5 self-center border-0 bg-transparent text-ui text-muted-foreground underline underline-offset-2 hover:text-primary">
           <PlusIcon aria-hidden="true" className="size-3.5" />
           {t("accounts.add")}
         </button>

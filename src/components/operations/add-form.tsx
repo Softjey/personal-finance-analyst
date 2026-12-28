@@ -8,7 +8,6 @@ import { DemoNotice, MIN_DATE, today } from "@/components/manual/fields";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCatalog } from "@/lib/catalog-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -16,6 +15,7 @@ import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { parseMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import type { AccountSummary } from "@/types/bank";
 
 const CASH = "cash";
@@ -45,7 +45,7 @@ function Labelled({ label, children, className }: { label: string; children: Rea
 function AccountSelect({ label, value, onChange, accounts, cash }: { label: string; value: string; onChange: (value: string) => void; accounts: readonly AccountSummary[]; cash?: boolean }) {
   const { t } = useI18n();
   return (
-    <Labelled label={label} className="flex-1">
+    <Labelled label={label}>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger aria-label={label}>
           <SelectValue placeholder="—" />
@@ -53,7 +53,7 @@ function AccountSelect({ label, value, onChange, accounts, cash }: { label: stri
         <SelectContent>
           {accounts.map((account) => (
             <SelectItem key={account.id} value={account.id}>
-              {account.accountAlias} ({account.currency})
+              {account.accountAlias}
             </SelectItem>
           ))}
           {cash && <SelectItem value={CASH}>{t("ops.add.cash")}</SelectItem>}
@@ -132,13 +132,22 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
 
   return (
     <form className="flex flex-col gap-3.5" onSubmit={submit}>
-      <Segmented aria-label={t("edit.direction")} className="grid grid-cols-3" value={kind} onValueChange={(next) => setKind(next as Kind)}>
+      <div role="group" aria-label={t("edit.direction")} className="grid grid-cols-3 gap-1.5">
         {KINDS.map((option) => (
-          <SegmentedItem key={option} value={option} className="px-1.5">
+          <button
+            key={option}
+            type="button"
+            aria-pressed={kind === option}
+            className={cn(
+              "min-h-9 cursor-pointer rounded-lg border-0 px-1.5 text-ui font-medium max-md:min-h-11",
+              kind === option ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-segment"
+            )}
+            onClick={() => setKind(option)}
+          >
             {t(`ops.add.${option}`)}
-          </SegmentedItem>
+          </button>
         ))}
-      </Segmented>
+      </div>
       <div className="flex gap-2">
         <Labelled label={t("ops.add.amount")} className="flex-1">
           <Input autoFocus inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -160,10 +169,8 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
       </div>
       {transfer ? (
         <>
-          <div className="flex gap-2">
-            <AccountSelect label={t("ops.add.from")} value={fromId} onChange={setFromId} accounts={accounts} />
-            <AccountSelect label={t("ops.add.to")} value={toId} onChange={setToId} accounts={accounts} />
-          </div>
+          <AccountSelect label={t("ops.add.from")} value={fromId} onChange={setFromId} accounts={accounts} />
+          <AccountSelect label={t("ops.add.to")} value={toId} onChange={setToId} accounts={accounts} />
           {differ && (
             <Labelled label={`${t("ops.add.toAmount")}, ${to.currency}`}>
               <Input inputMode="decimal" autoComplete="off" value={toAmount} onChange={(event) => setToAmount(event.target.value)} />
@@ -171,9 +178,9 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
           )}
         </>
       ) : (
-        <div className="flex gap-2">
+        <>
           <AccountSelect label={t("ops.add.account")} value={accountId} onChange={setAccountId} accounts={accounts} cash={!cash} />
-          <Labelled label={t("ops.add.category")} className="flex-1">
+          <Labelled label={t("ops.add.category")}>
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger aria-label={t("ops.add.category")}>
                 <SelectValue />
@@ -195,14 +202,14 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
               </SelectContent>
             </Select>
           </Labelled>
-        </div>
+        </>
       )}
       <Labelled label={t("ops.add.date")}>
         <Input type="date" value={date} min={MIN_DATE} max={today()} onChange={(event) => setDate(event.target.value)} />
       </Labelled>
       {!transfer && (
         <Labelled label={t("ops.add.merchant")}>
-          <Input maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
+          <Input maxLength={300} placeholder={t("ops.add.merchant.hint")} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
         </Labelled>
       )}
       {error && (

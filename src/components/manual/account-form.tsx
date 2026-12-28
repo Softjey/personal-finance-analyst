@@ -202,7 +202,7 @@ export function AccountForm({ account, hasBusiness, onSaved }: { account?: Accou
       {!account && type === "bank" && (
         <p className="text-center text-xs text-muted-foreground">
           {t("accounts.form.statement")}{" "}
-          <Link href={UPLOAD_PATH} className="font-medium text-primary">
+          <Link href={UPLOAD_PATH} className="font-medium text-primary underline underline-offset-2">
             {t("accounts.form.statement.link")}
           </Link>
           {t("accounts.form.statement.after")}

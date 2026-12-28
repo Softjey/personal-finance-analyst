@@ -1,7 +1,7 @@
 "use client";
 
 /** «Операції»: the list by day, the recurring guesses, filters, an opened item and adding by hand. */
-import { PlusIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ListFilterIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Notices, useAccountOnly } from "@/components/manual/client";
 import { today as isoToday } from "@/components/manual/fields";
@@ -118,8 +118,9 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
   const controls = !onRecurring && (
     <div className="flex items-center justify-end gap-2">
       <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} />
-      <Button size="none" className={cn(control, "inline-flex items-center justify-center px-3 max-md:w-11 max-md:px-0")} aria-label={t("ops.filters")} onClick={() => setFiltering(true)}>
-        {phone ? <SlidersHorizontalIcon aria-hidden="true" className="size-4.5" /> : t("ops.filters")}
+      <Button size="none" className={cn(control, "inline-flex items-center justify-center gap-1.5 px-3 max-md:w-11 max-md:px-0")} aria-label={t("ops.filters")} onClick={() => setFiltering(true)}>
+        <ListFilterIcon aria-hidden="true" className={phone ? "size-4.5" : "size-4"} />
+        {!phone && t("ops.filters")}
         {narrowed && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-primary" />}
       </Button>
       <Button size="none" className={cn(control, "grid size-10 flex-none place-items-center max-md:size-11")} aria-label={t("ops.add.title")} title={t("ops.add.title")} onClick={() => setChoosing(true)}>
@@ -129,8 +130,10 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* The title stays at the side of the window; only what is under it is kept narrow. */}
       <PageHeader title={t("nav.transactions")} actions={phone ? controls : undefined} />
+      <div className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented aria-label={t("ops.view")} value={tab} onValueChange={(next) => setTab(next as typeof tab)}>
           {OPERATION_TABS.map((option) => (
@@ -178,15 +181,20 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
         </>
       )}
 
+      </div>
+
       {/* One panel for both, so an operation opened from a guess has a way back to it. */}
       <ResponsiveDialog
         variant="panel"
         open={Boolean(openEntry || openGuess)}
         onOpenChange={(open) => !open && (openEntry ? operation.close() : recurring.close())}
         title={openEntry ? entryName(openEntry) : t("ops.rec.detail")}
-        onBack={openEntry && openGuess ? operation.close : undefined}
         header={
-          openEntry ? <OperationHeader entry={openEntry} /> : openGuess ? <GuessHeader guess={openGuess} currency={baseCurrency} /> : undefined
+          openEntry ? (
+            <OperationHeader entry={openEntry} back={openGuess ? { label: openGuess.merchant, go: operation.close } : undefined} />
+          ) : openGuess ? (
+            <GuessHeader guess={openGuess} currency={baseCurrency} />
+          ) : undefined
         }
       >
         {openEntry ? (
