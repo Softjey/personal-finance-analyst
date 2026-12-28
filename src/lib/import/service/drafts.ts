@@ -5,6 +5,7 @@ import { rulePattern } from "@/lib/personal/pattern";
 import { loadCatalog } from "@/lib/personal/store";
 import { openUserDb, transaction } from "@/lib/db";
 import { getRates } from "@/lib/dataset/rates";
+import type { PictureWarning } from "@/lib/import/vision/read";
 import { textMasker } from "@/lib/import/extract";
 import { parsedAccountSchema, parsedTransactionSchema, validateParsed, type IssueCode, type ParsedStatement } from "@/lib/import/postprocess";
 import type { TransactionCategory } from "@/types/bank";
@@ -221,11 +222,13 @@ export const buildDraft = async (userId: string, { uploadIds, draftId }: BuildDr
       continue;
     }
     const id = `u_${shortHash(uploadId)}`;
-    const statement = bounded(JSON.parse(upload.statement) as ParsedStatement);
+    const stored = JSON.parse(upload.statement) as ParsedStatement & { picture?: { warnings: PictureWarning[] } };
+    const statement = bounded(stored);
     const before = upload.fingerprint ? recall(userId, upload.fingerprint, statement) : undefined;
     const doubts = findDoubts(statement, upload.file, Date.now(), before?.answer);
     sources.push({
-      warnings: warningsOf(statement, upload.file.rows.length),
+      // A picture's own warnings include what was checked when it was read.
+      warnings: stored.picture?.warnings ?? warningsOf(statement, upload.file.rows.length),
       doubts,
       id,
       fileId: id,

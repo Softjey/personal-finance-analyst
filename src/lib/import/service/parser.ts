@@ -3,6 +3,7 @@ import { openUserDb } from "@/lib/db";
 import { getRates } from "@/lib/dataset/rates";
 import { sampleForAi, textMasker, type AiSample } from "@/lib/import/extract";
 import { validateParsed, type ParsedStatement, type ValidationIssue } from "@/lib/import/postprocess";
+import { PICTURE_CODE } from "@/lib/import/vision/read";
 import { runSandboxed } from "@/lib/sandbox";
 import { loadUpload, saveParsed, siblingCode, type StoredUpload } from "./uploads";
 
@@ -117,6 +118,12 @@ const run = async (userId: string, upload: StoredUpload, code: string): Promise<
 /** Tries `code` on the upload. A success is remembered for the draft; a failure changes nothing. */
 export const runParser = async (userId: string, uploadId: string, code: string): Promise<ParseReport> => {
   const upload = loadUpload(userId, uploadId);
+  // Its rows are what the model saw; a parser over them could only lose the warnings about them.
+  if (upload.code === PICTURE_CODE) {
+    const message = "Already read from a picture, no parser applies: call build_import_draft.";
+    const error = { code: "already_read", message, count: 1, samples: [] };
+    return { ok: false, errors: [error], warnings: [], transactions: 0, accounts: [], sample: [] };
+  }
   const { report, statement } = await run(userId, upload, code);
   if (statement) saveParsed(userId, uploadId, code, statement);
   return report;

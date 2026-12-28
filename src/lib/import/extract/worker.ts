@@ -8,6 +8,7 @@ parentPort!.once("message", async ({ name, bytes }: { name: string; bytes: Uint8
     parentPort!.postMessage({ ok: true, file: await parseFile(name, bytes) });
   } catch (error) {
     // Messages of unexpected errors may quote the file, so only the code leaves the thread.
-    parentPort!.postMessage({ ok: false, code: error instanceof ExtractError ? error.code : "corrupt" });
+    const known = error instanceof ExtractError ? error : null;
+    parentPort!.postMessage({ ok: false, code: known?.code ?? "corrupt", pages: known?.pages });
   }
 });

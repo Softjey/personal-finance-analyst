@@ -72,6 +72,7 @@ export function PrivacyView({ ai, retentionDays }: PrivacyProps) {
                 <p>{t("privacy.ai.provider", { provider: providerName() })}</p>
                 <ul className="flex list-disc flex-col gap-2 pl-5">
                   <li>{t("privacy.ai.sample")}</li>
+                  <li>{t("privacy.ai.images")}</li>
                   <li>{t("privacy.ai.merchants")}</li>
                   <li>{t("privacy.ai.import")}</li>
                   <li>{t("privacy.ai.chat")}</li>

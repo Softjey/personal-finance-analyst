@@ -99,7 +99,7 @@ function toRow(line: Cell[], columns: Interval[]): string[] {
   return Array.from(row, (value) => value ?? "");
 }
 
-async function readLines(bytes: Uint8Array): Promise<Cell[][]> {
+async function readLines(bytes: Uint8Array): Promise<{ lines: Cell[][]; pages: number }> {
   // pdf.js takes ownership of the buffer, hence the copy.
   const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
   try {
@@ -120,7 +120,7 @@ async function readLines(bytes: Uint8Array): Promise<Cell[][]> {
       for (const line of toLines(items)) lines.push(line);
       page.cleanup();
     }
-    return lines;
+    return { lines, pages: pdf.numPages };
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -128,14 +128,15 @@ async function readLines(bytes: Uint8Array): Promise<Cell[][]> {
 
 export async function extractPdf(bytes: Uint8Array): Promise<Omit<ExtractedFile, "name">> {
   checkStreams(bytes);
-  let lines: Cell[][];
+  let read: Awaited<ReturnType<typeof readLines>>;
   try {
-    lines = await readLines(bytes);
+    read = await readLines(bytes);
   } catch (error) {
     if (error instanceof ExtractError) throw error;
     throw new ExtractError((error as Error).name === "PasswordException" ? "encrypted" : "corrupt");
   }
-  if (lines.flat().reduce((sum, cell) => sum + cell.text.length, 0) < 20) throw new ExtractError("scanned_pdf");
+  const { lines, pages } = read;
+  if (lines.flat().reduce((sum, cell) => sum + cell.text.length, 0) < 20) throw new ExtractError("scanned_pdf", pages);
   const columns = findColumns(lines);
   const rows = lines.map((line) => toRow(line, columns));
   return { format: "pdf", rows, text: rows.map((row) => row.join("\t")).join("\n") };

@@ -53,8 +53,18 @@ export function countryOrder(first: CountryCode | null): CountryCode[] {
 /** Lower case without accents, so "slaski" finds "Śląski". "ł" does not decompose by itself. */
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ł/g, "l");
 
-export function searchBanks(query: string, banks: Bank[] = BANKS): Bank[] {
+/** `countryName` lets "Чехія" list the Czech banks, in whatever language the page speaks. */
+export function searchBanks(query: string, countryName?: (code: CountryCode) => string, banks: Bank[] = BANKS): Bank[] {
   const needle = fold(query.trim());
   if (!needle) return banks;
-  return banks.filter((bank) => [bank.name, ...(bank.aliases ?? [])].some((name) => fold(name).includes(needle)));
+  return banks.filter((bank) =>
+    [bank.name, ...(bank.aliases ?? []), ...(countryName ? [countryName(bank.country)] : [])].some((name) => fold(name).includes(needle))
+  );
 }
+
+/** What the bank dialog shows before any search: three banks of each of three countries. */
+export const FEATURED = [
+  { country: "UA", ids: ["monobank", "privatbank", "oschadbank"] },
+  { country: "PL", ids: ["mbank", "pko", "pekao"] },
+  { country: "DE", ids: ["sparkasse", "deutsche-bank", "ing-de"] },
+] as const satisfies readonly { country: CountryCode; ids: readonly string[] }[];

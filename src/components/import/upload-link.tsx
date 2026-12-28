@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ACCEPT, MAX_FILES, UPLOAD_ERRORS } from "@/components/chat/logic";
+import { shrinkPicture } from "@/components/chat/shrink";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
@@ -24,10 +25,10 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
     if (!files.length || sending) return;
     if (files.length > MAX_FILES) return setOutcome({ error: "too_large" });
     const form = new FormData();
-    for (const file of files) form.append("files", file);
     setSending(true);
     setOutcome(null);
     try {
+      for (const file of files) form.append("files", await shrinkPicture(file));
       const response = await fetch(`/api/upload/${encodeURIComponent(token)}`, { method: "POST", body: form, credentials: "omit" });
       const body = (await response.json()) as Outcome;
       setOutcome(response.ok ? body : { error: "error" in body ? body.error : "internal" });
@@ -52,7 +53,7 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
               {outcome.files.map((file, index) => (
                 <li key={index} className="border-t border-line-soft py-2.5">
                   <bdi>{file.name}</bdi>
-                  <span className={file.ok ? "text-ui text-muted-foreground" : "text-bad"}> · {file.ok ? t("mcp.link.ok") : errorText(file.error)}</span>
+                  <span className={file.ok ? "text-ui text-muted-foreground" : "text-bad"}> · {!file.ok ? errorText(file.error) : file.unread ? t("chat.files.partly", { count: file.unread }) : t("mcp.link.ok")}</span>
                 </li>
               ))}
             </ul>
