@@ -59,3 +59,9 @@ How each assistant connects to our remote MCP server (`/api/mcp`, Streamable HTT
 1. A row in `src/components/mcp/catalog.ts` with its action, and texts in three languages.
 2. If it signs in through a website, its exact callback host and path in `src/lib/oauth/assistants.ts`, with a test.
 3. A row here, with the source and date.
+
+## Prompt that connects (the signed-in Connect dialog)
+
+"Copy prompt" is offered to Claude Code, Codex, Gemini CLI, Devin and Cursor only (`src/components/mcp/setup.ts`). Checked 2026-12-27: **no maker documents "ask the assistant to add a server"**, and none of these was tried. The basis is two documented facts: the program runs commands or edits the person's files (with approval outside the project), and it takes a server by the command or settings file in the table above ([Claude Code permission modes](https://code.claude.com/docs/en/permission-modes), [Codex approvals](https://developers.openai.com/codex/agent-approvals-security), [Gemini CLI shell tool](https://geminicli.com/docs/tools/shell), [Devin permissions](https://docs.devin.ai/cli/reference/permissions), [Cursor run modes](https://cursor.com/docs/agent/security/run-modes)). Claude Code's quickstart asks for the command to be run outside a session: the server appears in the next one.
+
+Chats in a browser or phone (ChatGPT, Claude, Gemini, Grok, Perplexity, Le Chat) cannot add a server from a message. VS Code, Antigravity, Goose, Kiro, Zed, JetBrains, LM Studio and Raycast get no prompt: they have a one-click link or need a step in their own settings, or their docs were not clear enough.

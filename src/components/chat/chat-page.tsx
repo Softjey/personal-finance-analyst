@@ -3,48 +3,61 @@
 import { useChat } from "@ai-sdk/react";
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { PlusIcon } from "lucide-react";
+import { ArrowUpIcon, BrainIcon, HistoryIcon, PaperclipIcon, PlusIcon, SquareIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Recommend } from "@/components/assistant/recommend";
 import { ImportReview } from "@/components/import/import-review";
+import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { readyPrompts } from "@/lib/agent/prompts";
 import { useFinance } from "@/lib/finance-context";
+import { LANG_LOCALE } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { AllowanceHint, AllowanceNotice, useAllowance } from "./allowance";
+import { useOpenParam } from "@/lib/use-query-state";
+import { AllowanceHint, ChatLimit, useAllowance } from "./allowance";
 import { ChatList } from "./chat-list";
 import { FileTray, PickFiles } from "./files";
 import { canSubmit, chatError, codeFrom, DRAFT_ERRORS, draftPlaces, MAX_TEXT_CHARS, needsNoAi, noAiState, plainText } from "./logic";
 import { Message } from "./messages";
 import { addFiles, clearFiles, discardDraft, finishDraft, newChat, setDraft, setText, startChats, useChatStore } from "./store";
 import { SignInAgain } from "./sign-in-again";
-import { iconButton, note, notice as noticeBox, noticeRow } from "./styles";
+import { note, notice as noticeBox, noticeRow } from "./styles";
 import { useFollow } from "./use-follow";
 import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
 
 // The buttons of the chat are a finger high.
-const page = "mx-auto flex w-full max-w-[820px] min-w-0 flex-col gap-4 [&_[data-slot=button]]:min-h-10";
+const page = "flex min-w-0 flex-1 gap-6 [&_[data-slot=button]]:min-h-10";
+const column = "mx-auto w-full max-w-[640px] min-w-0";
+const tool = "size-10 flex-none rounded-[10px] text-muted-foreground";
 
-export function ChatPage({ draft, prefill = "" }: { draft: string | null; prefill?: string }) {
+interface ChatPageProps {
+  draft: string | null;
+  prefill?: string;
+  /** Has an assistant of their own, so ours is not argued against. */
+  connected: boolean;
+  onConnect: () => void;
+  onMemory: () => void;
+}
+
+export function ChatPage({ draft, prefill = "", ...props }: ChatPageProps) {
   const { t } = useI18n();
   const { chat } = useChatStore();
 
   useEffect(() => {
     if (draft) setDraft(draft);
+    if (prefill) {
+      setText(prefill);
+      // Once: a reload must not overwrite what the person has typed since.
+      window.history.replaceState(null, "", draft ? `/chat?view=chat&draft=${draft}` : "/chat?view=chat");
+      focusComposer();
+    }
     void startChats();
-  }, [draft]);
-
-  useEffect(() => {
-    if (!prefill) return;
-    setText(prefill);
-    // The address has done its job: a reload must not write the text again.
-    window.history.replaceState(null, "", "/chat");
-  }, [prefill]);
+  }, [draft, prefill]);
 
   if (!chat) return <p className={note}>{t("chat.loading")}</p>;
-  return <Conversation key={chat.id} chat={chat} />;
+  return <Conversation key={chat.id} chat={chat} {...props} />;
 }
 
 /** Drop files anywhere on the page. Without this the browser would open a dropped file. */
@@ -78,25 +91,52 @@ const useFileDrop = () => {
   return dragging;
 };
 
-function Prompts({ onAsk, disabled }: { onAsk: (text: string) => void; disabled: boolean }) {
+/** Three things to try in an empty chat. They only fill the message box. */
+function Chips({ disabled }: { disabled: boolean }) {
   const { t, lang } = useI18n();
+  const [months] = useState(() => {
+    const now = new Date();
+    return [0, 1].map((back) => new Date(now.getFullYear(), now.getMonth() - back, 1));
+  });
+  const [month, previous] = months.map((date) => new Intl.DateTimeFormat(LANG_LOCALE[lang], { month: "long" }).format(date));
+  const chip = "min-h-7! h-auto rounded-full px-2.5 py-1 text-left text-xs font-medium whitespace-normal";
+  const fill = (key: string) => {
+    setText(t(key, { month, previous }));
+    focusComposer();
+  };
   return (
-    <section className="flex flex-col gap-2.5" aria-label={t("chat.prompts.title")}>
-      <h2 className="text-[15px] font-bold">{t("chat.prompts.title")}</h2>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2">
-        {readyPrompts.map((prompt) => (
-          <button
-            key={prompt.id}
-            type="button"
-            className="cursor-pointer rounded-xl border bg-card px-3.5 py-3 text-left text-ui leading-[1.4] hover:border-primary disabled:cursor-default disabled:opacity-55 disabled:hover:border-border"
-            disabled={disabled}
-            onClick={() => onAsk(prompt[lang])}
-          >
-            {prompt[lang]}
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="mt-auto flex flex-wrap gap-1">
+      {["asst.chip.recategorize", "asst.chip.compare"].map((key) => (
+        <Button key={key} className={chip} disabled={disabled} onClick={() => fill(key)}>
+          {t(key, { month, previous })}
+        </Button>
+      ))}
+      <span onClickCapture={() => setText(t("asst.chip.import"))}>
+        <PickFiles className={chip}>{t("asst.chip.import")}</PickFiles>
+      </span>
+    </div>
+  );
+}
+
+/** The heading of our chat; on a phone it holds what the column and the buttons hold elsewhere. */
+function ChatHeader({ onHistory, onMemory }: { onHistory: () => void; onMemory: () => void }) {
+  const { t } = useI18n();
+  return (
+    <header className="flex flex-none items-center gap-1 md:gap-3">
+      <h1 className="min-w-0 flex-1 text-2xl font-semibold">
+        {t("asst.title")} <span className="text-ui font-medium text-muted-foreground max-md:block max-md:text-xs">{t("asst.basic")}</span>
+      </h1>
+      <Button variant="ghost" size="icon" className="size-11 md:hidden" aria-label={t("asst.chats")} onClick={onHistory}>
+        <HistoryIcon aria-hidden="true" className="size-5" />
+      </Button>
+      <Button variant="ghost" size="icon" className="size-11 md:hidden" aria-label={t("chat.list.new")} onClick={() => (newChat(), focusComposer())}>
+        <PlusIcon aria-hidden="true" className="size-5" />
+      </Button>
+      <Button className="gap-2 text-ui max-md:size-11 max-md:border-0 max-md:p-0" aria-label={t("asst.memory")} onClick={onMemory}>
+        <BrainIcon aria-hidden="true" className="size-4 max-md:size-5" />
+        <span className="max-md:hidden">{t("asst.memory")}</span>
+      </Button>
+    </header>
   );
 }
 
@@ -121,8 +161,9 @@ function UnfinishedImport({ shown }: { shown: ReadonlyMap<string, unknown> }) {
   );
 }
 
-function Conversation({ chat }: { chat: Chat<UIMessage> }) {
+function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIMessage> } & Omit<ChatPageProps, "draft" | "prefill">) {
   const { t } = useI18n();
+  const chats = useOpenParam("chats");
   const hasData = useFinance().allAccounts.length > 0;
   const { files, text, draftId, draftAt, done, discarded } = useChatStore();
   const { messages, status, error, sendMessage, stop, regenerate, clearError } = useChat({ chat, experimental_throttle: 50 });
@@ -162,12 +203,10 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       ? plainText(last.parts.map((part) => (part.type === "text" ? part.text : "")).join(" "))
       : "";
 
-  const submit = async (prompt?: string) => {
-    if (busy || drafting) return;
-    const message = (prompt ?? text).trim();
-    // A ready question goes alone: the files in the tray stay for the user to send.
-    const attached = prompt === undefined ? uploads : [];
-    if (prompt === undefined && uploading) return;
+  const submit = async () => {
+    if (busy || drafting || uploading) return;
+    const message = text.trim();
+    const attached = uploads;
     if (!canSubmit(message, attached, Boolean(blocked))) return;
     setDraftError(null);
 
@@ -197,10 +236,8 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
       parts: message ? [{ type: "text", text: message }] : [],
       ...(attached.length ? { metadata: { uploads: attached.map(({ id, name }) => ({ id, name })) } } : {}),
     });
-    if (prompt === undefined) {
-      setText("");
-      clearFiles();
-    }
+    setText("");
+    clearFiles();
   };
 
   const retry = () => {
@@ -209,12 +246,6 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     jump();
     void regenerate();
   };
-
-  const ask = useRef(submit);
-  useEffect(() => {
-    ask.current = submit;
-  });
-  const onAsk = useCallback((prompt: string) => void ask.current(prompt), []);
 
   /** The review reports both confirming and discarding; only the server knows which it was. */
   const onReviewDone = useCallback(async (id: string) => {
@@ -230,18 +261,15 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
 
   const standalone = draftId && !places.has(draftId) && !discarded.includes(draftId) ? draftId : null;
   const welcome = !hasData && !messages.length && !standalone && !done.length;
-  // AI being off or used up matters here only for files that need it and for questions.
-  const notice = (
+  const notice = draftError && (
     <>
-      <AllowanceNotice allowance={shownAllowance} />
-      {draftError && (
-        <p className="text-ui text-bad" role="alert">
-          {t(`chat.draft.error.${draftError}`)}
-        </p>
-      )}
+      <p className="text-ui text-bad" role="alert">
+        {t(`chat.draft.error.${draftError}`)}
+      </p>
       {draftError === "sign_in_required" && <SignInAgain />}
     </>
   );
+  const limit = shownAllowance && !shownAllowance.available ? shownAllowance : null;
 
   const overlay = dragging && (
     <div className="pointer-events-none fixed inset-3 z-60 grid place-items-center rounded-card border-3 border-dashed border-primary bg-brand-soft/92 font-semibold">
@@ -249,18 +277,35 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
     </div>
   );
 
+  const header = <ChatHeader onHistory={() => chats.open("1")} onMemory={onMemory} />;
+  const sheet = (
+    <ResponsiveDialog title={t("asst.chats")} open={chats.id !== null} onOpenChange={(open) => !open && chats.close()}>
+      <ChatList currentId={chat.id} version={answered} onDone={chats.close} />
+    </ResponsiveDialog>
+  );
+  const side = (
+    <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] w-[220px] flex-none self-start overflow-y-auto border-r pr-2 max-md:hidden">
+      <ChatList currentId={chat.id} version={answered} />
+    </aside>
+  );
+
   if (welcome) {
     return (
       <div className={page}>
         {overlay}
-        <Welcome onSubmit={() => void submit()} pending={drafting} blocked={blocked} notice={notice} />
+        {side}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {header}
+          <div className={`${column} flex flex-col gap-4`}>
+            {!connected && !limit && <Recommend onConnect={onConnect} />}
+            <Welcome onSubmit={() => void submit()} pending={drafting} blocked={blocked} notice={limit ? <ChatLimit allowance={limit} onConnect={onConnect} /> : notice} />
+          </div>
+        </div>
+        {sheet}
       </div>
     );
   }
-
   const canSend = !busy && !drafting && !uploading && canSubmit(text, uploads, Boolean(blocked));
-  // Ready questions until the first own question: right after an import, not one more click away.
-  const offerPrompts = hasData && !busy && !messages.some((m) => m.role === "user" && !(m.metadata as { uploads?: unknown })?.uploads);
   const before = standalone ? Math.min(draftAt ?? messages.length, messages.length) : messages.length;
   const list = (slice: UIMessage[]) =>
     slice.map((message) => (
@@ -279,110 +324,127 @@ function Conversation({ chat }: { chat: Chat<UIMessage> }) {
   return (
     <div className={page}>
       {overlay}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ChatList currentId={chat.id} version={answered} />
-        <AllowanceHint allowance={shownAllowance} />
-      </div>
+      {side}
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        {header}
+        <div className={`${column} flex flex-1 flex-col gap-[18px]`}>
+          {!connected && !limit && <Recommend onConnect={onConnect} />}
+          {list(messages.slice(0, before))}
+          {standalone && renderDraft(standalone)}
+          {list(messages.slice(before))}
+          {busy && (status === "submitted" || !last?.parts.some((part) => part.type === "text" && part.text)) && <p className={note}>{t("chat.thinking")}</p>}
+          {!busy && !standalone && <UnfinishedImport shown={places} />}
+          {!messages.length && !standalone && !blocked && <Chips disabled={busy} />}
+        </div>
 
-      <div className="flex min-w-0 flex-col gap-[18px]">
-        {list(messages.slice(0, before))}
-        {standalone && renderDraft(standalone)}
-        {list(messages.slice(before))}
-        {busy && (status === "submitted" || !last?.parts.some((part) => part.type === "text" && part.text)) && <p className={note}>{t("chat.thinking")}</p>}
-        {!busy && !standalone && <UnfinishedImport shown={places} />}
-        {offerPrompts && messages.length === 0 && !standalone && (
-          <PickFiles variant="default" className="self-start">
-            {t("period.add")}
-          </PickFiles>
-        )}
-        {offerPrompts && <Prompts onAsk={onAsk} disabled={blocked} />}
-      </div>
+        <p className="sr-only" role="status">
+          {busy ? t("chat.thinking") : announcement}
+        </p>
 
-      <p className="sr-only" role="status">
-        {busy ? t("chat.thinking") : announcement}
-      </p>
-
-      {failure && !noAi && (
-        <div className={noticeRow} role="alert">
-          <span>{t(`chat.error.${failure.code}`)}</span>
-          {failure.code === "sign_in_required" && <SignInAgain />}
-          {failure.code === "too_long" || failure.code === "chat_deleted" ? (
-            <Button onClick={newChat}>{t("chat.list.new")}</Button>
-          ) : (
-            !blocked && <Button onClick={retry}>{t("chat.retry")}</Button>
+        <div className={`${column} flex flex-col gap-3 empty:hidden`}>
+          {failure && !noAi && (
+            <div className={noticeRow} role="alert">
+              <span>{t(`chat.error.${failure.code}`)}</span>
+              {failure.code === "sign_in_required" && <SignInAgain />}
+              {failure.code === "too_long" || failure.code === "chat_deleted" ? (
+                <Button onClick={newChat}>{t("chat.list.new")}</Button>
+              ) : (
+                !blocked && <Button onClick={retry}>{t("chat.retry")}</Button>
+              )}
+            </div>
           )}
+          {!busy && !failure && !blocked && last && (last.role === "user" || stopped === last.id) && (
+            <div className={noticeRow}>
+              <span className={note}>{t(stopped === last.id ? "chat.stopped" : "chat.unanswered")}</span>
+              <Button onClick={retry}>{t("chat.retry")}</Button>
+            </div>
+          )}
+          {notice}
         </div>
-      )}
-      {!busy && !failure && !blocked && last && (last.role === "user" || stopped === last.id) && (
-        <div className={noticeRow}>
-          <span className={note}>{t(stopped === last.id ? "chat.stopped" : "chat.unanswered")}</span>
-          <Button onClick={retry}>{t("chat.retry")}</Button>
-        </div>
-      )}
 
-      {notice}
-
-      <form
-        // `chat-composer` is where the focus goes back to (focus.ts); on a phone it sits above the navigation.
-        className="chat-composer sticky bottom-0 z-20 flex flex-col gap-2 bg-background pt-2 pb-3 max-md:bottom-[62px] max-md:has-[textarea:focus]:bottom-0"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        {behind && (
-          <Button
-            variant="accent"
-            size="chip"
-            className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap shadow-[0_4px_12px_rgba(15,23,42,0.14)] max-md:min-h-9"
-            onClick={jump}
-          >
-            {t("chat.latest")}
-          </Button>
-        )}
-        <FileTray noAi={blocked} />
-        {text.trim().length > MAX_TEXT_CHARS && (
-          <p className="text-ui text-bad" role="alert">
-            {t("chat.input.too_long", { count: MAX_TEXT_CHARS })}
-          </p>
-        )}
-        {drafting && <p className={note}>{t("chat.files.draft")}</p>}
-        <div className="flex items-end gap-2">
-          <PickFiles className={iconButton} label={t("chat.input.attach")}>
-            <PlusIcon aria-hidden="true" className="size-[18px]" />
-          </PickFiles>
-          <Textarea
-            rows={1}
-            // 16px keeps iOS from zooming the page on focus.
-            className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none px-3 py-2.5 text-base leading-[1.4]"
-            value={text}
-            aria-label={t("chat.input.label")}
-            placeholder={t("chat.input.placeholder")}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              // On a phone Enter makes a new line; the button sends.
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              if (window.matchMedia("(pointer: coarse)").matches) return;
-              event.preventDefault();
-              void submit();
-            }}
-          />
-          {busy ? (
+        <form
+          // `chat-composer` is where the focus goes back to (focus.ts); on a phone it sits above the navigation.
+          className={`chat-composer ${column} sticky bottom-0 z-20 flex flex-col gap-1 bg-background pt-1 pb-2 max-md:bottom-[calc(60px+max(0.75rem,env(safe-area-inset-bottom)))] max-md:has-[textarea:focus]:bottom-0`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          {behind && (
             <Button
-              onClick={() => {
-                setStopped(chat.messages.at(-1)?.id ?? null);
-                void stop();
-              }}
+              variant="accent"
+              size="chip"
+              className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap shadow-[0_4px_12px_rgba(15,23,42,0.14)] max-md:min-h-9"
+              onClick={jump}
             >
-              {t("chat.input.stop")}
-            </Button>
-          ) : (
-            <Button type="submit" variant="default" disabled={!canSend}>
-              {t("chat.input.send")}
+              {t("chat.latest")}
             </Button>
           )}
-        </div>
-      </form>
+          <FileTray noAi={blocked} />
+          {drafting && <p className={note}>{t("chat.files.draft")}</p>}
+          {limit ? (
+            // Without AI there is no one to write to, but a statement of a known layout still imports.
+            <ChatLimit allowance={limit} onConnect={onConnect}>
+              <div className="flex flex-wrap justify-center gap-2">
+                <PickFiles className="border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white">{t("chat.input.attach")}</PickFiles>
+                {files.length > 0 && (
+                  <Button type="submit" className="border-0 bg-white text-[#0f3d38] hover:bg-white/90 hover:text-[#0f3d38]" disabled={!canSend}>
+                    {t("chat.files.continue")}
+                  </Button>
+                )}
+              </div>
+            </ChatLimit>
+          ) : (
+            <>
+              {text.trim().length > MAX_TEXT_CHARS && (
+                <p className="text-ui text-bad" role="alert">
+                  {t("chat.input.too_long", { count: MAX_TEXT_CHARS })}
+                </p>
+              )}
+              <div className="flex items-end gap-2 rounded-2xl border bg-card p-2 focus-within:border-primary">
+                <PickFiles variant="ghost" className={tool} label={t("chat.input.attach")}>
+                  <PaperclipIcon aria-hidden="true" className="size-[18px]" />
+                </PickFiles>
+                <Textarea
+                  rows={1}
+                  // 16px keeps iOS from zooming the page on focus.
+                  className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-0 py-2 text-base leading-[1.5] shadow-none focus-visible:ring-0 focus-visible:outline-none md:text-sm"
+                  value={text}
+                  aria-label={t("chat.input.label")}
+                  placeholder={t("asst.input")}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    // On a phone Enter makes a new line; the button sends.
+                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                    if (window.matchMedia("(pointer: coarse)").matches) return;
+                    event.preventDefault();
+                    void submit();
+                  }}
+                />
+                {busy ? (
+                  <Button
+                    size="icon"
+                    className={tool}
+                    aria-label={t("chat.input.stop")}
+                    onClick={() => {
+                      setStopped(chat.messages.at(-1)?.id ?? null);
+                      void stop();
+                    }}
+                  >
+                    <SquareIcon aria-hidden="true" className="size-3.5 fill-current" />
+                  </Button>
+                ) : (
+                  <Button type="submit" size="icon" variant="default" className="size-10 flex-none rounded-[10px]" aria-label={t("chat.input.send")} disabled={!canSend}>
+                    <ArrowUpIcon aria-hidden="true" className="size-[18px]" />
+                  </Button>
+                )}
+              </div>
+              <AllowanceHint allowance={shownAllowance} />
+            </>
+          )}
+        </form>
+      </div>
+      {sheet}
     </div>
   );
 }

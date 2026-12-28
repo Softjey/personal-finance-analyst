@@ -63,13 +63,13 @@ export const setDraft = (draftId: string | null) => {
   if (draftId === state.draftId) return;
   update({ draftId, draftAt: state.chat?.messages.length ?? null });
   if (window.location.pathname === "/chat") {
-    window.history.replaceState(null, "", draftId ? `/chat?draft=${draftId}` : "/chat");
+    window.history.replaceState(null, "", draftId ? `/chat?view=chat&draft=${draftId}` : "/chat?view=chat");
   }
 };
 export const finishDraft = (draftId: string) => {
   update((current) => ({ done: [...current.done, draftId] }));
   // A reload must not bring the finished review back.
-  if (window.location.pathname === "/chat") window.history.replaceState(null, "", "/chat");
+  if (window.location.pathname === "/chat") window.history.replaceState(null, "", "/chat?view=chat");
 };
 export const discardDraft = (draftId: string) => {
   update((current) => ({ discarded: [...current.discarded, draftId] }));
