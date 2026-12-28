@@ -1,5 +1,5 @@
 /** The sections of the app, in the sidebar, the icon rail and the phone's bottom bar. */
-import { LayoutGridIcon, ListIcon, MessageSquareIcon, WalletIcon, type LucideIcon } from "lucide-react";
+import { CreditCardIcon, LayoutGridIcon, ListIcon, SparkleIcon, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -14,8 +14,8 @@ export interface NavItem {
 export const NAV: readonly NavItem[] = [
   { href: "/", label: "overview", short: "overview", icon: LayoutGridIcon, paths: ["/"] },
   { href: "/transactions", label: "transactions", short: "transactions", icon: ListIcon, paths: ["/transactions", "/recurring"] },
-  { href: "/accounts", label: "accounts", short: "accounts.short", icon: WalletIcon, paths: ["/accounts"] },
-  { href: "/chat", label: "chat", short: "chat", icon: MessageSquareIcon, paths: ["/chat", "/connect"] },
+  { href: "/accounts", label: "accounts", short: "accounts.short", icon: CreditCardIcon, paths: ["/accounts"] },
+  { href: "/chat", label: "chat", short: "chat", icon: SparkleIcon, paths: ["/chat", "/connect"] },
 ];
 
 /** The pages that show the person's figures, and so the start screen while there are none. */

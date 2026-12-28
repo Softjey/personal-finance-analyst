@@ -14,9 +14,10 @@ function fmt(value, currency, digits) {
   var text = (value < 0 && Number(n.join(".")) ? "−" : "") + n[0].replace(/\B(?=(\d{3})+$)/g, " ") + (n[1] ? "," + n[1] : "");
   return currency ? text + " " + currency : text;
 }
+var LOCALE = "";
 function short(value) {
-  var a = Math.abs(value);
-  return a >= 1e6 ? fmt(value / 1e6, "", 1) + "M" : a >= 1e4 ? fmt(value / 1e3, "", 0) + "k" : fmt(value);
+  var a = Math.abs(value), units = LOCALE === "uk" ? [" тис.", " млн"] : LOCALE === "pl" ? [" tys.", " mln"] : ["k", "M"];
+  return a >= 1e6 ? fmt(value / 1e6, "", 1) + units[1] : a >= 1e4 ? fmt(value / 1e3, "", 0) + units[0] : fmt(value);
 }
 function scale(d0, d1, r0, r1) { return function (v) { return d1 === d0 ? r0 : r0 + (v - d0) * (r1 - r0) / (d1 - d0); }; }
 function ticks(min, max, count) {
@@ -105,7 +106,7 @@ const NAMES = "h color fmt short scale ticks barChart lineChart donutChart";
 export const PRELUDE =
   `;(function(){${SOURCE.replace(/\n\s*/g, " ")}${NAMES.split(" ")
     .map((name) => `globalThis.${name}=${name};`)
-    .join("")}globalThis.__chart=function(input){return render(input.data,input.view)};})();`;
+    .join("")}globalThis.__chart=function(input){LOCALE=input.view.locale;return render(input.data,input.view)};})();`;
 
 /** What an assistant is told about writing a chart. */
 export const CHART_GUIDE =

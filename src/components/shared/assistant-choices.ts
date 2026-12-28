@@ -11,6 +11,9 @@ export type AssistantChoice =
   /** Nothing connected: our own chat, with the text in its box. */
   | { kind: "chat"; href: string };
 
+/** Our chat itself: a bare "/chat" shows the list of connected assistants instead. */
+export const OUR_CHAT = "/chat?view=chat";
+
 export const chatHref = (prompt: string): string => `/chat?q=${encodeURIComponent(prompt)}`;
 
 export const assistantChoices = (connected: readonly (AssistantId | null)[], prompt: string): AssistantChoice[] => {
@@ -25,3 +28,6 @@ export const assistantChoices = (connected: readonly (AssistantId | null)[], pro
       : { kind: "copy", assistant, name, text: prompt };
   });
 };
+
+/** Where "connect your assistant" leads: an account gets the dialog on the Assistant page, a guest the public page. */
+export const connectHref = (signedIn: boolean): string => (signedIn ? "/chat?connect=all" : "/connect");

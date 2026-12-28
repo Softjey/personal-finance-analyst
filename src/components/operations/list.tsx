@@ -60,8 +60,11 @@ function Item({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void })
           {entryName(entry)}
         </span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2" />
-          {own ? t("ops.transfer") : row.unsorted ? t("ops.unsorted") : categoryName(row.category)}
+          {/* The dot never stays alone on a line when the words wrap. */}
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2 flex-none" />
+            {own ? t("ops.transfer") : row.unsorted ? t("ops.unsorted") : categoryName(row.category)}
+          </span>
           {entry.type === "single" && <span>· {row.accountAlias}</span>}
           {entry.type === "single" && row.split && <span>· {t("ops.split.part", { index: row.split.index, count: row.split.count })}</span>}
         </span>
@@ -72,9 +75,8 @@ function Item({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void })
         currency={row.currency}
         date={row.bookingDateISO}
         signed={!own}
-        layout="stack"
-        align="end"
-        className="flex-none"
+        // The exact amount stands small before the big one.
+        className="flex-none flex-row-reverse"
         mainClassName={cn(own && "text-muted-foreground", !own && row.amount > 0 && "text-good")}
       />
     </button>

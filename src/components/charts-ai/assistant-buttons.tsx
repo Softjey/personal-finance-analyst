@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
 import { ChoiceText, choiceRow } from "@/components/shared/assistant-actions";
-import { assistantChoices, type AssistantChoice } from "@/components/shared/assistant-choices";
+import { assistantChoices, connectHref, type AssistantChoice } from "@/components/shared/assistant-choices";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/account-context";
 import { useI18n } from "@/lib/i18n-context";
@@ -29,28 +29,31 @@ export interface AssistantButtonsProps {
 
 export function AssistantButtons({ prompt, disabled, ours, onOurs, onLeave }: AssistantButtonsProps) {
   const { t } = useI18n();
-  const { assistants } = useAccount();
+  const { assistants, email } = useAccount();
   const choices = assistantChoices(assistants, prompt).filter((choice) => choice.kind !== "chat");
 
   if (!choices.length) {
     return (
       <>
-        <section className="flex flex-col gap-2.5 rounded-xl bg-foreground p-4 text-background">
+        <section className="flex flex-col gap-2.5 rounded-[14px] bg-[#0f3d38] p-3.5 text-white">
           <div className="flex items-center gap-2.5">
             <span className="flex gap-1">
-              <BrandMark assistant="claude" className="size-7 rounded-lg border-0" />
-              <BrandMark assistant="chatgpt" className="size-7 rounded-lg border-0" />
+              {(["claude", "chatgpt"] as const).map((id) => (
+                <span key={id} className="grid size-8 place-items-center rounded-[9px] bg-white">
+                  <BrandMark assistant={id} className="size-[22px] border-0" />
+                </span>
+              ))}
             </span>
             <span className="font-semibold">{t("charts.dialog.recommend")}</span>
           </div>
-          <p className="text-ui opacity-80">{t("charts.dialog.recommend.why")}</p>
-          <Button asChild variant="default" className="min-h-11">
-            <Link href="/connect" onClick={onLeave}>
+          <p className="text-xs leading-relaxed text-[#d9efea]">{t("charts.dialog.recommend.why")}</p>
+          <Button asChild className="min-h-10 border-0 bg-white font-semibold text-[#0f3d38] hover:bg-white/90 hover:text-[#0f3d38]">
+            <Link href={connectHref(Boolean(email))} onClick={onLeave}>
               {t("charts.dialog.connect")}
             </Link>
           </Button>
         </section>
-        <Button className="min-h-11" disabled={disabled} onClick={onOurs}>
+        <Button variant="default" className="min-h-12" disabled={disabled} onClick={onOurs}>
           {ours}
         </Button>
         <p className="text-center text-ui text-muted-foreground">{t("charts.dialog.saved")}</p>

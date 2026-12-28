@@ -68,6 +68,8 @@
   --chart-capital: #34d399;
 
   --scrim: rgb(15 23 42 / 0.45);
+  /* The grey page the white, borderless cards sit on (Analytics). */
+  --canvas: #f6f7f9;
   --radius: 10px;
 }
 
@@ -128,6 +130,7 @@
 
   --shadow-menu: 0 12px 28px rgb(15 23 42 / 0.14);
   --shadow-dialog: 0 16px 40px rgb(15 23 42 / 0.18);
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 16px rgb(16 24 40 / 0.05);
   --shadow-segment: 0 1px 2px rgb(16 24 40 / 0.12);
 }
 
@@ -216,4 +219,14 @@
   .recharts-wrapper :focus:not(:focus-visible) {
     outline: none;
   }
+}
+
+/* A page that asks for the canvas: grey behind, cards lifted by a shadow instead of a line. */
+body:has([data-canvas]) {
+  background: var(--canvas);
+}
+
+[data-canvas] [data-slot="card"] {
+  border-color: transparent;
+  box-shadow: var(--shadow-card);
 }

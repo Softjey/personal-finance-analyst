@@ -18,7 +18,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatMoney, formatMoneyCompact } from "@/lib/format";
+import { formatMoney, formatShort } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 
 interface BalancePoint {
@@ -51,7 +51,7 @@ interface TooltipProps {
   payload?: TooltipEntry[];
 }
 
-const tooltipBox = "min-w-40 rounded-lg border bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-[0_10px_24px_rgb(15_23_42/0.12)]";
+const tooltipBox = "min-w-40 rounded-lg bg-foreground px-3 py-2.5 text-xs text-background shadow-menu";
 
 const asNumber = (value: unknown): number | null => {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -79,7 +79,7 @@ const MoneyTooltip = ({
         return (
           <p key={`${entry.dataKey ?? index}`} className="my-[3px] flex items-center gap-2">
             <span className="size-2 rounded-full" style={{ background: entry.color }} />
-            <span className="flex-1 text-muted-foreground">{entry.name}</span>
+            <span className="flex-1 opacity-70">{entry.name}</span>
             <span className="font-semibold">{numeric === null ? "—" : formatMoney(numeric, currency)}</span>
           </p>
         );
@@ -88,7 +88,8 @@ const MoneyTooltip = ({
   );
 };
 
-const moneyAxis = (currency: string) => (value: number) => formatMoneyCompact(value, currency);
+// Ticks carry no currency (the card and the tooltip do): with it, "13,5 тис. zł" is cut off.
+const axisTick = (value: number) => formatShort(value);
 
 /** Clicking anywhere over a bucket reports it: the bars alone are too thin to hit on a phone. */
 const clicked = (keys: string[], onSelect: (key: string) => void) => (state: { activeTooltipIndex?: unknown }) => {
@@ -144,8 +145,8 @@ export function CashflowChart({
     <ResponsiveContainer>
       <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 8 }} barGap={dense ? 0 : 2} barCategoryGap={dense ? "8%" : "10%"} onClick={clicked(data.map((point) => point.key), onSelect)}>
         <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-        <XAxis dataKey="key" tickFormatter={(key: string) => points.get(key)?.tick ?? key} minTickGap={12} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={62} tick={{ fontSize: 12 }} domain={byDay ? [0, Math.ceil(top * 1.2)] : undefined} />
+        <XAxis dataKey="key" tickFormatter={(key: string) => points.get(key)?.tick ?? key} minTickGap={4} tick={{ fontSize: 12 }} />
+        <YAxis tickFormatter={axisTick} width={52} tick={{ fontSize: 12 }} domain={byDay ? [0, Math.ceil(top * 1.2)] : undefined} />
         <Tooltip
           content={
             byDay ? (
@@ -157,7 +158,7 @@ export function CashflowChart({
           cursor={{ fill: "rgba(15,118,110,0.06)" }}
         />
         {/* The words in ink: the coral one is too pale to read. The squares keep the series colours. */}
-        <Legend formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
+        <Legend align="left" iconType="circle" iconSize={8} itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(value) => <span style={{ color: "var(--ink-2)" }}>{value}</span>} />
         <ReferenceLine y={0} stroke="var(--chart-baseline)" />
         {!byDay && (
           <Bar dataKey="income" name={t("chart.income")} fill="var(--chart-income)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
@@ -179,7 +180,7 @@ export function CashflowChart({
           />
         ) : (
         <Line
-          type="linear"
+          type="monotone"
           dataKey="net"
           name={t("chart.net")}
           stroke="var(--chart-net)"
@@ -332,8 +333,8 @@ export function CategoryLines({
           }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
-          <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
+          <XAxis dataKey="label" minTickGap={4} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
+          <YAxis tickFormatter={axisTick} width={52} tick={{ fontSize: 12 }} />
           <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
           {selectedIndex !== null && labels[selectedIndex] !== undefined && (
             <ReferenceLine x={labels[selectedIndex]} stroke="var(--chart-income)" strokeDasharray="4 4" />
@@ -355,8 +356,8 @@ export function CategoryLines({
         }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-        <XAxis dataKey="label" minTickGap={16} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
-        <YAxis tickFormatter={moneyAxis(currency)} width={66} tick={{ fontSize: 12 }} />
+        <XAxis dataKey="label" minTickGap={4} tickFormatter={(key: string) => ticks[labels.indexOf(key)] ?? key} tick={{ fontSize: 12 }} />
+        <YAxis tickFormatter={axisTick} width={52} tick={{ fontSize: 12 }} />
         <Tooltip content={<MoneyTooltip currency={currency} titleOf={(key) => titles[labels.indexOf(key)] ?? key} />} />
         {selectedIndex !== null && labels[selectedIndex] !== undefined && (
           <ReferenceLine x={labels[selectedIndex]} stroke="var(--chart-income)" strokeDasharray="4 4" />
@@ -364,7 +365,7 @@ export function CategoryLines({
         {series.map((item) => (
           <Line
             key={item.category}
-            type="linear"
+            type="monotone"
             dataKey={item.category}
             name={item.category}
             stroke={item.color}

@@ -132,12 +132,14 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
   const headerButton = "min-h-10 rounded-lg text-sm max-md:size-10 max-md:px-0";
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4">
+    <div data-canvas className="mx-auto flex w-full max-w-[1100px] flex-col gap-4">
       {editing ? (
         <>
-          <PageHeader
-            title={t("dash.edit.title")}
-            actions={
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft px-3.5 py-2.5">
+              <div className="min-w-0 flex-[1_1_220px]">
+                <h1 className="text-sm font-semibold text-brand-ink">{t("dash.edit.title")}</h1>
+                <p className="text-xs text-brand-ink/80">{t(phone ? "dash.edit.hint.phone" : "dash.edit.hint")}</p>
+              </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button variant="ghost" className="min-h-10 rounded-lg text-sm" onClick={() => setDraft(defaultLayout())}>
                   {t(phone ? "dash.edit.reset.short" : "dash.edit.reset")}
@@ -155,14 +157,12 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
                   {t("dash.edit.done")}
                 </Button>
               </div>
-            }
-          />
-          <p className="-mt-2 text-ui text-muted-foreground">{t(phone ? "dash.edit.hint.phone" : "dash.edit.hint")}</p>
+          </div>
         </>
       ) : (
         <PageHeader
           title={t("dash.title")}
-          className="max-md:gap-x-1.5 max-md:[&_h1]:text-[21px] max-md:[&>div]:gap-1.5"
+          className="max-md:gap-x-1.5 max-md:[&>div]:gap-1.5"
           actions={
             <>
               <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} className="max-md:gap-1 max-md:px-2 max-md:text-[13px]" />
@@ -170,7 +170,7 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
                 <SlidersHorizontalIcon aria-hidden="true" className="size-4" />
                 <span className="max-md:hidden">{t("dash.customize")}</span>
               </Button>
-              <Button variant="default" className={headerButton} aria-label={t("dash.add")} onClick={() => openLibrary()}>
+              <Button className={headerButton} aria-label={t("dash.add")} onClick={() => openLibrary()}>
                 <PlusIcon aria-hidden="true" className="size-4" />
                 <span className="max-md:hidden">{t("dash.add")}</span>
               </Button>
@@ -269,7 +269,7 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
             {t("dash.prompt.title")}
           </span>
           <span className="flex min-w-0 flex-[1_1_300px] gap-2">
-            <Input className="min-h-10 min-w-0 flex-1 bg-card" value={prompt} onChange={(event) => setPrompt(event.target.value)} aria-label={t("dash.prompt.title")} />
+            <Input className="min-h-10 min-w-0 flex-1 bg-card" value={prompt} onChange={(event) => setPrompt(event.target.value)} aria-label={t("dash.prompt.title")} placeholder={t("dash.prompt.placeholder")} />
             <Button type="submit" variant="default" className="min-h-10 flex-none rounded-lg text-sm">
               {t("dash.prompt.create")}
             </Button>

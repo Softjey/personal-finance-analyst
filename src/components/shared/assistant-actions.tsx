@@ -4,7 +4,7 @@
  * The way to add or change anything: one button for every connected assistant, with its logo, which
  * opens a chat there with the request written. With none connected, one button for our own chat.
  */
-import { SparklesIcon } from "lucide-react";
+import { ChevronRightIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
@@ -38,6 +38,9 @@ export function ChoiceText({ title, hint, status }: { title: string; hint: strin
   );
 }
 
+/** The mark at the end of a row that leads somewhere. */
+export const ChoiceChevron = () => <ChevronRightIcon aria-hidden="true" className="ml-auto size-4.5 flex-none text-muted-foreground" />;
+
 export function ChoiceIcon({ children }: { children: ReactNode }) {
   return <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-card text-primary">{children}</span>;
 }
@@ -65,6 +68,7 @@ function Choice({ choice, verb, onNavigate }: { choice: AssistantChoice; verb: A
           <SparklesIcon aria-hidden="true" className="size-5" />
         </ChoiceIcon>
         <ChoiceText title={t(`assistant.${verb}.ai`)} hint={t(`assistant.${verb}.ai.hint`)} />
+        <ChoiceChevron />
       </Link>
     );
   }
@@ -77,6 +81,7 @@ function Choice({ choice, verb, onNavigate }: { choice: AssistantChoice; verb: A
       <a href={choice.href} className={look} {...(choice.newTab && { target: "_blank", rel: "noreferrer" })} onClick={onNavigate}>
         {logo}
         <ChoiceText title={title} hint={t("assistant.opens", { name })} />
+        <ChoiceChevron />
       </a>
     );
   }
