@@ -28,9 +28,9 @@ export function SettingsView({ account, google, googleResult }: SettingsProps) {
     <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
       <PageHeader title={t("nav.settings")} />
       <AccountGroup account={account} google={google} result={googleResult} />
+      <Capital />
       <General />
       {f.hasBusiness && <Business />}
-      <Capital />
       <Data />
       <DeleteGroup />
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * What is not a section: settings, categories and rules, the "Over time" page, planned payments,
+ * What is not a section: settings, categories and rules, the "Over time" page, which money counts,
  * the base currency, the language and signing out. A pop-over in the sidebar, a sheet on a phone.
  */
 import { ChevronUpIcon, LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, TrendingUpIcon, UserIcon } from "lucide-react";
@@ -10,9 +10,9 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { errorKey, reloadHome, send } from "@/components/settings/api";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useAccount } from "@/lib/account-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { signInHref } from "@/lib/demo/start";
@@ -35,24 +35,33 @@ function Avatar({ email, className }: { email: string | null; className?: string
 
 function MoneySwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-9 items-start gap-2.5 px-2.5 py-1.5 text-ui max-md:min-h-11">
-      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(state) => onChange(state === true)} />
+    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 px-2.5 py-1 text-sm max-md:min-h-11">
       <span>{label}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
     </label>
   );
 }
 
-/** Planned payments in the figures. Nothing when there are none. */
+/**
+ * Which money counts, the same saved switches as on the settings page, and planned payments. Nothing
+ * when there is nothing to switch.
+ */
 function MoneySwitches() {
   const { t } = useI18n();
   const f = useFinance();
-  if (!f.plannedCount) return null;
+  const shown = [
+    ["investments", f.hasInvestmentAccounts],
+    ["debts", f.hasDebtAccounts],
+    ["deposits", f.hasDepositAccounts],
+  ] as const;
+  if (!shown.some(([, has]) => has) && !f.plannedCount) return null;
   return (
     <>
       <div className={line} />
-      <section aria-label={t("money.title")}>
-        <div className="eyebrow px-2.5 py-1">{t("money.title")}</div>
-        <MoneySwitch label={t("filter.includePlanned", { count: f.plannedCount })} checked={f.includePlanned} onChange={f.setIncludePlanned} />
+      <section aria-label={t("settings.capital.title")}>
+        <div className="eyebrow px-2.5 py-1">{t("settings.capital.title")}</div>
+        {shown.map(([key, has]) => has && <MoneySwitch key={key} label={t(`money.${key}`)} checked={f.savedCapital[key]} onChange={(on) => f.saveCapital(key, on)} />)}
+        {f.plannedCount > 0 && <MoneySwitch label={t("filter.includePlanned", { count: f.plannedCount })} checked={f.includePlanned} onChange={f.setIncludePlanned} />}
       </section>
     </>
   );
