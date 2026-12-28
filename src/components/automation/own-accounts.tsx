@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { useI18n } from "@/lib/i18n-context";
 import type { AutomationPage } from "./page-context";
-import { field, iconButton, label, primary, rowSub, rowTitle } from "./ui";
+import { dialog, field, iconButton, label, primary, rows, rowSub, rowTitle } from "./ui";
 
 export function OwnAccounts({ page }: { page: AutomationPage }) {
   const { t } = useI18n();
@@ -16,10 +16,10 @@ export function OwnAccounts({ page }: { page: AutomationPage }) {
   const valid = name.trim() !== "" && (numbers === "" || numbers.length >= 4);
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("rules.accounts.title")}>
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("rules.accounts.title")} className={dialog}>
       <p className="text-ui text-muted-foreground">{t("rules.accounts.hint")}</p>
       {page.data.ownAccounts.length > 0 && (
-        <ul className="flex flex-col divide-y">
+        <ul className={rows}>
           {page.data.ownAccounts.map((account) => (
             <li key={account.id} className="flex min-h-12 items-center justify-between gap-3 py-1.5">
               <span className="flex min-w-0 flex-col">

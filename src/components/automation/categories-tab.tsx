@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { categoriesOf, rulesOfCategory, subjectOf } from "./model";
 import type { AutomationPage } from "./page-context";
-import { addButton, iconButton, listRow, panel, quiet, rowSub, rowTitle } from "./ui";
+import { addButton, iconButton, listRow, panel, quiet, rows, rowSub, rowTitle } from "./ui";
 import { useCount } from "./words";
 
 export function CategoriesTab({ page }: { page: AutomationPage }) {
@@ -43,7 +43,7 @@ export function CategoriesTab({ page }: { page: AutomationPage }) {
 
   return (
     <>
-      <label className="flex h-11 flex-none items-center gap-2 rounded-xl bg-card px-3.5 text-muted-foreground shadow-[0_4px_16px_rgba(16,24,40,0.06)] focus-within:ring-3 focus-within:ring-primary/30">
+      <label className="flex h-11 flex-none items-center gap-2 rounded-xl bg-card px-3.5 text-muted-foreground focus-within:ring-3 focus-within:ring-primary/30">
         <SearchIcon aria-hidden="true" className="size-4.5 flex-none" />
         <input className="min-w-0 flex-1 border-0 bg-transparent text-sm text-foreground outline-none" type="search" aria-label={t("auto.search")} placeholder={t("auto.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
@@ -51,7 +51,7 @@ export function CategoriesTab({ page }: { page: AutomationPage }) {
         <p className="px-1 text-ui text-muted-foreground">{t("auto.search.nothing")}</p>
       ) : (
         <Card className={cn(panel, "px-4.5 py-1 max-sm:px-4 max-sm:py-1")}>
-          <ul className="flex flex-col divide-y">
+          <ul className={rows}>
             {groups.map((group) => {
               // A category that stands alone is shown as its own row.
               const alone = group.categories.length === 1 && group.categories[0].id === group.id;

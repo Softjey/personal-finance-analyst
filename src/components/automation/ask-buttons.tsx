@@ -4,7 +4,6 @@
  * The buttons of the composer and of a dialog: the first connected assistant as the main one, the
  * others beside it, our own chat as a quiet link. With none connected, our chat and a way to connect.
  */
-import { SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
@@ -54,12 +53,11 @@ export function AskButtons({ verb, prompt, chatPrompt, onNavigate }: { verb: Ass
 
   if (!connected) {
     return (
-      <div className="flex flex-col gap-1">
-        <Link href={chat} className={cn(primary, "hover:text-primary-foreground sm:w-auto sm:self-start")} onClick={onNavigate}>
-          <SparklesIcon aria-hidden="true" className="size-4.5" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Link href={chat} className={cn(primary, "hover:text-primary-foreground sm:w-auto")} onClick={onNavigate}>
           {t(`auto.ask.${verb}Ai`)}
         </Link>
-        <Link href="/connect" className={cn(quiet, "self-start")} onClick={onNavigate}>
+        <Link href="/connect" className={cn(secondary, "hover:text-foreground sm:w-auto")} onClick={onNavigate}>
           {t("auto.ask.connect")}
         </Link>
       </div>

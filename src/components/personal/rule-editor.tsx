@@ -5,7 +5,7 @@
  * change before it is saved. Splitting a payment opens as a second view of the same dialog.
  */
 import { XIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CategorySelect } from "@/components/automation/category-select";
 import type { Conditions, RuleDraft } from "@/components/automation/contract";
 import {
@@ -28,7 +28,7 @@ import {
   type Op,
 } from "@/components/automation/model";
 import { SplitView, type Debt } from "@/components/automation/split-view";
-import { boxed, boxField, iconButton, primary, textAction } from "@/components/automation/ui";
+import { boxed, boxField, dialogWide, iconButton, primary, textAction } from "@/components/automation/ui";
 import { useCount } from "@/components/automation/words";
 import { send } from "@/components/manual/client";
 import { describeConditions, describeSplit, type Names } from "@/components/personal/describe";
@@ -64,9 +64,43 @@ function Pick({ value, onChange, label, placeholder, options }: { value: string;
 
 function Remove({ label, onClick, hidden }: { label: string; onClick: () => void; hidden?: boolean }) {
   return (
-    <button type="button" className={cn(iconButton, "w-8 self-center max-md:w-9", hidden && "invisible")} aria-label={label} onClick={onClick}>
+    <button type="button" className={cn(iconButton, "size-8 max-md:size-9", hidden && "invisible")} aria-label={label} onClick={onClick}>
       <XIcon aria-hidden="true" className="size-4" />
     </button>
+  );
+}
+
+/** «+ Умова»: opens the choice of what to add, and closes once one is picked. */
+function AddMenu({ label, options }: { label: string; options: { key: string; name: string; pick: () => void }[] }) {
+  return (
+    <details>
+      <summary className={cn(textAction, "flex min-h-7 list-none [&::-webkit-details-marker]:hidden")}>+ {label}</summary>
+      <div className="flex flex-wrap gap-1.5 pt-1.5">
+        {options.map((option) => (
+          <button
+            key={option.key}
+            type="button"
+            className="min-h-[30px] cursor-pointer rounded-full border-0 bg-card px-2.5 text-xs font-medium hover:bg-hover max-md:min-h-9"
+            onClick={(event) => {
+              event.currentTarget.closest("details")!.open = false;
+              option.pick();
+            }}
+          >
+            {option.name}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** The controls of one line of the editor, and the cross that drops it. */
+function Line({ children, remove, className }: { children: ReactNode; remove: ReactNode; className: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className={cn("grid min-w-0 flex-1 gap-1.5", className)}>{children}</div>
+      {remove}
+    </div>
   );
 }
 
@@ -134,8 +168,12 @@ export function RuleEditor({
   const types = ACTION_TYPES.filter((type) => (engine || type !== "split") && (type !== "debt" || debts.length > 0));
   const setRows = (list: "conditions" | "exceptions", next: (rows: ConditionRow[]) => ConditionRow[]) => setState((old) => ({ ...old, [list]: next(old[list]) }));
   const setActions = (next: (rows: ActionRow[]) => ActionRow[]) => setState((old) => ({ ...old, actions: next(old.actions) }));
-  /** The next field not used yet, so that a second condition is a different one. */
-  const unused = (rows: ConditionRow[]): Field => fields.find((field) => !rows.some((row) => row.field === field)) ?? "merchant";
+  /** What a list can still take: a field once, except the two that make a range. */
+  const addable = (list: "conditions" | "exceptions") =>
+    fields
+      .filter((field) => field === "amount" || field === "date" || !state[list].some((row) => row.field === field))
+      .map((field) => ({ key: field as string, name: t(`auto.field.${field}`), pick: () => setRows(list, (rows) => [...rows, newRow(field)]) }));
+  const except = () => setRows("exceptions", (rows) => [...rows, newRow()]);
 
   const valueControl = (row: ConditionRow, change: (value: string) => void) => {
     const label = t(`auto.field.${row.field}`);
@@ -162,7 +200,11 @@ export function RuleEditor({
     state[list].map((row) => {
       const patch = (next: Partial<ConditionRow>) => setRows(list, (rows) => rows.map((item) => (item.key === row.key ? { ...item, ...next } : item)));
       return (
-        <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+        <Line
+          key={row.key}
+          className="grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]"
+          remove={<Remove label={t("auto.editor.removeCondition")} hidden={list === "conditions" && state.conditions.length === 1} onClick={() => setRows(list, (rows) => rows.filter((item) => item.key !== row.key))} />}
+        >
           <Pick
             label={t("auto.editor.field")}
             value={row.field}
@@ -176,9 +218,8 @@ export function RuleEditor({
             onChange={(op) => patch({ op: op as Op })}
             options={opsOf(row.field).map((op) => ({ value: op, name: t(row.field === "counterpartyAccount" ? "auto.op.endsWith" : `auto.op.${op}`) }))}
           />
-          <div className="col-span-2 min-w-0 max-md:row-start-2 md:col-span-1">{valueControl(row, (value) => patch({ value }))}</div>
-          <Remove label={t("auto.editor.removeCondition")} hidden={list === "conditions" && state.conditions.length === 1} onClick={() => setRows(list, (rows) => rows.filter((item) => item.key !== row.key))} />
-        </div>
+          <div className="col-span-2 min-w-0 md:col-span-1">{valueControl(row, (value) => patch({ value }))}</div>
+        </Line>
       );
     });
 
@@ -220,7 +261,8 @@ export function RuleEditor({
     const about = conditions.merchant?.length === 0 ? "" : describeConditions(conditions, names);
     const example = current?.sample[0]?.amount ?? null;
     return (
-      <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} title={t("auto.split.title")} size="md" onBack={() => setSplitting(false)}>
+      // Closing the parts goes back to the rule they belong to.
+      <ResponsiveDialog open onOpenChange={(open) => !open && setSplitting(false)} title={t("auto.split.title")} size="md" className={dialogWide}>
         {about && <p className="text-ui text-muted-foreground">{t("auto.split.if", { conditions: about })}</p>}
         <SplitView
           parts={splitRow.split}
@@ -239,38 +281,41 @@ export function RuleEditor({
   }
 
   const textUsed = state.conditions.some((row) => isText(row.field) && row.field !== "counterpartyAccount");
-  const nextType = types.find((type) => fits(type, state.actions));
+  // Splitting is always on offer: it takes the place of what else would decide where the money goes.
+  const nextTypes = types.filter((type) => fits(type, state.actions) || (type === "split" && !state.actions.some((row) => row.type === "split")));
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} onBack={onBack} title={t(ruleId ? "auto.editor.edit" : "auto.editor.new")} size="md" className="md:w-[640px]">
+    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} onBack={onBack} title={t(ruleId ? "auto.editor.edit" : "auto.editor.new")} size="md" className={dialogWide}>
       <fieldset className={cn(boxed, "m-0 flex-none border-0")}>
         <legend className="float-left text-ui font-semibold">{t("auto.editor.if")}</legend>
         {conditionList("conditions")}
-        {textUsed && (
+        {textUsed && state.wholeWords && (
           <label className="flex min-h-9 items-center gap-2 text-ui text-muted-foreground">
-            <Checkbox checked={state.wholeWords} onCheckedChange={(on) => setState((old) => ({ ...old, wholeWords: on === true }))} />
+            <Checkbox checked onCheckedChange={() => setState((old) => ({ ...old, wholeWords: false }))} />
             {t("auto.editor.wholeWords")}
           </label>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <button type="button" className={textAction} onClick={() => setRows("conditions", (rows) => [...rows, newRow(unused(rows))])}>
-            + {t("auto.editor.addCondition")}
-          </button>
-          {engine && state.exceptions.length === 0 && (
-            <button type="button" className={textAction} onClick={() => setRows("exceptions", (rows) => [...rows, newRow()])}>
-              {t("auto.editor.except")}…
-            </button>
-          )}
-        </div>
+        <AddMenu
+          label={t("auto.editor.addCondition")}
+          options={[
+            ...addable("conditions"),
+            ...(textUsed && !state.wholeWords ? [{ key: "words", name: t("auto.editor.wholeWords"), pick: () => setState((old) => ({ ...old, wholeWords: true })) }] : []),
+            ...(engine && state.exceptions.length === 0 ? [{ key: "except", name: `${t("auto.editor.except")}…`, pick: except }] : []),
+          ]}
+        />
       </fieldset>
+
+      {engine && state.exceptions.length === 0 && (
+        <button type="button" className={cn(textAction, "min-h-0 flex-none self-start max-md:min-h-9")} onClick={except}>
+          + {t("auto.editor.addExceptBlock")}
+        </button>
+      )}
 
       {state.exceptions.length > 0 && (
         <>
           <fieldset className={cn(boxed, "m-0 flex-none border-0")}>
             <legend className="float-left text-ui font-semibold">{t("auto.editor.except")}</legend>
             {conditionList("exceptions")}
-            <button type="button" className={cn(textAction, "self-start")} onClick={() => setRows("exceptions", (rows) => [...rows, newRow(unused(rows))])}>
-              + {t("auto.editor.addException")}
-            </button>
+            <AddMenu label={t("auto.editor.addException")} options={addable("exceptions")} />
           </fieldset>
           <p className="text-xs text-muted-foreground">{t("auto.editor.exceptHint")}</p>
         </>
@@ -284,7 +329,11 @@ export function RuleEditor({
           const options = ACTION_TYPES.filter((type) => type === row.type || (types.includes(type) && fits(type, others)));
           const value = actionValue(row, patch);
           return (
-            <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+            <Line
+              key={row.key}
+              className="grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+              remove={<Remove label={t("auto.editor.removeAction")} hidden={state.actions.length === 1} onClick={() => setActions((rows) => rows.filter((item) => item.key !== row.key))} />}
+            >
               <Pick
                 label={t("auto.editor.action")}
                 value={row.type}
@@ -294,15 +343,22 @@ export function RuleEditor({
                 }}
                 options={options.map((type) => ({ value: type, name: t(`auto.action.${type}`) }))}
               />
-              <div className={cn("min-w-0 max-md:row-start-2", !value && "max-md:hidden")}>{value}</div>
-              <Remove label={t("auto.editor.removeAction")} hidden={state.actions.length === 1} onClick={() => setActions((rows) => rows.filter((item) => item.key !== row.key))} />
-            </div>
+              <div className={cn("min-w-0", !value && "max-md:hidden")}>{value}</div>
+            </Line>
           );
         })}
-        {nextType && (
-          <button type="button" className={cn(textAction, "self-start")} onClick={() => setActions((rows) => [...rows, newAction(nextType)])}>
-            + {t("auto.editor.addAction")}
-          </button>
+        {nextTypes.length > 0 && (
+          <AddMenu
+            label={t("auto.editor.addAction")}
+            options={nextTypes.map((type) => ({
+              key: type,
+              name: t(`auto.action.${type}`),
+              pick: () => {
+                setActions((rows) => [...rows.filter((row) => fits(type, [row])), newAction(type)]);
+                if (type === "split") setSplitting(true);
+              },
+            }))}
+          />
         )}
       </fieldset>
 

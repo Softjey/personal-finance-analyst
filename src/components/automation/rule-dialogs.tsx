@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { AskButtons } from "./ask-buttons";
 import { subjectOf } from "./model";
 import type { AutomationPage } from "./page-context";
-import { quiet, secondary } from "./ui";
+import { dialog, facts as factBox, quiet, secondary } from "./ui";
 import { useCount } from "./words";
 
 export function RuleDetails({ page, id }: { page: AutomationPage; id: string }) {
@@ -49,12 +49,12 @@ export function RuleDetails({ page, id }: { page: AutomationPage; id: string }) 
   ];
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={title}>
-      <dl className="m-0 flex flex-col gap-2 rounded-xl bg-subtle p-3.5">
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={title} className={dialog}>
+      <dl className={cn(factBox, "m-0 flex flex-col gap-2.5 p-3.5")}>
         {facts.map(([name, value]) => (
           <div key={name} className="flex justify-between gap-4 text-sm">
             <dt className="flex-none text-muted-foreground">{name}</dt>
-            <dd className="m-0 min-w-0 text-right font-semibold [overflow-wrap:anywhere]">{value}</dd>
+            <dd className="m-0 min-w-0 text-right font-medium [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
       </dl>
@@ -63,7 +63,7 @@ export function RuleDetails({ page, id }: { page: AutomationPage; id: string }) 
         <Switch checked={rule.enabled} disabled={page.busy} onCheckedChange={(enabled) => page.change({ type: "rules.update", items: [{ id, enabled }] }, t("rules.saved"))} />
       </label>
       <AskButtons verb="change" prompt={t("auto.ask.rule", { name: title })} onNavigate={page.close} />
-      <div className="flex flex-wrap justify-center gap-x-4">
+      <div className="flex flex-wrap justify-center gap-x-5">
         {operations && (
           <Link href={operations} className={quiet}>
             {t("auto.showOps")}
@@ -96,8 +96,8 @@ export function RuleConflict({ page, winner, loser }: { page: AutomationPage; wi
     page.change({ type: "rules.reorder", ids }, t("auto.rule.moved"), page.close);
   };
   const row = (index: number, wins: boolean) => (
-    <div className={cn("flex items-center gap-3 rounded-xl border-2 px-3.5 py-3", wins ? "border-primary" : "border-line-soft text-muted-foreground")}>
-      <span aria-hidden="true" className={cn("num grid size-6 flex-none place-items-center rounded-[7px] text-xs font-semibold", wins ? "bg-primary text-primary-foreground" : "bg-muted")}>
+    <div className={cn("flex items-center gap-3 rounded-xl border-2 px-3.5 py-3", wins ? "border-primary" : "border-border opacity-60")}>
+      <span aria-hidden="true" className={cn("num grid size-6 flex-none place-items-center rounded-lg text-xs font-bold", wins ? "bg-primary text-primary-foreground" : "bg-muted")}>
         {index + 1}
       </span>
       <span className={cn("min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]", !wins && "line-through")}>{ruleTitle(rules[index], page.names)}</span>
@@ -106,8 +106,8 @@ export function RuleConflict({ page, winner, loser }: { page: AutomationPage; wi
   );
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("auto.conflict.title")}>
-      <div className="flex items-start justify-between gap-3 rounded-xl bg-muted p-3.5">
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("auto.conflict.title")} className={dialog}>
+      <div className="flex items-start justify-between gap-3 rounded-xl bg-muted px-3.5 py-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-semibold">{example.merchant}</span>
           <span className="text-xs text-muted-foreground">{t("auto.conflict.both", { date: day })}</span>

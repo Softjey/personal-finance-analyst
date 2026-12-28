@@ -26,7 +26,7 @@ import { OwnAccounts } from "./own-accounts";
 import type { AutomationPage } from "./page-context";
 import { RuleConflict, RuleDetails } from "./rule-dialogs";
 import { RulesTab } from "./rules-tab";
-import { field, panel, textAction } from "./ui";
+import { dialog as dialogBox, facts, field, panel, textAction } from "./ui";
 
 const TABS = ["categories", "rules", "memory"] as const;
 
@@ -65,19 +65,19 @@ export function AutomationView() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4 max-md:gap-3">
       <PageHeader title={t("nav.rules")} />
       <Composer />
-      <Segmented className="flex w-full flex-none rounded-xl" aria-label={t("auto.tabs")} value={tab} onValueChange={(next) => setTab(next as (typeof TABS)[number])}>
+      <Segmented className="flex w-full flex-none rounded-xl bg-[#ececef]" aria-label={t("auto.tabs")} value={tab} onValueChange={(next) => setTab(next as (typeof TABS)[number])}>
         {TABS.map((item) => (
-          <SegmentedItem key={item} value={item} className="min-w-0 flex-1 rounded-[9px] px-1.5 font-semibold">
+          <SegmentedItem key={item} value={item} className="min-w-0 flex-1 rounded-[9px] px-1.5 font-semibold text-muted-foreground">
             {t(`auto.tab.${item}`)}
           </SegmentedItem>
         ))}
       </Segmented>
       <div className="flex flex-col items-start gap-1.5 rounded-[14px] bg-brand-soft px-4 py-3.5">
-        <p className="text-ui leading-relaxed text-brand-ink">{t(`auto.intro.${tab}`)}</p>
-        <button type="button" className={cn(textAction, "min-h-0 max-md:min-h-9")} onClick={() => dialog.open("help")}>
+        <p className="text-ui leading-[1.55] text-brand-ink">{t(`auto.intro.${tab}`)}</p>
+        <button type="button" className={cn(textAction, "relative min-h-0 max-md:min-h-0 after:absolute after:-inset-2")} onClick={() => dialog.open("help")}>
           {t("auto.help.link")}
         </button>
       </div>
@@ -108,7 +108,7 @@ function Composer() {
       <label className="text-[15px] font-semibold" htmlFor="ask">
         {t("auto.composer.title")}
       </label>
-      <textarea id="ask" rows={2} maxLength={2000} className={cn(field, "resize-none py-3 leading-normal max-sm:min-h-[4.5rem]")} placeholder={t("auto.composer.example")} value={text} onChange={(event) => setText(event.target.value)} />
+      <textarea id="ask" rows={2} maxLength={2000} className={cn(field, "resize-none rounded-xl py-3 leading-normal max-sm:min-h-[4.5rem]")} placeholder={t("auto.composer.example")} value={text} onChange={(event) => setText(event.target.value)} />
       <AskButtons verb="add" prompt={wanted ? t("auto.composer.prompt", { text: wanted }) : t("auto.composer.promptEmpty")} chatPrompt={wanted} />
     </section>
   );
@@ -155,11 +155,11 @@ function Dialogs({ page, id: value }: { page: AutomationPage; id: string }) {
 function Help({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={t("auto.help.title")}>
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={t("auto.help.title")} className={dialogBox}>
       {TABS.map((item) => (
-        <div key={item} className="flex flex-col gap-1 rounded-xl bg-subtle p-3.5">
+        <div key={item} className={cn(facts, "flex flex-col gap-1 p-3.5")}>
           <h3 className="text-sm font-semibold">{t(`auto.tab.${item}`)}</h3>
-          <p className="text-ui text-muted-foreground">{t(`auto.help.${item}`)}</p>
+          <p className="text-ui leading-[1.55] text-muted-foreground">{t(`auto.help.${item}`)}</p>
           <p className="text-ui">{t(`auto.help.${item}.example`)}</p>
         </div>
       ))}
