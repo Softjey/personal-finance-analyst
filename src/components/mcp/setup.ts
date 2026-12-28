@@ -3,7 +3,7 @@
  * assistant can carry out itself, and the manual way, always. Sources: docs/ASSISTANTS.md.
  */
 import type { AssistantId } from "@/lib/oauth/assistants";
-import { assistantInfo, connectAction, SERVER, type ActionContext } from "./catalog";
+import { assistantInfo, connectAction, settingsFile, type ActionContext } from "./catalog";
 
 /**
  * Only programs that run on the person's computer, may run commands or edit their files with
@@ -43,13 +43,14 @@ export const assistantSetup = (id: AssistantId, context: ActionContext): Assista
   const action = connectAction(id, context);
   const { url } = context;
   const own = OWN_STEPS[id];
-  const count = own ?? assistantInfo(id).steps ?? 0;
+  const info = assistantInfo(id);
+  const count = own ?? info.steps ?? 0;
   const steps = Array.from({ length: count }, (_, index) => `${own ? "asst.manual" : "mcp.steps"}.${id}.${index + 1}`);
-  const config = JSON.stringify({ mcpServers: { [SERVER]: { url } } }, null, 2);
+  const config = settingsFile(url);
 
   let block: AssistantSetup["block"] = { kind: "address", text: url };
   if (action.kind === "command") block = { kind: "command", text: action.command };
-  else if (id === "cursor") block = { kind: "file", name: "mcp.json", text: config };
+  else if (info.file) block = { kind: "file", name: info.file, text: config };
   else if (action.kind === "copy" && action.text !== url) block = { kind: "file", text: action.text };
 
   let prompt: AssistantSetup["prompt"] = null;

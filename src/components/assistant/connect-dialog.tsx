@@ -150,7 +150,7 @@ function Assistant({ info, url, publicUrl, chatgptPlugin }: { info: AssistantInf
             <Block label={t("asst.connect.command")} text={setup.noBrowser} />
           </>
         )}
-        {(id === "chatgpt" || id === "mistral" || id === "perplexity") && <p className="text-ui text-muted-foreground">{t(`mcp.note.${id}`)}</p>}
+        {info.note && <p className="text-ui text-muted-foreground">{t(`mcp.note.${id}`)}</p>}
       </div>
     </>
   );

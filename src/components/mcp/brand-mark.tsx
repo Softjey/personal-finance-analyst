@@ -11,7 +11,6 @@ import geminiCli from "./logos/gemini-cli.svg";
 import gemini from "./logos/gemini.svg";
 import goose from "./logos/goose.svg";
 import grok from "./logos/grok.svg";
-import jetbrains from "./logos/jetbrains.svg";
 import kiro from "./logos/kiro.svg";
 import lmstudio from "./logos/lmstudio.svg";
 import mistral from "./logos/mistral.svg";
@@ -39,7 +38,6 @@ const LOGOS: Record<AssistantId, { src: string }> = {
   goose,
   raycast,
   zed,
-  jetbrains,
   devin,
 };
 
