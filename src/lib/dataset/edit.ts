@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { createFx, type Fx } from "@/lib/fx";
 import { merchantName } from "@/lib/merchant";
 import { shopText } from "@/lib/dataset/shop-text";
 import { removeDemo } from "@/lib/demo/load";
@@ -309,7 +310,7 @@ export const addAccount = (userId: string, input: NewAccountInput): string => {
   });
 };
 
-export const updateAccount = (userId: string, id: string, patch: AccountPatch, rates: Record<string, number> = {}): Snapshot => {
+export const updateAccount = (userId: string, id: string, patch: AccountPatch, fx: Fx = createFx({})): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "accounts", id);
   const next: Row = {};
@@ -323,7 +324,7 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
     const flow = db
       .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ? AND date <= ?")
       .get(id, asOf) as { total: number };
-    next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, rates));
+    next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, fx));
     next.balance_date = null;
   }
   update(db, "accounts", id, next);
@@ -331,12 +332,12 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
 };
 
 /** What rules add to a virtual account up to `asOf`: its balance counts it like its own rows. */
-const mirroredFlow = (userId: string, accountId: string, asOf: string, rates: Record<string, number>): number => {
+const mirroredFlow = (userId: string, accountId: string, asOf: string, fx: Fx): number => {
   const db = openUserDb(userId);
   const accounts = db.prepare("SELECT id, type, currency FROM accounts").all() as unknown as Parameters<typeof applyRules>[1];
   if (accounts.find((account) => account.id === accountId)?.type === "bank") return 0;
   const rows = db.prepare("SELECT * FROM transactions").all() as unknown as Parameters<typeof applyRules>[2];
-  return applyRules(userId, accounts, rows, rates)
+  return applyRules(userId, accounts, rows, fx)
     .mirrors.filter((row) => row.accountId === accountId && row.date <= asOf)
     .reduce((sum, row) => sum + row.amount, 0);
 };

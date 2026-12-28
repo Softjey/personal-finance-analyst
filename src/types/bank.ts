@@ -1,3 +1,4 @@
+import type { RateHistory } from "@/lib/fx";
 import type { CatalogData } from "@/lib/personal/types";
 
 /** The categories every account starts with. */
@@ -137,6 +138,8 @@ export interface BankTransaction {
   note?: string;
   /** Neither the person nor a rule said what this is: it waits under "To sort". */
   unsorted?: boolean;
+  /** Set on a row shown in another currency: its own one and the rate of its date that was applied. */
+  restated?: { currency: string; rate: number };
   /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
   mirrorOf?: string;
 }
@@ -144,8 +147,10 @@ export interface BankTransaction {
 export interface BankDataset {
   accounts: AccountSummary[];
   transactions: BankTransaction[];
-  /** EUR per one unit of each supported currency. */
+  /** EUR per one unit of each supported currency, today. */
   ratesToPivot: Record<string, number>;
+  /** The same for past days; convert through `createFx` (`lib/fx`). */
+  rateHistory?: RateHistory;
   /** The currency the user wants totals in. */
   displayCurrency: string;
   /** True while any demo account exists. */

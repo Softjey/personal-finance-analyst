@@ -33,7 +33,8 @@ import { categoryShifts, quarterBasis, shiftMonths } from "@/lib/analytics/windo
 import { useCatalog } from "@/lib/catalog-context";
 import { TAX_CATEGORIES } from "@/lib/categories";
 import { useI18n } from "@/lib/i18n-context";
-import { rateBetween } from "@/lib/currencies";
+import { capitalAt, capitalSeries } from "@/lib/analytics/capital";
+import { createFx, type RateHistory } from "@/lib/fx";
 
 export { PERIOD_OPTIONS, type PeriodId } from "@/lib/analytics/dashboard";
 
@@ -41,6 +42,7 @@ export interface FinanceInput {
   accounts: AccountSummary[];
   transactions: BankTransaction[];
   ratesToPivot: Record<string, number>;
+  rateHistory?: RateHistory;
   displayCurrency: string;
   isDemo: boolean;
 }
@@ -63,7 +65,7 @@ export const safeDelta = (current: number, previous: number): number | null => {
   return (current - previous) / Math.abs(previous);
 };
 
-function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, isDemo }: FinanceInput) {
+function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, rateHistory, displayCurrency, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
   const { groupOf } = useCatalog();
   const { filters, update, jump } = useFilterState();
@@ -113,11 +115,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       body: JSON.stringify({ displayCurrency: next }),
     });
   }, []);
-  /** Multiplier from `currency` into the chosen base currency. */
-  const rateToBase = useCallback(
-    (currency: string): number => rateBetween(currency, baseCurrency, ratesToPivot),
-    [ratesToPivot, baseCurrency]
-  );
+  const fx = useMemo(() => createFx(ratesToPivot, rateHistory), [ratesToPivot, rateHistory]);
+  /** Multiplier from `currency` into the chosen base currency, at today's rate: for current figures. */
+  const rateToBase = useCallback((currency: string): number => fx.rate(currency, baseCurrency), [fx, baseCurrency]);
+  /** The same at the rate of a past date: for an amount or a balance of that day. */
+  const rateOn = useCallback((currency: string, date?: string): number => fx.rate(currency, baseCurrency, date), [fx, baseCurrency]);
   /** Rates of the other account currencies expressed in the base currency (for the "converted" hint). */
   const ratesToBase = useMemo(() => {
     const currencies = new Set(allAccounts.map((account) => account.currency));
@@ -178,8 +180,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   const restateBase = ownCurrency === null;
 
   const scopedTransactions = useMemo(
-    () => scopedRows(baseTransactions, scope, baseCurrency, ratesToPivot),
-    [baseTransactions, scope, baseCurrency, ratesToPivot]
+    () => scopedRows(baseTransactions, scope, baseCurrency, fx),
+    [baseTransactions, scope, baseCurrency, fx]
   );
 
   const maxDateISO = useMemo(
@@ -221,10 +223,11 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   // Rows that move the balances of the accounts in scope. The kept part of a hidden deposit is spending,
   // but the money already left capital when the deposit was paid, so it must not be subtracted again.
+  // In their own currencies: a balance is converted at the rate of the moment it is shown for.
   const balanceRows = useMemo(() => {
     const ids = new Set(filteredAccounts.map((account) => account.id));
-    return scopedTransactions.filter((transaction) => ids.has(transaction.accountId));
-  }, [scopedTransactions, filteredAccounts]);
+    return baseTransactions.filter((transaction) => ids.has(transaction.accountId));
+  }, [baseTransactions, filteredAccounts]);
 
   const filteredTransactions = useMemo(() => inRange(scopedTransactions, range), [scopedTransactions, range]);
 
@@ -300,10 +303,6 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
         (sum, account) => sum + (restateBase ? account.currentBalance * rateToBase(account.currency) : account.currentBalance),
         0
       ),
-      startBalance: filteredAccounts.reduce(
-        (sum, account) => sum + (restateBase ? account.startBalance * rateToBase(account.currency) : account.startBalance),
-        0
-      ),
       avgExpense: spendingTransactions.length > 0 ? expense / spendingTransactions.length : 0,
     };
   }, [filteredAccounts, incomeTransactions, spendingTransactions, restateBase, rateToBase]);
@@ -342,35 +341,38 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
 
   // Balance at the start and end of the selected period; the change includes transfers, as money really moved.
   const periodBalance = useMemo(() => {
-    const opening = filteredAccounts.reduce(
-      (sum, account) =>
-        sum + (restateBase ? account.startBalance * rateToBase(account.currency) : account.startBalance),
-      0
+    const firstDay = balanceRows.reduce((min, row) => (!min || row.bookingDateISO < min ? row.bookingDateISO : min), "");
+    const start = range.start;
+    const before = start ?? firstDay;
+    const opening = capitalAt(
+      filteredAccounts,
+      balanceRows,
+      (row) => start !== null && row.bookingDateISO < start,
+      before ? shiftDays(before, -1) : undefined,
+      effectiveCurrency,
+      fx
     );
-    let openingAtRange = opening;
-    let change = 0;
-    balanceRows.forEach((transaction) => {
-      if (range.start && transaction.bookingDateISO < range.start) {
-        openingAtRange += transaction.amount;
-      } else if (range.end && transaction.bookingDateISO > range.end) {
-        // Movements after the period do not change its balance.
-      } else {
-        change += transaction.amount;
-      }
-    });
+    const closing = capitalAt(
+      filteredAccounts,
+      balanceRows,
+      (row) => !range.end || row.bookingDateISO <= range.end,
+      range.end ?? undefined,
+      effectiveCurrency,
+      fx
+    );
     const result = {
-      opening: Number(openingAtRange.toFixed(2)),
-      closing: Number((openingAtRange + change).toFixed(2)),
-      change: Number(change.toFixed(2)),
+      opening: Number(opening.toFixed(2)),
+      closing: Number(closing.toFixed(2)),
+      change: Number((closing - opening).toFixed(2)),
     };
     // Planned rows are not in the current balance, so with them the two rightly differ.
     const reachesToday = !range.end || range.end >= format(new Date(), "yyyy-MM-dd");
     if (!reachesToday || balanceRows.some((transaction) => transaction.isPlanned)) return result;
     return settleClosing(result, totals.currentBalance, balanceRows.length);
-  }, [balanceRows, filteredAccounts, range, restateBase, rateToBase, totals.currentBalance]);
+  }, [balanceRows, filteredAccounts, range, effectiveCurrency, fx, totals.currentBalance]);
 
   // Runway: how many months the balance covers the average spend (plus the mandatory payment, see above).
-  const runwayBurn = avgMonthlySpend + (withholding ? mandatoryMonthly * rateBetween(baseCurrency, effectiveCurrency, ratesToPivot) : 0);
+  const runwayBurn = avgMonthlySpend + (withholding ? mandatoryMonthly * fx.rate(baseCurrency, effectiveCurrency) : 0);
   // Nothing to live on is zero months, not a negative number of them.
   // Capital ignores the category filter, so spending on only some categories says nothing about how long it lasts.
   const runwayMonths = runwayBurn > 0 && !narrows(categoryFilter) ? Math.max(totals.currentBalance, 0) / runwayBurn : null;
@@ -467,18 +469,13 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   // The balance day by day (week by week over more than two years), carried over quiet days.
   const balanceHistory = useMemo(() => {
     if (!chartSpan) return [];
-    // Opening balances are restated in the base currency in the all-currencies view, like the amounts below.
-    const startBalance = filteredAccounts.reduce(
-      (sum, account) => sum + (restateBase ? account.startBalance * rateToBase(account.currency) : account.startBalance),
-      0
-    );
     const buckets = bucketsOf(chartSpan, spanDays(chartSpan) > 750 ? "week" : "day");
-    const { opening, closing } = balanceSeries(startBalance, balanceRows, buckets);
+    const { opening, closing } = capitalSeries(filteredAccounts, balanceRows, buckets, effectiveCurrency, fx);
     const points = buckets.map((bucket, index) => ({ date: bucket.to, balance: Number(closing[index].toFixed(2)) }));
     // One day is a line from where it began to where it ended, not a dot.
     if (points.length === 1) points.unshift({ date: shiftDays(chartSpan.from, -1), balance: Number(opening.toFixed(2)) });
     return points.map((point) => ({ ...point, label: formatDate(point.date) }));
-  }, [chartSpan, balanceRows, filteredAccounts, restateBase, rateToBase]);
+  }, [chartSpan, balanceRows, filteredAccounts, effectiveCurrency, fx]);
 
   const expenseByCategory = useMemo(() => {
     const grouped = new Map<string, { value: number; count: number }>();
@@ -654,7 +651,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     expenseTree,
     accountStats,
     categoryMovers,
-    accounts, allAccounts, ratesToBase, rateToBase, baseCurrency, setBaseCurrency, kindOptions, currencyOptions,
+    accounts, allAccounts, ratesToBase, rateToBase, rateOn, fx, ratesToPivot, rateHistory, baseCurrency, setBaseCurrency, kindOptions, currencyOptions,
     selectedAccounts, accountFilter, setAccountFilter, setSelectedAccountId, selectedCurrency, setSelectedCurrency, selectedKind, setSelectedKind,
     selectedAccount, filteredAccounts, filteredTransactions, analyzedTransactions,
     excludeInternalTransfers, setExcludeInternalTransfers, includePlanned, setIncludePlanned, plannedCount,

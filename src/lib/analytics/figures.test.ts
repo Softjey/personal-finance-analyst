@@ -8,6 +8,7 @@ import { explainMonth } from "./month";
 import { findRecurring } from "./recurring";
 import { buildView } from "./view";
 import { categoryShifts, quarterBasis, quarterOfMonth } from "./windows";
+import { createFx } from "@/lib/fx";
 
 const TODAY = "2026-12-26";
 
@@ -263,7 +264,7 @@ describe("restating rows in another currency", () => {
     const rows = Array.from({ length: 500 }, (_, id) => ({
       id: String(id), accountId: "a", currency: "USD", amount: -25.5, amountPivot: -23.84, balanceAfter: 0, balanceAfterPivot: 0,
     })) as unknown as BankTransaction[];
-    const total = scopedRows(rows, { accounts: null, kind: "all", currency: "all" }, "PLN", rates).reduce((all, row) => all + row.amount, 0);
+    const total = scopedRows(rows, { accounts: null, kind: "all", currency: "all" }, "PLN", createFx(rates)).reduce((all, row) => all + row.amount, 0);
     expect(total).toBeCloseTo((-25.5 * 500 * 0.935) / 0.2255, 2);
   });
 });

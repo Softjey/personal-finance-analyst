@@ -1,4 +1,5 @@
 /** Runs the resolver over every stored row and adds what follows from it: the virtual accounts' rows. */
+import type { Fx } from "@/lib/fx";
 import type { AccountType } from "@/types/bank";
 import type { Catalog } from "./catalog";
 import { fromStored, loadResolver, type Resolved, type StoredRowColumns } from "./resolver";
@@ -15,7 +16,7 @@ export const applyRules = (
   userId: string,
   accounts: readonly { id: string; type: AccountType; currency: string }[],
   rows: readonly (StoredRowColumns & { id: string; transfer_of: string | null })[],
-  rates: Record<string, number>
+  fx: Fx
 ): Applied => {
   const resolver = loadResolver(userId);
   const targets = new Map(accounts.map((account) => [account.id, account]));
@@ -34,5 +35,5 @@ export const applyRules = (
       linked: row.transfer_of !== null,
     };
   });
-  return { catalog: resolver.catalog, resolved, mirrors: mirrorRows(sources, targets, sources, rates) };
+  return { catalog: resolver.catalog, resolved, mirrors: mirrorRows(sources, targets, sources, fx) };
 };

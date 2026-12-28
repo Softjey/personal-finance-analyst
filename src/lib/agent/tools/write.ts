@@ -6,6 +6,7 @@ import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { getDataset, DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
+import { getUserFx } from "@/lib/dataset/user-fx";
 import {
   addAccount,
   addPlanned,
@@ -358,12 +359,14 @@ const save = tool({
     const { userId } = ctx;
     // Balances depend on the date they are for, so read the data once before writing.
     await getDataset(userId);
+    // Rules move money into virtual accounts at past rates, which a stated balance has to account for.
+    const fx = await getUserFx(userId);
     return change(ctx, "save", dry_run, () => {
       const created = savePersonal(userId, input);
       for (const item of accounts) {
         if ("id" in item) {
           const { id: accountId, ...patch } = item;
-          updateAccount(userId, accountId, patch);
+          updateAccount(userId, accountId, patch, fx);
         } else created.push({ account: item.name, id: addAccount(userId, item) });
       }
       for (const item of planned) {

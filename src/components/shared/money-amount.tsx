@@ -14,6 +14,8 @@ export interface MoneyAmountProps extends Omit<ComponentProps<"span">, "children
   amount: number;
   currency: string;
   signed?: boolean;
+  /** Date (yyyy-MM-dd) of a past amount, so "≈" uses that day's rate; leave out for current figures. */
+  date?: string;
   layout?: "row" | "stack";
   /** Which side of the column it sits in, when stacked. */
   align?: "start" | "end";
@@ -22,14 +24,14 @@ export interface MoneyAmountProps extends Omit<ComponentProps<"span">, "children
 }
 
 /** The same figures as text, for labels read aloud and for places that lay them out themselves. */
-export function useMoneyParts(amount: number, currency: string, signed = false): MoneyParts {
+export function useMoneyParts(amount: number, currency: string, signed = false, date?: string): MoneyParts {
   useI18n(); // sets the formatters' locale
-  const { baseCurrency, rateToBase } = useFinance();
-  return moneyParts({ amount, currency, base: baseCurrency, rate: rateToBase(currency), signed });
+  const { baseCurrency, rateOn } = useFinance();
+  return moneyParts({ amount, currency, base: baseCurrency, rate: rateOn(currency, date), signed });
 }
 
-export function MoneyAmount({ amount, currency, signed, layout = "row", align = "start", mainClassName, className, ...props }: MoneyAmountProps) {
-  const { main, exact } = useMoneyParts(amount, currency, signed);
+export function MoneyAmount({ amount, currency, signed, date, layout = "row", align = "start", mainClassName, className, ...props }: MoneyAmountProps) {
+  const { main, exact } = useMoneyParts(amount, currency, signed, date);
   return (
     <span
       data-slot="money-amount"

@@ -10,6 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { useFinance } from "@/lib/finance-context";
 import { formatDate, formatMoney } from "@/lib/format";
+import { rateDate } from "@/lib/fx";
 import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
 import { parseMoney } from "@/lib/money";
@@ -21,15 +22,15 @@ const SHOWN = 20;
 const words = (row: BankTransaction) => new Set(merchantName(row).toLowerCase().split(/\s+/).filter((word) => word.length > 2));
 
 /** Earlier payments, the same person or shop first, then the closest amount. */
-export const paymentsFor = (row: BankTransaction, rows: readonly BankTransaction[], rateTo: (currency: string) => number): BankTransaction[] => {
+export const paymentsFor = (row: BankTransaction, rows: readonly BankTransaction[], rateTo: (currency: string, date?: string) => number): BankTransaction[] => {
   const names = words(row);
-  const amount = row.amount * rateTo(row.currency);
+  const amount = row.amount * rateTo(row.currency, rateDate(row));
   return rows
     .filter((other) => other.amount < 0 && !other.isInternalTransfer && !other.isPlanned && !other.mirrorOf && other.bookingDateISO <= row.bookingDateISO)
     .map((other) => ({
       other,
       same: [...words(other)].some((word) => names.has(word)) ? 0 : 1,
-      apart: Math.abs(Math.abs(other.amount) * rateTo(other.currency) - amount),
+      apart: Math.abs(Math.abs(other.amount) * rateTo(other.currency, rateDate(other)) - amount),
     }))
     .sort((a, b) => a.same - b.same || a.apart - b.apart || b.other.bookingDateISO.localeCompare(a.other.bookingDateISO))
     .map((item) => item.other);
@@ -46,8 +47,8 @@ export function MoneyBack({ row, onClose }: { row: BankTransaction; onClose: () 
   const [error, setError] = useState(false);
 
   const found = useMemo(
-    () => paymentsFor(row, f.allTransactions, f.rateToBase).filter(searchMatcher(search, categoryName)).slice(0, SHOWN),
-    [row, f.allTransactions, f.rateToBase, search, categoryName]
+    () => paymentsFor(row, f.allTransactions, f.rateOn).filter(searchMatcher(search, categoryName)).slice(0, SHOWN),
+    [row, f.allTransactions, f.rateOn, search, categoryName]
   );
 
   const save = async (target: { refundOf: string } | { category: string }) => {
