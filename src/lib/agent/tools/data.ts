@@ -1,4 +1,5 @@
 /** Free-form reading: the schema of the user's data and read-only SQL over it. */
+import { hasBusiness } from "@/lib/settings/business";
 import { z } from "zod";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
@@ -44,6 +45,7 @@ const describe = tool({
           .slice(0, 30)
           .map(([name, count]) => `${name} (${count})`),
       },
+      ...(!hasBusiness(userId) && { business: "The person has no business: never ask or mention personal versus business, and leave `kind` out." }),
       counting:
         "Every result states `counting`. To match what the person sees, pass the switches of their dashboard address: no parameter means the default (for investments, debts and deposits, what they saved in settings, which is applied when you leave them out). investments=1 -> includeInvestments; debts=0 -> includeDebts: false; deposits=1 -> includeDeposits; taxes=1 -> withholdTaxes (company taxes netted against company income); nointernal=0 -> includeInternalTransfers; period, from, to, currency, kind -> accountKind; account -> account; not -> excludeCategories.",
       examples: EXAMPLE_QUERIES,

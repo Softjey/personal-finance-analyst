@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { UNSORTED } from "@/lib/category-tree";
 import { narrows } from "@/lib/filters";
+import { rateDate } from "@/lib/fx";
 import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
 import { DEFAULT_EXTRA, extraFiltersPatch, groupByDay, listEntries, OPERATION_TABS, readExtraFilters, rowsOf } from "@/lib/operations/filters";
@@ -48,7 +49,7 @@ function useIncomingLink(): void {
 
 export function OperationsPage({ hidden }: { hidden: string[] }) {
   const { t, categoryName } = useI18n();
-  const { baseCurrency, rateToBase, allTransactions } = useFinance();
+  const { baseCurrency, rateOn, allTransactions, hasBusiness } = useFinance();
   const { accounts, rows } = useOperationRows();
   const patch = useQueryPatch();
   const params = useParams();
@@ -57,7 +58,11 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
   const [search, setSearch] = useQueryText("q");
   const [accountChoice] = useChoiceParam("accounts");
   const [categoryChoice] = useChoiceParam("categories");
-  const extra = useMemo(() => readExtraFilters(params), [params]);
+  const extra = useMemo(() => {
+    const read = readExtraFilters(params);
+    // Without a business there is no such split, whatever an old address says.
+    return hasBusiness ? read : { ...read, scope: "all" as const };
+  }, [params, hasBusiness]);
   const operation = useOpenParam("op");
   const recurring = useOpenParam("rec");
   const phone = useMediaQuery("(max-width: 900px)");
@@ -76,9 +81,9 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
       listEntries(
         rows,
         { ...extra, tab: listTab, search, accounts: accountChoice, categories: categoryChoice, range: periodRange(period) },
-        { rateToBase: rateToBase, categoryName }
+        { rateOn, categoryName }
       ),
-    [rows, extra, listTab, search, accountChoice, categoryChoice, period, rateToBase, categoryName]
+    [rows, extra, listTab, search, accountChoice, categoryChoice, period, rateOn, categoryName]
   );
   const days = useMemo(() => groupByDay(entries), [entries]);
   /** The first days of the list, up to about `limit` operations. */
@@ -91,16 +96,16 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
   const guesses = useMemo(
     () =>
       recurringGuesses(
-        rows.map((row) => (row.currency === baseCurrency ? row : { ...row, amount: row.amount * rateToBase(row.currency), currency: baseCurrency })),
+        rows.map((row) => (row.currency === baseCurrency ? row : { ...row, amount: row.amount * rateOn(row.currency, rateDate(row)), currency: baseCurrency })),
         hidden,
         today
       ),
-    [rows, hidden, today, baseCurrency, rateToBase]
+    [rows, hidden, today, baseCurrency, rateOn]
   );
   const stored = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const openEntry = useMemo(
-    () => (operation.id ? pairTransfers(rows, rateToBase).find((entry) => rowsOf(entry).some((row) => row.id === operation.id)) : undefined),
-    [rows, operation.id, rateToBase]
+    () => (operation.id ? pairTransfers(rows, rateOn).find((entry) => rowsOf(entry).some((row) => row.id === operation.id)) : undefined),
+    [rows, operation.id, rateOn]
   );
   const openGuess = recurring.id ? [...guesses.active, ...guesses.stopped].find((guess) => guess.key === recurring.id) : undefined;
 

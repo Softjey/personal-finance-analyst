@@ -5,6 +5,7 @@
  */
 import { inRange, type DateRange } from "@/lib/analytics/dashboard";
 import { isChosen, type Choice } from "@/lib/filters";
+import { rateDate } from "@/lib/fx";
 import { parseMoney } from "@/lib/money";
 import { searchMatcher, type Searchable } from "@/lib/search";
 import { pairTransfers, type Entry } from "@/lib/operations/transfers";
@@ -68,8 +69,8 @@ export interface ListQuery extends ExtraFilters {
 }
 
 export interface ListContext {
-  /** Multiplier from a currency into the base currency. */
-  rateToBase: (currency: string) => number;
+  /** Multiplier from a currency into the base currency, at the rate of the given date. */
+  rateOn: (currency: string, date?: string) => number;
   categoryName: (id: string) => string;
 }
 
@@ -93,7 +94,7 @@ export const isOwnTransfer = (entry: Entry): boolean => entry.type === "transfer
 export const listEntries = (rows: readonly BankTransaction[], query: ListQuery, context: ListContext): Entry[] => {
   const matches = searchMatcher(query.search, context.categoryName);
   const inPeriod = new Set(inRange([...rows], query.range).map((row) => row.id));
-  return pairTransfers(rows, context.rateToBase).filter((entry) => {
+  return pairTransfers(rows, context.rateOn).filter((entry) => {
     const main = mainRow(entry);
     const sides = rowsOf(entry);
     if (!inPeriod.has(main.id)) return false;
@@ -106,7 +107,7 @@ export const listEntries = (rows: readonly BankTransaction[], query: ListQuery, 
       if (!isChosen(query.categories, categoryKey(main))) return false;
     }
     if (!sides.some((row) => isChosen(query.accounts, row.accountId) && inScope(row, query.scope))) return false;
-    const amount = Math.round(Math.abs(main.amount) * context.rateToBase(main.currency) * 100) / 100;
+    const amount = Math.round(Math.abs(main.amount) * context.rateOn(main.currency, rateDate(main)) * 100) / 100;
     if (query.min !== null && amount < query.min) return false;
     if (query.max !== null && amount > query.max) return false;
     return sides.some((row) => matches(row as Searchable));

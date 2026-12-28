@@ -1,5 +1,6 @@
 /** A transfer between own accounts is two bank rows but one operation: "Business → Main". */
 import { daysBetween } from "@/lib/analytics/dashboard";
+import { rateDate } from "@/lib/fx";
 import type { BankTransaction } from "@/types/bank";
 
 export type Entry =
@@ -7,7 +8,7 @@ export type Entry =
   | { type: "transfer"; id: string; out: BankTransaction; in: BankTransaction };
 
 const DAYS = 4;
-// Banks and cards convert at their own rate, and old rows are compared at today's.
+// Banks and cards convert at their own rate, which differs from the published one of the day.
 const TOLERANCE = 0.15;
 
 /**
@@ -15,7 +16,7 @@ const TOLERANCE = 0.15;
  * amount and date; a computed other side always pairs with the row it mirrors. Rows without a partner
  * stay single. The entry's id is the outgoing row's.
  */
-export const pairTransfers = (rows: readonly BankTransaction[], rateToBase: (currency: string) => number): Entry[] => {
+export const pairTransfers = (rows: readonly BankTransaction[], rateOn: (currency: string, date?: string) => number): Entry[] => {
   const internal = rows.filter((row) => row.isInternalTransfer);
   const incoming = internal.filter((row) => row.amount > 0);
   const byId = new Map(internal.map((row) => [row.id, row]));
@@ -38,12 +39,12 @@ export const pairTransfers = (rows: readonly BankTransaction[], rateToBase: (cur
   const candidates: { out: BankTransaction; into: BankTransaction; apart: number; days: number }[] = [];
   for (const out of internal) {
     if (out.amount >= 0 || taken.has(out.id)) continue;
-    const amount = Math.abs(out.amount) * rateToBase(out.currency);
+    const amount = Math.abs(out.amount) * rateOn(out.currency, rateDate(out));
     for (const into of incoming) {
       if (taken.has(into.id) || into.accountId === out.accountId) continue;
       const days = Math.abs(daysBetween(out.bookingDateISO, into.bookingDateISO) - 1);
       if (days > DAYS) continue;
-      const apart = Math.abs(into.amount * rateToBase(into.currency) - amount) / amount;
+      const apart = Math.abs(into.amount * rateOn(into.currency, rateDate(into)) - amount) / amount;
       if (apart <= TOLERANCE) candidates.push({ out, into, apart, days });
     }
   }

@@ -6,6 +6,7 @@ import { regularPayments } from "@/lib/analytics/regular";
 import { merchantOf } from "@/lib/analytics/summary";
 import { normalizeText } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { joinSplits } from "@/lib/personal/split";
 import type { BankTransaction } from "@/types/bank";
 
 export type Cadence = ReturnType<typeof regularPayments>["active"][number]["cadence"];
@@ -40,7 +41,7 @@ export interface Guesses {
  * @param hidden keys the person once said are not regular payments: those stay hidden
  */
 export const recurringGuesses = (rows: readonly BankTransaction[], hidden: string[], today: string): Guesses => {
-  const real = rows.filter((row) => !row.isInternalTransfer && !row.excluded && row.bookingDateISO <= today);
+  const real = joinSplits(rows).filter((row) => !row.isInternalTransfer && !row.excluded && row.bookingDateISO <= today);
   const report = regularPayments(real, hidden, today);
 
   const groups = new Map<string, BankTransaction[]>();

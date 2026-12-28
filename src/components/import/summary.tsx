@@ -8,6 +8,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { DraftEdit, DraftSummary } from "@/lib/import/service";
 import { LANG_LOCALE } from "@/lib/i18n";
+import { useFinance } from "@/lib/finance-context";
 import { useI18n } from "@/lib/i18n-context";
 import { accountEdit, isolate, leftOut } from "./logic";
 import { importFields, importItem, importList, importSub } from "./styles";
@@ -31,6 +32,7 @@ function usePeriod(summary: DraftSummary): string | null {
 
 function AccountRow({ account, summary, onEdit }: { account: Account; summary: DraftSummary; onEdit: (edit: DraftEdit) => void }) {
   const { t } = useI18n();
+  const { hasBusiness } = useFinance();
   const [editing, setEditing] = useState(false);
   const sums = { in: 0, out: 0, transfersIn: 0, transfersOut: 0, count: 0 };
   for (const total of summary.totals) {
@@ -80,7 +82,7 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
             const change = accountEdit(account, {
               name: String(form.get("name")),
               type: form.get("type") as Account["type"],
-              kind: form.get("kind") as Account["kind"],
+              kind: (form.get("kind") as Account["kind"] | null) ?? account.kind,
               separate: Boolean(form.get("separate")),
             });
             if (change) onEdit(change);
@@ -99,15 +101,17 @@ function AccountRow({ account, summary, onEdit }: { account: Account; summary: D
               ))}
             </NativeSelect>
           </Field>
-          <Field label={t("imp.account.kind")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} name="kind" defaultValue={account.kind}>
-              {KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t(`kind.${kind}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
+          {hasBusiness && (
+            <Field label={t("imp.account.kind")}>
+              <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} name="kind" defaultValue={account.kind}>
+                {KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`kind.${kind}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
           {account.status === "matched" && (
             <label className="flex min-h-9 items-center gap-2 text-ui">
               <Checkbox name="separate" /> {t("imp.account.separate")}

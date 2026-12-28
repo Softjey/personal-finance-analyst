@@ -63,12 +63,14 @@ function Item({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void })
           <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2" />
           {own ? t("ops.transfer") : row.unsorted ? t("ops.unsorted") : categoryName(row.category)}
           {entry.type === "single" && <span>· {row.accountAlias}</span>}
+          {entry.type === "single" && row.split && <span>· {t("ops.split.part", { index: row.split.index, count: row.split.count })}</span>}
         </span>
       </span>
       <MoneyAmount
         // A transfer has no sign: the money stayed with the person.
         amount={own ? Math.abs(row.amount) : row.amount}
         currency={row.currency}
+        date={row.bookingDateISO}
         signed={!own}
         layout="stack"
         align="end"

@@ -6,6 +6,7 @@ import { AssistantActions } from "@/components/shared/assistant-actions";
 import { MoneyAmount } from "@/components/shared/money-amount";
 import { useCatalog } from "@/lib/catalog-context";
 import { rowGroup } from "@/lib/categories";
+import { useFinance } from "@/lib/finance-context";
 import { formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
@@ -24,7 +25,7 @@ export function OperationHeader({ entry }: { entry: Entry }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[15px] text-muted-foreground [overflow-wrap:anywhere]">{entryName(entry)}</span>
-      <MoneyAmount amount={own ? Math.abs(row.amount) : row.amount} currency={row.currency} signed={!own} layout="stack" mainClassName="text-[32px]" />
+      <MoneyAmount amount={own ? Math.abs(row.amount) : row.amount} currency={row.currency} date={row.bookingDateISO} signed={!own} layout="stack" mainClassName="text-[32px]" />
     </div>
   );
 }
@@ -43,6 +44,7 @@ export function OperationFacts({
 }) {
   const { t, lang, categoryName } = useI18n();
   const catalog = useCatalog();
+  const { hasBusiness } = useFinance();
   const row = entry.type === "single" ? entry.row : entry.out;
   const other = entry.type === "transfer" ? entry.in : null;
   const own = isOwnTransfer(entry);
@@ -82,8 +84,12 @@ export function OperationFacts({
         [t("ops.field.group"), !own && group && group !== row.category && categoryName(group)],
         [t("ops.field.date"), fullDay(row.bookingDateISO, lang)],
         [t("ops.field.valueDate"), valueDate(row)],
+        [
+          t("ops.field.split"),
+          row.split && t("ops.split.value", { index: row.split.index, count: row.split.count, total: formatMoney(Math.abs(row.split.total), row.currency) }),
+        ],
         [t("ops.field.account"), account(row)],
-        [t("ops.field.accountKind"), row.accountKind !== "Unknown" && t(`ops.field.kind.${row.accountKind}`)],
+        [t("ops.field.accountKind"), hasBusiness && row.accountKind !== "Unknown" && t(`ops.field.kind.${row.accountKind}`)],
         [t(row.amount > 0 ? "ops.field.counterpartyAccount.in" : "ops.field.counterpartyAccount.out"), row.counterpartyAccount && maskedAccount(row.counterpartyAccount)],
         [t("ops.field.balanceAfter"), balance(row)],
         [

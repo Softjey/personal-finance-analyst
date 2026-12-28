@@ -17,7 +17,7 @@ const row = (values: Partial<BankTransaction> = {}): BankTransaction => {
   };
 };
 
-const context = { rateToBase: (currency: string) => (currency === "EUR" ? 4 : 1), categoryName: (id: string) => id };
+const context = { rateOn: (currency: string) => (currency === "EUR" ? 4 : 1), categoryName: (id: string) => id };
 const query = (values: Partial<ListQuery> = {}): ListQuery => ({
   ...DEFAULT_EXTRA, tab: "all", search: "", accounts: ALL, categories: ALL, range: { start: null, end: null }, ...values,
 });

@@ -47,9 +47,10 @@ export function AccountsView() {
     () =>
       accountOverview(
         allAccounts.map((account) => ({ account, balanceBase: account.currentBalance * rateToBase(account.currency) })),
-        { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits }
+        { investments: includeInvestments, debts: includeDebts, deposits: includeDeposits },
+        f.hasBusiness
       ),
-    [allAccounts, rateToBase, includeInvestments, includeDebts, includeDeposits]
+    [allAccounts, rateToBase, includeInvestments, includeDebts, includeDeposits, f.hasBusiness]
   );
 
   const [id, mode] = (open.id ?? "").split(":");

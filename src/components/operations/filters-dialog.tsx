@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ALL, type Choice } from "@/lib/filters";
+import { useFinance } from "@/lib/finance-context";
 import { formatInput } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { DEFAULT_EXTRA, readAmount, SCOPES, type ExtraFilters } from "@/lib/operations/filters";
@@ -62,7 +63,7 @@ function Draft({
     if (mode === "only") return names;
     return names.length ? ids.filter((id) => !names.includes(id)) : [];
   });
-  const hasBusiness = accounts.some((account) => account.kind === "Business");
+  const withBusiness = useFinance().hasBusiness;
 
   const apply = () => {
     const [low, high] = [readAmount(min), readAmount(max)];
@@ -123,7 +124,7 @@ function Draft({
               </div>
             </div>
           )}
-          {(hasBusiness || extra.scope !== "all") && (
+          {withBusiness && (
             <div role="group" aria-label={t("ops.filter.scope")} className="flex flex-col gap-2">
               <span className={heading}>{t("ops.filter.scope")}</span>
               <div className="flex flex-wrap gap-1.5">
