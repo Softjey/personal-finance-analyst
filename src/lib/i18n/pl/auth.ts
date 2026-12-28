@@ -55,8 +55,6 @@ export const authPl: Dictionary = {
   "auth.nav.account": "Konto",
   "auth.mail.subject": "Nowe hasło do My Finance",
   "auth.mail.text": "Aby ustawić nowe hasło, otwórz ten link (działa przez 30 minut):\n\n{link}\n\nJeśli to nie Twoja prośba, po prostu zignoruj tę wiadomość: hasło się nie zmieni.",
-  "account.title": "Konto",
-  "account.signedIn": "Zalogowano jako {email}",
   "account.password.change": "Zmień hasło",
   "account.password.set": "Ustaw hasło",
   "account.password.setHint": "Aby móc logować się nie tylko przez Google.",

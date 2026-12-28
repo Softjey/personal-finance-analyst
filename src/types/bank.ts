@@ -165,6 +165,8 @@ export interface BankDataset {
   ratesToPivot: Record<string, number>;
   /** The currency the user wants totals in. */
   displayCurrency: string;
+  /** The person's «У мене є бізнес» (lib/settings/business.ts). */
+  hasBusiness: boolean;
   /** True while any demo account exists. */
   isDemo: boolean;
   /** Categories and groups as this person has them. */

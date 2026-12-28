@@ -45,7 +45,7 @@ const dataset = (...specs: Spec[]): BankDataset => {
     };
   });
   transactions.sort((a, b) => a.bookingDateISO.localeCompare(b.bookingDateISO));
-  return { accounts, transactions, ratesToPivot: RATES, displayCurrency: "PLN", isDemo: false };
+  return { accounts, transactions, ratesToPivot: RATES, displayCurrency: "PLN", isDemo: false, hasBusiness: true };
 };
 
 const month = (number: number) => `2026-${String(number).padStart(2, "0")}`;

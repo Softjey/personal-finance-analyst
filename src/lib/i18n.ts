@@ -12,6 +12,7 @@ import { filterStrings } from "./i18n/filters";
 import { importStrings } from "./i18n/import";
 import { langStrings } from "./i18n/lang";
 import { mcpStrings } from "./i18n/mcp";
+import { onboardingStrings } from "./i18n/onboarding";
 import { personalStrings } from "./i18n/personal";
 import { accountsPagePl } from "./i18n/pl/accounts-page";
 import { aiPl } from "./i18n/pl/ai";
@@ -27,6 +28,7 @@ import { filterPl } from "./i18n/pl/filters";
 import { importPl } from "./i18n/pl/import";
 import { langPl } from "./i18n/pl/lang";
 import { mcpPl } from "./i18n/pl/mcp";
+import { onboardingPl } from "./i18n/pl/onboarding";
 import { personalPl } from "./i18n/pl/personal";
 import { operationsPagePl } from "./i18n/pl/operations-page";
 import { automationPagePl } from "./i18n/pl/automation-page";
@@ -75,9 +77,10 @@ export const LANG_LOCALE: Record<Lang, string> = {
   pl: "pl-PL",
 };
 
-const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings, sharedStrings, accountsPageStrings, operationsPageStrings, chartStrings, dashboardStrings, assistantStrings, automationPageStrings];
+const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings, sharedStrings, accountsPageStrings, operationsPageStrings, chartStrings, dashboardStrings, assistantStrings, automationPageStrings, onboardingStrings];
 
-const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl, sharedPl, accountsPagePl, operationsPagePl, chartPl, dashboardPl, assistantPl, automationPagePl];
+const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl, sharedPl, accountsPagePl, operationsPagePl, chartPl, dashboardPl, assistantPl, automationPagePl, onboardingPl];
+
 
 
 

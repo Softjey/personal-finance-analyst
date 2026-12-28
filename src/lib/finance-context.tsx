@@ -42,6 +42,7 @@ export interface FinanceInput {
   transactions: BankTransaction[];
   ratesToPivot: Record<string, number>;
   displayCurrency: string;
+  hasBusiness: boolean;
   isDemo: boolean;
 }
 
@@ -63,7 +64,7 @@ export const safeDelta = (current: number, previous: number): number | null => {
   return (current - previous) / Math.abs(previous);
 };
 
-function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, isDemo }: FinanceInput) {
+function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, displayCurrency, hasBusiness: savedHasBusiness, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
   const { groupOf } = useCatalog();
   const { filters, update, jump } = useFilterState();
@@ -113,6 +114,17 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
       body: JSON.stringify({ displayCurrency: next }),
     });
   }, []);
+  // «У мене є бізнес»: what was switched here, else what the server says.
+  const [chosenHasBusiness, setChosenHasBusiness] = useState<boolean | null>(null);
+  const hasBusiness = chosenHasBusiness ?? savedHasBusiness;
+  const setHasBusiness = useCallback((next: boolean) => {
+    setChosenHasBusiness(next);
+    void fetch("/api/preferences", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hasBusiness: next }),
+    });
+  }, []);
   /** Multiplier from `currency` into the chosen base currency. */
   const rateToBase = useCallback(
     (currency: string): number => rateBetween(currency, baseCurrency, ratesToPivot),
@@ -138,7 +150,8 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     [allAccounts, rateToBase]
   );
   const currencyOptions = useMemo(() => [...new Set(accounts.map((account) => account.currency))], [accounts]);
-  const kindOptions = useMemo(() => [...new Set(accounts.map((account) => account.kind))], [accounts]);
+  // Empty without a business, so that no filter offers the split and none stays applied.
+  const kindOptions = useMemo(() => (hasBusiness ? [...new Set(accounts.map((account) => account.kind))] : []), [accounts, hasBusiness]);
 
   // Accounts that no longer exist, or are hidden by a toggle, drop out of the choice.
   const accountFilter = useMemo<Choice>(() => {
@@ -248,12 +261,12 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
   );
 
   const hasTaxes = useMemo(
-    () => scopedTransactions.some((t) => t.accountKind === "Business" && (TAX_CATEGORIES.has(t.category) || TAX_CATEGORIES.has(groupOf(t.category)))),
-    [scopedTransactions, groupOf]
+    () => hasBusiness && scopedTransactions.some((t) => t.accountKind === "Business" && (TAX_CATEGORIES.has(t.category) || TAX_CATEGORIES.has(groupOf(t.category)))),
+    [hasBusiness, scopedTransactions, groupOf]
   );
   const hasBusinessAccounts = useMemo(() => allAccounts.some((account) => account.kind === "Business"), [allAccounts]);
 
-  const withholding = deductTaxes && hasBusinessAccounts;
+  const withholding = deductTaxes && hasBusiness && hasBusinessAccounts;
   /**
    * The rows of a period as the figures count them: refunds netted into their purchase (the bank rows
    * themselves, balances and the Transactions list stay untouched), transfers and the category filter
@@ -661,7 +674,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     includeInvestments, setIncludeInvestments, hasInvestmentAccounts, investmentsTotal,
     includeDebts, setIncludeDebts, hasDebtAccounts, debtsTotal,
     includeDeposits, setIncludeDeposits, hasDepositAccounts, depositsTotal,
-    deductTaxes: withholding, setDeductTaxes, hasTaxes, taxTotal, mandatoryMonthly, setMandatoryMonthly,
+    deductTaxes: withholding, deductTaxesChoice: deductTaxes, setDeductTaxes, hasBusiness, setHasBusiness, hasTaxes, taxTotal, mandatoryMonthly, setMandatoryMonthly,
     period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, chartSpan, minDateISO, maxDateISO, periodLabel,
     selectedQuarterKey, setSelectedQuarterKey,
     categoryFilter, setCategoryFilter, hasCategoryFilter: narrows(categoryFilter), availableCategories,

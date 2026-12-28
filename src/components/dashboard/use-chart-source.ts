@@ -23,6 +23,7 @@ export function useChartSource({ period, from, to }: PeriodValue): ChartSource {
       ratesToPivot: Object.fromEntries([...f.allAccounts.map((account) => account.currency), f.baseCurrency].map((currency) => [currency, f.rateToBase(currency)])),
       displayCurrency: f.baseCurrency,
       isDemo: f.isDemo,
+      hasBusiness: f.hasBusiness,
     };
     const view = buildView(dataset, {
       period,
@@ -39,7 +40,7 @@ export function useChartSource({ period, from, to }: PeriodValue): ChartSource {
     const burn = view.avgMonthlyExpense + (f.deductTaxes ? f.mandatoryMonthly * rateBetween(f.baseCurrency, view.currency, dataset.ratesToPivot) : 0);
     return { ...source, runwayMonths: burn > 0 ? Math.max(source.balance, 0) / burn : null };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `rates` stands for `rateToBase`, which is made anew.
-  }, [f.allAccounts, f.allTransactions, f.baseCurrency, rates, f.isDemo, period, from, to, f.includeInvestments, f.includeDebts, f.includeDeposits, f.includePlanned, f.excludeInternalTransfers, f.deductTaxes, f.mandatoryMonthly]);
+  }, [f.allAccounts, f.allTransactions, f.baseCurrency, rates, f.isDemo, f.hasBusiness, period, from, to, f.includeInvestments, f.includeDebts, f.includeDeposits, f.includePlanned, f.excludeInternalTransfers, f.deductTaxes, f.mandatoryMonthly]);
 }
 
 export const rangeOf = (period: PeriodValue): { from?: string; to?: string } => {

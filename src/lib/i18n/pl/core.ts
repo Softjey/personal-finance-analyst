@@ -15,8 +15,6 @@ export const corePl: Dictionary = {
   "demo.removing": "Usuwamy…",
   "demo.remove.error": "Nie udało się usunąć demo. Spróbuj jeszcze raz.",
   "demo.upload": "Dodaj moje wyciągi",
-  "demo.settings.title": "Dane przykładowe",
-  "demo.settings.body": "Widzisz tu wymyślone rachunki i transakcje. Ich usunięcie nie rusza Twoich własnych danych.",
 
   "lang.switch": "Język interfejsu",
 
@@ -195,7 +193,7 @@ export const corePl: Dictionary = {
   "ov.total": "Razem za cały wybrany okres",
   "empty.rows.title": "Nie ma jeszcze transakcji",
   "empty.rows.balance": "Na rachunkach jest teraz: {amount}",
-  "empty.rows.body": "Dodaj wyciąg, aby zobaczyć przychody i wydatki. Jeśli je usunięto, można to cofnąć w historii zmian przez 30 dni.",
+  "empty.rows.body": "Dodaj wyciąg, aby zobaczyć przychody i wydatki. Jeśli je usunięto, asystent może je przywrócić przez 30 dni.",
   "empty.rows.undo": "Cofnij usunięcie",
   "month.largest": "największa płatność: {merchant}, {amount}",
   "month.nothing": "w tym miesiącu nic",
@@ -244,7 +242,6 @@ export const corePl: Dictionary = {
   "filters.buttonCount": "Filtry ({count})",
   "filters.reset": "Wyczyść",
   "filters.show": "Pokaż",
-  "settings.display.title": "Waluta i język",
   "settings.business.title": "Firma",
   "hero.capitalOn": "Kapitał na {date}",
   "hero.change": "W okresie: {from} → {to}",

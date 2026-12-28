@@ -4,7 +4,7 @@
  * What is not a section: settings, categories and automation, which money counts,
  * the base currency, the language and signing out. A pop-over in the sidebar, a sheet on a phone.
  */
-import { LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, UserIcon } from "lucide-react";
+import { ChevronUpIcon, LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, UserIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -114,7 +114,8 @@ function MenuItems({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <div className="flex flex-col">
-      {link("/settings", t("nav.settings"), SettingsIcon)}
+      {/* Settings belong to an account: without one there is only demo data. */}
+      {email && link("/settings", t("nav.settings"), SettingsIcon)}
       {link("/categories", t("nav.rules"), TagsIcon)}
       {hasData && <MoneySwitches />}
       <div className={line} />
@@ -181,6 +182,7 @@ export function AccountMenu({ variant }: { variant: "side" | "bar" }) {
         <button type="button" className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-1.5 text-left text-ui font-medium hover:bg-muted max-lg:justify-center max-lg:px-0" aria-label={label} title={email ?? undefined}>
           <Avatar email={email} />
           <span className="min-w-0 flex-1 truncate max-lg:hidden">{email ?? t("menu.account")}</span>
+          <ChevronUpIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground max-lg:hidden" />
         </button>
       </PopoverTrigger>
       <PopoverContent side={wide ? "top" : "right"} align={wide ? "start" : "end"} className="max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto p-1.5">
