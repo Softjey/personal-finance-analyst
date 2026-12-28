@@ -8,6 +8,8 @@ import type { AccountSummary, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
   computeRange,
+  DEFAULT_TOGGLES,
+  type CapitalToggles,
   inRange,
   isoDay,
   modelRowsOf,
@@ -45,6 +47,7 @@ export interface FinanceInput {
   rateHistory?: RateHistory;
   displayCurrency: string;
   hasBusiness: boolean;
+  capital?: CapitalToggles;
   isDemo: boolean;
 }
 
@@ -66,7 +69,7 @@ export const safeDelta = (current: number, previous: number): number | null => {
   return (current - previous) / Math.abs(previous);
 };
 
-function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, rateHistory, displayCurrency, hasBusiness: savedHasBusiness, isDemo }: FinanceInput) {
+function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions, ratesToPivot, rateHistory, displayCurrency, hasBusiness: savedHasBusiness, capital, isDemo }: FinanceInput) {
   const { t, categoryName } = useI18n();
   const { groupOf } = useCatalog();
   const { filters, update, jump } = useFilterState();
@@ -76,12 +79,24 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     to: customTo,
     search: txSearch,
     categories: categoryFilter,
-    investments: includeInvestments,
-    debts: includeDebts,
-    deposits: includeDeposits,
     excludeTransfers: excludeInternalTransfers,
     taxes: deductTaxes,
   } = filters;
+  // Which money counts: what is saved for the person, unless the address of this view says otherwise.
+  const [chosenCapital, setChosenCapital] = useState<Partial<CapitalToggles>>({});
+  const savedCapital = useMemo<CapitalToggles>(() => ({ ...DEFAULT_TOGGLES, ...capital, ...chosenCapital }), [capital, chosenCapital]);
+  const includeInvestments = filters.investments ?? savedCapital.investments;
+  const includeDebts = filters.debts ?? savedCapital.debts;
+  const includeDeposits = filters.deposits ?? savedCapital.deposits;
+  const saveCapital = (key: keyof CapitalToggles, value: boolean) => {
+    setChosenCapital((current) => ({ ...current, [key]: value }));
+    update({ [key]: null }, "replace");
+    void fetch("/api/preferences", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ capital: { [key]: value } }),
+    });
+  };
   // Investment portfolios (e.g. XTB) are excluded from capital unless explicitly included.
   // Personal debts (what people owe me / I owe them) are part of capital unless switched off.
   const hasInvestmentAccounts = useMemo(() => allAccounts.some((account) => account.isInvestment), [allAccounts]);
@@ -659,7 +674,7 @@ function useFinanceModel({ accounts: allAccounts, transactions: rawTransactions,
     excludeInternalTransfers, setExcludeInternalTransfers,
     includeInvestments, setIncludeInvestments, hasInvestmentAccounts, investmentsTotal,
     includeDebts, setIncludeDebts, hasDebtAccounts, debtsTotal,
-    includeDeposits, setIncludeDeposits, hasDepositAccounts, depositsTotal,
+    includeDeposits, setIncludeDeposits, hasDepositAccounts, depositsTotal, savedCapital, saveCapital,
     deductTaxes: withholding, deductTaxesChoice: deductTaxes, setDeductTaxes, hasBusiness, setHasBusiness, hasTaxes, taxTotal, mandatoryMonthly, setMandatoryMonthly,
     period, handlePeriodChange, customFrom, setCustomFrom, customTo, setCustomTo, range, chartSpan, minDateISO, maxDateISO, periodLabel,
     selectedQuarterKey, setSelectedQuarterKey,

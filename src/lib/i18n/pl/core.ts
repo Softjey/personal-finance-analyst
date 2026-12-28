@@ -232,7 +232,6 @@ export const corePl: Dictionary = {
   "regular.empty": "Nie widać jeszcze powtarzających się płatności. Potrzeba wyciągów z co najmniej trzech miesięcy.",
   "regular.failed": "Nie udało się zapisać. Spróbuj jeszcze raz.",
   "nav.more": "Więcej",
-  "money.title": "Co liczyć jako moje pieniądze",
   "money.investments": "Inwestycje",
   "money.debts": "Długi",
   "money.deposits": "Kaucje",

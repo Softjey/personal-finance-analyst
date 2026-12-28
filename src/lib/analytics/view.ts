@@ -147,9 +147,9 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     throw new Error(`from (${filters.from}) is after to (${filters.to}).`);
   }
   const toggles = {
-    investments: filters.includeInvestments ?? DEFAULT_TOGGLES.investments,
-    debts: filters.includeDebts ?? DEFAULT_TOGGLES.debts,
-    deposits: filters.includeDeposits ?? DEFAULT_TOGGLES.deposits,
+    investments: filters.includeInvestments ?? dataset.capital?.investments ?? DEFAULT_TOGGLES.investments,
+    debts: filters.includeDebts ?? dataset.capital?.debts ?? DEFAULT_TOGGLES.debts,
+    deposits: filters.includeDeposits ?? dataset.capital?.deposits ?? DEFAULT_TOGGLES.deposits,
   };
   const shown = visibleAccounts(dataset.accounts, toggles);
   const base = filters.currency ?? dataset.displayCurrency;

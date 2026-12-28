@@ -168,6 +168,8 @@ export interface BankDataset {
   rateHistory?: RateHistory;
   /** The currency the user wants totals in. */
   displayCurrency: string;
+  /** The saved switches of which money counts (lib/settings/capital.ts); absent: the defaults. */
+  capital?: { investments: boolean; debts: boolean; deposits: boolean };
   /** The person's «У мене є бізнес» (lib/settings/business.ts). */
   hasBusiness: boolean;
   /** True while any demo account exists. */

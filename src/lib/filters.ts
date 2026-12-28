@@ -27,9 +27,10 @@ export interface Filters {
   categories: Choice;
   search: string;
   excludeTransfers: boolean;
-  investments: boolean;
-  debts: boolean;
-  deposits: boolean;
+  /** These three: null is what the person saved in settings (lib/settings/capital.ts). */
+  investments: boolean | null;
+  debts: boolean | null;
+  deposits: boolean | null;
   taxes: boolean;
 }
 
@@ -43,9 +44,9 @@ export const DEFAULT_FILTERS: Filters = {
   categories: ALL,
   search: "",
   excludeTransfers: true,
-  investments: false,
-  debts: true,
-  deposits: false,
+  investments: null,
+  debts: null,
+  deposits: null,
   taxes: false,
 };
 
@@ -80,7 +81,7 @@ export const filterQuery = (filters: Filters, current = ""): string => {
   choose(filters.categories, "only", "not");
   if (filters.search) params.set("q", filters.search);
   for (const key of TOGGLES) {
-    if (filters[key] !== DEFAULT_FILTERS[key]) params.set(TOGGLE_PARAMS[key], filters[key] ? "1" : "0");
+    if (filters[key] !== null && filters[key] !== DEFAULT_FILTERS[key]) params.set(TOGGLE_PARAMS[key], filters[key] ? "1" : "0");
   }
   const text = params.toString();
   return text ? `?${text}` : "";
@@ -99,10 +100,11 @@ export const parseFilters = (query: string): Filters => {
     const kept = params.getAll(only);
     return { mode: kept.length ? "only" : "except", names: [...new Set((kept.length ? kept : params.getAll(except)).filter(Boolean))] };
   };
-  const toggle = (key: (typeof TOGGLES)[number]) => {
+  const stated = (key: (typeof TOGGLES)[number]): boolean | null => {
     const value = params.get(TOGGLE_PARAMS[key]);
-    return value === "1" ? true : value === "0" ? false : DEFAULT_FILTERS[key];
+    return value === "1" ? true : value === "0" ? false : null;
   };
+  const toggle = (key: "excludeTransfers" | "taxes"): boolean => stated(key) ?? DEFAULT_FILTERS[key];
   return {
     period,
     from: day(params.get("from")),
@@ -113,9 +115,9 @@ export const parseFilters = (query: string): Filters => {
     categories: choice("only", "not"),
     search: (params.get("q") ?? "").slice(0, 200),
     excludeTransfers: toggle("excludeTransfers"),
-    investments: toggle("investments"),
-    debts: toggle("debts"),
-    deposits: toggle("deposits"),
+    investments: stated("investments"),
+    debts: stated("debts"),
+    deposits: stated("deposits"),
     taxes: toggle("taxes"),
   };
 };

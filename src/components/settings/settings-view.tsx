@@ -29,6 +29,7 @@ export function SettingsView({ account, google, googleResult }: SettingsProps) {
     <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
       <PageHeader title={t("nav.settings")} />
       <AccountGroup account={account} google={google} result={googleResult} />
+      <Capital />
       <General />
       <AutomationSettingsRow />
       {f.hasBusiness && <Business />}
@@ -100,6 +101,29 @@ function Business() {
           </span>
         </Row>
       )}
+    </Group>
+  );
+}
+
+const CAPITAL = [
+  ["investments", "hasInvestmentAccounts"],
+  ["debts", "hasDebtAccounts"],
+  ["deposits", "hasDepositAccounts"],
+] as const;
+
+/** Which money counts, each only for someone with an account of that kind. */
+function Capital() {
+  const { t } = useI18n();
+  const f = useFinance();
+  const shown = CAPITAL.filter(([, has]) => f[has]);
+  if (!shown.length) return null;
+  return (
+    <Group title={t("settings.capital.title")}>
+      {shown.map(([key]) => (
+        <Row key={key} label={t(`settings.capital.${key}`)} htmlFor={`capital-${key}`}>
+          <Switch id={`capital-${key}`} checked={f.savedCapital[key]} onCheckedChange={(on) => f.saveCapital(key, on)} />
+        </Row>
+      ))}
     </Group>
   );
 }

@@ -6,10 +6,15 @@ import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/http/body";
 import { HAS_BUSINESS_SETTING } from "@/lib/settings/business";
+import { saveCapitalToggles } from "@/lib/settings/capital";
 
 const Body = z
-  .object({ displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(), hasBusiness: z.boolean().optional() })
-  .refine((body) => body.displayCurrency !== undefined || body.hasBusiness !== undefined);
+  .object({
+    displayCurrency: z.enum(SUPPORTED_CURRENCIES).optional(),
+    hasBusiness: z.boolean().optional(),
+    capital: z.strictObject({ investments: z.boolean().optional(), debts: z.boolean().optional(), deposits: z.boolean().optional() }).optional(),
+  })
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
 
 export async function POST(request: Request) {
   const forbidden = requireSameOrigin(request);
@@ -23,8 +28,9 @@ export async function POST(request: Request) {
   // Guests keep their preferences too; a visitor without any user has nowhere to keep them.
   const userId = await getUserId();
   if (!userId) return signInRequired();
-  const { displayCurrency, hasBusiness } = body.data;
+  const { displayCurrency, hasBusiness, capital } = body.data;
   if (displayCurrency !== undefined) setSetting(userId, DISPLAY_CURRENCY_SETTING, displayCurrency);
   if (hasBusiness !== undefined) setSetting(userId, HAS_BUSINESS_SETTING, hasBusiness);
+  if (capital !== undefined) saveCapitalToggles(userId, capital);
   return Response.json({ ok: true });
 }

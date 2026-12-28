@@ -3,6 +3,7 @@ import { HIDDEN_REGULAR_LIMIT, HIDDEN_REGULAR_SETTING } from "@/lib/settings/reg
 import { isCustomId, layoutSchema } from "@/lib/dashboard/layout";
 import { CHART_LIMITS, LAYOUT_SETTING } from "@/lib/dashboard/store";
 import { z } from "zod";
+import { CAPITAL_SETTING } from "@/lib/settings/capital";
 import { HAS_BUSINESS_SETTING } from "@/lib/settings/business";
 import { CATEGORY_COLORS } from "@/lib/categories";
 import { round2, SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -68,6 +69,7 @@ const Export = z.strictObject({
     hiddenRegular: z.array(z.string().min(1).max(300)).max(HIDDEN_REGULAR_LIMIT).optional(),
     dashboardLayout: layoutSchema.optional(),
     hasBusiness: z.boolean().optional(),
+    capital: z.strictObject({ investments: z.boolean(), debts: z.boolean(), deposits: z.boolean() }).optional(),
   }),
   accounts: list(
     z.strictObject({
@@ -399,11 +401,12 @@ export const importData = (userId: string, data: AccountExport): { accounts: num
       chartRow.run(c.id, c.title, c.description, JSON.stringify(c.definition), c.basedOn, c.createdBy, c.createdAt, c.updatedAt);
     }
     const setting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
-    const { displayCurrency, hiddenRegular, dashboardLayout, hasBusiness } = data.settings;
+    const { displayCurrency, hiddenRegular, dashboardLayout, hasBusiness, capital } = data.settings;
     if (dashboardLayout) setting.run(LAYOUT_SETTING, JSON.stringify(dashboardLayout));
     if (displayCurrency) setting.run(DISPLAY_CURRENCY_SETTING, JSON.stringify(displayCurrency));
     if (hiddenRegular) setting.run(HIDDEN_REGULAR_SETTING, JSON.stringify(hiddenRegular));
     if (hasBusiness !== undefined) setting.run(HAS_BUSINESS_SETTING, JSON.stringify(hasBusiness));
+    if (capital) setting.run(CAPITAL_SETTING, JSON.stringify(capital));
   });
   return { accounts: data.accounts.length, transactions: data.transactions.length };
 };

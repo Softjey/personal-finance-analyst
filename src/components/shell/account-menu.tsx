@@ -10,14 +10,13 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { errorKey, reloadHome, send } from "@/components/settings/api";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useAccount } from "@/lib/account-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { signInHref } from "@/lib/demo/start";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney } from "@/lib/format";
 import { LANG_NAMES, LANGS, type Lang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -34,44 +33,34 @@ function Avatar({ email, className }: { email: string | null; className?: string
   );
 }
 
-function MoneySwitch({ label, detail, checked, onChange, title }: { label: string; detail?: string; checked: boolean; onChange: (on: boolean) => void; title?: string }) {
+function MoneySwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-9 items-start gap-2.5 px-2.5 py-1.5 text-ui max-md:min-h-11" title={title}>
-      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(state) => onChange(state === true)} />
-      <span>
-        {label}
-        {detail && <span className="num block text-xs text-muted-foreground">{detail}</span>}
-      </span>
+    <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 px-2.5 py-1 text-sm max-md:min-h-11">
+      <span>{label}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
     </label>
   );
 }
 
-/** The switches of which accounts count as the person's money. Nothing when there is nothing to switch. */
+/**
+ * Which money counts, the same saved switches as on the settings page. Nothing
+ * when there is nothing to switch.
+ */
 function MoneySwitches() {
   const { t } = useI18n();
   const f = useFinance();
-  if (!f.hasInvestmentAccounts && !f.hasDebtAccounts && !f.hasDepositAccounts) return null;
-  const base = f.baseCurrency;
+  const shown = [
+    ["investments", f.hasInvestmentAccounts],
+    ["debts", f.hasDebtAccounts],
+    ["deposits", f.hasDepositAccounts],
+  ] as const;
+  if (!shown.some(([, has]) => has)) return null;
   return (
     <>
       <div className={line} />
-      <section aria-label={t("money.title")}>
-        <div className="eyebrow px-2.5 py-1">{t("money.title")}</div>
-        {f.hasInvestmentAccounts && (
-          <MoneySwitch label={t("money.investments")} detail={formatMoney(f.investmentsTotal, base)} checked={f.includeInvestments} onChange={f.setIncludeInvestments} title={t("filter.includeInvestments.title")} />
-        )}
-        {f.hasDebtAccounts && (
-          <MoneySwitch
-            label={t("money.debts")}
-            detail={`${t(f.debtsTotal >= 0 ? "filter.includeDebts.owedToMe" : "filter.includeDebts.iOwe")} ${formatMoney(Math.abs(f.debtsTotal), base)}`}
-            checked={f.includeDebts}
-            onChange={f.setIncludeDebts}
-            title={t("filter.includeDebts.title")}
-          />
-        )}
-        {f.hasDepositAccounts && (
-          <MoneySwitch label={t("money.deposits")} detail={formatMoney(f.depositsTotal, base)} checked={f.includeDeposits} onChange={f.setIncludeDeposits} title={t("filter.includeDeposits.title")} />
-        )}
+      <section aria-label={t("settings.capital.title")}>
+        <div className="eyebrow px-2.5 py-1">{t("settings.capital.title")}</div>
+        {shown.map(([key, has]) => has && <MoneySwitch key={key} label={t(`money.${key}`)} checked={f.savedCapital[key]} onChange={(on) => f.saveCapital(key, on)} />)}
       </section>
     </>
   );
