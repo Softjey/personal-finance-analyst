@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AutomationSettingsRow } from "@/components/automation/settings-row";
 import { ChangeHistory } from "@/components/changes/history";
 import { Chips, Field, inFieldInput } from "@/components/bits";
 import { DemoSettings } from "@/components/demo-button";
@@ -30,6 +31,7 @@ export function SettingsView({ hasUser, account, google, googleResult }: Setting
     <div className="flex min-w-0 max-w-[720px] flex-col gap-5 [&_[data-slot=button]]:min-h-10 [&_[data-slot=button]]:text-ui">
       {account && <AccountCard account={account} google={google} result={googleResult} />}
       <Display />
+      <AutomationSettingsRow />
       <Business />
       {hasUser && <Export />}
       {account && <Import />}

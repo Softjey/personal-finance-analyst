@@ -4,15 +4,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { send, useChange } from "@/components/manual/client";
 import type { Change } from "@/lib/personal/changes";
-import type { CatalogData, MemoryNote, OwnAccount, Rule } from "@/lib/personal/types";
+import type { AutoRule, RuleStats } from "@/components/automation/contract";
+import type { CatalogData, MemoryNote, OwnAccount } from "@/lib/personal/types";
 
 export interface PersonalData {
   catalog: CatalogData;
-  rules: Rule[];
+  rules: AutoRule[];
   ownAccounts: OwnAccount[];
   memory: MemoryNote[];
-  accounts: { id: string; name: string; type: string; currency: string }[];
+  accounts: { id: string; name: string; type: string; kind?: string; currency: string }[];
   counts: Record<string, number>;
+  /** Sent only by the automation engine, which also understands the new conditions and actions. */
+  ruleStats?: RuleStats[];
+  examples?: Record<string, string[]>;
 }
 
 export function usePersonal() {

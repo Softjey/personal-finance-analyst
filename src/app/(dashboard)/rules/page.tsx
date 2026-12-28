@@ -1,11 +1,6 @@
-import { NavHeader } from "@/components/shell/nav-header";
-import { PersonalPage } from "@/components/personal/personal-page";
+import { redirect } from "next/navigation";
 
+/** Rules are a tab of the «Categories and automation» page now. */
 export default function RulesPage() {
-  return (
-    <>
-      <NavHeader page="rules" />
-      <PersonalPage />
-    </>
-  );
+  redirect("/categories?tab=rules");
 }

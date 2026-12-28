@@ -1,10 +1,5 @@
-import { CategoriesView } from "@/components/categories-view";
-import { DataFrame } from "@/components/legacy/data-frame";
+import { AutomationView } from "@/components/automation/automation-view";
 
 export default function CategoriesPage() {
-  return (
-    <DataFrame page="categories">
-      <CategoriesView />
-    </DataFrame>
-  );
+  return <AutomationView />;
 }

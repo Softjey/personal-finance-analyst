@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * What is not a section: settings, categories and rules, the "Over time" page, which money counts,
+ * What is not a section: settings, categories and automation, which money counts,
  * the base currency, the language and signing out. A pop-over in the sidebar, a sheet on a phone.
  */
-import { LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, TrendingUpIcon, UserIcon } from "lucide-react";
+import { LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, UserIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -115,8 +115,7 @@ function MenuItems({ onNavigate }: { onNavigate: () => void }) {
   return (
     <div className="flex flex-col">
       {link("/settings", t("nav.settings"), SettingsIcon)}
-      {link("/rules", t("nav.rules"), TagsIcon)}
-      {hasData && link("/categories", t("nav.categories"), TrendingUpIcon)}
+      {link("/categories", t("nav.rules"), TagsIcon)}
       {hasData && <MoneySwitches />}
       <div className={line} />
       {hasData && (
