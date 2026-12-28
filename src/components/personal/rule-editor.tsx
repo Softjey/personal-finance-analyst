@@ -1,37 +1,74 @@
 "use client";
 
-/** A rule as a form, with what it would change shown before it is saved. */
-import { ChevronRightIcon } from "lucide-react";
+/**
+ * A rule by hand: conditions, exceptions and actions as rows, with how many operations it would
+ * change before it is saved. Splitting a payment opens as a second view of the same dialog.
+ */
+import { XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { CategorySelect } from "@/components/automation/category-select";
+import type { Conditions, RuleDraft } from "@/components/automation/contract";
+import {
+  ACTION_TYPES,
+  draftOf,
+  editorState,
+  ENGINE_FIELDS,
+  FIELDS,
+  fits,
+  isText,
+  newAction,
+  newRow,
+  opsOf,
+  splitList,
+  type ActionRow,
+  type ActionType,
+  type ConditionRow,
+  type EditorState,
+  type Field,
+  type Op,
+} from "@/components/automation/model";
+import { SplitView, type Debt } from "@/components/automation/split-view";
+import { boxed, boxField, iconButton, primary, textAction } from "@/components/automation/ui";
+import { useCount } from "@/components/automation/words";
 import { send } from "@/components/manual/client";
-import { CategoryOptions, editForm, editGrid, editInput, editSelect, Field } from "@/components/manual/fields";
-import { note as sub, toggleRow } from "@/components/personal/styles";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { NativeSelect } from "@/components/ui/native-select";
-import { describeActions, describeConditions, type Names } from "@/components/personal/describe";
+import { describeConditions, describeSplit, type Names } from "@/components/personal/describe";
 import type { PersonalData } from "@/components/personal/use-personal";
+import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
+import { createCatalog } from "@/lib/personal/catalog";
 import type { RulePreview } from "@/lib/personal/preview";
-import type { Rule, RuleActions, RuleConditions } from "@/lib/personal/types";
+import { cn } from "@/lib/utils";
 
-export interface RuleDraft {
-  conditions: RuleConditions;
-  actions: RuleActions;
+export type { RuleDraft };
+
+function Pick({ value, onChange, label, placeholder, options }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string; options: { value: string; name: string }[] }) {
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className={cn(boxField, "border-0")}>
+        <SelectValue placeholder={placeholder ?? "—"} />
+      </SelectTrigger>
+      <SelectContent className="max-h-72">
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
-const TEXT_FIELDS = ["text", "merchant", "counterparty", "description", "counterpartyAccount"] as const;
-type TextField = (typeof TEXT_FIELDS)[number];
-type Outcome = "category" | "transfer" | "notTransfer" | "none";
-
-/** Alternatives are typed with ";" between them: merchant names often hold commas. */
-const split = (value: string): string[] => value.split(";").map((part) => part.trim()).filter(Boolean);
-
-const outcomeOf = (actions: RuleActions): Outcome =>
-  actions.transferAccountId ? "transfer" : actions.notTransfer ? "notTransfer" : actions.category ? "category" : "none";
+function Remove({ label, onClick, hidden }: { label: string; onClick: () => void; hidden?: boolean }) {
+  return (
+    <button type="button" className={cn(iconButton, "w-8 self-center max-md:w-9", hidden && "invisible")} aria-label={label} onClick={onClick}>
+      <XIcon aria-hidden="true" className="size-4" />
+    </button>
+  );
+}
 
 export function RuleEditor({
   initial,
@@ -39,7 +76,8 @@ export function RuleEditor({
   data,
   busy,
   onSave,
-  onCancel,
+  onClose,
+  onBack,
 }: {
   initial?: RuleDraft;
   /** Set when an existing rule is edited. */
@@ -47,63 +85,28 @@ export function RuleEditor({
   data: PersonalData;
   busy: boolean;
   onSave: (rule: RuleDraft) => void;
-  onCancel: () => void;
+  onClose: () => void;
+  onBack?: () => void;
 }) {
   const { t, categoryName } = useI18n();
-  const start = initial?.conditions ?? {};
-  const [field, setField] = useState<TextField>(TEXT_FIELDS.find((name) => start[name]) ?? "text");
-  const [text, setText] = useState(start[TEXT_FIELDS.find((name) => start[name]) ?? "text"]?.join("; ") ?? "");
-  const [wholeWords, setWholeWords] = useState(start.wholeWords ?? false);
-  const [direction, setDirection] = useState(start.direction ?? "");
-  const [accountId, setAccountId] = useState(start.accountId ?? "");
-  const [currency, setCurrency] = useState(start.currency ?? "");
-  const [amountMin, setAmountMin] = useState(start.amountMin?.toString() ?? "");
-  const [amountMax, setAmountMax] = useState(start.amountMax?.toString() ?? "");
-  const [dateFrom, setDateFrom] = useState(start.dateFrom ?? "");
-  const [dateTo, setDateTo] = useState(start.dateTo ?? "");
-  const actions = initial?.actions ?? {};
-  const [outcome, setOutcome] = useState<Outcome>(initial ? outcomeOf(actions) : "category");
-  const [category, setCategory] = useState(actions.category ?? "Other Expense");
-  const [target, setTarget] = useState(actions.transferAccountId ?? "");
-  const [merchant, setMerchant] = useState(actions.merchant ?? "");
-  const [exclude, setExclude] = useState(actions.exclude ?? false);
-  const [note, setNote] = useState(actions.note ?? "");
+  const count = useCount();
+  const engine = data.ruleStats !== undefined;
+  const catalog = useMemo(() => createCatalog(data.catalog), [data.catalog]);
+  const debts: Debt[] = useMemo(() => data.accounts.filter((account) => account.type === "debt"), [data.accounts]);
+  const targets = useMemo(
+    () => [
+      ...data.accounts.filter((account) => account.type !== "debt").map((account) => ({ value: account.id, name: account.name })),
+      ...data.ownAccounts.map((account) => ({ value: account.id, name: `${account.name} (${t("rules.accounts.notImported")})` })),
+    ],
+    [data.accounts, data.ownAccounts, t]
+  );
+
+  const [state, setState] = useState<EditorState>(() => editorState(initial, new Set(debts.map((debt) => debt.id))));
+  const [splitting, setSplitting] = useState(false);
+  const [showing, setShowing] = useState(false);
   const [preview, setPreview] = useState<{ key: string; result: RulePreview | null }>({ key: "", result: null });
 
-  const targets = [
-    ...data.accounts.map((account) => ({ id: account.id, name: account.name })),
-    ...data.ownAccounts.map((account) => ({ id: account.id, name: `${account.name} (${t("rules.accounts.notImported")})` })),
-  ];
-
-  const draft = useMemo<RuleDraft | null>(() => {
-    const values = split(text);
-    const conditions: RuleConditions = {
-      ...(values.length ? { [field]: values } : {}),
-      // An untouched rule made before keeps matching inside words.
-      ...(start.anywhere && !wholeWords ? { anywhere: true } : {}),
-      ...(wholeWords && values.length ? { wholeWords: true } : {}),
-      ...(direction ? { direction: direction as "in" | "out" } : {}),
-      ...(accountId ? { accountId } : {}),
-      ...(currency ? { currency } : {}),
-      ...(amountMin !== "" ? { amountMin: Number(amountMin) } : {}),
-      ...(amountMax !== "" ? { amountMax: Number(amountMax) } : {}),
-      ...(dateFrom ? { dateFrom } : {}),
-      ...(dateTo ? { dateTo } : {}),
-    };
-    const next: RuleActions = {
-      ...(outcome === "category" && category ? { category } : {}),
-      ...(outcome === "transfer" && target ? { transferAccountId: target } : {}),
-      ...(outcome === "notTransfer" ? { notTransfer: true } : {}),
-      ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
-      ...(exclude ? { exclude: true } : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
-    };
-    const conditioned = Object.keys(conditions).some((key) => key !== "wholeWords" && key !== "anywhere");
-    const digitsOk = !conditions.counterpartyAccount || conditions.counterpartyAccount.every((value) => /\d{4}/.test(value));
-    if (!conditioned || !digitsOk || Object.keys(next).length === 0 || (outcome === "transfer" && !target)) return null;
-    return { conditions, actions: next };
-  }, [field, text, wholeWords, direction, accountId, currency, amountMin, amountMax, dateFrom, dateTo, outcome, category, target, merchant, exclude, note, start.anywhere]);
-
+  const draft = draftOf(state);
   const key = draft ? JSON.stringify(draft) : "";
   useEffect(() => {
     if (!key) return;
@@ -119,193 +122,226 @@ export function RuleEditor({
       clearTimeout(timer);
     };
   }, [key, ruleId]);
+  const current = draft && preview.key === key ? preview.result : null;
 
   const names: Names = {
     t,
     category: categoryName,
-    account: (id) => targets.find((item) => item.id === id)?.name ?? t("rules.accounts.unknown"),
+    account: (id) => [...data.accounts, ...data.ownAccounts].find((account) => account.id === id)?.name ?? t("rules.accounts.unknown"),
   };
-  const current = preview.key === key ? preview.result : null;
-  const stateText = (state: RulePreview["sample"][number]["before"]) =>
-    [categoryName(state.category), state.excluded ? t("rules.preview.excluded") : ""].filter(Boolean).join(", ");
 
-  return (
-    <form
-      data-slot="edit-form"
-      className={editForm}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft) onSave(draft);
-      }}
-    >
-      <h3 className="text-[17px] font-bold">{t("rules.editor.if")}</h3>
-      <div className={editGrid}>
-        <Field label={t("rules.editor.where")}>
-          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={field} onChange={(event) => setField(event.target.value as TextField)}>
-            {TEXT_FIELDS.map((name) => (
-              <option key={name} value={name}>
-                {t(`rules.field.${name}`)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field label={t("rules.editor.contains")} wide>
-          <input className={editInput} value={text} maxLength={500} onChange={(event) => setText(event.target.value)} />
-        </Field>
-      </div>
-      <p className={sub}>{t("rules.editor.textHint")}</p>
-      <Collapsible
-        className="w-full"
-        defaultOpen={Boolean(start.direction || start.accountId || start.currency || start.amountMin !== undefined || start.amountMax !== undefined || start.dateFrom || start.dateTo || start.wholeWords)}
-      >
-        <CollapsibleTrigger className="group/more flex cursor-pointer items-center gap-1.5 py-1 text-left font-semibold">
-          <ChevronRightIcon aria-hidden="true" className="size-4 flex-none group-data-[state=open]/more:rotate-90" />
-          {t("rules.editor.more")}
-        </CollapsibleTrigger>
-        <CollapsibleContent className="flex flex-col gap-2 pt-1">
-        <label className={toggleRow}>
-          <Checkbox checked={wholeWords} onCheckedChange={(state) => setWholeWords(state === true)} />
-          {t("rules.editor.wholeWords")}
-        </label>
-        <div className={editGrid}>
-          <Field label={t("rules.editor.direction")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={direction} onChange={(event) => setDirection(event.target.value)}>
-              <option value="">{t("rules.editor.any")}</option>
-              <option value="out">{t("rules.editor.out")}</option>
-              <option value="in">{t("rules.editor.in")}</option>
-            </NativeSelect>
-          </Field>
-          <Field label={t("rules.editor.account")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-              <option value="">{t("rules.editor.any")}</option>
-              {data.accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label={t("rules.editor.currency")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={currency} onChange={(event) => setCurrency(event.target.value)}>
-              <option value="">{t("rules.editor.any")}</option>
-              {SUPPORTED_CURRENCIES.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label={t("rules.editor.amountMin")}>
-            <input className={editInput} type="number" min={0} step="any" value={amountMin} onChange={(event) => setAmountMin(event.target.value)} />
-          </Field>
-          <Field label={t("rules.editor.amountMax")}>
-            <input className={editInput} type="number" min={0} step="any" value={amountMax} onChange={(event) => setAmountMax(event.target.value)} />
-          </Field>
-          <Field label={t("rules.editor.dateFrom")}>
-            <input className={editInput} type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-          </Field>
-          <Field label={t("rules.editor.dateTo")}>
-            <input className={editInput} type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-          </Field>
+  const fields = FIELDS.filter((field) => engine || !ENGINE_FIELDS.has(field));
+  const types = ACTION_TYPES.filter((type) => (engine || type !== "split") && (type !== "debt" || debts.length > 0));
+  const setRows = (list: "conditions" | "exceptions", next: (rows: ConditionRow[]) => ConditionRow[]) => setState((old) => ({ ...old, [list]: next(old[list]) }));
+  const setActions = (next: (rows: ActionRow[]) => ActionRow[]) => setState((old) => ({ ...old, actions: next(old.actions) }));
+  /** The next field not used yet, so that a second condition is a different one. */
+  const unused = (rows: ConditionRow[]): Field => fields.find((field) => !rows.some((row) => row.field === field)) ?? "merchant";
+
+  const valueControl = (row: ConditionRow, change: (value: string) => void) => {
+    const label = t(`auto.field.${row.field}`);
+    if (row.field === "accountId") return <Pick label={label} value={row.value} onChange={change} options={data.accounts.map((account) => ({ value: account.id, name: account.name }))} />;
+    if (row.field === "accountKind")
+      return <Pick label={label} value={row.value} onChange={change} options={(["Personal", "Business"] as const).map((kind) => ({ value: kind, name: t(`auto.kind.${kind}`) }))} />;
+    if (row.field === "currency") return <Pick label={label} value={row.value} onChange={change} options={SUPPORTED_CURRENCIES.map((currency) => ({ value: currency, name: currency }))} />;
+    if (row.field === "direction") return <Pick label={label} value={row.value} onChange={change} options={(["out", "in"] as const).map((way) => ({ value: way, name: t(`auto.direction.${way}`) }))} />;
+    return (
+      <input
+        className={boxField}
+        aria-label={label}
+        type={row.field === "date" ? "date" : "text"}
+        inputMode={row.field === "amount" ? "decimal" : undefined}
+        maxLength={500}
+        placeholder={isText(row.field) ? t("auto.editor.several") : row.field === "dayOfMonth" ? "1, 15" : undefined}
+        value={row.value}
+        onChange={(event) => change(event.target.value)}
+      />
+    );
+  };
+
+  const conditionList = (list: "conditions" | "exceptions") =>
+    state[list].map((row) => {
+      const patch = (next: Partial<ConditionRow>) => setRows(list, (rows) => rows.map((item) => (item.key === row.key ? { ...item, ...next } : item)));
+      return (
+        <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+          <Pick
+            label={t("auto.editor.field")}
+            value={row.field}
+            onChange={(field) => patch({ field: field as Field, op: opsOf(field as Field)[0], value: "" })}
+            // A rule made before the engine left keeps showing what it has.
+            options={(fields.includes(row.field) ? fields : [...fields, row.field]).map((field) => ({ value: field, name: t(`auto.field.${field}`) }))}
+          />
+          <Pick
+            label={t("auto.editor.op")}
+            value={row.op}
+            onChange={(op) => patch({ op: op as Op })}
+            options={opsOf(row.field).map((op) => ({ value: op, name: t(row.field === "counterpartyAccount" ? "auto.op.endsWith" : `auto.op.${op}`) }))}
+          />
+          <div className="col-span-2 min-w-0 max-md:row-start-2 md:col-span-1">{valueControl(row, (value) => patch({ value }))}</div>
+          <Remove label={t("auto.editor.removeCondition")} hidden={list === "conditions" && state.conditions.length === 1} onClick={() => setRows(list, (rows) => rows.filter((item) => item.key !== row.key))} />
         </div>
-        </CollapsibleContent>
-      </Collapsible>
+      );
+    });
 
-      <h3 className="text-[17px] font-bold">{t("rules.editor.then")}</h3>
-      <div className={editGrid}>
-        <Field label={t("rules.editor.what")} wide>
-          <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={outcome} onChange={(event) => setOutcome(event.target.value as Outcome)}>
-            <option value="category">{t("rules.editor.setCategory")}</option>
-            <option value="transfer">{t("rules.editor.transfer")}</option>
-            <option value="notTransfer">{t("rules.editor.notTransfer")}</option>
-            <option value="none">{t("rules.editor.keep")}</option>
-          </NativeSelect>
-        </Field>
-        {outcome === "category" && (
-          <Field label={t("th.category")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={category} onChange={(event) => setCategory(event.target.value)}>
-              <CategoryOptions current={category} />
-            </NativeSelect>
-          </Field>
+  const actionValue = (row: ActionRow, patch: (next: Partial<ActionRow>) => void) => {
+    const label = t(`auto.action.${row.type}`);
+    if (row.type === "category") return <CategorySelect catalog={catalog} label={label} value={row.value} onChange={(value) => patch({ value })} />;
+    if (row.type === "transfer") return <Pick label={label} value={row.value} onChange={(value) => patch({ value })} options={targets} />;
+    if (row.type === "debt") return <Pick label={label} value={row.value} placeholder={t("auto.editor.pickPerson")} onChange={(value) => patch({ value })} options={debts.map((debt) => ({ value: debt.id, name: debt.name }))} />;
+    if (row.type === "merchant" || row.type === "note")
+      return <input className={boxField} aria-label={label} maxLength={row.type === "note" ? 200 : 80} value={row.value} onChange={(event) => patch({ value: event.target.value })} />;
+    if (row.type === "split") {
+      const done = row.split?.every((part) => part.category || part.debtAccountId);
+      return (
+        <button type="button" className={cn(boxField, "cursor-pointer py-2 text-left font-medium text-primary")} onClick={() => setSplitting(true)}>
+          {done && row.split ? describeSplit(row.split, names) : t("auto.editor.setUpSplit")}
+        </button>
+      );
+    }
+    return null;
+  };
+
+  const effect = !draft
+    ? t("auto.editor.incomplete")
+    : !current
+      ? t("auto.editor.counting")
+      : current.changed > 0 || !ruleId
+        ? count("auto.editor.changes", current.changed)
+        : count("auto.editor.matches", current.matched);
+
+  const submit = (
+    <button type="button" className={primary} disabled={busy || !draft} onClick={() => draft && onSave(draft)}>
+      {t("auto.save")}
+    </button>
+  );
+
+  const splitRow = state.actions.find((row) => row.type === "split");
+  if (splitting && splitRow?.split) {
+    const conditions: Conditions = draft?.conditions ?? { merchant: state.conditions.flatMap((row) => (row.field === "merchant" ? splitList(row.value) : [])) };
+    const about = conditions.merchant?.length === 0 ? "" : describeConditions(conditions, names);
+    const example = current?.sample[0]?.amount ?? null;
+    return (
+      <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} title={t("auto.split.title")} size="md" onBack={() => setSplitting(false)}>
+        {about && <p className="text-ui text-muted-foreground">{t("auto.split.if", { conditions: about })}</p>}
+        <SplitView
+          parts={splitRow.split}
+          onChange={(split) => setActions((rows) => rows.map((row) => (row.key === splitRow.key ? { ...row, split } : row)))}
+          catalog={catalog}
+          debts={debts}
+          example={example}
+        />
+        <p className="text-ui text-muted-foreground" aria-live="polite">
+          {example !== null && `${t("auto.split.example", { amount: formatMoney(example, current!.sample[0].currency) })} `}
+          {effect}
+        </p>
+        {submit}
+      </ResponsiveDialog>
+    );
+  }
+
+  const textUsed = state.conditions.some((row) => isText(row.field) && row.field !== "counterpartyAccount");
+  const nextType = types.find((type) => fits(type, state.actions));
+  return (
+    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} onBack={onBack} title={t(ruleId ? "auto.editor.edit" : "auto.editor.new")} size="md" className="md:w-[640px]">
+      <fieldset className={cn(boxed, "m-0 flex-none border-0")}>
+        <legend className="float-left text-ui font-semibold">{t("auto.editor.if")}</legend>
+        {conditionList("conditions")}
+        {textUsed && (
+          <label className="flex min-h-9 items-center gap-2 text-ui text-muted-foreground">
+            <Checkbox checked={state.wholeWords} onCheckedChange={(on) => setState((old) => ({ ...old, wholeWords: on === true }))} />
+            {t("auto.editor.wholeWords")}
+          </label>
         )}
-        {outcome === "transfer" && (
-          <Field label={t("rules.editor.target")}>
-            <NativeSelect variant="bare" wrapperClassName="w-full" className={editSelect} value={target} onChange={(event) => setTarget(event.target.value)}>
-              <option value="">—</option>
-              {targets.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <button type="button" className={textAction} onClick={() => setRows("conditions", (rows) => [...rows, newRow(unused(rows))])}>
+            + {t("auto.editor.addCondition")}
+          </button>
+          {engine && state.exceptions.length === 0 && (
+            <button type="button" className={textAction} onClick={() => setRows("exceptions", (rows) => [...rows, newRow()])}>
+              {t("auto.editor.except")}…
+            </button>
+          )}
+        </div>
+      </fieldset>
+
+      {state.exceptions.length > 0 && (
+        <>
+          <fieldset className={cn(boxed, "m-0 flex-none border-0")}>
+            <legend className="float-left text-ui font-semibold">{t("auto.editor.except")}</legend>
+            {conditionList("exceptions")}
+            <button type="button" className={cn(textAction, "self-start")} onClick={() => setRows("exceptions", (rows) => [...rows, newRow(unused(rows))])}>
+              + {t("auto.editor.addException")}
+            </button>
+          </fieldset>
+          <p className="text-xs text-muted-foreground">{t("auto.editor.exceptHint")}</p>
+        </>
+      )}
+
+      <fieldset className={cn(boxed, "m-0 flex-none border-0")}>
+        <legend className="float-left text-ui font-semibold">{t("auto.editor.then")}</legend>
+        {state.actions.map((row) => {
+          const patch = (next: Partial<ActionRow>) => setActions((rows) => rows.map((item) => (item.key === row.key ? { ...item, ...next } : item)));
+          const others = state.actions.filter((item) => item.key !== row.key);
+          const options = ACTION_TYPES.filter((type) => type === row.type || (types.includes(type) && fits(type, others)));
+          const value = actionValue(row, patch);
+          return (
+            <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+              <Pick
+                label={t("auto.editor.action")}
+                value={row.type}
+                onChange={(type) => {
+                  const { split } = newAction(type as ActionType);
+                  patch({ type: type as ActionType, value: "", split });
+                }}
+                options={options.map((type) => ({ value: type, name: t(`auto.action.${type}`) }))}
+              />
+              <div className={cn("min-w-0 max-md:row-start-2", !value && "max-md:hidden")}>{value}</div>
+              <Remove label={t("auto.editor.removeAction")} hidden={state.actions.length === 1} onClick={() => setActions((rows) => rows.filter((item) => item.key !== row.key))} />
+            </div>
+          );
+        })}
+        {nextType && (
+          <button type="button" className={cn(textAction, "self-start")} onClick={() => setActions((rows) => [...rows, newAction(nextType)])}>
+            + {t("auto.editor.addAction")}
+          </button>
         )}
-        <Field label={t("rules.editor.merchant")}>
-          <input className={editInput} value={merchant} maxLength={80} onChange={(event) => setMerchant(event.target.value)} />
-        </Field>
-        <Field label={t("rules.editor.note")}>
-          <input className={editInput} value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
-        </Field>
+      </fieldset>
+
+      <div className="flex items-center justify-between gap-3 text-ui text-muted-foreground">
+        <span aria-live="polite">{effect}</span>
+        {current && current.sample.length > 0 && (
+          <button type="button" className={textAction} aria-expanded={showing} onClick={() => setShowing((old) => !old)}>
+            {t(showing ? "auto.editor.hide" : "auto.editor.show")}
+          </button>
+        )}
       </div>
-      {outcome === "transfer" && <p className={sub}>{t("rules.editor.transferHint")}</p>}
-      <label className={toggleRow}>
-        <Checkbox checked={exclude} onCheckedChange={(state) => setExclude(state === true)} />
-        {t("rules.editor.exclude")}
-      </label>
-
-      <div className="min-h-12 w-full border-t border-line-soft pt-2 [overflow-wrap:anywhere] [&>p]:my-1" aria-live="polite">
-        {!draft ? (
-          <p className={sub}>{t("rules.preview.incomplete")}</p>
-        ) : !current ? (
-          <p className={sub}>{t("rules.preview.loading")}</p>
-        ) : (
-          <>
-            <p>
-              <strong>{`${describeConditions(draft.conditions, names)} → ${describeActions(draft.actions, names)}`}</strong>
+      {current && current.manual > 0 && <p className="text-xs text-muted-foreground">{count("auto.editor.manual", current.manual)}</p>}
+      {current?.conflicts.map((conflict) => {
+        const rule = data.rules.find((item) => item.id === conflict.ruleId);
+        return (
+          rule && (
+            <p key={conflict.ruleId} className="text-xs text-warn-ink">
+              {count(conflict.wins === "this" ? "auto.editor.winsThis" : "auto.editor.winsOther", conflict.count, { n: data.rules.indexOf(rule) + 1 })}
             </p>
-            <p className={sub}>
-              {t("rules.preview.counts", { matched: formatNumber(current.matched), changed: formatNumber(current.changed) })}
-              {current.manual > 0 && ` ${t("rules.preview.manual", { count: formatNumber(current.manual) })}`}
-            </p>
-            {current.conflicts.map((conflict) => {
-              const rule: Rule | undefined = data.rules.find((item) => item.id === conflict.ruleId);
-              return (
-                rule && (
-                  <p key={conflict.ruleId} className="text-ui text-bad">
-                    {t(conflict.wins === "this" ? "rules.preview.winsThis" : "rules.preview.winsOther", {
-                      count: formatNumber(conflict.count),
-                      rule: `${describeConditions(rule.conditions, names)} → ${describeActions(rule.actions, names)}`,
-                    })}
-                  </p>
-                )
-              );
-            })}
-            {current.sample.length > 0 && (
-              <ul className="mt-2 max-h-[260px] overflow-auto">
-                {current.sample.map((row) => (
-                  <li key={row.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-b border-line-soft py-1.5">
-                    <span className="flex min-w-0 flex-col">
-                      <strong>{row.after.merchant}</strong>
-                      <span className={sub}>
-                        {formatDate(row.date)} · {formatMoney(row.amount, row.currency)} · {row.description}
-                      </span>
-                    </span>
-                    <span className={sub}>
-                      {stateText(row.before)} → <strong>{stateText(row.after)}</strong>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* In the dialog, Save and Cancel stay in reach under a long preview. */}
-      <div className="flex w-full flex-wrap gap-2 [[data-slot=dialog-content]_&]:sticky [[data-slot=dialog-content]_&]:-bottom-5 [[data-slot=dialog-content]_&]:bg-card [[data-slot=dialog-content]_&]:py-2.5">
-        <Button type="submit" variant="default" disabled={busy || !draft}>
-          {t("rules.save")}
-        </Button>
-        <Button onClick={onCancel}>{t("edit.cancel")}</Button>
-      </div>
-    </form>
+          )
+        );
+      })}
+      {showing && current && (
+        <ul className="flex max-h-60 flex-none flex-col divide-y overflow-y-auto">
+          {current.sample.map((row) => (
+            <li key={row.id} className="flex justify-between gap-3 py-2 text-ui">
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold">{row.after.merchant}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatDate(row.date)} · {categoryName(row.before.category)}
+                  {row.before.category !== row.after.category && ` → ${categoryName(row.after.category)}`}
+                </span>
+              </span>
+              <span className="num flex-none">{formatMoney(row.amount, row.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {submit}
+    </ResponsiveDialog>
   );
 }

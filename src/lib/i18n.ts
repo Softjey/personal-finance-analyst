@@ -29,11 +29,13 @@ import { langPl } from "./i18n/pl/lang";
 import { mcpPl } from "./i18n/pl/mcp";
 import { personalPl } from "./i18n/pl/personal";
 import { operationsPagePl } from "./i18n/pl/operations-page";
+import { automationPagePl } from "./i18n/pl/automation-page";
 import { sharedPl } from "./i18n/pl/shared";
 import { settingsPl } from "./i18n/pl/settings";
 import { startImportPl } from "./i18n/pl/start-import";
 import { transactionsPl } from "./i18n/pl/transactions";
 import { operationsPageStrings } from "./i18n/operations-page";
+import { automationPageStrings } from "./i18n/automation-page";
 import { sharedStrings } from "./i18n/shared";
 import { settingsStrings } from "./i18n/settings";
 import { startImportStrings } from "./i18n/start-import";
@@ -73,9 +75,10 @@ export const LANG_LOCALE: Record<Lang, string> = {
   pl: "pl-PL",
 };
 
-const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings, sharedStrings, accountsPageStrings, operationsPageStrings, chartStrings, dashboardStrings, assistantStrings];
+const modules: Strings[] = [coreStrings, categoryStrings, importStrings, chatStrings, mcpStrings, settingsStrings, transactionsStrings, langStrings, aiStrings, authStrings, categoryViewStrings, filterStrings, personalStrings, startImportStrings, bankStrings, sharedStrings, accountsPageStrings, operationsPageStrings, chartStrings, dashboardStrings, assistantStrings, automationPageStrings];
 
-const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl, sharedPl, accountsPagePl, operationsPagePl, chartPl, dashboardPl, assistantPl];
+const polish: Dictionary[] = [corePl, categoryPl, importPl, chatPl, mcpPl, settingsPl, transactionsPl, langPl, aiPl, authPl, categoryViewPl, filterPl, personalPl, startImportPl, bankPl, sharedPl, accountsPagePl, operationsPagePl, chartPl, dashboardPl, assistantPl, automationPagePl];
+
 
 
 export const translations: Record<Lang, Dictionary> = {
