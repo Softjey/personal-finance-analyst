@@ -89,6 +89,8 @@ export type AccountTarget = "new" | { accountId: string } | { draftAccountId: st
 
 export interface RowEdit {
   include?: boolean;
+  /** `include` was decided without the person, for a possible repeat of this row. */
+  decidedOf?: string;
   category?: TransactionCategory;
   internal?: boolean;
   pairWith?: string;

@@ -6,15 +6,15 @@ import type { AssistantId } from "@/lib/oauth/assistants";
 /** What the page watches: the waiting files, the drafts, the past imports and the assistants. */
 export interface ImportStatus {
   uploads: { id: string; name: string; rowCount: number; knownRecipe: boolean; parsed: boolean; unread?: number }[];
-  drafts: { id: string; files: string[] }[];
+  drafts: { id: string; files: string[]; uploadIds: string[] }[];
   imports: ImportRecord[];
   connections: { assistant: AssistantId | null }[];
 }
 
-/** Uploaded files that are not in a draft yet. A draft knows its files by name. */
+/** Uploaded files that are not in a draft yet. */
 export const waitingFiles = (status: Pick<ImportStatus, "uploads" | "drafts">): ImportStatus["uploads"] => {
-  const drafted = new Set(status.drafts.flatMap((draft) => draft.files));
-  return status.uploads.filter((upload) => !drafted.has(upload.name));
+  const drafted = new Set(status.drafts.flatMap((draft) => draft.uploadIds));
+  return status.uploads.filter((upload) => !drafted.has(upload.id));
 };
 
 /** A file of the tray, as far as the page cares. */

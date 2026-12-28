@@ -58,16 +58,26 @@ export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
   const [notice, setNotice] = useState<"failed" | "changedSince" | "signIn" | null>(null);
   const [listed, setListed] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const [filter, setFilter] = useState<RowFilter>(NO_FILTER);
   const t = CARD_STRINGS[card?.lang ?? lang];
   const cardLang = card?.lang ?? lang;
   // Its own action is in flight: what a poll brings meanwhile is not news from elsewhere.
   const acting = useRef(false);
 
-  const load = useCallback(async () => {
-    const next = await bridge.view(draftId).catch(() => null);
-    if (next && !acting.current) setCard(next);
-  }, [bridge, draftId]);
+  const load = useCallback(
+    () =>
+      bridge.view(draftId).then(
+        (next) => {
+          if (acting.current) return;
+          setCard(next);
+          setUnreachable(false);
+        },
+        // Shown only while there is no card: a later read that fails leaves the card as it was.
+        () => setUnreachable(true)
+      ),
+    [bridge, draftId]
+  );
 
   useEffect(() => {
     void load();
@@ -138,8 +148,19 @@ export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
   if (!card) {
     return (
       <Shell>
-        <strong className="imp-title" role="status">{t.reading}</strong>
-        <span className="imp-progress" aria-hidden="true"><span /></span>
+        {unreachable ? (
+          <>
+            <p className="imp-note imp-bad" role="alert">{t.failed}</p>
+            <button type="button" className="imp-option imp-center" onClick={() => void load()}>
+              {t.retry}
+            </button>
+          </>
+        ) : (
+          <>
+            <strong className="imp-title" role="status">{t.reading}</strong>
+            <span className="imp-progress" aria-hidden="true"><span /></span>
+          </>
+        )}
       </Shell>
     );
   }

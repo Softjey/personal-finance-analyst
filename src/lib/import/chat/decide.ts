@@ -11,15 +11,29 @@ import type { Computed, ComputedRow } from "@/lib/import/service/compute";
 export const ASK_FROM_EUR = 200;
 
 interface Other {
+  date: string;
   description: string;
+  counterparty?: string | null;
   balanceAfter?: number;
   externalId?: string;
 }
 
-/** A possible duplicate: repeat (leave out) unless something proves the two apart. */
-const isRepeat = (row: ComputedRow, other: Other): boolean => {
+/** The first and last day of the rows a statement holds for one account. */
+type Period = { from: string; to: string };
+
+/**
+ * A possible duplicate: repeat (leave out) unless something proves the two apart. A row left out is
+ * not listed on the card, so doubt keeps it in.
+ */
+const isRepeat = (row: ComputedRow, other: Other, covered: Period): boolean => {
   if (row.externalId && other.externalId && row.externalId !== other.externalId) return false;
-  if (row.balanceAfter !== undefined && other.balanceAfter !== undefined) return row.balanceAfter === other.balanceAfter;
+  if (row.balanceAfter != null && other.balanceAfter != null) return row.balanceAfter === other.balanceAfter;
+  const party = normalizeText(row.counterparty);
+  const otherParty = normalizeText(other.counterparty ?? undefined);
+  if (party && otherParty && !similarText(party, otherParty)) return false;
+  // A date can move between two exports of one operation, but a statement that does not reach the
+  // other day says nothing about it: yesterday's coffee is not today's.
+  if (row.date !== other.date && (other.date < covered.from || other.date > covered.to)) return false;
   return similarText(normalizeText(row.description), normalizeText(other.description));
 };
 
@@ -44,11 +58,19 @@ export const decide = (data: DraftData, computed: Computed): boolean => {
   const known = new Map<string, Other>();
   for (const row of computed.stored.rows) known.set(row.id, row);
   for (const row of computed.rows) known.set(row.id, row);
+  const fileOf = new Map(data.sources.map((source) => [source.id, source.fileId]));
+  const periodKey = (row: ComputedRow) => `${fileOf.get(row.sourceId)}|${row.target}`;
+  const periods = new Map<string, Period>();
+  for (const row of computed.rows) {
+    const period = periods.get(periodKey(row)) ?? { from: row.date, to: row.date };
+    periods.set(periodKey(row), { from: row.date < period.from ? row.date : period.from, to: row.date > period.to ? row.date : period.to });
+  }
+
   const paired = new Set<string>();
   for (const row of computed.rows) {
     if (row.include === null) {
       const other = known.get(row.duplicateOf ?? "");
-      set(row.id, { include: !(other && isRepeat(row, other)) });
+      set(row.id, { include: !(other && isRepeat(row, other, periods.get(periodKey(row))!)), decidedOf: row.duplicateOf });
       continue;
     }
     if (!row.transferCandidates || paired.has(row.id)) continue;

@@ -161,3 +161,59 @@ describe("attached files", () => {
     expect(await downloadAttachment("https://files.oaiusercontent.com/a", huge)).toBeNull();
   });
 });
+
+describe("what the card decides alone", () => {
+  const confirm = async (userId: string, draftId: string) =>
+    runCardAction(userId, "mcp", "uk", { action: "confirm", draftId, revision: (await review(userId, draftId)).revision });
+
+  it("keeps a purchase of another day that only looks like a saved one", async () => {
+    const userId = createAccountId();
+    await confirm(userId, await draft(userId, [row("2026-12-30", -14, "Green Cafe")], "december.csv"));
+    // The next statement starts after that day: its coffee is another one.
+    const next = await draft(userId, [row("2026-12-31", -14, "Green Cafe"), row("2026-12-31", -9, "Zabka")], "new-year.csv");
+    expect((await review(userId, next)).counts).toMatchObject({ added: 2, known: 0 });
+  });
+
+  it("still leaves out a row whose date moved within a statement that covers the saved day", async () => {
+    const userId = createAccountId();
+    await confirm(userId, await draft(userId, [row("2026-12-20", -14, "Green Cafe")], "first.csv"));
+    const next = await draft(userId, [row("2026-12-18", -9, "Zabka"), row("2026-12-21", -14, "Green Cafe")], "second.csv");
+    expect((await review(userId, next)).counts).toMatchObject({ added: 1, known: 1 });
+  });
+
+  it("keeps a payment to someone else with the same amount and wording", async () => {
+    const userId = createAccountId();
+    const to = (name: string) => row("2026-12-10", -50, `Transfer to ${name}`, { counterparty: name });
+    await confirm(userId, await draft(userId, [to("Anna")], "first.csv"));
+    const next = await draft(userId, [to("Boris")], "second.csv");
+    expect((await review(userId, next)).counts).toMatchObject({ added: 1, known: 0 });
+  });
+
+  it("forgets the repeats it decided once the account they were compared with changes", async () => {
+    const userId = createAccountId();
+    await confirm(userId, await draft(userId));
+    const bare = { ref: "main", currency: "PLN" };
+    const again = (
+      await appendTransactions(userId, { statement: "again.csv", batch: 0, accounts: [bare], transactions: [row("2026-12-26", -86.4, "Biedronka 12"), row("2026-12-20", 9200, "Salary Acme")] })
+    ).draftId!;
+    const page = await getDraft(userId, again);
+    const group = page.summary.accounts[0]!;
+    const [saved] = openUserDb(userId).prepare("SELECT id FROM accounts").all() as { id: string }[];
+    await updateDraft(userId, again, [{ type: "account", id: group.id, target: { accountId: saved!.id } }]);
+    expect((await review(userId, again)).counts.added).toBe(0);
+    // "No, that is another account": every row belongs to it.
+    await updateDraft(userId, again, [{ type: "account", id: group.id, target: "new" }]);
+    expect((await review(userId, again)).counts).toMatchObject({ added: 2, known: 0 });
+  });
+
+  it("refuses a card that does not show a rule the draft now holds", async () => {
+    const userId = createAccountId();
+    const id = await draft(userId);
+    const shown = await review(userId, id);
+    const same = shown.rows.find((item) => item.amount === -86.4)!;
+    await updateDraft(userId, id, [{ type: "rows", ids: [same.id], category: same.category ?? "Other Expense", rule: true }]);
+    const outcome = await runCardAction(userId, "mcp", "uk", { action: "confirm", draftId: id, revision: shown.revision });
+    expect(outcome.error).toBe("changed");
+    expect(stored(userId)).toBe(0);
+  });
+});
