@@ -7,6 +7,7 @@
  * guesses of a number. After a move the first import asks once which account a statement belongs to.
  */
 import { withoutLabel } from "@/lib/personal/schemas";
+import { CAPITAL_SETTING } from "@/lib/settings/capital";
 import { HAS_BUSINESS_SETTING } from "@/lib/settings/business";
 import { HIDDEN_REGULAR_SETTING } from "@/lib/settings/regular";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
@@ -99,12 +100,14 @@ export function* exportJson(userId: string, now = new Date()): Generator<string>
     for (const row of page) if (accounts.has(String(row.account_id))) transactionIds.add(String(row.id));
   }
   const currency = getSetting<string>(userId, DISPLAY_CURRENCY_SETTING);
+  const capital = getSetting(userId, CAPITAL_SETTING);
   const hasBusiness = getSetting<boolean>(userId, HAS_BUSINESS_SETTING);
   const hiddenRegular = getSetting<string[]>(userId, HIDDEN_REGULAR_SETTING) ?? [];
   const settings = {
     ...(isSupportedCurrency(currency) && { displayCurrency: currency }),
     ...(hiddenRegular.length > 0 && { hiddenRegular }),
     ...(typeof hasBusiness === "boolean" && { hasBusiness }),
+    ...(capital !== null && { capital }),
   };
 
   const head = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now.toISOString(), settings };

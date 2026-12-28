@@ -91,9 +91,9 @@ export function FilterChips({ page }: { page: string }) {
   if (filters.search) add("search", t("chips.search"), filters.search);
   if (!filters.excludeTransfers) add("excludeTransfers", t("chips.transfers"));
   if (filters.planned && f.plannedCount > 0) add("planned", t("filter.includePlanned", { count: f.plannedCount }));
-  if (filters.investments && f.hasInvestmentAccounts) add("investments", t("filter.includeInvestments"));
-  if (!filters.debts && f.hasDebtAccounts) add("debts", t("chips.noDebts"));
-  if (filters.deposits && f.hasDepositAccounts) add("deposits", t("filter.includeDeposits"));
+  if (filters.investments === true && f.hasInvestmentAccounts) add("investments", t("filter.includeInvestments"));
+  if (filters.debts === false && f.hasDebtAccounts) add("debts", t("chips.noDebts"));
+  if (filters.deposits === true && f.hasDepositAccounts) add("deposits", t("filter.includeDeposits"));
   if (f.deductTaxes) add("taxes", t("filter.deductTaxes"));
 
   if (!chips.length) return null;

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * What is not a section: settings, categories and rules, the "Over time" page, which money counts,
+ * What is not a section: settings, categories and rules, the "Over time" page, planned payments,
  * the base currency, the language and signing out. A pop-over in the sidebar, a sheet on a phone.
  */
 import { ChevronUpIcon, LogInIcon, LogOutIcon, SettingsIcon, TagsIcon, TrendingUpIcon, UserIcon } from "lucide-react";
@@ -17,7 +17,6 @@ import { useAccount } from "@/lib/account-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { signInHref } from "@/lib/demo/start";
 import { useFinance } from "@/lib/finance-context";
-import { formatMoney } from "@/lib/format";
 import { LANG_NAMES, LANGS, type Lang } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -34,45 +33,26 @@ function Avatar({ email, className }: { email: string | null; className?: string
   );
 }
 
-function MoneySwitch({ label, detail, checked, onChange, title }: { label: string; detail?: string; checked: boolean; onChange: (on: boolean) => void; title?: string }) {
+function MoneySwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-9 items-start gap-2.5 px-2.5 py-1.5 text-ui max-md:min-h-11" title={title}>
+    <label className="flex min-h-9 items-start gap-2.5 px-2.5 py-1.5 text-ui max-md:min-h-11">
       <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(state) => onChange(state === true)} />
-      <span>
-        {label}
-        {detail && <span className="num block text-xs text-muted-foreground">{detail}</span>}
-      </span>
+      <span>{label}</span>
     </label>
   );
 }
 
-/** The switches of which accounts count as the person's money. Nothing when there is nothing to switch. */
+/** Planned payments in the figures. Nothing when there are none. */
 function MoneySwitches() {
   const { t } = useI18n();
   const f = useFinance();
-  if (!f.hasInvestmentAccounts && !f.hasDebtAccounts && !f.hasDepositAccounts && !f.plannedCount) return null;
-  const base = f.baseCurrency;
+  if (!f.plannedCount) return null;
   return (
     <>
       <div className={line} />
       <section aria-label={t("money.title")}>
         <div className="eyebrow px-2.5 py-1">{t("money.title")}</div>
-        {f.hasInvestmentAccounts && (
-          <MoneySwitch label={t("money.investments")} detail={formatMoney(f.investmentsTotal, base)} checked={f.includeInvestments} onChange={f.setIncludeInvestments} title={t("filter.includeInvestments.title")} />
-        )}
-        {f.hasDebtAccounts && (
-          <MoneySwitch
-            label={t("money.debts")}
-            detail={`${t(f.debtsTotal >= 0 ? "filter.includeDebts.owedToMe" : "filter.includeDebts.iOwe")} ${formatMoney(Math.abs(f.debtsTotal), base)}`}
-            checked={f.includeDebts}
-            onChange={f.setIncludeDebts}
-            title={t("filter.includeDebts.title")}
-          />
-        )}
-        {f.hasDepositAccounts && (
-          <MoneySwitch label={t("money.deposits")} detail={formatMoney(f.depositsTotal, base)} checked={f.includeDeposits} onChange={f.setIncludeDeposits} title={t("filter.includeDeposits.title")} />
-        )}
-        {f.plannedCount > 0 && <MoneySwitch label={t("filter.includePlanned", { count: f.plannedCount })} checked={f.includePlanned} onChange={f.setIncludePlanned} />}
+        <MoneySwitch label={t("filter.includePlanned", { count: f.plannedCount })} checked={f.includePlanned} onChange={f.setIncludePlanned} />
       </section>
     </>
   );
