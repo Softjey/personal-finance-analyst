@@ -1,7 +1,7 @@
 "use client";
 
 /** The first statement: handed to the person's own assistant, or uploaded here for our chat. */
-import { BanknoteIcon, BriefcaseIcon, HandCoinsIcon, LandmarkIcon, PiggyBankIcon, TrendingUpIcon, UploadIcon } from "lucide-react";
+import { ArrowLeftRightIcon, BanknoteIcon, CreditCardIcon, HouseIcon, LockIcon, TrendingUpIcon, UploadIcon } from "lucide-react";
 import { useState } from "react";
 import { FileTray, PickFiles } from "@/components/chat/files";
 import { BrandMark } from "@/components/mcp/brand-mark";
@@ -29,9 +29,10 @@ export interface StatementStepProps {
 export function StatementStep({ assistant, banks, business, waiting, onBanks, onContinue, onConnect, onFinish }: StatementStepProps) {
   const { t } = useI18n();
   const chosen = banks.flatMap((id) => bankById(id) ?? []);
-  const bankLink = (
-    <button type="button" className="flex min-h-9 cursor-pointer items-center justify-center self-center border-0 bg-transparent px-2 text-center text-ui text-primary" onClick={() => onBanks(chosen[0]?.id ?? "list")}>
-      {chosen.length ? t("ob.statement.banks_named", { banks: chosen.map(shortName).join(", ") }) : t("impage.banks.open")}
+  /** Opens the instructions; the label names the chosen banks where the screen has room for them. */
+  const bankLink = (label: string) => (
+    <button type="button" className="cursor-pointer self-center border-0 bg-transparent p-0 text-center text-ui font-semibold text-primary" onClick={() => onBanks(chosen[0]?.id ?? "list")}>
+      {label}
     </button>
   );
   const resume = waiting > 0 && (
@@ -43,17 +44,16 @@ export function StatementStep({ assistant, banks, business, waiting, onBanks, on
   if (!assistant) {
     return (
       <Frame stage={3} title={t("ob.statement.title")} body={t("ob.statement.body")}>
-        <div className="flex flex-col items-center gap-2.5 rounded-2xl bg-subtle px-4 py-5 text-center">
+        <div className="flex flex-col items-center gap-2.5 rounded-2xl bg-brand-soft px-4 py-6 text-center">
           <UploadIcon aria-hidden="true" className="size-7 text-primary" />
-          <PickFiles variant="plain" className={cn(primary, "max-w-72")}>
+          <PickFiles variant="plain" className={cn(primary, "min-h-11 w-auto rounded-[10px] px-7 text-sm")}>
             {t("impage.pick")}
           </PickFiles>
-          <p className="text-xs text-muted-foreground">{t("chat.drop.formats")}</p>
-          {bankLink}
+          {bankLink(chosen.length ? t("ob.statement.banks_named", { banks: chosen.map(shortName).join(", ") }) : t("impage.banks.open"))}
         </div>
         <FileTray noAi={false} />
         {resume}
-        <button type="button" className={soft} onClick={onConnect}>
+        <button type="button" className={cn(quiet, "self-center")} onClick={onConnect}>
           {t("ob.statement.connect")}
         </button>
         <More business={business} />
@@ -67,9 +67,9 @@ export function StatementStep({ assistant, banks, business, waiting, onBanks, on
   const link = choice?.kind === "link" ? choice : null;
   return (
     <Frame stage={3} title={name ? t("ob.statement.hand", { name }) : t("ob.statement.hand_any")} body={t("ob.statement.hand_body")}>
-      <ol className="flex flex-col gap-2.5">
+      <ol className="flex flex-col gap-2">
         {[t("ob.statement.step1"), t(link ? "ob.statement.step2" : "ob.statement.step2_copy", { request }), t("ob.statement.step3")].map((text, index) => (
-          <li key={index} className="flex items-start gap-3">
+          <li key={index} className="flex items-start gap-2.5">
             <span aria-hidden="true" className="grid size-5.5 flex-none place-items-center rounded-full bg-brand-soft text-2xs font-bold text-primary">
               {index + 1}
             </span>
@@ -78,7 +78,7 @@ export function StatementStep({ assistant, banks, business, waiting, onBanks, on
         ))}
       </ol>
       {link ? (
-        <a href={link.href} className={primary} {...(link.newTab && { target: "_blank", rel: "noreferrer" })}>
+        <a href={link.href} className={cn(primary, "min-h-12 gap-2.5")} {...(link.newTab && { target: "_blank", rel: "noreferrer" })}>
           <span className="grid size-6 place-items-center rounded-md bg-card">
             <BrandMark assistant={link.assistant} className="size-4.5 border-0 bg-card" />
           </span>
@@ -87,7 +87,7 @@ export function StatementStep({ assistant, banks, business, waiting, onBanks, on
       ) : (
         <CopyRequest text={request} />
       )}
-      {bankLink}
+      {bankLink(t("impage.banks.open"))}
       <FileTray noAi={false} />
       {resume}
       <PickFiles variant="plain" className={cn(quiet, "self-center")}>
@@ -128,29 +128,29 @@ function CopyRequest({ text }: { text: string }) {
 const MORE = [
   { id: "cash", Icon: BanknoteIcon },
   { id: "invest", Icon: TrendingUpIcon },
-  { id: "debts", Icon: HandCoinsIcon },
-  { id: "deposits", Icon: PiggyBankIcon },
-  { id: "taxes", Icon: BriefcaseIcon },
-  { id: "accounts", Icon: LandmarkIcon },
+  { id: "debts", Icon: ArrowLeftRightIcon },
+  { id: "deposits", Icon: LockIcon },
+  { id: "taxes", Icon: HouseIcon },
+  { id: "accounts", Icon: CreditCardIcon },
 ] as const;
 
 /** What else the app keeps track of. No buttons: it is enough to tell the assistant some day. */
 function More({ business }: { business: boolean }) {
   const { t } = useI18n();
   return (
-    <section className="flex flex-col gap-1 border-t pt-4">
-      <h2 className="text-[15px] font-bold">{t("ob.more.title")}</h2>
+    <section className="flex flex-col gap-1 border-t border-[#ececef] pt-4">
+      <h2 className="text-[15px] font-semibold">{t("ob.more.title")}</h2>
       <p className="text-xs text-muted-foreground">{t("ob.more.body")}</p>
       <ul className="flex flex-col">
         {MORE.filter(({ id }) => business || id !== "taxes").map(({ id, Icon }) => (
-          <li key={id} className="flex gap-3 border-t border-line-soft py-3 first:border-t-0">
+          <li key={id} className="flex gap-3 border-t border-[#f0f0f2] py-3 first:border-t-0">
             <span className="grid size-9 flex-none place-items-center rounded-[10px] bg-brand-soft text-primary">
               <Icon aria-hidden="true" className="size-4.5" />
             </span>
             <span className="flex min-w-0 flex-col items-start gap-1">
               <b className="text-sm">{t(`ob.more.${id}`)}</b>
               <span className="text-xs leading-relaxed text-muted-foreground">{t(`ob.more.${id}.body`)}</span>
-              <span className="rounded-[12px_12px_12px_4px] bg-muted px-2.5 py-1.5 text-xs">{t(`ob.more.${id}.say`)}</span>
+              <span className="rounded-[12px_12px_12px_4px] bg-muted px-2.5 py-1.5 text-xs font-medium">{t(`ob.more.${id}.say`)}</span>
             </span>
           </li>
         ))}

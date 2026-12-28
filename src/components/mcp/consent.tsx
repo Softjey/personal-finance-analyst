@@ -11,7 +11,7 @@ import type { AuthorizationProblem } from "@/lib/oauth/authorize";
 import { BrandMark } from "./brand-mark";
 import { assistantInfo } from "./catalog";
 
-const box = "rounded-lg px-3.5 py-3 text-ui leading-[1.55]";
+const box = "rounded-[8px] px-3.5 py-3 text-ui leading-[1.55]";
 const heading = "text-center text-xl leading-[1.35] text-balance";
 const action = `${guestButton} min-h-11 w-full`;
 
@@ -58,7 +58,7 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
 
   return (
     <>
-      <div className="flex items-center justify-center gap-3.5">
+      <div className="flex h-[66px] items-center justify-center gap-3.5">
         {props.assistant ? (
           <BrandMark assistant={props.assistant} className="size-14 rounded-[14px]" />
         ) : (

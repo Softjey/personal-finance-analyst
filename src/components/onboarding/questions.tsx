@@ -1,7 +1,7 @@
 "use client";
 
 /** The four questions: currency, banks, business, assistant. */
-import { CheckIcon, ChevronDownIcon, MessageCircleIcon, SquareTerminalIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, SparkleIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
 import { assistantInfo } from "@/components/mcp/catalog";
@@ -19,7 +19,8 @@ import { Frame, primary, quiet } from "./frame";
 function Below({ onBack, onSkip }: { onBack?: () => void; onSkip?: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="flex justify-center gap-4">
+    // Alone, Skip sits in the middle and Back on the left; together they take the two ends.
+    <div className={cn("flex", onBack ? "justify-between" : "justify-center")}>
       {onBack && (
         <button type="button" className={quiet} onClick={onBack}>
           {t("ob.back")}
@@ -42,14 +43,14 @@ function Mark({ on }: { on: boolean }) {
   );
 }
 
-function Option({ on, onClick, title, hint, icon, className }: { on: boolean; onClick: () => void; title: string; hint?: string; icon?: ReactNode; className?: string }) {
+function Option({ on, onClick, title, hint, icon, className }: { on: boolean; onClick: () => void; title: ReactNode; hint?: string; icon?: ReactNode; className?: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       className={cn(
-        "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[14px] border px-3.5 py-2 text-left",
-        on ? "border-primary bg-brand-soft" : "border-transparent bg-muted",
+        "flex min-h-18 w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 px-3.5 py-2 text-left",
+        on ? "bg-brand-soft" : "bg-muted",
         className
       )}
       onClick={onClick}
@@ -57,7 +58,7 @@ function Option({ on, onClick, title, hint, icon, className }: { on: boolean; on
       {icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <b className="text-[15px]">{title}</b>
-        {hint && <span className="text-xs leading-relaxed text-muted-foreground">{hint}</span>}
+        {hint && <span className="text-xs leading-normal text-muted-foreground">{hint}</span>}
       </span>
       <Mark on={on} />
     </button>
@@ -79,7 +80,7 @@ export function CurrencyStep({ initial, onNext, onSkip }: { initial: string; onN
     <Frame stage={0} title={t("ob.currency.title")} body={t("ob.currency.body")}>
       <div className="flex flex-col gap-2">
         {COMMON.map((code) => (
-          <Option key={code} on={code === currency} title={code} hint={name(code)} onClick={() => setCurrency(code)} />
+          <Option key={code} on={code === currency} title={code} hint={t(`ob.currency.${code}`)} onClick={() => setCurrency(code)} />
         ))}
       </div>
       {more ? (
@@ -128,15 +129,16 @@ export function BanksStep({ initial, onNext, onSkip, onBack }: { initial: string
         key={bank.id}
         type="button"
         aria-pressed={on}
-        className={cn("min-h-10 cursor-pointer rounded-full border-0 px-3.5 text-ui font-semibold max-md:min-h-11", on ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}
+        className={cn("flex min-h-9.5 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 text-ui font-semibold", on ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}
         onClick={() => setChosen(on ? chosen.filter((id) => id !== bank.id) : [...chosen, bank.id])}
       >
+        {on && <CheckIcon aria-hidden="true" className="size-3.5 flex-none" />}
         {label}
       </button>
     );
   };
   const group = (key: string, label: string, chips: ReactNode) => (
-    <div key={key} role="group" aria-label={label} className="flex flex-col gap-1.5">
+    <div key={key} role="group" aria-label={label} className="flex flex-col gap-2">
       <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-1.5">{chips}</div>
     </div>
@@ -145,7 +147,7 @@ export function BanksStep({ initial, onNext, onSkip, onBack }: { initial: string
 
   return (
     <Frame stage={0} title={t("ob.banks.title")} body={t("ob.banks.body")}>
-      <Input type="search" className="min-h-11" aria-label={t("banks.search")} placeholder={t("impage.banks.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <Input type="search" className="h-11 rounded-xl border-0 bg-muted px-3 text-sm" aria-label={t("banks.search")} placeholder={t("impage.banks.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
       {searching ? (
         found.length ? (
           <div className="flex max-h-60 flex-wrap content-start gap-1.5 overflow-y-auto">{found.map((bank) => chip(bank))}</div>
@@ -184,6 +186,8 @@ export function BusinessStep({ initial, onNext, onSkip, onBack }: { initial: boo
 }
 
 const tile = "grid size-7 flex-none place-items-center text-muted-foreground";
+/** A row of the assistant screen: lower than the answers above, and outlined when chosen. */
+const row = "min-h-13 border border-solid";
 
 export function AssistantStep({
   initial,
@@ -208,13 +212,16 @@ export function AssistantStep({
   const option = (id: Pick) => {
     const icon =
       id === "other" || id === "ours" ? (
-        <span className={tile}>{id === "other" ? <SquareTerminalIcon aria-hidden="true" className="size-5" /> : <MessageCircleIcon aria-hidden="true" className="size-5" />}</span>
+        <span className={tile}>
+          <SparkleIcon aria-hidden="true" className="size-5.5" strokeWidth={1.8} />
+        </span>
       ) : (
-        <BrandMark assistant={id} className="size-7 flex-none rounded-lg border-0 bg-card" />
+        <BrandMark assistant={id} className="size-7 rounded-none border-0 bg-transparent [&>img]:size-full" />
       );
-    const title = id === "other" ? t("ob.assistant.other") : id === "ours" ? t("ob.assistant.ours") : assistantInfo(id).name;
+    const title = id === "other" ? t("ob.assistant.other") : id === "ours" ? <span className="text-sm">{t("ob.assistant.ours")}</span> : assistantInfo(id).name;
     const hint = id === "other" ? t("ob.assistant.other_hint") : id === "ours" ? t("ob.assistant.ours_hint") : undefined;
-    return <Option key={id} on={pick === id} icon={icon} title={title} hint={hint} className={id === "ours" && pick !== id ? "border-line-soft bg-card" : undefined} onClick={() => setPick(id)} />;
+    const look = pick === id ? "border-primary" : id === "ours" ? "border-[#ececef] bg-card" : "border-transparent";
+    return <Option key={id} on={pick === id} icon={icon} title={title} hint={hint} className={cn(row, look, id === "ours" && "py-2.5")} onClick={() => setPick(id)} />;
   };
 
   const label = !pick
@@ -228,7 +235,7 @@ export function AssistantStep({
           : t("asst.connect.title_named", { name: assistantInfo(pick).name });
 
   return (
-    <Frame stage={1} title={t("ob.assistant.title")} body={t("ob.assistant.body")}>
+    <Frame stage={1} title={t("ob.assistant.title")} body={t("ob.assistant.body")} tight>
       <div className="flex flex-col gap-2">{PICKS.map(option)}</div>
       <button type="button" className={primary} disabled={!pick} onClick={() => pick && (pick === "ours" || connected(pick) ? onNext(pick) : onConnect(pick))}>
         {label}

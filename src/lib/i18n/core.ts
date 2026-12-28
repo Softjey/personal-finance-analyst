@@ -21,7 +21,7 @@ export const coreStrings: Strings = {
 
     // Empty state
     "empty.title": "Покажемо, куди йдуть гроші",
-    "empty.body": "Додай виписки з банку (CSV, Excel, PDF, фото чи скриншот) і побач, скільки ти заробляєш, скільки витрачаєш і на що.",
+    "empty.body": "Завантаж виписки з банку (CSV, Excel, PDF, фото чи скриншот) і побач, скільки ти заробляєш, скільки витрачаєш і на що.",
     "empty.guest.title1": "Завантаж виписку",
     "empty.guest.title2": "й дізнайся все",
     "empty.guest.title3": "про свої гроші",
@@ -298,7 +298,7 @@ export const coreStrings: Strings = {
 
     // Empty state
     "empty.title": "See where your money goes",
-    "empty.body": "Add your bank statements (CSV, Excel, PDF, a photo or a screenshot) and see what you earn, what you spend and on what.",
+    "empty.body": "Upload your bank statements (CSV, Excel, PDF, a photo or a screenshot) and see what you earn, what you spend and on what.",
     "empty.guest.title1": "Upload a statement",
     "empty.guest.title2": "and learn everything",
     "empty.guest.title3": "about your money",
