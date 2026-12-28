@@ -11,7 +11,7 @@ type CardProps = React.HTMLAttributes<HTMLElement> & {
 /** The panel everything sits on. Neither tone has an outline. */
 function Card({ as = "section", tone = "raised", className, ref, ...props }: CardProps) {
   const Comp = as as "section";
-  return <Comp ref={ref} data-slot="card" className={cn("min-w-0 text-card-foreground", tone === "raised" ? "rounded-card bg-card p-5 shadow-card max-sm:p-4" : "rounded-xl bg-muted p-3.5", className)} {...props} />;
+  return <Comp ref={ref} data-slot="card" className={cn("min-w-0 text-card-foreground", tone === "raised" ? "rounded-[20px] bg-card p-5 shadow-card max-sm:p-4" : "rounded-xl bg-muted p-3.5", className)} {...props} />;
 }
 
 /** Title on one side, its controls on the other. */

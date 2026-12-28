@@ -97,7 +97,7 @@ function Group({
         <label className={cn(row, "min-w-0 flex-1")}>
           <Checkbox checked={tick === "some" ? "indeterminate" : tick === "all"} onCheckedChange={() => onChange(setTicks(value, ids, tick !== "all"))} />
           <Dot color={group.color} className="size-2" />
-          <span className="truncate text-sm font-medium">{group.name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{group.name}</span>
           {!single && <span className="text-xs text-muted-foreground">{ids.length}</span>}
         </label>
         {!single && (

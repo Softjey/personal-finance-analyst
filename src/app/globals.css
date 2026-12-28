@@ -47,6 +47,8 @@
   /* The grey of the pages whose content sits on white cards: analytics, settings, categories, import. */
   --canvas: #f6f7f9;
   --switch-off: #d4d4d8;
+  /* The filled button that deletes, and the rows of Settings that do. */
+  --danger: #dc2626;
   --brand-track: #e7f2f0;
   --banner: #fef3c7;
   --banner-ink: #78350f;
@@ -114,6 +116,7 @@
   --color-canvas: var(--canvas);
   --color-switch-off: var(--switch-off);
   --color-brand-track: var(--brand-track);
+  --color-danger: var(--danger);
   --color-banner: var(--banner);
   --color-banner-ink: var(--banner-ink);
   --color-bad-line: var(--bad-line);

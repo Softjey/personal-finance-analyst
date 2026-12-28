@@ -14,7 +14,7 @@ const buttonVariants = cva("cursor-pointer outline-offset-2 disabled:cursor-defa
       link: "border-0 bg-transparent p-0 font-medium text-primary hover:underline",
       ghost: "border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
       plain: "border-0 bg-transparent p-0 text-left",
-      destructive: "border border-bad bg-bad text-white hover:bg-bad/90",
+      destructive: "border border-danger bg-danger text-white hover:bg-danger/90",
       quietDanger: "border border-transparent bg-transparent text-bad hover:bg-bad-soft",
     },
     size: {
