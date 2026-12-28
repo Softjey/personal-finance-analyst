@@ -33,6 +33,7 @@ export function AssistantChartTab({
     <div className="flex flex-col gap-3.5">
       <Textarea
         rows={connected ? 2 : 3}
+        className="flex-none resize-none rounded-[10px] text-sm"
         maxLength={REQUEST_CHARS}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -41,14 +42,14 @@ export function AssistantChartTab({
       />
       {connected && (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {[1, 2, 3].map((number) => (
-              <Button key={number} className="rounded-full" onClick={() => setText(t(`charts.example.${number}`))}>
+              <Button key={number} className="min-h-[30px] rounded-full px-3 text-xs font-medium text-foreground" onClick={() => setText(t(`charts.example.${number}`))}>
                 {t(`charts.example.${number}`)}
               </Button>
             ))}
           </div>
-          <p className="text-ui text-muted-foreground">{t("charts.dialog.create.note")}</p>
+          <p className="text-xs text-muted-foreground">{t("charts.dialog.create.note")}</p>
         </>
       )}
       <AssistantButtons

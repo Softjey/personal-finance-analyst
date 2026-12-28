@@ -4,7 +4,7 @@
  * Where a request about a chart goes: every connected assistant, and our chat as the weaker way; with
  * none connected, the advice to connect one first.
  */
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
@@ -35,38 +35,38 @@ export function AssistantButtons({ prompt, disabled, ours, onOurs, onLeave }: As
   if (!choices.length) {
     return (
       <>
-        <section className="flex flex-col gap-2.5 rounded-xl bg-foreground p-4 text-background">
+        <section className="flex flex-col gap-2.5 rounded-[14px] bg-[#0f3d38] p-3.5 text-white">
           <div className="flex items-center gap-2.5">
-            <span className="flex gap-1">
-              <BrandMark assistant="claude" className="size-7 rounded-lg border-0" />
-              <BrandMark assistant="chatgpt" className="size-7 rounded-lg border-0" />
+            <span className="flex gap-1.5">
+              <BrandMark assistant="claude" className="size-8 rounded-[9px] border-0 bg-white" />
+              <BrandMark assistant="chatgpt" className="size-8 rounded-[9px] border-0 bg-white" />
             </span>
-            <span className="font-semibold">{t("charts.dialog.recommend")}</span>
+            <span className="text-sm leading-[1.35] font-semibold">{t("charts.dialog.recommend")}</span>
           </div>
-          <p className="text-ui opacity-80">{t("charts.dialog.recommend.why")}</p>
-          <Button asChild variant="default" className="min-h-11">
+          <p className="text-xs leading-[1.55] text-[#d9efea]">{t("charts.dialog.recommend.why")}</p>
+          <Button asChild variant="plain" size="none" className="flex min-h-10 items-center justify-center rounded-[10px] bg-white text-ui font-semibold text-[#0f3d38]">
             <Link href="/connect" onClick={onLeave}>
               {t("charts.dialog.connect")}
             </Link>
           </Button>
         </section>
-        <Button className="min-h-11" disabled={disabled} onClick={onOurs}>
+        <Button variant="default" size="none" className="flex min-h-12 items-center justify-center rounded-[10px] text-sm font-semibold" disabled={disabled} onClick={onOurs}>
           {ours}
         </Button>
-        <p className="text-center text-ui text-muted-foreground">{t("charts.dialog.saved")}</p>
+        <p className="-mt-1.5 text-center text-xs text-muted-foreground">{t("charts.dialog.saved")}</p>
       </>
     );
   }
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {choices.map((choice) => (
           <Assistant key={choice.assistant} choice={choice} disabled={disabled} onLeave={onLeave} />
         ))}
       </div>
       <button
         type="button"
-        className="mx-auto cursor-pointer py-1 text-ui text-muted-foreground underline underline-offset-3 disabled:cursor-default disabled:opacity-50"
+        className="min-h-9 cursor-pointer self-start text-ui text-muted-foreground underline underline-offset-3 disabled:cursor-default disabled:opacity-50"
         disabled={disabled}
         onClick={onOurs}
       >
@@ -80,7 +80,7 @@ function Assistant({ choice, disabled, onLeave }: { choice: Exclude<AssistantCho
   const { t } = useI18n();
   const [copied, setCopied] = useState<boolean | null>(null);
   const { name, assistant } = choice;
-  const look = cn(choiceRow, "bg-brand-soft hover:bg-brand-soft/70 disabled:cursor-default disabled:opacity-50");
+  const look = cn(choiceRow, "min-h-16 rounded-xl bg-brand-soft hover:bg-brand-soft/70 disabled:cursor-default disabled:opacity-50");
   const logo = <BrandMark assistant={assistant} className="size-10 rounded-[10px] border-0" />;
 
   if (choice.kind === "link" && !disabled) {
@@ -88,7 +88,7 @@ function Assistant({ choice, disabled, onLeave }: { choice: Exclude<AssistantCho
       <a href={choice.href} className={look} {...(choice.newTab && { target: "_blank", rel: "noreferrer" })} onClick={onLeave}>
         {logo}
         <ChoiceText title={t("charts.dialog.go", { name })} hint={t("charts.dialog.go.hint")} />
-        <ArrowRightIcon aria-hidden="true" className="ml-auto size-4.5 flex-none" />
+        <ArrowUpRightIcon aria-hidden="true" className="ml-auto size-4.5 flex-none" />
       </a>
     );
   }

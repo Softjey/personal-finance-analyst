@@ -1,7 +1,6 @@
 "use client";
 
 /** Ask about a chart, change it, or have a broken one fixed: through the person's assistant. */
-import { BarChart3Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { startChat } from "@/components/chat/store";
@@ -28,7 +27,7 @@ type Kind = "ask" | "change" | "fix";
 function ChartDialog({ kind, ...props }: ChartDialogProps & { kind: Kind }) {
   const { t } = useI18n();
   return (
-    <ResponsiveDialog title={t(`charts.dialog.${kind}`)} open={props.open} onOpenChange={props.onOpenChange} size="md">
+    <ResponsiveDialog title={t(`charts.dialog.${kind}`)} open={props.open} onOpenChange={props.onOpenChange} size="md" className="md:w-[480px]">
       {/* Mounted only while open, so each opening starts empty. */}
       <Request kind={kind} {...props} />
     </ResponsiveDialog>
@@ -47,16 +46,21 @@ function Request({ kind, chartId, title, periodLabel, onOpenChange }: ChartDialo
 
   return (
     <>
-      <div className="flex items-center gap-3 rounded-xl bg-muted p-3">
-        <BarChart3Icon aria-hidden="true" className="size-5 flex-none text-primary" />
+      <div className="flex flex-none items-center gap-2.5 rounded-xl border px-3 py-2.5">
+        <span aria-hidden="true" className="flex h-6 w-9 flex-none items-end gap-1">
+          <span className="h-4/5 w-full rounded-t-sm bg-primary" />
+          <span className="h-3/5 w-full rounded-t-sm bg-[#ef4444]" />
+          <span className="h-full w-full rounded-t-sm bg-primary" />
+        </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold">{title}</span>
-          <span className="text-ui text-muted-foreground">{periodLabel ? `${periodLabel} · ${seen}` : seen}</span>
+          <span className="truncate text-ui font-semibold">{title}</span>
+          <span className="text-xs text-muted-foreground">{periodLabel ? `${periodLabel} · ${seen}` : seen}</span>
         </span>
       </div>
       {kind !== "fix" && (
         <Textarea
           rows={2}
+          className="flex-none resize-none rounded-[10px] text-sm"
           maxLength={REQUEST_CHARS}
           value={text}
           onChange={(event) => setText(event.target.value)}

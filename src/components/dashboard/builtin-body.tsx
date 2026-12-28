@@ -1,16 +1,16 @@
 "use client";
 
 /** What is inside a built-in chart's card, from the page's figures. */
-import { ChevronDownIcon, ChevronRightIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
-import { ChartLoading, Dot, RankList, RankName, rankRow, Sparkline, toneClass, Trend } from "@/components/bits";
+import { ChartLoading, Dot, RankList, RankName, rankRow, Sparkline, Trend } from "@/components/bits";
 import { CategoryTree } from "@/components/shared/category-tree";
 import { dialogButton, ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
+import { CASHFLOW_SERIES, EXPENSE_COLOR } from "@/components/charts";
 import { merchantOf } from "@/lib/analytics/summary";
 import { useCatalog } from "@/lib/catalog-context";
 import { categoryTree, setTicks, tickOf } from "@/lib/category-tree";
@@ -30,16 +30,17 @@ import {
 } from "@/lib/dashboard/data";
 import type { BuiltinId } from "@/lib/dashboard/types";
 import type { Choice } from "@/lib/filters";
-import { formatBucket, formatDate, formatMoneyWhole, formatMonthLong, formatMonths, formatNumber, formatPercent, formatTick, isZeroMoney } from "@/lib/format";
+import { formatDate, formatMoneyWhole, formatMonths, formatNumber, formatPercent, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { choicePatch, readChoice } from "@/lib/query-state";
 import { useParams, useQueryOption, useQueryPatch } from "@/lib/use-query-state";
 import { cn } from "@/lib/utils";
-import { Amount } from "./amount";
+import { Amount, plainNumber } from "./amount";
+import { capitalPoints, monthName, signTone, useBucketNames } from "./points";
 
 const loading = () => <ChartLoading />;
-const AreaPlot = dynamic(() => import("./plots").then((m) => m.AreaPlot), { ssr: false, loading });
-const BarPlot = dynamic(() => import("./plots").then((m) => m.BarPlot), { ssr: false, loading });
+const AreaPlot = dynamic(() => import("@/components/charts").then((m) => m.AreaPlot), { ssr: false, loading });
+const BarPlot = dynamic(() => import("@/components/charts").then((m) => m.BarPlot), { ssr: false, loading });
 const CashflowChart = dynamic(() => import("@/components/charts").then((m) => m.CashflowChart), { ssr: false, loading });
 const CategoryLines = dynamic(() => import("@/components/charts").then((m) => m.CategoryLines), { ssr: false, loading });
 const StructureDonut = dynamic(() => import("@/components/charts").then((m) => m.StructureDonut), { ssr: false, loading });
@@ -50,9 +51,15 @@ const Empty = () => {
 };
 
 const Value = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <p className={cn("text-[26px] leading-tight font-bold tracking-[-0.02em] max-sm:text-[21px]", className)}>{children}</p>
+  <p className={cn("num text-[26px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap max-sm:text-[22px]", className)}>{children}</p>
 );
+const Unit = ({ children }: { children: ReactNode }) => <span className="ml-1 text-[0.5em] font-medium opacity-65">{children}</span>;
 const Hint = ({ children }: { children: ReactNode }) => <p className="text-xs leading-[1.4] text-muted-foreground">{children}</p>;
+const Meter = ({ share }: { share: number }) => (
+  <span aria-hidden="true" className="block h-1.5 flex-none overflow-hidden rounded-full bg-[#e7f2f0]">
+    <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(Math.max(share, 0), 1) * 100}%` }} />
+  </span>
+);
 
 /* ---------- Tiles ---------- */
 
@@ -63,13 +70,13 @@ function MonthlyTile({ source, side }: { source: ChartSource; side: "income" | "
   const total = figures.totals[side];
   return (
     <>
-      <Value className={signed && !isZeroMoney(figures.net) ? toneClass(figures.net) : undefined}>
+      <Value className={signed ? signTone(figures.net) : undefined}>
         <Amount value={figures[side]} currency={source.currency} signed={signed} />
       </Value>
       {figures.months > 1 && (
         <Hint>
           {t("dash.months.total", {
-            amount: `${signed && total > 0 ? "+" : ""}${formatMoneyWhole(total, source.currency)}`,
+            amount: `${signed && total > 0 ? "+" : ""}${plainNumber(total)}`,
             count: formatNumber(Number(figures.months.toFixed(1))),
           })}
         </Hint>
@@ -83,25 +90,34 @@ function SavingsTile({ source }: { source: ChartSource }) {
   const rate = monthlyFigures(source).savingsRate;
   return (
     <>
-      <Value className={rate !== null && rate < 0 ? "text-bad" : undefined}>{rate === null ? "—" : formatPercent(rate, 0)}</Value>
-      <Progress value={Math.max(rate ?? 0, 0) * 100} aria-hidden="true" />
+      <Value className={rate !== null && rate < 0 ? "text-bad" : undefined}>
+        {rate === null ? (
+          "—"
+        ) : (
+          <>
+            {plainNumber(rate * 100)}
+            <Unit>%</Unit>
+          </>
+        )}
+      </Value>
+      <Meter share={rate ?? 0} />
       <Hint>{t("dash.savings.hint")}</Hint>
     </>
   );
 }
 
 function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "runway" | "best-income" | "top-category" }) {
-  const { t, categoryName } = useI18n();
+  const { t, categoryName, lang } = useI18n();
   const currency = source.currency;
   if (id === "balance-change") {
     const { opening, closing, change } = source.periodBalance;
     return (
       <>
-        <Value className={isZeroMoney(change) ? undefined : toneClass(change)}>
+        <Value className={signTone(change)}>
           <Amount value={change} currency={currency} signed />
         </Value>
         <Hint>
-          {formatMoneyWhole(opening, currency)} → {formatMoneyWhole(closing, currency)}
+          {plainNumber(opening)} → {plainNumber(closing)}
         </Hint>
       </>
     );
@@ -114,7 +130,8 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
             "—"
           ) : (
             <>
-              {formatNumber(Number(source.runwayMonths.toFixed(1)))} <span className="text-[0.55em] font-medium opacity-65">{t("dash.months.short")}</span>
+              {formatNumber(Number(source.runwayMonths.toFixed(1)))}
+              <Unit>{t("dash.months.short")}</Unit>
             </>
           )}
         </Value>
@@ -126,10 +143,10 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
     const best = bestIncomeMonth(source);
     return best ? (
       <>
-        <Value>
+        <Value className="text-primary">
           <Amount value={best.income} currency={currency} />
         </Value>
-        <Hint>{formatMonthLong(best.month)}</Hint>
+        <Hint>{monthName(best.month, lang)}</Hint>
       </>
     ) : (
       <>
@@ -144,6 +161,7 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
       <Value>
         <Amount value={top.monthly} currency={currency} />
       </Value>
+      <Meter share={top.share} />
       <Hint>
         {categoryName(top.id)} · {formatPercent(top.share, 0)}
       </Hint>
@@ -157,30 +175,25 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
 
 function Capital({ source, past }: { source: ChartSource; past: boolean }) {
   // The figures are written in the language of the page.
-  useI18n();
+  const { t, lang } = useI18n();
   const { balanceHistory, periodBalance, currency } = source;
   const change = periodBalance.change;
   return (
     <>
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-[clamp(30px,4vw,44px)] leading-none font-bold tracking-[-0.02em]">
+      <p className="flex flex-wrap items-baseline gap-3">
+        <span className="text-[44px] leading-none font-bold tracking-[-0.02em] max-sm:text-[36px]">
           <Amount value={past ? periodBalance.closing : source.balance} currency={currency} />
         </span>
         {!isZeroMoney(change) && (
-          <span className={cn("num text-ui font-semibold", toneClass(change))}>
+          <span className={cn("num text-[13px] font-semibold", signTone(change))}>
             {change > 0 ? "▲ +" : "▼ −"}
             {formatMoneyWhole(Math.abs(change), currency)}
           </span>
         )}
       </p>
       {balanceHistory.length > 1 ? (
-        <div className="h-[250px] max-md:h-[180px]">
-          <AreaPlot
-            color="var(--primary)"
-            currency={currency}
-            step
-            data={balanceHistory.map((point) => ({ key: point.date, tick: formatTick({ key: point.date, from: point.date }, "day"), title: formatDate(point.date), value: point.balance }))}
-          />
+        <div className="h-[274px] max-md:h-[172px]">
+          <AreaPlot color="var(--primary)" name={t("dash.capital.series")} currency={currency} from="data" fill="gradient" data={capitalPoints(balanceHistory, lang)} />
         </div>
       ) : (
         <Empty />
@@ -191,33 +204,47 @@ function Capital({ source, past }: { source: ChartSource; past: boolean }) {
 
 function Cashflow({ source }: { source: ChartSource }) {
   const router = useRouter();
+  const { t } = useI18n();
+  const names = useBucketNames();
   const points = flow(source);
   if (!points.length) return <Empty />;
   return (
-    <div className="h-[280px] max-md:h-[220px]">
-      <CashflowChart
-        currency={source.currency}
-        selected={null}
-        // A month opens its operations.
-        onSelect={(month) => router.push(`/transactions?period=m:${month}`)}
-        data={points.map((point) => ({ ...point, tick: formatTick(point, "month"), title: formatBucket(point, "month") }))}
-      />
-    </div>
+    <>
+      <div className="h-[274px] max-md:h-[192px]">
+        <CashflowChart
+          currency={source.currency}
+          // A month opens its operations.
+          onSelect={(month) => router.push(`/transactions?period=m:${month}`)}
+          data={points.map((point) => ({ ...point, ...names(point, points, "month") }))}
+        />
+      </div>
+      <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+        {CASHFLOW_SERIES.map((series) => (
+          <li key={series.key} className="flex items-center gap-1.5">
+            <Dot color={series.color} className="size-2" />
+            {t(series.key)}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 const TREND = { "expense-trend": "expense", "income-trend": "income" } as const;
 
 function TrendPlot({ source, side }: { source: ChartSource; side: "expense" | "income" }) {
+  const names = useBucketNames();
+  const { t } = useI18n();
   const points = flow(source);
   if (!points.length) return <Empty />;
   return (
-    <div className="h-[180px]">
+    <div className="h-[194px] max-md:h-[162px]">
       <AreaPlot
-        color={side === "expense" ? "#ef4444" : "var(--primary)"}
+        color={side === "expense" ? EXPENSE_COLOR : "var(--primary)"}
+        name={t(side === "expense" ? "chart.expense" : "chart.income")}
         currency={source.currency}
         dots={points.length <= 24}
-        data={points.map((point) => ({ key: point.key, tick: formatTick(point, "month"), title: formatBucket(point, "month"), value: point[side] }))}
+        data={points.map((point) => ({ key: point.key, ...names(point, points, "month"), value: point[side] }))}
       />
     </div>
   );
@@ -241,6 +268,7 @@ function useLineChoice(source: ChartSource): [Choice, (next: Choice) => void] {
 
 function Lines({ source }: { source: ChartSource }) {
   const { t, categoryName } = useI18n();
+  const names = useBucketNames();
   const catalog = useCatalog();
   const [step, setStep] = useQueryOption("step", STEPS, "month");
   const [choice, setChoice] = useLineChoice(source);
@@ -250,18 +278,20 @@ function Lines({ source }: { source: ChartSource }) {
   const tree = categoryTree(catalog, categoryName);
   const count = (value: Choice) => tree.filter((group) => tickOf(value, group.categories.map((category) => category.id)) !== "none").length;
   const shown = tree.filter((group) => tickOf(choice, group.categories.map((category) => category.id)) !== "none");
+  const named = buckets.map((bucket) => names(bucket, buckets, step));
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented aria-label={t("dash.chart.category-lines")} value={step} onValueChange={(next) => setStep(next as (typeof STEPS)[number])}>
+        <Segmented className="rounded-[9px] p-0.5" aria-label={t("dash.chart.category-lines")} value={step} onValueChange={(next) => setStep(next as (typeof STEPS)[number])}>
           {STEPS.map((value) => (
-            <SegmentedItem key={value} value={value}>
+            <SegmentedItem key={value} value={value} className="min-h-[30px] px-2.5 py-0 text-xs data-[state=on]:font-semibold">
               {t(`dash.step.${value}`)}
             </SegmentedItem>
           ))}
         </Segmented>
         <Button
+          className="min-h-[34px] rounded-[9px] px-3 text-foreground"
           onClick={() => {
             setDraft(choice);
             setPicking(true);
@@ -275,7 +305,7 @@ function Lines({ source }: { source: ChartSource }) {
       {shown.length > 0 && shown.length < tree.length && (
         <ul className="flex flex-wrap gap-1.5">
           {shown.map((group) => (
-            <li key={group.id} className="flex min-h-[26px] items-center gap-1.5 rounded-full bg-muted pl-2.5 text-xs font-medium">
+            <li key={group.id} className="flex min-h-[26px] items-center gap-1.5 rounded-full bg-muted pr-1 pl-2.5 text-xs font-medium">
               <Dot color={group.color} className="size-2" />
               {group.name}
               <button
@@ -291,15 +321,13 @@ function Lines({ source }: { source: ChartSource }) {
         </ul>
       )}
       {lines.length ? (
-        <div className="h-[260px] max-md:h-[220px]">
+        <div className="h-[264px] max-md:h-[202px]">
           <CategoryLines
             currency={source.currency}
-            labels={buckets.map((bucket) => bucket.key)}
-            ticks={buckets.map((bucket) => formatTick(bucket, step))}
-            titles={buckets.map((bucket) => formatBucket(bucket, step))}
+            keys={buckets.map((bucket) => bucket.key)}
+            ticks={named.map((name) => name.tick)}
+            titles={named.map((name) => name.title)}
             series={lines.map((line) => ({ category: categoryName(line.group), color: catalog.color(line.group), values: line.values }))}
-            selectedIndex={null}
-            onSelectIndex={() => {}}
           />
         </div>
       ) : (
@@ -336,6 +364,9 @@ function Lines({ source }: { source: ChartSource }) {
 
 const SHARES = ["expense", "income"] as const;
 
+const SHARE_ROW = "grid w-full grid-cols-[14px_10px_minmax(0,1fr)_auto_34px] items-center gap-2 text-left";
+const Square = ({ color }: { color: string }) => <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: color }} />;
+
 function Structure({ source }: { source: ChartSource }) {
   const { t, categoryName } = useI18n();
   const catalog = useCatalog();
@@ -349,45 +380,60 @@ function Structure({ source }: { source: ChartSource }) {
 
   const monthly = monthlyFigures(source);
   const slices = tree.map((node, index) => ({ name: categoryName(node.id), value: node.total, color: catalog.color(node.id, index) }));
-  const money = (value: number) => formatMoneyWhole(value, source.currency);
-  const row = "grid w-full grid-cols-[14px_10px_minmax(0,1fr)_auto_40px] items-center gap-2 text-left text-ui";
 
   return (
     <>
-      <Segmented className="self-start" aria-label={t("dash.chart.structure")} value={base} onValueChange={(next) => setBase(next as (typeof SHARES)[number])}>
-        <SegmentedItem value="expense">{t("dash.structure.ofExpense")}</SegmentedItem>
-        <SegmentedItem value="income">{t("dash.structure.ofIncome")}</SegmentedItem>
+      <Segmented className="grid w-full grid-cols-2 rounded-[10px]" aria-label={t("dash.chart.structure")} value={base} onValueChange={(next) => setBase(next as (typeof SHARES)[number])}>
+        {SHARES.map((value) => (
+          <SegmentedItem key={value} value={value} className="min-h-7 px-2 py-[5px] text-xs data-[state=on]:font-semibold">
+            {t(value === "expense" ? "dash.structure.ofExpense" : "dash.structure.ofIncome")}
+          </SegmentedItem>
+        ))}
       </Segmented>
       <div className="relative mx-auto size-[196px] flex-none">
         <StructureDonut data={slices} />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="text-2xs text-muted-foreground">{t("dash.chart.expense-month")}</span>
-          <span className="text-xl font-semibold">
+          <span className="text-2xl font-bold tracking-[-0.02em]">
             <Amount value={monthly.expense} currency={source.currency} />
           </span>
         </div>
       </div>
       <ul className="flex flex-col">
         {tree.map((node, index) => {
-          const expanded = node.categories.length > 0 && open.includes(node.id);
+          const expandable = node.categories.length > 0;
+          const expanded = expandable && open.includes(node.id);
+          const color = catalog.color(node.id, index);
           return (
             <li key={node.id}>
-              <button type="button" className={cn(row, "min-h-8 cursor-pointer rounded-md border-0 bg-transparent px-0 hover:bg-hover max-md:min-h-11", !node.categories.length && "cursor-default")} aria-expanded={node.categories.length ? expanded : undefined} onClick={() => node.categories.length && toggle(node.id)}>
-                {node.categories.length ? <ChevronRightIcon aria-hidden="true" className={cn("size-3.5 text-muted-foreground", expanded && "rotate-90")} /> : <span />}
-                <Dot color={catalog.color(node.id, index)} />
-                <span className="truncate font-medium">{categoryName(node.id)}</span>
-                <span className="num font-semibold">{money(node.monthly)}</span>
-                <span className="num text-right text-muted-foreground">{formatPercent(node.share, 0)}</span>
+              <button
+                type="button"
+                className={cn(SHARE_ROW, "min-h-[34px] rounded-md border-0 bg-transparent px-0 text-ui max-md:min-h-11", expandable ? "cursor-pointer hover:bg-hover" : "cursor-default")}
+                aria-expanded={expandable ? expanded : undefined}
+                onClick={() => expandable && toggle(node.id)}
+              >
+                <span aria-hidden="true" className="text-center text-muted-foreground">
+                  {expandable ? (expanded ? "▾" : "▸") : ""}
+                </span>
+                <Square color={color} />
+                <span className={cn("min-w-0 leading-tight", expanded ? "font-semibold" : "font-medium")}>{categoryName(node.id)}</span>
+                <span className="num font-semibold">{plainNumber(node.monthly)}</span>
+                <span className="num text-right text-xs text-muted-foreground">{formatPercent(node.share, 0)}</span>
               </button>
               {expanded && (
-                <ul className="pb-1">
+                <ul className="mb-1.5 rounded-[10px] bg-[#fafafa] py-1">
                   {node.categories.map((category) => (
-                    <li key={category.id} className={cn(row, "min-h-7")}>
+                    <li key={category.id} className={cn(SHARE_ROW, "min-h-[30px] text-[12.5px]")}>
                       <span />
                       <span />
-                      <span className="truncate text-ink-2">{categoryName(category.id)}</span>
-                      <span className="num text-ink-2">{money(category.monthly)}</span>
-                      <span className="num text-right text-muted-foreground">{formatPercent(category.share, 0)}</span>
+                      <span className="flex min-w-0 flex-col gap-[3px]">
+                        <span className="truncate">{categoryName(category.id)}</span>
+                        <span aria-hidden="true" className="block h-[3px] overflow-hidden rounded-full bg-[#eeeff1]">
+                          <span className="block h-full" style={{ width: `${category.share * 100}%`, background: color }} />
+                        </span>
+                      </span>
+                      <span className="num">{plainNumber(category.monthly)}</span>
+                      <span className="num text-right text-2xs text-muted-foreground">{formatPercent(category.share, 0)}</span>
                     </li>
                   ))}
                 </ul>
@@ -411,6 +457,27 @@ function Ranked({ source, id }: { source: ChartSource; id: "top-merchants" | "la
       ? topMerchants(source).map((item) => ({ key: item.merchant, name: item.merchant, detail: t("top.times", { count: item.count }), value: item.total }))
       : largestPayments(source).map((row) => ({ key: row.id, name: merchantOf(row), detail: `${formatDate(row.bookingDateISO)} · ${categoryName(row.category)}`, value: -row.amount }));
   if (!rows.length) return <Empty />;
+  const search = (name: string) => router.push(`/transactions?q=${encodeURIComponent(name)}`);
+  if (id === "top-merchants") {
+    const top = Math.max(...rows.map((row) => row.value));
+    return (
+      <ul className="flex flex-col gap-3.5">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button type="button" className="grid w-full cursor-pointer grid-cols-[minmax(76px,28%)_minmax(0,1fr)_auto] items-center gap-2.5 border-0 bg-transparent p-0 text-left text-ui" title={row.detail} onClick={() => search(row.name)}>
+              <span className="truncate font-medium">{row.name}</span>
+              <span aria-hidden="true" className="h-3.5">
+                <span className="block h-full min-w-1.5 rounded-r-[5px] bg-[#7c3aed]" style={{ width: `${(row.value / top) * 100}%` }} />
+              </span>
+              <span className="font-semibold">
+                <Amount value={row.value} currency={source.currency} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <RankList>
       {rows.map((row) => (
@@ -433,7 +500,7 @@ function Weekdays({ source }: { source: ChartSource }) {
   const name = (day: number, width: "short" | "long") => new Intl.DateTimeFormat(lang, { weekday: width, timeZone: "UTC" }).format(Date.UTC(2024, 0, 1 + day));
   return (
     <div className="h-[220px]">
-      <BarPlot color="var(--primary)" currency={source.currency} data={days.map((day) => ({ key: String(day.day), tick: name(day.day, "short"), title: name(day.day, "long"), value: day.total }))} />
+      <BarPlot color="#0e7490" currency={source.currency} data={days.map((day) => ({ key: String(day.day), tick: name(day.day, "short"), title: name(day.day, "long"), value: day.total }))} />
     </div>
   );
 }

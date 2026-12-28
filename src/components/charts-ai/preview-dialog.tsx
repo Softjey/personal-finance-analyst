@@ -6,7 +6,7 @@
  */
 import { useChat, type Chat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { SendIcon } from "lucide-react";
+import { ArrowUpIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
@@ -66,7 +66,7 @@ function Preview({ chat, request, onLeave }: { chat: Chat<UIMessage>; request: s
 
   return (
     <>
-      <p className="self-end rounded-[16px_16px_4px_16px] bg-brand-soft px-3.5 py-2.5">{request}</p>
+      <p className="self-end rounded-[14px] bg-muted px-3.5 py-2.5 text-ui">{request}</p>
       {chart && <ChartToolCard key={chart.key} tool={chart.tool} input={chart.input} output={chart.output} />}
       <p className="text-ui text-muted-foreground empty:hidden" role="status">
         {busy ? t("charts.preview.wait") : error ? t("charts.preview.failed") : chart ? "" : t("charts.preview.none")}
@@ -79,15 +79,15 @@ function Preview({ chat, request, onLeave }: { chat: Chat<UIMessage>; request: s
         }}
       >
         <Input
-          className="flex-1"
+          className="min-h-10 flex-1 rounded-[10px] text-ui"
           value={text}
           maxLength={REQUEST_CHARS}
           onChange={(event) => setText(event.target.value)}
           aria-label={t("charts.dialog.change.hint")}
           placeholder={t("charts.preview.change")}
         />
-        <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label={t("charts.preview.send")}>
-          <SendIcon aria-hidden="true" className="size-4" />
+        <Button type="submit" size="icon" className="size-10 rounded-[10px]" disabled={busy || !text.trim()} aria-label={t("charts.preview.send")}>
+          <ArrowUpIcon aria-hidden="true" className="size-4" />
         </Button>
       </form>
       <Link href="/chat" className="mx-auto py-1 text-ui text-muted-foreground underline underline-offset-3" onClick={onLeave}>

@@ -69,6 +69,8 @@ export const dashboardPl: Dictionary = {
   "dash.empty": "Brak danych za ten okres",
   "dash.prompt.title": "Jaki wykres chcesz zobaczyć?",
   "dash.prompt.create": "Utwórz",
+  "dash.capital.series": "Kapitał",
+  "dash.prompt.placeholder": "Na przykład: dostawy jedzenia tygodniami",
   "dash.merchants.hint": "Kliknij, aby wyszukać w transakcjach",
   "dash.customize": "Dostosuj",
   "dash.add": "Dodaj wykres",
