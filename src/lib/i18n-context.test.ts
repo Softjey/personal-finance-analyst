@@ -36,11 +36,7 @@ const text = async (stream: Awaited<ReturnType<typeof render>>) => {
 };
 
 const shown = (lang: Lang, locale: string) =>
-  `${lang}|${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(1234567.5)}|${new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "PLN",
-    currencyDisplay: "narrowSymbol",
-  }).format(12.5)}`;
+  `${lang}|${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(1234567.5)}|${new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(12.5)}\u00a0PLN`;
 
 describe("server rendering of parallel requests", () => {
   it("formats each in its own language, however they interleave", async () => {

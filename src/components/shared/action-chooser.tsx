@@ -6,7 +6,7 @@ import { ManualIcon } from "@/components/icons";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
-import { AssistantActions, ChoiceIcon, choiceRow, ChoiceText, type AssistantVerb } from "./assistant-actions";
+import { AssistantActions, ChoiceChevron, ChoiceIcon, choiceRow, ChoiceText, type AssistantVerb } from "./assistant-actions";
 
 export interface ActionChooserProps {
   open: boolean;
@@ -29,6 +29,7 @@ export function ActionChooser({ open, onOpenChange, title, verb, prompt, onManua
         <ManualIcon />
       </ChoiceIcon>
       <ChoiceText title={t("assistant.manual")} hint={t("assistant.manual.hint")} />
+      <ChoiceChevron />
     </>
   );
   return (

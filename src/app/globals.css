@@ -229,3 +229,8 @@
     outline: none;
   }
 }
+
+/* A page outside CANVAS_PATHS that asks for the grey canvas with `data-canvas`. */
+body:has([data-canvas]) {
+  background: var(--canvas);
+}

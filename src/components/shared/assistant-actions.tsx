@@ -29,17 +29,17 @@ export const choiceRow = "flex min-h-[72px] w-full cursor-pointer items-center g
 
 export function ChoiceText({ title, hint, status }: { title: string; hint: string; status?: boolean }) {
   return (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[15px] font-semibold">{title}</span>
-        <span className="text-ui text-muted-foreground" role={status ? "status" : undefined}>
-          {hint}
-        </span>
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-[15px] font-semibold">{title}</span>
+      <span className="text-ui text-muted-foreground" role={status ? "status" : undefined}>
+        {hint}
       </span>
-      <ChevronRightIcon className="flex-none text-[#a1a1aa]" />
-    </>
+    </span>
   );
 }
+
+/** The mark at the end of a row that leads somewhere. */
+export const ChoiceChevron = () => <ChevronRightIcon className="ml-auto flex-none text-[#a1a1aa]" />;
 
 export function ChoiceIcon({ children }: { children: ReactNode }) {
   return <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-card text-primary">{children}</span>;
@@ -68,6 +68,7 @@ function Choice({ choice, verb, onNavigate }: { choice: AssistantChoice; verb: A
           {verb === "add" ? <AssistantIcon size={20} strokeWidth={1.6} /> : <SparkleIcon size={20} />}
         </ChoiceIcon>
         <ChoiceText title={t(`assistant.${verb}.ai`)} hint={t(`assistant.${verb}.ai.hint`)} />
+        <ChoiceChevron />
       </Link>
     );
   }
@@ -80,6 +81,7 @@ function Choice({ choice, verb, onNavigate }: { choice: AssistantChoice; verb: A
       <a href={choice.href} className={look} {...(choice.newTab && { target: "_blank", rel: "noreferrer" })} onClick={onNavigate}>
         {logo}
         <ChoiceText title={title} hint={t("assistant.opens", { name })} />
+        <ChoiceChevron />
       </a>
     );
   }

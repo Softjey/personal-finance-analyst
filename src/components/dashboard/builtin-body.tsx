@@ -30,7 +30,7 @@ import {
 } from "@/lib/dashboard/data";
 import type { BuiltinId } from "@/lib/dashboard/types";
 import type { Choice } from "@/lib/filters";
-import { formatBucket, formatDate, formatMoneyWhole, formatMonthLong, formatMonths, formatNumber, formatPercent, formatTick, isZeroMoney } from "@/lib/format";
+import { formatBucket, formatDate, formatMoneyWhole, formatMonthLong, formatMonths, formatMonthShort, formatNumber, formatPercent, formatTick, isZeroMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import { choicePatch, readChoice } from "@/lib/query-state";
 import { useParams, useQueryOption, useQueryPatch } from "@/lib/use-query-state";
@@ -144,6 +144,7 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
       <Value>
         <Amount value={top.monthly} currency={currency} />
       </Value>
+      <Progress value={top.share * 100} aria-hidden="true" />
       <Hint>
         {categoryName(top.id)} · {formatPercent(top.share, 0)}
       </Hint>
@@ -154,6 +155,12 @@ function KeyTile({ source, id }: { source: ChartSource; id: "balance-change" | "
 }
 
 /* ---------- Charts ---------- */
+
+/** The axis label of each bucket; months of one year go without it, so that all of them fit. */
+const ticksOf = (buckets: { key: string; from: string }[], step: "week" | "month" | "quarter"): string[] => {
+  const oneYear = step === "month" && new Set(buckets.map((bucket) => bucket.key.slice(0, 4))).size === 1;
+  return buckets.map((bucket) => (oneYear ? formatMonthShort(bucket.key) : formatTick(bucket, step)));
+};
 
 function Capital({ source, past }: { source: ChartSource; past: boolean }) {
   // The figures are written in the language of the page.
@@ -193,6 +200,7 @@ function Cashflow({ source }: { source: ChartSource }) {
   const router = useRouter();
   const points = flow(source);
   if (!points.length) return <Empty />;
+  const ticks = ticksOf(points, "month");
   return (
     <div className="h-[280px] max-md:h-[220px]">
       <CashflowChart
@@ -200,7 +208,7 @@ function Cashflow({ source }: { source: ChartSource }) {
         selected={null}
         // A month opens its operations.
         onSelect={(month) => router.push(`/transactions?period=m:${month}`)}
-        data={points.map((point) => ({ ...point, tick: formatTick(point, "month"), title: formatBucket(point, "month") }))}
+        data={points.map((point, index) => ({ ...point, tick: ticks[index], title: formatBucket(point, "month") }))}
       />
     </div>
   );
@@ -211,13 +219,14 @@ const TREND = { "expense-trend": "expense", "income-trend": "income" } as const;
 function TrendPlot({ source, side }: { source: ChartSource; side: "expense" | "income" }) {
   const points = flow(source);
   if (!points.length) return <Empty />;
+  const ticks = ticksOf(points, "month");
   return (
     <div className="h-[180px]">
       <AreaPlot
         color={side === "expense" ? "#ef4444" : "var(--primary)"}
         currency={source.currency}
         dots={points.length <= 24}
-        data={points.map((point) => ({ key: point.key, tick: formatTick(point, "month"), title: formatBucket(point, "month"), value: point[side] }))}
+        data={points.map((point, index) => ({ key: point.key, tick: ticks[index], title: formatBucket(point, "month"), value: point[side] }))}
       />
     </div>
   );
@@ -295,7 +304,7 @@ function Lines({ source }: { source: ChartSource }) {
           <CategoryLines
             currency={source.currency}
             labels={buckets.map((bucket) => bucket.key)}
-            ticks={buckets.map((bucket) => formatTick(bucket, step))}
+            ticks={ticksOf(buckets, step)}
             titles={buckets.map((bucket) => formatBucket(bucket, step))}
             series={lines.map((line) => ({ category: categoryName(line.group), color: catalog.color(line.group), values: line.values }))}
             selectedIndex={null}

@@ -9,6 +9,7 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { SendIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { OUR_CHAT } from "@/components/shared/assistant-choices";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ function Preview({ chat, request, onLeave }: { chat: Chat<UIMessage>; request: s
           <SendIcon aria-hidden="true" className="size-4" />
         </Button>
       </form>
-      <Link href="/chat" className="mx-auto py-1 text-ui text-muted-foreground underline underline-offset-3" onClick={onLeave}>
+      <Link href={OUR_CHAT} className="mx-auto py-1 text-ui text-muted-foreground underline underline-offset-3" onClick={onLeave}>
         {t("charts.preview.open")}
       </Link>
     </>

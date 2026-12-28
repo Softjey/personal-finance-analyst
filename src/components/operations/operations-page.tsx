@@ -1,7 +1,7 @@
 "use client";
 
 /** «Операції»: the list by day, the recurring guesses, filters, an opened item and adding by hand. */
-import { PlusIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ListFilterIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Notices, useAccountOnly } from "@/components/manual/client";
 import { today as isoToday } from "@/components/manual/fields";
@@ -116,10 +116,11 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
 
   const control = "relative min-h-10 rounded-lg text-sm font-medium text-foreground max-md:min-h-11";
   const controls = !onRecurring && (
-    <div className="flex items-center justify-end gap-2">
-      <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} />
-      <Button size="none" className={cn(control, "inline-flex items-center justify-center px-3 max-md:w-11 max-md:px-0")} aria-label={t("ops.filters")} onClick={() => setFiltering(true)}>
-        {phone ? <SlidersHorizontalIcon aria-hidden="true" className="size-4.5" /> : t("ops.filters")}
+    <div className="flex items-center justify-end gap-2 max-md:gap-1.5">
+      <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} className="max-md:gap-1 max-md:px-2 max-md:text-[13px]" />
+      <Button size="none" className={cn(control, "inline-flex items-center justify-center gap-1.5 px-3 max-md:w-11 max-md:px-0")} aria-label={t("ops.filters")} onClick={() => setFiltering(true)}>
+        <ListFilterIcon aria-hidden="true" className="size-4.5 flex-none" />
+        {!phone && t("ops.filters")}
         {narrowed && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-primary" />}
       </Button>
       <Button size="none" className={cn(control, "grid size-10 flex-none place-items-center max-md:size-11")} aria-label={t("ops.add.title")} title={t("ops.add.title")} onClick={() => setChoosing(true)}>
@@ -130,7 +131,7 @@ export function OperationsPage({ hidden }: { hidden: string[] }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4">
-      <PageHeader title={t("nav.transactions")} actions={phone ? controls : undefined} />
+      <PageHeader title={t("nav.transactions")} actions={phone ? controls : undefined} className="max-md:gap-x-1.5" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented aria-label={t("ops.view")} value={tab} onValueChange={(next) => setTab(next as typeof tab)}>
           {OPERATION_TABS.map((option) => (

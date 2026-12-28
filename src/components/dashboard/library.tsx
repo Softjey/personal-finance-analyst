@@ -149,9 +149,9 @@ export function Library({ open, onClose, tab, onTab, preview, onPreview, layout,
         </>
       ) : (
         <>
-          <Segmented className="flex-none self-start" aria-label={t("dash.add")} value={tab} onValueChange={(next) => onTab(next as LibraryTab)}>
+          <Segmented className="grid flex-none grid-cols-2" aria-label={t("dash.add")} value={tab} onValueChange={(next) => onTab(next as LibraryTab)}>
             <SegmentedItem value="ready">{t("dash.library.ready")}</SegmentedItem>
-            <SegmentedItem value="own" className="inline-flex items-center gap-1.5">
+            <SegmentedItem value="own" className="inline-flex items-center justify-center gap-1.5">
               <SparklesIcon aria-hidden="true" className="size-3.5" />
               {t("dash.library.own")}
             </SegmentedItem>

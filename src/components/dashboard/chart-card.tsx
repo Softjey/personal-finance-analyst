@@ -1,7 +1,7 @@
 "use client";
 
 /** The frame of every block: title, "⋯" menu, the handles of edit mode and the broken state. */
-import { ChevronDownIcon, GripVerticalIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, GripVerticalIcon, MoreHorizontalIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -22,7 +22,11 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
   const menu = !tile && actions && Object.values(actions).some(Boolean);
 
   return (
-    <Card as="article" aria-label={title} className={cn("flex h-full flex-col", tile ? "gap-1.5 p-4 max-sm:p-3" : "gap-4 p-5 max-sm:p-4")}>
+    <Card
+      as="article"
+      aria-label={title}
+      className={cn("flex h-full flex-col", tile ? "gap-1.5 p-4 max-sm:p-3" : "gap-4 p-5 max-sm:p-4", editing && "relative pt-7! outline-2 outline-offset-0 outline-dashed outline-primary/50")}
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           {tile ? <h2 className="text-xs font-medium text-muted-foreground">{title}</h2> : <h2 className="text-base font-semibold">{title}</h2>}
@@ -47,7 +51,8 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
       </div>
 
       {status === "broken" && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-warn-soft px-3 py-6 text-center">
+          <TriangleAlertIcon aria-hidden="true" className="size-5 text-warn-ink" />
           <p className="text-sm font-semibold">{t("dash.broken.title")}</p>
           <p className="text-ui text-muted-foreground">{t("dash.broken.body")}</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
@@ -63,15 +68,15 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
       </div>
 
       {editing && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5">
-          <button type="button" className="pointer-events-auto grid size-7 flex-none cursor-grab touch-none place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted" aria-label={t("dash.edit.drag", { name: title })} {...editing.handle}>
+        <div className="absolute -top-2.5 right-2 z-10 flex max-w-[calc(100%-16px)] flex-wrap items-center justify-end gap-1 rounded-[10px] bg-foreground p-1 text-background shadow-menu">
+          <button type="button" className="pointer-events-auto grid size-7 flex-none cursor-grab touch-none place-items-center rounded-md border-0 bg-transparent text-background hover:bg-background/15" aria-label={t("dash.edit.drag", { name: title })} {...editing.handle}>
             <GripVerticalIcon aria-hidden="true" className="size-4" />
           </button>
           {/* A narrow block has room for one button; a wide one shows every width. */}
           {width >= 6 ? (
-            <div className="flex gap-0.5 rounded-lg bg-segment p-0.5" role="group" aria-label={t("dash.edit.width", { name: title })}>
+            <div className="flex gap-0.5" role="group" aria-label={t("dash.edit.width", { name: title })}>
               {WIDTHS.map((value) => (
-                <button key={value} type="button" aria-pressed={width === value} className="min-h-7 min-w-8 cursor-pointer rounded-md border-0 bg-transparent px-2 text-xs font-medium aria-pressed:bg-card aria-pressed:shadow-segment" onClick={() => editing.onWidth(value)}>
+                <button key={value} type="button" aria-pressed={width === value} className="min-h-7 min-w-7 cursor-pointer rounded-md border-0 bg-transparent px-1.5 text-xs font-medium text-background hover:bg-background/15 aria-pressed:bg-background aria-pressed:text-foreground" onClick={() => editing.onWidth(value)}>
                   {widthName(value)}
                 </button>
               ))}
@@ -79,7 +84,7 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" aria-label={t("dash.edit.width", { name: title })}>
+                <Button size="sm" className="h-7 border-0 bg-background text-foreground" aria-label={t("dash.edit.width", { name: title })}>
                   {widthName(width)}
                   <ChevronDownIcon aria-hidden="true" className="size-3.5" />
                 </Button>
@@ -93,7 +98,7 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button variant="ghost" size="icon" className="ml-auto size-7 max-md:size-11" aria-label={t("dash.edit.remove", { name: title })} onClick={editing.onRemove}>
+          <Button variant="ghost" size="icon" className="size-7 text-background hover:bg-background/15 hover:text-background max-md:size-11" aria-label={t("dash.edit.remove", { name: title })} onClick={editing.onRemove}>
             <XIcon aria-hidden="true" className="size-4" />
           </Button>
         </div>

@@ -5,6 +5,7 @@ import { BarChart3Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { startChat } from "@/components/chat/store";
+import { OUR_CHAT } from "@/components/shared/assistant-choices";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { builtinChart } from "@/lib/dashboard/registry";
@@ -28,7 +29,7 @@ type Kind = "ask" | "change" | "fix";
 function ChartDialog({ kind, ...props }: ChartDialogProps & { kind: Kind }) {
   const { t } = useI18n();
   return (
-    <ResponsiveDialog title={t(`charts.dialog.${kind}`)} open={props.open} onOpenChange={props.onOpenChange} size="md">
+    <ResponsiveDialog title={t(`charts.dialog.${kind}`)} open={props.open} onOpenChange={props.onOpenChange}>
       {/* Mounted only while open, so each opening starts empty. */}
       <Request kind={kind} {...props} />
     </ResponsiveDialog>
@@ -72,7 +73,7 @@ function Request({ kind, chartId, title, periodLabel, onOpenChange }: ChartDialo
         onOurs={() => {
           startChat(prompt);
           close();
-          router.push("/chat");
+          router.push(OUR_CHAT);
         }}
         onLeave={close}
       />

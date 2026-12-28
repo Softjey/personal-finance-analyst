@@ -5,6 +5,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { Dot } from "@/components/bits";
 import { AssistantActions } from "@/components/shared/assistant-actions";
 import { useCatalog } from "@/lib/catalog-context";
+import { MoneyAmount } from "@/components/shared/money-amount";
 import { formatMoney, formatMoneyWhole } from "@/lib/format";
 import { useI18n } from "@/lib/i18n-context";
 import type { Guess, Guesses } from "@/lib/operations/recurring";
@@ -138,7 +139,7 @@ export function GuessFacts({
                 >
                   <span className="text-muted-foreground">{shortDay(payment.bookingDateISO, lang, today)}</span>
                   <span className="num flex items-center gap-2 font-medium">
-                    {formatMoney(Math.abs(row.amount), row.currency)}
+                    <MoneyAmount amount={Math.abs(row.amount)} currency={row.currency} date={row.bookingDateISO} className="flex-row-reverse" mainClassName="text-ui font-medium" />
                     <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
                   </span>
                 </button>
