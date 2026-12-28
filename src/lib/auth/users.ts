@@ -1,5 +1,6 @@
 /** Accounts in app.db: a user with an email is an account, one without is a guest. No request context. */
 import { openAppDb, transaction } from "@/lib/db";
+import { startOnboarding } from "@/lib/onboarding/state";
 import { createSecret, createUser, deleteOtherSessions, hashSecret } from "./session";
 
 export const RESET_TTL_MS = 30 * 60 * 1000;
@@ -52,11 +53,11 @@ export interface Credentials {
 
 /**
  * Turns the guest `guestId` into an account, so that it keeps its data, or creates a new user when
- * there is no guest. Throws EmailTakenError.
+ * there is no guest. The new account starts its first sign-in. Throws EmailTakenError.
  */
 export const createAccountUser = (guestId: string | null, credentials: Credentials): string => {
   const db = openAppDb();
-  return transaction(db, () => {
+  const created = transaction(db, () => {
     const email = normalizeEmail(credentials.email);
     if (findByEmail(email)) throw new EmailTakenError();
     const guest = guestId ? findUser(guestId) : null;
@@ -70,6 +71,8 @@ export const createAccountUser = (guestId: string | null, credentials: Credentia
     );
     return userId;
   });
+  startOnboarding(created);
+  return created;
 };
 
 export const linkGoogle = (userId: string, sub: string, email: string): void => {

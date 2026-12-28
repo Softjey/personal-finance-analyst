@@ -3,6 +3,7 @@ import { deleteUser } from "@/lib/auth/session";
 import { openAppDb, openUserDb, transaction } from "@/lib/db";
 import { DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
+import { ONBOARDING_SETTING } from "@/lib/onboarding/state";
 import { HAS_BUSINESS_SETTING, hasBusiness } from "./business";
 
 /** Accounts the user imported or typed in; demo data does not count. */
@@ -29,7 +30,7 @@ export const eraseAccount = (userId: string): void => {
 };
 
 /** Preferences of the account itself, which outlive its data. */
-const KEPT_SETTINGS = [DISPLAY_CURRENCY_SETTING, HAS_BUSINESS_SETTING];
+const KEPT_SETTINGS = [DISPLAY_CURRENCY_SETTING, HAS_BUSINESS_SETTING, ONBOARDING_SETTING];
 
 /**
  * Empties the user's database and keeps the account: sign-in, sessions, connected assistants and AI
