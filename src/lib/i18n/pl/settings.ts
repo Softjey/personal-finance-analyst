@@ -101,7 +101,7 @@ export const settingsPl: Dictionary = {
   "privacy.ai.external": "{name} (serwer {host})",
   "privacy.ai.compatible": "serwer AI wybrany przez operatora: {host}",
   "privacy.mcp.title": "Jeśli łączysz własnego asystenta",
-  "privacy.mcp.body": "ChatGPT, Claude lub inny asystent otrzymuje dostęp dopiero po Twojej zgodzie (albo z tokenem, który utworzysz). Widzi to, co zwracają narzędzia: salda, transakcje, opisy, imiona i niedokończone importy, bez ukrywania (ukryte są tylko przykładowe wiersze plików, które trzeba jeszcze odczytać), i dalej obowiązują warunki tamtej usługi. Połączenie możesz usunąć na stronie „Połączenia”.",
+  "privacy.mcp.body": "ChatGPT, Claude lub inny asystent otrzymuje dostęp dopiero po Twojej zgodzie (albo z tokenem, który utworzysz). Zgoda jest pełna: asystent może czytać, dodawać, zmieniać i usuwać Twoje dane, także przez połączenia utworzone wcześniej tylko do odczytu. Widzi to, co zwracają narzędzia: salda, transakcje, opisy, imiona i niedokończone importy, bez ukrywania (ukryte są tylko przykładowe wiersze plików, które trzeba jeszcze odczytać), i dalej obowiązują warunki tamtej usługi. Połączenie możesz usunąć na stronie „Połączenia”.",
   "privacy.mcp.full": "Aby przekazać plik, asystent może utworzyć jednorazowy link ważny 15 minut.",
   "privacy.history.title": "Historia zmian",
   "privacy.history.body": "Aby zmianę można było cofnąć, to, co zmieniono lub usunięto hurtowo albo przez asystentów, zostaje w pliku z danymi jeszcze przez 30 dni. „Usuń wszystkie dane” w ustawieniach usuwa to od razu; usunięcie konta również. Historia nie wchodzi do kopii danych.",
@@ -109,7 +109,7 @@ export const settingsPl: Dictionary = {
   "privacy.access.users": "Inni użytkownicy nie widzą Twoich danych. Otwiera je logowanie na Twoje konto (a bez konta — Twoja przeglądarka) albo połączenie, na które zgoda wyszła od Ciebie.",
   "privacy.access.operator": "Kto prowadzi ten serwer, ma technicznie dostęp do jego dysku, a więc i do danych. Jeśli Ci to nie odpowiada, uruchom aplikację na własnym komputerze lub serwerze: kod jest otwarty.",
   "privacy.delete.title": "Jak je zabrać lub usunąć",
-  "privacy.delete.body": "W ustawieniach pobierzesz swoje dane jako JSON albo transakcje jako CSV (niedokończone importy i ich pliki nie są uwzględniane) i usuniesz wszystko naraz — razem z kontem albo same dane. Usunięcie kasuje Twój plik z danymi, konto (e-mail i hasło) oraz połączenia. Zostają tylko anonimowe liczniki użycia AI (ze skrótem adresu IP nie dłużej niż tydzień). Nie usuwa to kopii, które operator mógł zrobić sam (np. zapasowych), ani tego, co dostawca AI lub asystent już otrzymał.",
+  "privacy.delete.body": "W ustawieniach pobierzesz swoje dane jako JSON albo transakcje jako CSV (niedokończone importy i ich pliki nie są uwzględniane) i usuniesz wszystko naraz. „Usuń wszystkie dane” kasuje konta bankowe, transakcje, reguły, czaty i resztę Twoich danych, ale zostawia Twoje konto, logowanie i połączenia asystentów (oraz kilka ustawień, np. walutę główną). „Usuń wszystko” kasuje Twój plik z danymi, konto (e-mail i hasło) oraz połączenia: zostają tylko anonimowe liczniki użycia AI (ze skrótem adresu IP nie dłużej niż tydzień). Nie usuwa to kopii, które operator mógł zrobić sam (np. zapasowych), ani tego, co dostawca AI lub asystent już otrzymał.",
   "privacy.delete.retention": "Konta nieużywane przez {days} dni są usuwane automatycznie.",
   "privacy.delete.link": "Otwórz ustawienia",
 };
