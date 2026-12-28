@@ -3,6 +3,7 @@
  * not really spending or income, quiet changes in what repeats, and data that is missing. Each item is
  * something to check, not a verdict.
  */
+import { joinSplits } from "@/lib/personal/split";
 import { round2 } from "@/lib/currencies";
 import type { BankDataset } from "@/types/bank";
 import type { BankTransaction } from "@/types/bank";
@@ -91,7 +92,7 @@ export const reviewData = (view: View, dataset: BankDataset) => {
   const end = view.coverage?.to ?? "";
   const start = view.coverage?.from ?? "";
   const recent = (date: string) => end !== "" && daysApart(date, end) <= NEW_DAYS;
-  const spending = rows.filter((row) => row.amount < 0);
+  const spending = joinSplits(rows).filter((row) => row.amount < 0);
   const payees = byKey(spending, merchantOf);
   const pairs = ownTransferSuspects(view);
   const back = unexplainedIncome(view, pairs);

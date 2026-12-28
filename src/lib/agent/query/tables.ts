@@ -7,7 +7,7 @@ import { format, getISOWeek, getISOWeekYear, getQuarter, parseISO } from "date-f
 import { round2 } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
-import { listMemory, listOwnAccounts, listRules, loadCatalog, type Catalog } from "@/lib/personal";
+import { listMemory, listOwnAccounts, listRules, loadCatalog, ruleStats, type Catalog } from "@/lib/personal";
 import { buildView, convert, type View, type ViewFilters } from "@/lib/analytics/view";
 import { daysBetween } from "@/lib/analytics/dashboard";
 import { listChanges } from "@/lib/history";
@@ -22,7 +22,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
   transactions: {
     note: "Every bank row, plus planned ones with includePlanned. Money in is positive, money out negative.",
     columns: [
-      ["id", "TEXT"],
+      ["id", "TEXT", "a split payment has one row per part: id, id#2…"],
       ["date", "TEXT", "yyyy-MM-dd"],
       ["week", "TEXT", "ISO week, 2026-W07"],
       ["month", "TEXT", "2026-02"],
@@ -53,6 +53,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["money_back_category", "TEXT", "category that money paid back lowers, without one purchase"],
       ["source", "TEXT", "import, manual, agent or demo"],
       ["import_id", "TEXT"],
+      ["split_of", "TEXT", "for a part of a split payment: the id of the payment"],
     ],
   },
   accounts: {
@@ -119,7 +120,20 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
   },
   rules: {
     note: "The person's rules, first match wins.",
-    columns: [["id", "TEXT"], ["position", "INTEGER"], ["enabled", "INTEGER"], ["conditions", "TEXT", "JSON"], ["actions", "TEXT", "JSON"], ["created_by", "TEXT"]],
+    columns: [
+      ["id", "TEXT"],
+      ["position", "INTEGER"],
+      ["enabled", "INTEGER"],
+      ["conditions", "TEXT", "JSON"],
+      ["actions", "TEXT", "JSON"],
+      ["created_by", "TEXT"],
+      ["matched", "INTEGER", "operations its conditions match"],
+      ["applied", "INTEGER", "of them, where it takes effect"],
+    ],
+  },
+  rule_overlaps: {
+    note: "Rules that meet on the same operations and set different things: the winner is higher in the list.",
+    columns: [["winner_id", "TEXT"], ["loser_id", "TEXT"], ["operations", "INTEGER"]],
   },
   own_accounts: { note: "Own accounts that are not imported.", columns: [["id", "TEXT"], ["name", "TEXT"], ["digits", "TEXT"]] },
   memory: { note: "Notes about the person's money: read them.", columns: [["id", "TEXT"], ["text", "TEXT"], ["created_by", "TEXT"]] },
@@ -179,7 +193,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
   const rows = includePlanned ? data.transactions : data.transactions.filter((row) => !row.isPlanned);
   return rows.map((row: BankTransaction) => {
     const [week, quarter, year] = partsOf(row.bookingDateISO);
-    const extra = stored.get(row.id);
+    const extra = stored.get(row.split?.of ?? row.id);
     const amount = row.currency === view.currency ? row.amount : convert(data, row.amount, row.currency, view.currency);
     const value = counted.get(row.id);
     return [
@@ -210,6 +224,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
       row.refundCategory ? named(catalog, row.refundCategory) : null,
       extra?.source ?? null,
       extra?.import_id ?? null,
+      row.split?.of ?? null,
     ];
   });
 };
@@ -253,6 +268,8 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
   const daily = dailyRows(data, view);
   const catalog = loadCatalog(userId);
 
+  const stats = ruleStats(userId);
+
   const rows: Record<keyof typeof TABLES, (string | number | null)[][]> = {
     transactions: transactionRows(userId, data, view, filters.includePlanned === true),
     accounts: data.accounts.map((account) => [
@@ -293,7 +310,10 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
       JSON.stringify(rule.conditions),
       JSON.stringify(rule.actions),
       rule.createdBy,
+      stats[position].matched,
+      stats[position].applied,
     ]),
+    rule_overlaps: stats.flatMap((rule) => rule.beats.map((other) => [rule.ruleId, other.ruleId, other.count])),
     own_accounts: listOwnAccounts(userId).map((account) => [account.id, account.name, account.digits]),
     memory: listMemory(userId).map((item) => [item.id, item.text, item.createdBy]),
     imports: all<{ id: string; status: string; data: string; created_at: number }>(

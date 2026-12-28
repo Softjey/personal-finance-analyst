@@ -320,24 +320,24 @@ export function* exportCsv(userId: string, lang: Lang): Generator<string> {
     const lines = page.flatMap((row) => {
       const account = accounts.get(String(row.account_id));
       if (!account) return [];
-      const { category, isInternal: internal, merchant } = resolver.resolve(
-        fromStored(row as unknown as StoredRowColumns, String(account.currency))
-      );
-      const amount = Number(row.amount).toFixed(2);
-      return [
-        [
+      const resolved = resolver.resolve(fromStored(row as unknown as StoredRowColumns, account as { currency: string; kind: string }));
+      const { merchant } = resolved;
+      // A split payment is a line per part.
+      return (resolved.split ?? [{ ...resolved, amount: Number(row.amount) }]).map((part) => {
+        const amount = part.amount.toFixed(2);
+        return [
           row.date,
           cell(account.name),
           lang === "en" ? amount : amount.replace(".", ","),
           cell(account.currency),
-          cell(resolver.catalog.customName(category) ?? translate(lang, `category.${category}`)),
+          cell(resolver.catalog.customName(part.category) ?? translate(lang, `category.${part.category}`)),
           cell(merchant),
           cell(row.description),
           cell(row.counterparty),
           row.value_date ?? row.date,
-          cell(translate(lang, internal ? "settings.csv.yes" : "settings.csv.no")),
-        ].join(separator),
-      ];
+          cell(translate(lang, part.isInternal ? "settings.csv.yes" : "settings.csv.no")),
+        ].join(separator);
+      });
     });
     if (lines.length) yield `${lines.join("\r\n")}\r\n`;
   }

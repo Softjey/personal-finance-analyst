@@ -2,7 +2,8 @@
 import type { AccountType } from "@/types/bank";
 import type { Catalog } from "./catalog";
 import { fromStored, loadResolver, type Resolved, type StoredRowColumns } from "./resolver";
-import { mirrorRows, type Mirror } from "./virtual";
+import { partId } from "./split";
+import { mirrorRows, type Mirror, type SourceRow } from "./virtual";
 
 export interface Applied {
   catalog: Catalog;
@@ -13,26 +14,21 @@ export interface Applied {
 
 export const applyRules = (
   userId: string,
-  accounts: readonly { id: string; type: AccountType; currency: string }[],
+  accounts: readonly { id: string; type: AccountType; currency: string; kind: string }[],
   rows: readonly (StoredRowColumns & { id: string; transfer_of: string | null })[],
   rates: Record<string, number>
 ): Applied => {
   const resolver = loadResolver(userId);
   const targets = new Map(accounts.map((account) => [account.id, account]));
   const resolved = new Map<string, Resolved>();
-  const sources = rows.map((row) => {
-    const currency = targets.get(row.account_id)!.currency;
-    const result = resolver.resolve(fromStored(row, currency));
+  const sources = rows.flatMap((row): SourceRow[] => {
+    const account = targets.get(row.account_id)!;
+    const result = resolver.resolve(fromStored(row, account));
     resolved.set(row.id, result);
-    return {
-      id: row.id,
-      accountId: row.account_id,
-      currency,
-      date: row.date,
-      amount: row.amount,
-      transferAccountId: result.transferAccountId,
-      linked: row.transfer_of !== null,
-    };
+    const source = { accountId: row.account_id, currency: account.currency, date: row.date, linked: row.transfer_of !== null };
+    if (!result.split) return [{ ...source, id: row.id, amount: row.amount, transferAccountId: result.transferAccountId }];
+    // Each debt part has its own other side, in the account of that person.
+    return result.split.map((part, at) => ({ ...source, id: partId(row.id, at), amount: part.amount, transferAccountId: part.debtAccountId }));
   });
   return { catalog: resolver.catalog, resolved, mirrors: mirrorRows(sources, targets, sources, rates) };
 };

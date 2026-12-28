@@ -56,7 +56,8 @@ import {
   updateRules,
 } from "@/lib/personal";
 import type { TransactionCategory } from "@/types/bank";
-import { previewRule } from "@/lib/personal/preview";
+import { previewRule, type RulePreview } from "@/lib/personal/preview";
+import { storedId } from "@/lib/personal/split";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { listChanges, recordChange, undoChange, undoDeletes, HISTORY_DAYS, type Recorded } from "@/lib/history";
 import { runSql } from "../query/runner";
@@ -103,7 +104,7 @@ const resolve = async (userId: string, { ids, sql, all }: Selector): Promise<str
     (openUserDb(userId).prepare("SELECT id FROM transactions").all() as { id: string }[]).map((row) => row.id)
   );
   let chosen: string[];
-  if (ids) chosen = ids;
+  if (ids) chosen = ids.map(storedId);
   else if (sql) {
     const [result] = await runSql(userId, async () => (await buildTables(userId)).tables, [sql], {
       maxRows: LIMITS.transactions,
@@ -111,7 +112,7 @@ const resolve = async (userId: string, { ids, sql, all }: Selector): Promise<str
     });
     if ("error" in result) throw new ToolError("bad_query", result.error);
     if (result.truncated) throw new ToolError("bad_query", "The selection is too large.");
-    chosen = result.rows.map((row) => String(row[0]));
+    chosen = result.rows.map((row) => storedId(String(row[0])));
   } else chosen = [...stored];
   const found = [...new Set(chosen)].filter((item) => stored.has(item));
   if (!found.length) throw new ToolError("nothing_selected", "No stored transaction matches.");
@@ -180,7 +181,9 @@ interface Stored {
 }
 
 const rowOf = (userId: string, rowId: string): Stored => {
-  const row = openUserDb(userId).prepare("SELECT id, account_id, amount, transfer_of FROM transactions WHERE id = ?").get(rowId) as
+  const row = openUserDb(userId)
+    .prepare("SELECT id, account_id, amount, transfer_of FROM transactions WHERE id = ?")
+    .get(storedId(rowId)) as
     | Stored
     | undefined;
   if (!row) throw new ToolError("not_found", `There is no transaction ${rowId}.`);
@@ -228,7 +231,7 @@ const applyUpdate = (userId: string, ids: string[], values: z.infer<typeof set>)
       }
     }
     const update = openUserDb(userId).prepare("UPDATE transactions SET refund_of = ? WHERE id = ?");
-    for (const item of ids) update.run(refundOf, item);
+    for (const item of ids) update.run(refundOf === null ? null : storedId(refundOf), item);
     const clear = openUserDb(userId).prepare("UPDATE transactions SET money_back_category = NULL WHERE id = ?");
     if (refundOf !== null) for (const item of ids) clear.run(item);
   }
@@ -304,10 +307,10 @@ const saveListed = z.object({
     .looseObject({ create: items, update: items, order: z.array(z.string()).optional() })
     .optional()
     .describe(
-      "First match wins, past rows too. {conditions, actions, enabled?}; update adds id. conditions (all hold): text|merchant|description|counterparty|counterpartyAccount: string[]; accountId, currency, direction in|out, amountMin, amountMax, dateFrom, dateTo, wholeWords, anywhere. actions: category, merchant (clean name), transferAccountId, notTransfer, exclude (from analytics), note, label."
+      "Applied on read, past rows too; order is priority, the first match wins each thing. {conditions, actions, enabled?}; update adds id; order: rule ids, first first. conditions (all hold): text|merchant|description|counterparty|counterpartyAccount: string[] (any item); accountId, accountKind Personal|Business, currency, direction in|out, amountMin, amountMax, dateFrom, dateTo, dayOfMonth: number[], wholeWords, anywhere; except: [conditions] (any one stops the rule). actions: category, merchant (clean name), transferAccountId (own account; a debt account: the whole payment is that person's debt), notTransfer, split: 2+ parts adding up to the whole, each {percent | amount | rest: true, category | debtAccountId (account id or person's name)} (percents total 100; amounts plus at most one rest), exclude (from analytics), note."
     ),
-  categories: section("create {name, group?, color?}; update {id, name?, group?, color?, hidden?, replacedBy?}."),
-  groups: section("Category groups. create {name, color?}; update {id, name?, color?}."),
+  categories: section("create {name, group?, color?} (no color: one unlike its neighbours); update {id, name?, group?, color?, hidden?, replacedBy?}."),
+  groups: section("Category groups. create {name, color?, categories?}; update {id, name?, color?, categories?} (categories: the exact members)."),
   own_accounts: section("Accounts not imported, so transfers to them are recognised. {name, digits}; update adds id."),
   memory: z
     .looseObject({ add: z.array(z.string()).optional(), update: items })
@@ -318,7 +321,6 @@ const saveListed = z.object({
   dry_run: z.boolean().optional(),
 });
 
-/** Names of categories and groups become ids; then the personal model checks and stores. */
 interface RuleEffect {
   id: string;
   /** Stored operations it matches; new ones that match follow it too. */
@@ -326,14 +328,52 @@ interface RuleEffect {
   changes_now: number;
   /** Matched rows that keep a category set by hand. */
   kept_by_hand: number;
+  /** Matched rows too small or otherwise unfit for the split, left to lower rules. */
+  split_does_not_fit?: number;
+  /** Other rules that set something else on the same rows, and who decides them. */
+  overlaps?: { rule_id: string; operations: number; decided_by: "this_rule" | "other_rule" }[];
 }
 
+const effectOf = (ruleId: string, { matched, changed, manual, splitSkipped, conflicts }: RulePreview): RuleEffect => ({
+  id: ruleId,
+  matches_now: matched,
+  changes_now: changed,
+  kept_by_hand: manual,
+  ...(splitSkipped ? { split_does_not_fit: splitSkipped } : {}),
+  ...(conflicts.length
+    ? {
+        overlaps: conflicts.map((conflict) => ({
+          rule_id: conflict.ruleId,
+          operations: conflict.count,
+          decided_by: conflict.wins === "this" ? ("this_rule" as const) : ("other_rule" as const),
+        })),
+      }
+    : {}),
+});
+
+/** The id of the person's debt account called so, or what was given. */
+const debtId = (userId: string, ref: string): string => {
+  const debts = openUserDb(userId).prepare("SELECT id, name FROM accounts WHERE type = 'debt'").all() as { id: string; name: string }[];
+  const wanted = ref.trim().toLowerCase();
+  const found = debts.find((item) => item.id === ref) ?? debts.find((item) => item.name.toLowerCase() === wanted);
+  if (found) return found.id;
+  throw new ToolError(
+    "unknown_debt",
+    `There is no debt account "${ref}". Known: ${debts.map((item) => item.name).join(", ") || "none"}. Create one with save accounts: {name, currency, type: "debt"}.`
+  );
+};
+
+/** Names of categories and groups become ids; then the personal model checks and stores. */
 const savePersonal = (userId: string, input: z.infer<typeof saveInput>): { created: Record<string, string>[]; effects: RuleEffect[] } => {
   const { rules, categories, groups, own_accounts: own, memory } = input;
   const created: Record<string, string>[] = [];
   const note = (kind: string, ids: string[]) => ids.forEach((item) => created.push({ [kind]: item }));
-  if (groups?.create) note("group", createGroups(userId, groups.create));
-  if (groups?.update) updateGroups(userId, groups.update);
+  const members = <T extends { categories?: string[] }>(item: T): T =>
+    item.categories ? { ...item, categories: item.categories.map((ref) => categoryId(userId, ref)) } : item;
+  // New groups first and their members after, so a group can take a category made in the same call.
+  const newGroups = groups?.create ?? [];
+  const groupIds = newGroups.length ? createGroups(userId, newGroups.map((item) => ({ name: item.name, color: item.color }))) : [];
+  note("group", groupIds);
   const grouped = <T extends { group?: string | null }>(item: T): T =>
     item.group ? { ...item, group: groupId(userId, item.group) } : item;
   if (categories?.create) note("category", createCategories(userId, categories.create.map(grouped)));
@@ -347,31 +387,46 @@ const savePersonal = (userId: string, input: z.infer<typeof saveInput>): { creat
       }))
     );
   }
+  const joined = newGroups.flatMap((item, at) => (item.categories ? [{ id: groupIds[at], categories: item.categories }] : []));
+  const changedGroups = [...joined, ...(groups?.update ?? []).map((item) => ({ ...item, id: groupId(userId, item.id) }))];
+  if (changedGroups.length) updateGroups(userId, changedGroups.map(members));
   if (own?.create) note("own_account", createOwnAccounts(userId, own.create));
   if (own?.update) updateOwnAccounts(userId, own.update);
-  const targeted = <T extends { actions?: { category?: string } }>(item: T): T =>
-    item.actions?.category ? { ...item, actions: { ...item.actions, category: categoryId(userId, item.actions.category) } } : item;
+  const targeted = <T extends { actions?: RuleInput["actions"] }>(item: T): T => {
+    const { actions } = item;
+    if (!actions) return item;
+    return {
+      ...item,
+      actions: {
+        ...actions,
+        ...(actions.category ? { category: categoryId(userId, actions.category) } : {}),
+        ...(actions.split
+          ? {
+              split: actions.split.map((part) => ({
+                ...part,
+                ...(part.category ? { category: categoryId(userId, part.category) } : {}),
+                ...(part.debtAccountId ? { debtAccountId: debtId(userId, part.debtAccountId) } : {}),
+              })),
+            }
+          : {}),
+      },
+    };
+  };
   // Counted before saving: what each rule changes compared with how things stand.
   const effects: RuleEffect[] = [];
-  const effect = (id: string, rule: RuleInput, ruleId?: string) => {
-    const { matched, changed, manual } = previewRule(userId, rule, { ruleId, limit: 0 });
-    effects.push({ id, matches_now: matched, changes_now: changed, kept_by_hand: manual });
-  };
   if (rules?.create) {
     const inputs = rules.create.map(targeted);
     const previews = inputs.map((rule) => previewRule(userId, rule, { limit: 0 }));
     const { ids } = createRules(userId, inputs, { createdBy: "agent" });
     note("rule", ids);
-    previews.forEach(({ matched, changed, manual }, at) =>
-      effects.push({ id: ids[at], matches_now: matched, changes_now: changed, kept_by_hand: manual })
-    );
+    previews.forEach((preview, at) => effects.push(effectOf(ids[at], preview)));
   }
   if (rules?.update) {
     const stored = new Map(listRules(userId).map((rule) => [rule.id, rule]));
     for (const patch of rules.update.map(targeted)) {
       const rule = stored.get(patch.id);
       const next = rule && { conditions: patch.conditions ?? rule.conditions, actions: patch.actions ?? rule.actions };
-      if (next && (patch.enabled ?? rule.enabled)) effect(patch.id, next, patch.id);
+      if (next && (patch.enabled ?? rule.enabled)) effects.push(effectOf(patch.id, previewRule(userId, next, { ruleId: patch.id, limit: 0 })));
     }
     updateRules(userId, rules.update.map(targeted));
   }
@@ -385,7 +440,8 @@ const save = tool({
   name: "save",
   description:
     "Create or change everything but transactions, any mix, all or nothing; dry_run previews. Nothing is deleted. " +
-    "A request about all of a shop or kind (\"all X into Y\") is a rule here, applied to past and future operations; tell the user the counts and that it can be switched off.",
+    "A request about all of a shop or kind (\"all X into Y\") is a rule here, applied to past and future operations; tell the user the counts and that it can be switched off. " +
+    "dry_run shows what a rule would change and which rules overlap, before saving.",
   input: saveInput,
   listed: saveListed,
   async run(ctx, input) {
@@ -394,13 +450,16 @@ const save = tool({
     // Balances depend on the date they are for, so read the data once before writing.
     await getDataset(userId);
     return change(ctx, "save", dry_run, () => {
-      const { created, effects } = savePersonal(userId, input);
+      // Accounts first: a rule may name one made in the same call.
+      const added: Record<string, string>[] = [];
       for (const item of accounts) {
         if ("id" in item) {
           const { id: accountId, ...patch } = item;
           updateAccount(userId, accountId, patch);
-        } else created.push({ account: item.name, id: addAccount(userId, item) });
+        } else added.push({ account: item.name, id: addAccount(userId, item) });
       }
+      const { created, effects } = savePersonal(userId, input);
+      created.unshift(...added);
       for (const item of planned) {
         const category = item.category === undefined ? undefined : categoryId(userId, item.category);
         if ("id" in item) {
@@ -438,7 +497,7 @@ const deleteInput = z.strictObject({
   accounts: idList.optional().describe("With all their transactions."),
   planned: idsOrAll.optional(),
   rules: idsOrAll.optional(),
-  categories: many(categoryRemovalSchema).describe("Own categories; their rows move to moveTo."),
+  categories: many(categoryRemovalSchema).describe("Their operations and rules move to moveTo; null: no category. Built-in ones are hidden."),
   groups: idList.optional(),
   own_accounts: idsOrAll.optional(),
   memory: idsOrAll.optional(),
@@ -453,7 +512,10 @@ const deleteListed = z.object({
   accounts: z.array(z.string()).optional().describe("With their transactions."),
   planned: some,
   rules: some,
-  categories: z.array(z.looseObject({})).optional().describe("Own ones: {id, moveTo}."),
+  categories: z
+    .array(z.looseObject({}))
+    .optional()
+    .describe("{id, moveTo: category | null}: operations and rules move there."),
   groups: z.array(z.string()).optional(),
   own_accounts: some,
   memory: some,
@@ -513,7 +575,13 @@ const deleteData = tool({
       if (everything) openUserDb(userId).exec("DELETE FROM categories; DELETE FROM category_groups");
       else {
         if (categories?.length) {
-          deleteCategories(userId, categories.map((item) => ({ id: categoryId(userId, item.id), moveTo: categoryId(userId, item.moveTo) })));
+          deleteCategories(
+            userId,
+            categories.map((item) => ({
+              id: categoryId(userId, item.id),
+              moveTo: item.moveTo === null ? null : categoryId(userId, item.moveTo),
+            }))
+          );
         }
         if (groups?.length) deleteGroups(userId, groups.map((item) => groupId(userId, item)));
       }

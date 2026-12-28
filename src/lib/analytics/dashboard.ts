@@ -204,6 +204,13 @@ export const netRefunds = (
     reduction.set(original.id, (reduction.get(original.id) ?? 0) + netted);
     return netted;
   };
+  // The other parts of split purchases: a refund of the purchase lowers them too.
+  const parts = new Map<string, BankTransaction[]>();
+  for (const row of input) {
+    if (row.split && row.id !== row.split.of && !row.isInternalTransfer) {
+      parts.set(row.split.of, [...(parts.get(row.split.of) ?? []), row]);
+    }
+  }
   const rows: BankTransaction[] = [];
   /** Money back that lowers the spending of a category: of an earlier purchase, or one the person named. */
   const earlierPurchases: { refund: BankTransaction; original: Pick<BankTransaction, "category" | "isInternalTransfer">; back: number }[] = [];
@@ -238,7 +245,9 @@ export const netRefunds = (
       return;
     }
     // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
-    keepRest(reduce(original, back));
+    let netted = reduce(original, back);
+    for (const part of parts.get(original.id) ?? []) netted += reduce(part, back - netted);
+    keepRest(netted);
   });
   for (const { refund, original, back } of earlierPurchases) {
     const spending = input

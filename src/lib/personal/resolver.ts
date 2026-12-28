@@ -10,7 +10,8 @@ import type { TransactionCategory } from "@/types/bank";
 import type { Catalog } from "./catalog";
 import { createMatcher, type MatchRow } from "./match";
 import { listOwnAccounts, listRules, loadCatalog } from "./store";
-import type { OwnAccount, Rule, RuleActions, RuleConditions } from "./types";
+import { splitAmounts } from "./split";
+import type { OwnAccount, Rule, RuleActions, RuleConditions, SplitPart } from "./types";
 
 export interface ResolveRow extends MatchRow {
   /** The category stored by the import (or the built-in guess of a manual row). */
@@ -21,6 +22,17 @@ export interface ResolveRow extends MatchRow {
   notTransfer: boolean;
   /** The person renamed the merchant of this row. */
   merchantEdited: boolean;
+  /** The row is linked to another one or marked as money paid back: it stays whole. */
+  noSplit?: boolean;
+}
+
+export interface ResolvedPart {
+  /** Signed like the row. */
+  amount: number;
+  category: TransactionCategory;
+  isInternal: boolean;
+  /** The person whose debt takes this part. */
+  debtAccountId?: string;
 }
 
 export interface Resolved {
@@ -31,6 +43,8 @@ export interface Resolved {
   note?: string;
   /** The account a rule says the money went to or came from. */
   transferAccountId?: string;
+  /** The parts a rule splits the row into: category parts first, they add up to the row. */
+  split?: ResolvedPart[];
   /** What decided the category. */
   source: "manual" | "rule" | "import";
   /** The rule that decided it, when `source` is "rule". */
@@ -68,6 +82,23 @@ export interface Resolver {
   matching(row: MatchRow): number[];
 }
 
+/** The parts of a row under a split, or null when the split cannot apply to it. */
+const splitRow = (row: ResolveRow, parts: readonly SplitPart[]): ResolvedPart[] | null => {
+  if (row.noSplit || row.manualCategory) return null;
+  // Not to a debt for a row the person called no transfer, nor from the debt account to itself.
+  if (parts.some((part) => part.debtAccountId && (row.notTransfer || part.debtAccountId === row.accountId))) return null;
+  const amounts = splitAmounts(row.amount, parts);
+  if (!amounts) return null;
+  return parts
+    .map(
+      (part, at): ResolvedPart =>
+        part.debtAccountId
+          ? { amount: amounts[at], category: "Internal Transfer", isInternal: true, debtAccountId: part.debtAccountId }
+          : { amount: amounts[at], category: part.category!, isInternal: false }
+    )
+    .sort((a, b) => Number(a.isInternal) - Number(b.isInternal));
+};
+
 export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): Resolver => {
   const matcher = createMatcher(rules.map((rule) => rule.conditions));
   return {
@@ -79,6 +110,7 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
       let note: string | undefined;
       let excluded = false;
       let classified: ActiveRule | undefined;
+      let split: ResolvedPart[] | undefined;
       for (const position of matcher.match(row)) {
         const rule = rules[position];
         const { actions } = rule;
@@ -86,7 +118,13 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
         note ??= actions.note;
         excluded ||= actions.exclude === true;
         if (classified) continue;
-        if (actions.transferAccountId) {
+        if (actions.split) {
+          const parts = splitRow(row, actions.split);
+          if (parts) {
+            classified = rule;
+            split = parts;
+          }
+        } else if (actions.transferAccountId) {
           // Not for a row the person called otherwise, nor from an account to itself.
           if (!row.notTransfer && actions.transferAccountId !== row.accountId) classified = rule;
         } else if (actions.category || actions.notTransfer) {
@@ -105,7 +143,10 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
       } else if (classified) {
         source = "rule";
         const { actions } = classified;
-        if (actions.transferAccountId) {
+        if (split) {
+          category = split[0].category;
+          isInternal = split[0].isInternal;
+        } else if (actions.transferAccountId) {
           category = "Internal Transfer";
           isInternal = true;
           transferAccountId = actions.transferAccountId;
@@ -126,6 +167,7 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
         excluded,
         ...(note !== undefined ? { note } : {}),
         ...(transferAccountId ? { transferAccountId } : {}),
+        ...(split && source === "rule" ? { split: split.map((part) => ({ ...part, category: catalog.resolve(part.category, part.amount) })) } : {}),
         source,
         ...(source === "rule" ? { ruleId: classified!.id } : {}),
       };
@@ -164,11 +206,16 @@ export interface StoredRowColumns {
   is_internal: number;
   not_transfer: number;
   merchant_edited: number;
+  transfer_of?: string | null;
+  refund_of?: string | null;
+  money_back_category?: string | null;
 }
 
-export const fromStored = (row: StoredRowColumns, currency: string): ResolveRow => ({
+export const fromStored = (row: StoredRowColumns, account: { currency: string; kind: string } | undefined): ResolveRow => ({
   accountId: row.account_id,
-  currency,
+  accountKind: account?.kind,
+  currency: account?.currency ?? "",
+  noSplit: Boolean(row.transfer_of || row.refund_of || row.money_back_category),
   date: row.date,
   description: row.description,
   merchant: row.merchant,

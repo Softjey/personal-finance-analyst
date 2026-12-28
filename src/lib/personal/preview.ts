@@ -1,23 +1,19 @@
 /** What a rule would change before it is saved, and why a row has its category. */
 import { openUserDb } from "@/lib/db";
-import { fromStored, loadResolver, createResolver, type ActiveRule, type Resolved, type ResolveRow, type StoredRowColumns } from "./resolver";
-import { PersonalError } from "./store";
+import { createResolver, loadResolver, type ActiveRule, type Resolved } from "./resolver";
 import { ruleInputSchema, type RuleInput } from "./schemas";
-import type { RuleActions } from "./types";
-
-type Row = StoredRowColumns & { id: string; currency: string; transfer_of: string | null };
-
-const loadRows = (userId: string): Row[] =>
-  openUserDb(userId)
-    .prepare("SELECT t.*, a.currency FROM transactions t JOIN accounts a ON a.id = t.account_id ORDER BY t.date DESC, t.seq DESC, t.rowid DESC")
-    .all() as unknown as Row[];
+import { effectsOf, loadRows, resolveInput, type StoredRow } from "./stats";
+import { storedId } from "./split";
+import { PersonalError } from "./store";
+import type { RuleActions, RuleExample } from "./types";
 
 export interface PreviewState {
   category: string;
   internal: boolean;
   merchant: string;
   excluded: boolean;
-  /** Joined, so two states are easy to compare. */
+  note?: string;
+  split?: { amount: number; category: string; debtAccountId?: string }[];
 }
 
 export interface PreviewRow {
@@ -36,6 +32,7 @@ export interface Conflict {
   count: number;
   /** Which one decides those rows. */
   wins: "this" | "other";
+  example: RuleExample;
 }
 
 export interface RulePreview {
@@ -45,6 +42,8 @@ export interface RulePreview {
   changed: number;
   /** Matched rows that keep their category because it was set by hand. */
   manual: number;
+  /** Matched rows the split does not fit. */
+  splitSkipped: number;
   sample: PreviewRow[];
   conflicts: Conflict[];
 }
@@ -54,27 +53,35 @@ const state = (resolved: Resolved): PreviewState => ({
   internal: resolved.isInternal,
   merchant: resolved.merchant,
   excluded: resolved.excluded,
+  ...(resolved.note === undefined ? {} : { note: resolved.note }),
+  ...(resolved.split
+    ? {
+        split: resolved.split.map(({ amount, category, debtAccountId }) => ({
+          amount,
+          category,
+          ...(debtAccountId ? { debtAccountId } : {}),
+        })),
+      }
+    : {}),
 });
 
-const differs = (a: PreviewState, b: PreviewState): boolean =>
-  a.category !== b.category || a.internal !== b.internal || a.merchant !== b.merchant || a.excluded !== b.excluded;
+const differs = (a: PreviewState, b: PreviewState): boolean => JSON.stringify(a) !== JSON.stringify(b);
 
 /** True when two rules set the same thing to different values. */
 const clash = (a: RuleActions, b: RuleActions): boolean => {
-  const classification = (x: RuleActions) => x.transferAccountId ?? x.category ?? (x.notTransfer ? "!transfer" : undefined);
-  const first = classification(a);
-  const second = classification(b);
-  if (first !== undefined && second !== undefined && first !== second) return true;
-  return a.merchant !== undefined && b.merchant !== undefined && a.merchant !== b.merchant;
+  const other = new Map(effectsOf(b));
+  return effectsOf(a).some(([field, value]) => other.has(field) && other.get(field) !== value);
 };
 
 export interface PreviewOptions {
   /** The rule being edited: it is replaced, at its place. A new rule goes on top. */
   ruleId?: string;
   limit?: number;
+  /** Sample every matched row, not only those that would change. */
+  matches?: boolean;
 }
 
-export const previewRule = (userId: string, input: RuleInput, { ruleId, limit = 20 }: PreviewOptions = {}): RulePreview => {
+export const previewRule = (userId: string, input: RuleInput, { ruleId, limit = 20, matches = false }: PreviewOptions = {}): RulePreview => {
   const parsed = ruleInputSchema.safeParse(input);
   if (!parsed.success) throw new PersonalError("invalid");
   const current = loadResolver(userId);
@@ -92,26 +99,27 @@ export const previewRule = (userId: string, input: RuleInput, { ruleId, limit = 
   const next = createResolver(current.catalog, rules);
   const only = createResolver(current.catalog, [candidate]);
 
-  const result: RulePreview = { matched: 0, changed: 0, manual: 0, sample: [], conflicts: [] };
+  const result: RulePreview = { matched: 0, changed: 0, manual: 0, splitSkipped: 0, sample: [], conflicts: [] };
   const conflicts = new Map<string, Conflict>();
   for (const stored of loadRows(userId)) {
-    const row: ResolveRow = fromStored(stored, stored.currency);
+    const row = resolveInput(stored);
     if (only.matching(row).length === 0) continue;
     result.matched += 1;
     if (row.manualCategory) result.manual += 1;
+    else if (candidate.actions.split && !only.resolve(row).split) result.splitSkipped += 1;
     const before = state(current.resolve(row));
     const after = state(next.resolve(row));
     for (const index of next.matching(row)) {
       const other = next.rules[index];
       if (other === candidate || other.id.startsWith("own:") || !clash(candidate.actions, other.actions)) continue;
       const wins = index > position ? "this" : "other";
-      const entry = conflicts.get(other.id) ?? { ruleId: other.id, count: 0, wins };
+      const entry = conflicts.get(other.id) ?? { ruleId: other.id, count: 0, wins, example: exampleOf(stored) };
       entry.count += 1;
       conflicts.set(other.id, entry);
     }
-    if (!differs(before, after)) continue;
-    result.changed += 1;
-    if (result.sample.length < limit) {
+    const changed = differs(before, after);
+    if (changed) result.changed += 1;
+    if ((changed || matches) && result.sample.length < limit) {
       result.sample.push({
         id: stored.id,
         date: stored.date,
@@ -127,6 +135,14 @@ export const previewRule = (userId: string, input: RuleInput, { ruleId, limit = 
   return result;
 };
 
+const exampleOf = (row: StoredRow): RuleExample => ({
+  id: row.id,
+  date: row.date,
+  amount: row.amount,
+  currency: row.currency,
+  merchant: row.merchant,
+});
+
 export interface Explanation extends Resolved {
   /** What the import stored, before edits and rules. */
   importCategory: string;
@@ -139,11 +155,11 @@ export interface Explanation extends Resolved {
 
 export const explainRow = (userId: string, transactionId: string): Explanation => {
   const stored = openUserDb(userId)
-    .prepare("SELECT t.*, a.currency FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id = ?")
-    .get(transactionId) as Row | undefined;
+    .prepare("SELECT t.*, a.currency, a.kind AS account_kind FROM transactions t JOIN accounts a ON a.id = t.account_id WHERE t.id = ?")
+    .get(storedId(transactionId)) as StoredRow | undefined;
   if (!stored) throw new PersonalError("not_found", "transaction");
   const resolver = loadResolver(userId);
-  const row = fromStored(stored, stored.currency);
+  const row = resolveInput(stored);
   const resolved = resolver.resolve(row);
   const decided =
     row.manualCategory ??

@@ -15,6 +15,7 @@ import { removeDemo } from "@/lib/demo/load";
 import type { TransactionCategory } from "@/types/bank";
 import { applyRules } from "@/lib/personal/apply";
 import { fold } from "@/lib/personal/match";
+import { storedId } from "@/lib/personal/split";
 import { fromStored, loadResolver, type StoredRowColumns } from "@/lib/personal/resolver";
 import { createRules, deleteRules, listRules, loadCatalog } from "@/lib/personal/store";
 import { createAccount, insertPlanned, insertTransactions, type RowIdentity } from "./store";
@@ -36,7 +37,9 @@ const count = (db: Database, table: "accounts" | "transactions" | "planned_trans
   Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
 
 const rowById = (db: Database, table: string, id: string): Row => {
-  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as Row | undefined;
+  // A part of a split payment stands for the payment.
+  const key = table === "transactions" ? storedId(id) : id;
+  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(key) as Row | undefined;
   if (!row) throw new EditError("not_found");
   return { ...row };
 };
@@ -44,7 +47,7 @@ const rowById = (db: Database, table: string, id: string): Row => {
 /** The rows that exist, in the order asked for. Throws when none do. */
 const rowsByIds = (db: Database, ids: readonly string[]): Row[] => {
   const statement = db.prepare("SELECT * FROM transactions WHERE id = ?");
-  const rows = [...new Set(ids)].flatMap((id) => {
+  const rows = [...new Set(ids.map(storedId))].flatMap((id) => {
     const row = statement.get(id) as Row | undefined;
     return row ? [{ ...row }] : [];
   });
@@ -64,12 +67,15 @@ const update = (db: Database, table: string, id: string, values: Row): void => {
 /** The category and transfer flag the dashboard shows for a stored row. */
 export const effectiveState = (userId: string) => {
   const resolver = loadResolver(userId);
-  const currencies = new Map(
-    (openUserDb(userId).prepare("SELECT id, currency FROM accounts").all() as { id: string; currency: string }[]).map((row) => [row.id, row.currency])
+  const accounts = new Map(
+    (openUserDb(userId).prepare("SELECT id, currency, kind FROM accounts").all() as { id: string; currency: string; kind: string }[]).map((row) => [
+      row.id,
+      row,
+    ])
   );
   return (row: Row): { category: TransactionCategory; internal: boolean } => {
     const stored = row as unknown as StoredRowColumns;
-    const { category, isInternal } = resolver.resolve(fromStored(stored, currencies.get(stored.account_id) ?? ""));
+    const { category, isInternal } = resolver.resolve(fromStored(stored, accounts.get(stored.account_id)));
     return { category, internal: isInternal };
   };
 };
@@ -130,11 +136,13 @@ export const addTransaction = (userId: string, input: NewTransactionInput): stri
 export const setMoneyBack = (userId: string, id: string, back: MoneyBackInput | null): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "transactions", id);
+  id = before.id as string;
   if (back) {
     const amount = before.amount as number;
     if (amount <= 0 || effectiveState(userId)(before).internal) throw new EditError("invalid");
     if ("refundOf" in back) {
       const purchase = rowById(db, "transactions", back.refundOf);
+      back = { ...back, refundOf: purchase.id as string };
       if ((purchase.amount as number) >= 0 || (purchase.date as string) > (before.date as string)) throw new EditError("invalid");
     } else assertCategory(userId, back.category);
   }
@@ -245,6 +253,7 @@ export const saveRules = (
 export const updateTransaction = (userId: string, id: string, patch: TransactionPatch): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "transactions", id);
+  id = before.id as string;
   if (patch.accountId) rowById(db, "accounts", patch.accountId);
   assertCategory(userId, patch.category);
   const next: Row = {};
@@ -333,7 +342,7 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
 /** What rules add to a virtual account up to `asOf`: its balance counts it like its own rows. */
 const mirroredFlow = (userId: string, accountId: string, asOf: string, rates: Record<string, number>): number => {
   const db = openUserDb(userId);
-  const accounts = db.prepare("SELECT id, type, currency FROM accounts").all() as unknown as Parameters<typeof applyRules>[1];
+  const accounts = db.prepare("SELECT id, type, currency, kind FROM accounts").all() as unknown as Parameters<typeof applyRules>[1];
   if (accounts.find((account) => account.id === accountId)?.type === "bank") return 0;
   const rows = db.prepare("SELECT * FROM transactions").all() as unknown as Parameters<typeof applyRules>[2];
   return applyRules(userId, accounts, rows, rates)

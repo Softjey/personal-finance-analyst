@@ -3,6 +3,7 @@ import { openUserDb } from "@/lib/db";
 import { isSupportedCurrency, PIVOT_CURRENCY, round2, toPivot } from "@/lib/currencies";
 import { applyRules } from "@/lib/personal/apply";
 import type { StoredRowColumns } from "@/lib/personal/resolver";
+import { partId, storedId } from "@/lib/personal/split";
 import { loadCatalog } from "@/lib/personal/store";
 import { getRates, type Rates } from "@/lib/dataset/rates";
 import { getSetting } from "@/lib/dataset/store";
@@ -88,7 +89,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
   const { catalog, resolved, mirrors } = applyRules(userId, accountRows, rows, rates);
 
   // Stored rows of each account, with the computed other sides of transfers among them by date.
-  type Entry = TransactionRow & { mirrorOf?: string };
+  type Entry = TransactionRow & { mirrorOf?: string; split?: BankTransaction["split"] };
   const byAccount = new Map<string, Entry[]>();
   const push = (row: Entry) => {
     const list = byAccount.get(row.account_id);
@@ -100,8 +101,10 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     const source = new Map(rows.map((row) => [row.id, row]));
     const names = new Map(accountRows.map((account) => [account.id, account.name]));
     for (const mirror of mirrors) {
-      const row = source.get(mirror.of)!;
-      const id = `mirror:${row.id}`;
+      // `of` is a payment, or one part of a split one.
+      const of = storedId(mirror.of);
+      const row = source.get(of)!;
+      const id = `mirror:${mirror.of}`;
       // Named after the account the money moved from or to, as the person sees it from here.
       const from = names.get(row.account_id)!;
       push({
@@ -115,9 +118,9 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         refund_of: null,
         money_back_category: null,
         money_back: null,
-        mirrorOf: row.id,
+        mirrorOf: of,
       });
-      resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(row.id)!.excluded, source: "rule" });
+      resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(of)!.excluded, source: "rule" });
     }
     for (const id of new Set(mirrors.map((mirror) => mirror.accountId))) {
       byAccount.get(id)!.sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
@@ -179,9 +182,20 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     };
 
     let running = startBalance;
-    own.forEach((row, index) => {
+    // A split payment counts as one row per part, so every total sees where its money went.
+    const shown = own.flatMap((row): Entry[] => {
+      const parts = resolved.get(row.id)!.split;
+      if (!parts) return [row];
+      return parts.map((part, at) => {
+        const id = partId(row.id, at);
+        if (at > 0) resolved.set(id, resolved.get(row.id)!);
+        return { ...row, id, amount: part.amount, split: { of: row.id, index: at + 1, count: parts.length, total: row.amount } };
+      });
+    });
+    shown.forEach((row, index) => {
       running = round2(running + row.amount);
-      const { category, isInternal, merchant, excluded, note, source } = resolved.get(row.id)!;
+      const { merchant, excluded, note, source, split: parts, ...whole } = resolved.get(row.split?.of ?? row.id)!;
+      const { category, isInternal } = row.split ? parts![row.split.index - 1] : whole;
       const unsorted = source === "import" && UNSORTED.has(category) && !isInternal && !row.refund_of && !row.money_back_category && !row.mirrorOf;
       transactions.push({
         ...build(account, { ...row, merchant }, running),
@@ -198,6 +212,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         ...(excluded ? { excluded } : {}),
         ...(note ? { note } : {}),
         ...(unsorted ? { unsorted } : {}),
+        ...(row.split ? { split: row.split } : {}),
         ...(row.mirrorOf ? { mirrorOf: row.mirrorOf } : {}),
       });
     });

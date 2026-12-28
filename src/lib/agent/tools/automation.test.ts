@@ -29,6 +29,35 @@ const rows = async (sql: string): Promise<unknown[][]> =>
 const created = (answer: Answer) => (answer.created as Record<string, string>[]).map((item) => Object.values(item)[0]!);
 const zabka = { conditions: { text: ["zabka"], anywhere: true }, actions: { category: "Groceries", merchant: "Żabka" } };
 
+describe("the whole editor over tools", () => {
+  it("makes a split with a person's debt and exceptions, says what it changes, reorders and deletes", async () => {
+    const rule = {
+      conditions: { text: ["zabka"], anywhere: true, except: [{ amountMin: 6 }] },
+      actions: { split: [{ percent: 50, category: "Groceries" }, { percent: 50, debtAccountId: "Андрій" }] },
+    };
+    const input = { accounts: [{ name: "Андрій", currency: "PLN", type: "debt" }], rules: { create: [rule] } };
+    const dry = await run("save", { ...input, dry_run: true });
+    expect(dry.rules_applied).toMatchObject([{ matches_now: 1, changes_now: 1 }]);
+    expect(await rows("SELECT COUNT(*) FROM rules")).toEqual([[0]]);
+
+    await run("save", input);
+    expect(await rows("SELECT amount, category, split_of IS NOT NULL FROM transactions WHERE split_of IS NOT NULL ORDER BY id")).toEqual([
+      [-2.5, "Groceries", 1],
+      [-2.5, "Internal Transfer", 1],
+    ]);
+
+    const second = await run("save", { rules: { create: [zabka] } });
+    expect(second.rules_applied).toMatchObject([{ overlaps: [{ operations: 1, decided_by: "this_rule" }] }]);
+    expect(await rows("SELECT operations FROM rule_overlaps")).toEqual([[1]]);
+    const ids = (await rows("SELECT id FROM rules ORDER BY position")).map(([id]) => id);
+    await run("save", { rules: { order: [ids[1], ids[0]] } });
+    expect(await rows("SELECT id FROM rules ORDER BY position")).toEqual([[ids[1]], [ids[0]]]);
+
+    await run("delete", { categories: [{ id: "Groceries", moveTo: "Dining" }] });
+    expect(await rows("SELECT COUNT(*) FROM transactions WHERE category = 'Groceries'")).toEqual([[0]]);
+  });
+});
+
 describe("all of a kind", () => {
   it("is a rule that says what it touches, and can be switched off", async () => {
     const saved = await run("save", { rules: { create: [zabka] } });

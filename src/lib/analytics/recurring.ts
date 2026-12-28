@@ -1,4 +1,5 @@
 /** Payments that repeat (subscriptions, rent, fees) and large ones that do not. */
+import { joinSplits } from "@/lib/personal/split";
 import { addDays, parseISO } from "date-fns";
 import { normalizeText } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
@@ -20,7 +21,7 @@ const keyOf = (row: BankTransaction): string => normalizeText(merchantOf(row));
 
 export const findRecurring = (view: Pick<View, "analyzed" | "coverage">) => {
   const groups = new Map<string, BankTransaction[]>();
-  for (const row of ofDirection(view.analyzed, "expense")) {
+  for (const row of ofDirection(joinSplits(view.analyzed), "expense")) {
     const list = groups.get(keyOf(row));
     if (list) list.push(row);
     else groups.set(keyOf(row), [row]);

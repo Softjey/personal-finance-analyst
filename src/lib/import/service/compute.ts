@@ -330,7 +330,8 @@ const markRefunds = (rows: ComputedRow[], stored: Stored, relinks: Map<string, R
 /** What an "always" rule made while reviewing a draft matches: the text anywhere in the row. */
 export const draftRuleConditions = (pattern: string): RuleConditions => ({ text: [pattern], anywhere: true });
 
-const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], stored: Stored): void => {
+const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], stored: Stored, groups: AccountGroup[]): void => {
+  const kinds = new Map(groups.map((group) => [group.id, group.kind]));
   const resolver = loadResolver(userId, {
     // Confirming replaces the demo, so its rules must not shape the real rows.
     withoutDemo: stored.hasDemo,
@@ -349,6 +350,7 @@ const markCategories = (userId: string, data: DraftData, rows: ComputedRow[], st
     const base = answered ?? categorize({ description: row.description, merchant: row.merchant, amount: row.amount });
     const input = {
       accountId: row.target,
+      accountKind: kinds.get(row.account),
       currency: row.currency,
       date: row.date,
       amount: row.amount,
@@ -393,7 +395,7 @@ export const compute = (userId: string, draft: DraftData, rates: Rates): Compute
     markTransfers(userId, data, rows, groups, stored, rates, relinks);
     applyOwnAnswers(rows, stored);
     markRefunds(rows, stored, relinks);
-    markCategories(userId, data, rows, stored);
+    markCategories(userId, data, rows, stored, groups);
   }
   const accounts = groups.filter((group) => !group.mergedInto);
   const warnings = [...new Set(accounts.map((account) => account.currency))]

@@ -11,6 +11,7 @@ export interface MatchRow {
   counterparty: string | null;
   counterpartyAccount: string | null;
   accountId: string;
+  accountKind?: string;
   currency: string;
   amount: number;
   /** yyyy-MM-dd */
@@ -47,6 +48,7 @@ interface Compiled {
   conditions: RuleConditions;
   texts: Partial<Record<TextField, string[]>>;
   digits: string[] | null;
+  except: Compiled[];
 }
 
 const compile = (conditions: RuleConditions): Compiled => {
@@ -60,6 +62,7 @@ const compile = (conditions: RuleConditions): Compiled => {
     conditions,
     texts,
     digits: conditions.counterpartyAccount?.map((value) => value.replace(/\D/g, "")) ?? null,
+    except: conditions.except?.map(compile) ?? [],
   };
 };
 
@@ -118,6 +121,8 @@ export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
     if (c.direction && (c.direction === "in" ? row.amount <= 0 : row.amount >= 0)) return false;
     if (c.accountId && row.accountId !== c.accountId) return false;
     if (c.currency && row.currency !== c.currency) return false;
+    if (c.accountKind && row.accountKind !== c.accountKind) return false;
+    if (c.dayOfMonth && !c.dayOfMonth.includes(Number(row.date.slice(8, 10)))) return false;
     if (c.amountMin !== undefined && Math.abs(row.amount) < c.amountMin) return false;
     if (c.amountMax !== undefined && Math.abs(row.amount) > c.amountMax) return false;
     if (c.dateFrom && row.date < c.dateFrom) return false;
@@ -130,7 +135,7 @@ export const createMatcher = (rules: readonly RuleConditions[]): Matcher => {
       const number = row.counterpartyAccount?.replace(/\D/g, "") ?? "";
       if (!number || !rule.digits.some((wanted) => number.endsWith(wanted))) return false;
     }
-    return true;
+    return !rule.except.some((exception) => passes(exception, row, text));
   };
 
   return {
