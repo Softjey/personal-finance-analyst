@@ -76,7 +76,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem className="rounded-lg px-3 py-2 text-sm text-bad data-[highlighted]:bg-bad-soft" onSelect={() => setLeaving(assistant)}>
-                    {t("asst.own.disconnect_menu")}
+                    {t("asst.own.disconnect", { name })}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

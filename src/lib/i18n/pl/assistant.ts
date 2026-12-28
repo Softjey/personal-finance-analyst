@@ -8,7 +8,6 @@ export const assistantPl: Dictionary = {
   "asst.own.open": "Otwórz czat",
   "asst.own.open_named": "Otwórz czat w {name}",
   "asst.own.disconnect": "Odłącz {name}",
-  "asst.own.disconnect_menu": "Odłącz",
   "asst.own.more": "Podłącz kolejnego",
   "asst.our.title": "Czat My Finance",
   "asst.our.weaker": "Słabszy niż twój asystent",
