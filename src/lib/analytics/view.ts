@@ -2,7 +2,8 @@
 import { rowGroup } from "@/lib/categories";
 import { createCatalog } from "@/lib/personal/catalog";
 import type { CatalogData } from "@/lib/personal/types";
-import { round2, rateBetween } from "@/lib/currencies";
+import { round2 } from "@/lib/currencies";
+import { createFx, type Fx } from "@/lib/fx";
 import type { AccountKind, AccountSummary, BankDataset, BankTransaction } from "@/types/bank";
 import {
   applyExclusions,
@@ -85,8 +86,18 @@ export interface View {
 
 const STALE_DAYS = 35;
 
-export const convert = (dataset: BankDataset, amount: number, from: string, to: string): number =>
-  amount * rateBetween(from, to, dataset.ratesToPivot);
+const converters = new WeakMap<BankDataset, Fx>();
+
+/** One converter per dataset: tables convert row by row. */
+export const fxOf = (dataset: BankDataset): Fx => {
+  let fx = converters.get(dataset);
+  if (!fx) converters.set(dataset, (fx = createFx(dataset.ratesToPivot, dataset.rateHistory)));
+  return fx;
+};
+
+/** At the rate of `date`, or today's without one. */
+export const convert = (dataset: BankDataset, amount: number, from: string, to: string, date?: string): number =>
+  fxOf(dataset).convert(amount, from, to, date);
 
 export const findAccount = (accounts: AccountSummary[], wanted: string): AccountSummary => {
   const found =
@@ -157,7 +168,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
     filters.includePlanned ? all : all.filter((row) => !row.isPlanned),
     scope,
     base,
-    dataset.ratesToPivot
+    fxOf(dataset)
   );
   const period: PeriodId = filters.from || filters.to ? "custom" : (filters.period ?? "all");
   const range = computeRange(period, today, filters.from ?? "", filters.to ?? "");

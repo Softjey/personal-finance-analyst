@@ -5,7 +5,7 @@
  */
 import { addDays, endOfMonth, endOfQuarter, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfQuarter, startOfWeek, startOfYear, subDays, subMonths, subQuarters, subWeeks, subYears } from "date-fns";
 import { rowGroup, TAX_CATEGORIES } from "@/lib/categories";
-import { rateBetween } from "@/lib/currencies";
+import { rateDate, type Fx } from "@/lib/fx";
 import type { AccountKind, AccountSummary, BankTransaction } from "@/types/bank";
 
 export const PERIOD_OPTIONS = [
@@ -148,11 +148,11 @@ export const scopedAccounts = (accounts: AccountSummary[], scope: ScopeFilter): 
 };
 
 /** In the "all currencies" view we restate every row in the base currency so totals are comparable. */
-const toBaseRow = (row: BankTransaction, base: string, ratesToPivot: Record<string, number>): BankTransaction => {
+const toBaseRow = (row: BankTransaction, base: string, fx: Fx): BankTransaction => {
   if (row.currency === base) return row;
   // Not from the pivot amounts: those are rounded per row, so their sum drifts from the converted balance.
-  const rate = rateBetween(row.currency, base, ratesToPivot);
-  return { ...row, amount: row.amount * rate, balanceAfter: row.balanceAfter * rate, currency: base };
+  const rate = fx.rate(row.currency, base, rateDate(row));
+  return { ...row, amount: row.amount * rate, balanceAfter: row.balanceAfter * rate, currency: base, restated: { currency: row.currency, rate } };
 };
 
 /**
@@ -172,7 +172,7 @@ export const scopedRows = (
   rows: BankTransaction[],
   scope: ScopeFilter,
   baseCurrency: string,
-  ratesToPivot: Record<string, number>
+  fx: Fx
 ): BankTransaction[] => {
   const picked = scope.accounts && new Set(scope.accounts.map((account) => account.id));
   const filtered = rows.filter((row) => {
@@ -181,7 +181,7 @@ export const scopedRows = (
     return scope.currency === "all" || row.currency === scope.currency;
   });
   if (scopeCurrency(scope)) return filtered;
-  return filtered.map((row) => toBaseRow(row, baseCurrency, ratesToPivot));
+  return filtered.map((row) => toBaseRow(row, baseCurrency, fx));
 };
 
 /**
@@ -190,6 +190,9 @@ export const scopedRows = (
  * holds every row in scope), the refund lowers the period's other spending in the purchase's category,
  * the refund's own month first; what finds nothing to lower is left out, as it is not income either.
  * Those leftovers are added to `unused`, so the user can be told about them.
+ *
+ * Money back in the purchase's own currency is counted at the purchase's rate, so that a full refund
+ * cancels it even when both are shown in another currency and the rate moved in between.
  */
 export const netRefunds = (
   input: BankTransaction[],
@@ -213,7 +216,12 @@ export const netRefunds = (
   }
   const rows: BankTransaction[] = [];
   /** Money back that lowers the spending of a category: of an earlier purchase, or one the person named. */
-  const earlierPurchases: { refund: BankTransaction; original: Pick<BankTransaction, "category" | "isInternalTransfer">; back: number }[] = [];
+  const earlierPurchases: { refund: BankTransaction; original: Pick<BankTransaction, "category" | "isInternalTransfer" | "restated">; back: number }[] = [];
+  /** Turns an amount at the refund's rate into one at the purchase's. */
+  const atRateOf = (original: Pick<BankTransaction, "restated">, refund: BankTransaction): number =>
+    original.restated && refund.restated && original.restated.currency === refund.restated.currency
+      ? original.restated.rate / refund.restated.rate
+      : 1;
   input.forEach((row) => {
     const original = row.refundOf ? all.get(row.refundOf) : undefined;
     // The part paid back; what is left of the row is ordinary income.
@@ -239,15 +247,16 @@ export const netRefunds = (
     if (!present.has(original.id)) {
       // A purchase made after the period says nothing about it.
       if (original.bookingDateISO <= row.bookingDateISO) {
-        earlierPurchases.push({ refund: row, original, back });
+        earlierPurchases.push({ refund: row, original, back: back * atRateOf(original, row) });
         keepRest(back);
       } else rows.push(row);
       return;
     }
     // Refund larger than the purchase (rare, FX): the surplus remains as ordinary income.
-    let netted = reduce(original, back);
-    for (const part of parts.get(original.id) ?? []) netted += reduce(part, back - netted);
-    keepRest(netted);
+    const factor = atRateOf(original, row);
+    let netted = reduce(original, back * factor);
+    for (const part of parts.get(original.id) ?? []) netted += reduce(part, back * factor - netted);
+    keepRest(netted / factor);
   });
   for (const { refund, original, back } of earlierPurchases) {
     const spending = input
@@ -260,7 +269,7 @@ export const netRefunds = (
     }
     // Filed like the purchase, so the same exclusions apply to it.
     if (left > 0.005) {
-      unused.push({ ...refund, amount: left, category: original.category, isInternalTransfer: original.isInternalTransfer });
+      unused.push({ ...refund, amount: left / atRateOf(original, refund), category: original.category, isInternalTransfer: original.isInternalTransfer });
     }
   }
   return rows.flatMap((row) => {

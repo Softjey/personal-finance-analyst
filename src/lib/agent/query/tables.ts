@@ -7,6 +7,7 @@ import { format, getISOWeek, getISOWeekYear, getQuarter, parseISO } from "date-f
 import { round2 } from "@/lib/currencies";
 import { openUserDb } from "@/lib/db";
 import { getDataset } from "@/lib/dataset";
+import { rateDate } from "@/lib/fx";
 import { listMemory, listOwnAccounts, listRules, loadCatalog, ruleStats, type Catalog } from "@/lib/personal";
 import { buildView, convert, type View, type ViewFilters } from "@/lib/analytics/view";
 import { daysBetween } from "@/lib/analytics/dashboard";
@@ -37,7 +38,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["counterparty", "TEXT"],
       ["currency", "TEXT", "of the account"],
       ["amount_original", "REAL", "in currency"],
-      ["amount", "REAL", "in the result currency; a bank row as it is"],
+      ["amount", "REAL", "in the result currency at the rate of the row's date (today's for planned rows); a bank row as it is"],
       [
         "counted",
         "REAL",
@@ -66,7 +67,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["currency", "TEXT"],
       ["number", "TEXT", "last digits only"],
       ["balance", "REAL", "current, in currency"],
-      ["balance_converted", "REAL", "in the result currency"],
+      ["balance_converted", "REAL", "in the result currency, at today's rate"],
       ["balance_known", "INTEGER", "0: counted from zero"],
       ["first_date", "TEXT"],
       ["last_date", "TEXT"],
@@ -84,7 +85,7 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["account_id", "TEXT"],
       ["account", "TEXT"],
       ["balance", "REAL", "in the account currency"],
-      ["balance_converted", "REAL", "in the result currency (today's rate)"],
+      ["balance_converted", "REAL", "in the result currency, at that day's rate"],
     ],
   },
   months: {
@@ -197,7 +198,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
   return rows.map((row: BankTransaction) => {
     const [week, quarter, year] = partsOf(row.bookingDateISO);
     const extra = stored.get(row.split?.of ?? row.id);
-    const amount = row.currency === view.currency ? row.amount : convert(data, row.amount, row.currency, view.currency);
+    const amount = row.currency === view.currency ? row.amount : convert(data, row.amount, row.currency, view.currency, rateDate(row));
     const value = counted.get(row.id);
     return [
       row.id,
@@ -247,7 +248,7 @@ const dailyRows = (data: BankDataset, view: View) => {
     for (let left = daysBetween(account.periodStart, end); left > 0 && out.length < MAX_DAILY_ROWS; left--) {
       const key = format(day, "yyyy-MM-dd");
       balance = atEnd.get(key) ?? balance;
-      const converted = account.currency === view.currency ? balance : convert(data, balance, account.currency, view.currency);
+      const converted = account.currency === view.currency ? balance : convert(data, balance, account.currency, view.currency, key);
       out.push([key, account.id, account.accountAlias, balance, round2(converted)]);
       day.setDate(day.getDate() + 1);
     }

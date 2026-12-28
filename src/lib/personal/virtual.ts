@@ -3,7 +3,8 @@
  * other accounts say. A rule's "transfer to account X" adds the other side of the row there, so the
  * balance follows. The extra rows are computed on read and never stored.
  */
-import { rateBetween, round2 } from "@/lib/currencies";
+import { round2 } from "@/lib/currencies";
+import type { Fx } from "@/lib/fx";
 import type { AccountType } from "@/types/bank";
 
 export interface Target {
@@ -43,7 +44,7 @@ export const mirrorRows = (
   sources: readonly SourceRow[],
   targets: ReadonlyMap<string, Target>,
   stored: readonly { accountId: string; date: string; amount: number }[],
-  rates: Record<string, number>
+  fx: Fx
 ): Mirror[] => {
   const taken = new Map<string, number[]>();
   const key = (accountId: string, amount: number) => `${accountId}|${Math.round(amount * 100)}`;
@@ -57,7 +58,7 @@ export const mirrorRows = (
   for (const row of sources) {
     const target = row.transferAccountId ? targets.get(row.transferAccountId) : undefined;
     if (!target || target.type === "bank" || target.id === row.accountId || row.linked) continue;
-    const amount = round2(-row.amount * rateBetween(row.currency, target.currency, rates));
+    const amount = round2(fx.convert(-row.amount, row.currency, target.currency, row.date));
     const same = taken.get(key(target.id, amount));
     const at = day(row.date);
     const index = same?.findIndex((other) => Math.abs(other - at) <= WINDOW_DAYS) ?? -1;

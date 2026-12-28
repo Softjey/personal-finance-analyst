@@ -74,13 +74,14 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Dataset (`src/lib/dataset/`)
 
-`getDataset(userId | null): Promise<BankDataset>` returns `{ accounts, transactions, ratesToPivot, displayCurrency, isDemo }` (`src/types/bank.ts`). Raw money is stored in the account currency; conversion happens on read. All writes go through `store.ts` (accounts, transactions, planned rows, category rules, settings).
+`getDataset(userId | null): Promise<BankDataset>` returns `{ accounts, transactions, ratesToPivot, displayCurrency, isDemo }` (`src/types/bank.ts`). Raw money is stored in the account currency; conversion happens on read, through `createFx` (`lib/fx.ts`). All writes go through `store.ts` (accounts, transactions, planned rows, category rules, settings).
 
 - Balances are derived. An account stores one known balance and its date (from a statement; without a date it is the opening balance); the opening balance and every row's running balance follow from the transactions.
 - Without a saved display currency, the currency with the most rows is shown.
 
 - Pivot currency is EUR: `amountPivot`, `balanceAfterPivot`, `ratesToPivot` replace the former `*Pln` fields. The user picks any supported display currency, saved per user.
 - Rates: public ECB feed through frankfurter.dev plus NBU for UAH and the currencies the ECB does not quote, cached daily in `app.db`, with bundled fallback rates (`RATES_OFFLINE=1` never calls the feeds). No user data goes out in these requests.
+- A past amount or balance is converted at the rate of its own date; current balances, planned payments and anything dated today or later at today's. Past balances are summed in the account currency first and then converted (`lib/analytics/capital.ts`), so a change between two dates includes the rate moving. Past rates are shared (`rate_history` in `app.db`), backfilled once from the Frankfurter time series and, for UAH and currencies beyond the supported list, the NBU (`lib/dataset/rate-history.ts`); a day without a publication takes the previous one. A page waits for the feeds at most 3 s; meanwhile, or when a feed is down (retried after an hour), a date takes the nearest earlier stored rate, else the earliest stored one, else today's.
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 

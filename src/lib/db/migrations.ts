@@ -123,6 +123,22 @@ export const APP_MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX upload_links_user ON upload_links(user_id);
   `,
+  // Past exchange rates, one row per published day; no user data.
+  `
+  CREATE TABLE rate_history (
+    source TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    day TEXT NOT NULL,
+    quote REAL NOT NULL,
+    PRIMARY KEY (source, currency, day)
+  ) WITHOUT ROWID;
+  -- The span of days already asked for, per fetched series.
+  CREATE TABLE rate_coverage (
+    series TEXT PRIMARY KEY,
+    first_day TEXT NOT NULL,
+    last_day TEXT NOT NULL
+  );
+  `,
 ];
 
 /** users/<userId>.db: all financial data and chats of one user. */

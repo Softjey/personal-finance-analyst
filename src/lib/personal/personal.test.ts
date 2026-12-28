@@ -13,6 +13,7 @@ import { loadDemo, removeDemo } from "@/lib/demo/load";
 import { exportCsv, exportJson } from "@/lib/settings/export";
 import { importData, parseExport } from "@/lib/settings/import";
 import { useTempDataDir } from "@/test-utils";
+import { createFx } from "@/lib/fx";
 import {
   addMemory,
   createCategories,
@@ -116,7 +117,7 @@ describe("rules on the owner's kind of cases", () => {
     const cash = virtual("cash");
     add(-200, "ATM withdrawal");
     rule({ description: ["atm"] }, { transferAccountId: cash });
-    updateAccount(userId, cash, { balance: 50, balanceDate: "2026-03-31" }, rates);
+    updateAccount(userId, cash, { balance: 50, balanceDate: "2026-03-31" }, createFx(rates));
     expect(await balanceOf(cash)).toBe(50);
   });
 

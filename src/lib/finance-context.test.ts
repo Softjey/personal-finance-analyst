@@ -84,3 +84,22 @@ describe("runway", () => {
     expect(modelOf(dataset).runwayMonths).toBeNull();
   });
 });
+
+describe("balances in another currency", () => {
+  it("shows past ones at their day's rate and the current one at today's", async () => {
+    const userId = createUser();
+    const euro = createAccount(userId, { name: "Main", currency: "EUR", balance: 0 });
+    const dollar = createAccount(userId, { name: "Dollar", currency: "USD", balance: 100 });
+    insertTransactions(userId, [
+      { accountId: euro, date: "2026-01-05", description: "Salary", amount: 10, category: "Income" },
+      { accountId: dollar, date: "2026-01-06", description: "Shop", amount: -20, category: "Housing" },
+    ]);
+    const history = { from: "2026-01-01", rates: { USD: [0.5, 0.5, 0.5, 0.5, 0.5, 0.8] } };
+    const model = modelOf(await getDataset(userId, { rates: { EUR: 1, USD: 2 }, history }));
+    expect(model.totals.expense).toBe(16);
+    expect(model.totals.currentBalance).toBe(170);
+    // Opening: 100 USD the day before the first row; closing reaches today.
+    expect(model.periodBalance).toEqual({ opening: 50, closing: 170, change: 120 });
+    expect(model.balanceHistory.map((point) => point.balance)).toEqual([60, 74]);
+  });
+});

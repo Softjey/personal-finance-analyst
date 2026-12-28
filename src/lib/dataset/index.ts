@@ -1,10 +1,12 @@
 import { format, parseISO } from "date-fns";
 import { openUserDb } from "@/lib/db";
-import { isSupportedCurrency, PIVOT_CURRENCY, round2, toPivot } from "@/lib/currencies";
+import { isSupportedCurrency, PIVOT_CURRENCY, round2 } from "@/lib/currencies";
+import { createFx, type RateHistory } from "@/lib/fx";
 import { applyRules } from "@/lib/personal/apply";
 import type { StoredRowColumns } from "@/lib/personal/resolver";
 import { partId, storedId } from "@/lib/personal/split";
 import { loadCatalog } from "@/lib/personal/store";
+import { getRateHistory } from "@/lib/dataset/rate-history";
 import { getRates, type Rates } from "@/lib/dataset/rates";
 import { getSetting } from "@/lib/dataset/store";
 import { paymentsLeft } from "@/lib/accounts/installment";
@@ -84,7 +86,7 @@ const emptyDataset = (ratesToPivot: Rates): BankDataset => ({
  * Everything the dashboard shows for one user, converted on read. Balances are derived: the known
  * balance of an account anchors its history, and every row's `balanceAfter` is a running sum.
  */
-export const getDataset = async (userId: string | null, options: { rates?: Rates } = {}): Promise<BankDataset> => {
+export const getDataset = async (userId: string | null, options: { rates?: Rates; history?: RateHistory } = {}): Promise<BankDataset> => {
   const rates = options.rates ?? (await getRates());
   if (!userId) return emptyDataset(rates);
 
@@ -98,7 +100,12 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     .prepare("SELECT * FROM transactions ORDER BY date, seq, rowid")
     .all() as unknown as TransactionRow[];
   const planned = db.prepare("SELECT * FROM planned_transactions ORDER BY date, rowid").all() as unknown as PlannedRow[];
-  const { catalog, resolved, mirrors } = applyRules(userId, accountRows, rows, rates);
+  // Given rates are the whole truth; otherwise past days get their own.
+  const history =
+    options.history ??
+    (options.rates || !rows[0] ? undefined : await getRateHistory(accountRows.map((account) => account.currency), rows[0].date));
+  const fx = createFx(rates, history);
+  const { catalog, resolved, mirrors } = applyRules(userId, accountRows, rows, fx);
 
   // Stored rows of each account, with the computed other sides of transfers among them by date.
   type Entry = TransactionRow & { mirrorOf?: string; split?: BankTransaction["split"] };
@@ -146,7 +153,9 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
   const build = (
     account: AccountSummary,
     row: Pick<TransactionRow, "id" | "date" | "description" | "merchant" | "counterparty" | "amount">,
-    balanceAfter: number
+    balanceAfter: number,
+    /** Whose rate applies; none means today's. */
+    rateDate: string | undefined
   ) => ({
     id: row.id,
     accountId: account.id,
@@ -162,8 +171,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     counterparty: row.counterparty,
     amount: row.amount,
     balanceAfter,
-    amountPivot: toPivot(row.amount, account.currency, rates),
-    balanceAfterPivot: toPivot(balanceAfter, account.currency, rates),
+    amountPivot: round2(fx.convert(row.amount, account.currency, PIVOT_CURRENCY, rateDate)),
+    balanceAfterPivot: round2(fx.convert(balanceAfter, account.currency, PIVOT_CURRENCY, rateDate)),
   });
 
   for (const source of accountRows) {
@@ -212,7 +221,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
       const { category, isInternal } = row.split ? parts![row.split.index - 1] : whole;
       const unsorted = source === "import" && UNSORTED.has(category) && !isInternal && !row.refund_of && !row.money_back_category && !row.mirrorOf;
       transactions.push({
-        ...build(account, { ...row, merchant }, running),
+        ...build(account, { ...row, merchant }, running, row.date),
         valueDate: bankDate(row.value_date ?? row.date),
         counterpartyAccount: row.counterparty_account,
         category,
@@ -250,7 +259,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     projected.set(account.id, balanceAfter);
     const category = catalog.resolve(row.category ?? (row.amount > 0 ? "Other Income" : "Other Expense"), row.amount);
     transactions.push({
-      ...build(account, { ...row, merchant: row.counterparty ?? row.description }, balanceAfter),
+      ...build(account, { ...row, merchant: row.counterparty ?? row.description }, balanceAfter, undefined),
       valueDate: bankDate(row.date),
       counterpartyAccount: null,
       category,
@@ -277,6 +286,7 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     accounts: [...accounts.values()],
     transactions,
     ratesToPivot: rates,
+    ...(history ? { rateHistory: history } : {}),
     displayCurrency: isSupportedCurrency(saved) ? saved : isSupportedCurrency(common) ? common : PIVOT_CURRENCY,
     hasBusiness: hasBusiness(userId),
     isDemo: accountRows.some((account) => account.is_demo === 1),

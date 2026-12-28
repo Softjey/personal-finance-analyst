@@ -3,8 +3,9 @@
  * does not quote (GEL, KZT, AED, ...) from the National Bank of Ukraine; cached per day in app.db. The requests carry no user data.
  */
 import { openAppDb } from "@/lib/db";
+import type { Rates } from "@/lib/fx";
 
-export type Rates = Record<string, number>;
+export type { Rates } from "@/lib/fx";
 
 /** Used when the feeds are unreachable and nothing is cached. */
 export const FALLBACK_RATES: Rates = {

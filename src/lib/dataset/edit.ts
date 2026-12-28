@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { openUserDb, transaction, type Database } from "@/lib/db";
 import { categorize } from "@/lib/categorize";
 import { round2 } from "@/lib/currencies";
+import { createFx, type Fx } from "@/lib/fx";
 import { merchantName } from "@/lib/merchant";
 import { shopText } from "@/lib/dataset/shop-text";
 import { removeDemo } from "@/lib/demo/load";
@@ -320,7 +321,7 @@ export const addAccount = (userId: string, input: NewAccountInput): string => {
   });
 };
 
-export const updateAccount = (userId: string, id: string, patch: AccountPatch, rates: Record<string, number> = {}): Snapshot => {
+export const updateAccount = (userId: string, id: string, patch: AccountPatch, fx: Fx = createFx({})): Snapshot => {
   const db = openUserDb(userId);
   const before = rowById(db, "accounts", id);
   const next: Row = {};
@@ -336,7 +337,7 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
     const flow = db
       .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ? AND date <= ?")
       .get(id, asOf) as { total: number };
-    next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, rates));
+    next.balance = round2(patch.balance - Number(flow.total) - mirroredFlow(userId, id, asOf, fx));
     next.balance_date = null;
   }
   // Renaming does not bring the figure up to date, so it must not look like it.
@@ -350,7 +351,7 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
       update(db, "accounts", id, {
         installment_payments: patch.installment.payments,
         installment_amount: round2(patch.installment.amount),
-        installment_balance: Math.abs(balanceNow(userId, id, rates)),
+        installment_balance: Math.abs(balanceNow(userId, id, fx)),
       });
     }
     return { accounts: [before] };
@@ -358,22 +359,22 @@ export const updateAccount = (userId: string, id: string, patch: AccountPatch, r
 };
 
 /** The balance the dashboard shows for an account: its opening one and every row, mirrored ones too. */
-const balanceNow = (userId: string, id: string, rates: Record<string, number>): number => {
+const balanceNow = (userId: string, id: string, fx: Fx): number => {
   const db = openUserDb(userId);
   const { balance, balance_date: day } = rowById(db, "accounts", id) as { balance: number | null; balance_date: string | null };
   const flow = db
     .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ?1 AND (?2 IS NULL OR date > ?2)")
     .get(id, balance === null ? null : day) as { total: number };
-  return round2((balance ?? 0) + Number(flow.total) + mirroredFlow(userId, id, "9999-12-31", rates) - (balance === null || !day ? 0 : mirroredFlow(userId, id, day, rates)));
+  return round2((balance ?? 0) + Number(flow.total) + mirroredFlow(userId, id, "9999-12-31", fx) - (balance === null || !day ? 0 : mirroredFlow(userId, id, day, fx)));
 };
 
 /** What rules add to a virtual account up to `asOf`: its balance counts it like its own rows. */
-const mirroredFlow = (userId: string, accountId: string, asOf: string, rates: Record<string, number>): number => {
+const mirroredFlow = (userId: string, accountId: string, asOf: string, fx: Fx): number => {
   const db = openUserDb(userId);
   const accounts = db.prepare("SELECT id, type, currency, kind FROM accounts").all() as unknown as Parameters<typeof applyRules>[1];
   if (accounts.find((account) => account.id === accountId)?.type === "bank") return 0;
   const rows = db.prepare("SELECT * FROM transactions").all() as unknown as Parameters<typeof applyRules>[2];
-  return applyRules(userId, accounts, rows, rates)
+  return applyRules(userId, accounts, rows, fx)
     .mirrors.filter((row) => row.accountId === accountId && row.date <= asOf)
     .reduce((sum, row) => sum + row.amount, 0);
 };
