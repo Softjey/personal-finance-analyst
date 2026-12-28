@@ -4,10 +4,8 @@ import { COUNTRIES, type Bank, type CountryCode } from "./types";
 import { WORLD } from "./world";
 
 export * from "./types";
+export { CHECKED_ON } from "./define";
 export { ANY_BANK_STEPS } from "./world";
-
-/** When the sources were read. Banks move their menus: re-check before moving this date. */
-export const CHECKED_ON = "2026-12-26";
 
 export const BANKS: Bank[] = [...UKRAINE, ...POLAND, ...EUROPE, ...WORLD];
 
@@ -57,9 +55,7 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLo
 export function searchBanks(query: string, countryName?: (code: CountryCode) => string, banks: Bank[] = BANKS): Bank[] {
   const needle = fold(query.trim());
   if (!needle) return banks;
-  return banks.filter((bank) =>
-    [bank.name, ...(bank.aliases ?? []), ...(countryName ? [countryName(bank.country)] : [])].some((name) => fold(name).includes(needle))
-  );
+  return banks.filter((bank) => [bank.name, ...(bank.aliases ?? []), ...(countryName ? [countryName(bank.country)] : [])].some((name) => fold(name).includes(needle)));
 }
 
 /** What the bank dialog shows before any search: three banks of each of three countries. */
@@ -67,4 +63,7 @@ export const FEATURED = [
   { country: "UA", ids: ["monobank", "privatbank", "oschadbank"] },
   { country: "PL", ids: ["mbank", "pko", "pekao"] },
   { country: "DE", ids: ["sparkasse", "deutsche-bank", "ing-de"] },
-] as const satisfies readonly { country: CountryCode; ids: readonly string[] }[];
+] as const satisfies readonly {
+  country: CountryCode;
+  ids: readonly string[];
+}[];
