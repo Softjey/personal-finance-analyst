@@ -145,6 +145,18 @@ export const canSubmit = (
 export const needsNoAi = (files: readonly { knownRecipe: boolean; parsed: boolean }[]): boolean =>
   files.length > 0 && files.every((file) => file.knownRecipe || file.parsed);
 
+/**
+ * Puts uploads already on the server into the tray, so that files added elsewhere (the import page
+ * before a reload, another tab) are sent with the next message. Those already there are left alone.
+ */
+export const adoptable = <T extends { id: string }>(
+  tray: readonly { upload?: { id: string } }[],
+  uploads: readonly T[]
+): T[] => {
+  const held = new Set(tray.map((file) => file.upload?.id));
+  return uploads.filter((upload) => !held.has(upload.id)).slice(0, Math.max(0, MAX_FILES - tray.length));
+};
+
 /** `crypto.randomUUID` is missing over plain http, which self-hosters may use. */
 export const newId = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0"))

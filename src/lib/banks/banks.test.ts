@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANY_BANK_STEPS, BANKS, CHECKED_ON, COUNTRIES, countryOrder, likelyCountry, NOTE_KEYS, searchBanks, STEP_TOKENS } from ".";
+import { ANY_BANK_STEPS, BANKS, CHECKED_ON, COUNTRIES, countryOrder, likelyCountry, FEATURED, NOTE_KEYS, searchBanks, STEP_TOKENS } from ".";
 import { LANGS, translations } from "@/lib/i18n";
 
 const hasEverywhere = (key: string) => {
@@ -50,5 +50,19 @@ describe("bank guides", () => {
     expect(searchBanks("slaski").map((bank) => bank.id)).toEqual(["ing-pl"]);
     expect(searchBanks("моно").map((bank) => bank.id)).toContain("monobank");
     expect(searchBanks("zzz")).toEqual([]);
+  });
+
+  it("finds the banks of a country by its name", () => {
+    const czech = searchBanks("чехія", (code) => translations.uk[`banks.country.${code}`]);
+    expect(czech.length).toBeGreaterThan(0);
+    expect(czech.every((bank) => bank.country === "CZ")).toBe(true);
+  });
+
+  it("shows three banks of each featured country", () => {
+    expect(FEATURED.map((group) => group.country)).toEqual(["UA", "PL", "DE"]);
+    for (const { country, ids } of FEATURED) {
+      expect(ids).toHaveLength(3);
+      for (const id of ids) expect(BANKS.find((bank) => bank.id === id)?.country, id).toBe(country);
+    }
   });
 });

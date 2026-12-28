@@ -43,7 +43,7 @@ export function Welcome({
           <Link href="/import" className={chatLink}>
             {t("way.welcome.link")}
           </Link>{" · "}
-          <Link href="/import#banks" className={chatLink}>
+          <Link href="/import?bank=list" className={chatLink}>
             {t("way.welcome.banks")}
           </Link>
         </p>

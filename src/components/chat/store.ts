@@ -9,7 +9,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { useSyncExternalStore } from "react";
 import { langStore } from "@/lib/i18n-context";
 import { shrinkPicture } from "./shrink";
-import { codeFrom, MAX_FILE_BYTES, MAX_FILES, newId, UPLOAD_ERRORS } from "./logic";
+import { codeFrom, MAX_FILE_BYTES, MAX_FILES, adoptable, newId, UPLOAD_ERRORS } from "./logic";
 
 export interface UploadedFile {
   id: string;
@@ -239,6 +239,20 @@ export const removeFile = (key: string) => {
   if (active?.key === key) active.xhr.abort();
   if (item?.upload) void fetch(`/api/import/uploads/${encodeURIComponent(item.upload.id)}`, { method: "DELETE" }).catch(() => null);
 };
+
+export const adoptUploads = (uploads: readonly UploadedFile[]) =>
+  update((current) => ({
+    files: [
+      ...current.files,
+      ...adoptable(current.files, uploads).map(({ id, name, knownRecipe, parsed, unread }) => ({
+        key: newId(),
+        name,
+        status: "done" as const,
+        percent: 100,
+        upload: { id, name, knownRecipe, parsed, unread },
+      })),
+    ],
+  }));
 
 /** Drops the files that were sent; failed ones leave the tray too. */
 export const clearFiles = () => update({ files: [], overflow: false });
