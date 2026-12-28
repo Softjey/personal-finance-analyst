@@ -18,7 +18,11 @@ export const userGuidance = (userId: string): { about: string; notes: string[]; 
   const rules = listRules(userId)
     .filter((rule) => rule.enabled)
     .map((rule) => {
-      const actions = { ...rule.actions, ...(rule.actions.category ? { category: named(rule.actions.category) as string } : {}) };
+      const actions = {
+        ...rule.actions,
+        ...(rule.actions.category ? { category: named(rule.actions.category) as string } : {}),
+        ...(rule.actions.split ? { split: rule.actions.split.map((part) => (part.category ? { ...part, category: named(part.category) } : part)) } : {}),
+      };
       return `${JSON.stringify(rule.conditions)} -> ${JSON.stringify(actions)}`;
     });
   if (!notes.length && !rules.length) return null;

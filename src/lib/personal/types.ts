@@ -27,7 +27,7 @@ export interface CatalogData {
   groups: GroupInfo[];
 }
 
-/** All given conditions must match. A text list matches when any of its texts does. */
+/** All given conditions must match. A list matches when any of its items does. */
 export interface RuleConditions {
   /** Merchant, description and counterparty read as one text. */
   text?: string[];
@@ -39,6 +39,10 @@ export interface RuleConditions {
   accountId?: string;
   currency?: string;
   direction?: "in" | "out";
+  /** Whose account the row is on. */
+  accountKind?: "Personal" | "Business";
+  /** Days of the month, 1–31. */
+  dayOfMonth?: number[];
   /** Of the absolute amount, in the account currency. */
   amountMin?: number;
   amountMax?: number;
@@ -48,6 +52,21 @@ export interface RuleConditions {
   wholeWords?: boolean;
   /** Text may start in the middle of a word (how rules made before the personal model behaved). */
   anywhere?: boolean;
+  /** Any one of these holding stops the rule. */
+  except?: RuleException[];
+}
+
+export type RuleException = Omit<RuleConditions, "except">;
+
+/** One part of a split payment: how much of it, and where it goes. */
+export interface SplitPart {
+  /** Exactly one of `percent`, `amount` (in the account currency) and `rest`. */
+  percent?: number;
+  amount?: number;
+  rest?: boolean;
+  /** Exactly one of these two. */
+  category?: string;
+  debtAccountId?: string;
 }
 
 export interface RuleActions {
@@ -58,6 +77,8 @@ export interface RuleActions {
   transferAccountId?: string;
   /** Not money moving between own accounts, whatever the import said. */
   notTransfer?: boolean;
+  /** The payment counts as several: parts that add up to the whole. */
+  split?: SplitPart[];
   /** Stays in balances, left out of income, spending and charts. */
   exclude?: boolean;
   note?: string;
@@ -90,4 +111,32 @@ export interface MemoryNote {
   createdBy: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/** A row that shows how two rules meet. */
+export interface RuleExample {
+  id: string;
+  date: string;
+  amount: number;
+  currency: string;
+  merchant: string;
+}
+
+export interface RuleOverlap {
+  ruleId: string;
+  count: number;
+  example: RuleExample;
+}
+
+export interface RuleStats {
+  ruleId: string;
+  /** Rows the conditions match. */
+  matched: number;
+  /** Of them, rows where the rule takes effect. */
+  applied: number;
+  /** Matched rows that keep what was set by hand. */
+  manual: number;
+  /** Rows this rule takes from rules below it, and rows rules above it take from it. */
+  beats: RuleOverlap[];
+  beatenBy: RuleOverlap[];
 }

@@ -266,7 +266,7 @@ const knownCategories = (data: AccountExport): boolean => {
     ...data.transactions.flatMap((row) => [row.category, row.manualCategory, row.categoryBeforeLink, row.moneyBackCategory]),
     ...data.planned.map((row) => row.category),
     ...data.categoryRules.map((rule) => rule.category),
-    ...data.rules.map((rule) => rule.actions.category),
+    ...data.rules.flatMap((rule) => [rule.actions.category, ...(rule.actions.split ?? []).map((part) => part.category)]),
     ...data.categories.map((item) => item.replacedBy),
   ];
   return used.every((value) => value === null || value === undefined || known.has(value));

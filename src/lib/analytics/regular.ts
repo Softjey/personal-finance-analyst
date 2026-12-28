@@ -1,4 +1,5 @@
 /** The "Regular payments" page: what is paid every month, what changed, and what is coming. */
+import { joinSplits } from "@/lib/personal/split";
 import { addDays, parseISO } from "date-fns";
 import { normalizeText } from "@/lib/categorize";
 import { rowGroup } from "@/lib/categories";
@@ -66,7 +67,7 @@ export const sectionOf = (row: Pick<BankTransaction, "category" | "categoryGroup
  * @param hidden keys the person said are not regular payments
  */
 export const regularPayments = (rows: BankTransaction[], planned: BankTransaction[], hidden: string[], today: string) => {
-  const real = rows.filter((row) => !row.isPlanned && !row.isInternalTransfer && row.bookingDateISO <= today);
+  const real = joinSplits(rows).filter((row) => !row.isPlanned && !row.isInternalTransfer && row.bookingDateISO <= today);
   // Each account's data ends on its own day; a payment is not late on an account without a newer statement.
   const ends = new Map<string, string>();
   for (const row of real) if (row.bookingDateISO > (ends.get(row.accountId) ?? "")) ends.set(row.accountId, row.bookingDateISO);

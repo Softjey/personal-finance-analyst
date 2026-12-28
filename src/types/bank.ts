@@ -152,6 +152,8 @@ export interface BankTransaction {
   note?: string;
   /** Neither the person nor a rule said what this is: it waits under "To sort". */
   unsorted?: boolean;
+  /** One part of a payment a rule splits: `of` is the stored row, `total` the whole payment. */
+  split?: { of: string; index: number; count: number; total: number };
   /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
   mirrorOf?: string;
 }

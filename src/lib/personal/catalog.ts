@@ -41,6 +41,7 @@ export const buildCatalogData = (categories: readonly CategoryOverride[] = [], g
   const groupList: GroupInfo[] = [];
   for (const id of BUILT_IN_GROUPS) {
     const change = groupChanges.get(id);
+    if (change?.removed) continue;
     groupList.push({
       id,
       name: change?.name ?? null,
@@ -60,7 +61,7 @@ export const buildCatalogData = (categories: readonly CategoryOverride[] = [], g
     const base = builtIn ? builtInGroupOf(id) : id;
     let group = change?.group ?? base;
     // A group that was removed since: built-ins go home, custom ones stand alone.
-    if (group !== id && !knownGroups.has(group)) group = base;
+    if (group !== id && !knownGroups.has(group)) group = knownGroups.has(base) ? base : id;
     list.push({
       id,
       name: change?.name ?? null,

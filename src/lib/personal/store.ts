@@ -4,7 +4,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { groupOf as builtInGroupOf } from "@/lib/categories";
 import { openUserDb, transaction, type Database } from "@/lib/db";
+import { suggestCategoryColor, suggestGroupColor } from "./palette";
 import { buildCatalogData, createCatalog, PROTECTED_CATEGORIES, type Catalog, type CategoryOverride, type GroupOverride } from "./catalog";
 import {
   categoryInputSchema,
@@ -142,7 +144,8 @@ export const createCategories = (userId: string, inputs: readonly CategoryInput[
       assertFreeName(catalog, item.name, null);
       const id = newId("cat");
       if (item.group) assertGroup(catalog, item.group, id);
-      putCategory(db, id, { name: item.name, group_id: item.group ?? null, color: item.color ?? null });
+      const color = item.color ?? suggestCategoryColor(catalog, item.group ?? null, id);
+      putCategory(db, id, { name: item.name, group_id: item.group ?? null, color });
       return id;
     })
   );
@@ -191,8 +194,8 @@ export const updateCategories = (userId: string, patches: readonly CategoryPatch
 };
 
 /**
- * Removes own categories. Their rows, rules and planned payments show under `moveTo` from now on.
- * Built-in ones cannot be removed, only hidden.
+ * Removes categories: their rows, rules and planned payments show under `moveTo` from now on, or
+ * under no category. An own one is gone; a built-in one is hidden and can be shown again.
  */
 export const deleteCategories = (userId: string, removals: readonly CategoryRemoval[]): void => {
   const items = batch(categoryRemovalSchema, removals);
@@ -200,19 +203,32 @@ export const deleteCategories = (userId: string, removals: readonly CategoryRemo
   transaction(db, () => {
     for (const { id, moveTo } of items) {
       const catalog = loadCatalog(userId);
-      if (existing(catalog, id).builtIn) throw new PersonalError("protected", id);
-      assertReplacement(catalog, id, moveTo);
-      putCategory(db, id, { hidden: 1, removed: 1, replaced_by: moveTo });
-      for (const rule of listRules(userId)) {
-        if (rule.actions.category !== id) continue;
-        db.prepare("UPDATE rules SET actions = ?, updated_at = ? WHERE id = ?").run(
-          JSON.stringify({ ...rule.actions, category: moveTo }),
-          Date.now(),
-          rule.id
-        );
-      }
+      const info = existing(catalog, id);
+      if (PROTECTED_CATEGORIES.has(id)) throw new PersonalError("protected", id);
+      if (moveTo !== null) assertReplacement(catalog, id, moveTo);
+      const none = id === "Income" ? "Other Income" : "Other Expense";
+      // An own category without a replacement falls back by the sign of each row.
+      putCategory(db, id, { hidden: 1, removed: info.builtIn ? 0 : 1, replaced_by: moveTo ?? (info.builtIn ? none : null) });
+      // Categories hidden into this one follow it.
+      db.prepare("UPDATE categories SET replaced_by = ? WHERE replaced_by = ? AND id != ?").run(moveTo, id, id);
+      moveRules(db, userId, id, moveTo);
     }
   });
+};
+
+/** Rules naming a removed category name its replacement; without one they lose that action. */
+const moveRules = (db: Database, userId: string, from: string, to: string | null): void => {
+  for (const rule of listRules(userId)) {
+    const actions: RuleActions = { ...rule.actions };
+    if (actions.category === from) {
+      if (to === null) delete actions.category;
+      else actions.category = to;
+    } else if (actions.split?.some((part) => part.category === from)) {
+      actions.split = actions.split.map((part) => (part.category === from ? { ...part, category: to ?? "Other Expense" } : part));
+    } else continue;
+    if (Object.keys(actions).length === 0) db.prepare("DELETE FROM rules WHERE id = ?").run(rule.id);
+    else db.prepare("UPDATE rules SET actions = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(actions), Date.now(), rule.id);
+  }
 };
 
 const putGroup = (db: Database, id: string, values: { name?: string | null; color?: string | null; removed?: number }): void => {
@@ -226,6 +242,22 @@ const putGroup = (db: Database, id: string, values: { name?: string | null; colo
   ).run(id, next.name, next.color, next.removed, Date.now());
 };
 
+/** Makes the group hold exactly these categories; those taken out stand alone or go home. */
+const setMembers = (db: Database, userId: string, group: string, members: readonly string[]): void => {
+  const catalog = loadCatalog(userId);
+  for (const id of members) existing(catalog, id);
+  const wanted = new Set(members);
+  for (const category of catalog.categories) {
+    if (category.removed) continue;
+    if (wanted.has(category.id)) {
+      if (category.group !== group) putCategory(db, category.id, { group_id: group });
+    } else if (category.group === group && category.id !== group) {
+      // A built-in one whose own group this is would otherwise stay.
+      putCategory(db, category.id, { group_id: category.builtIn && builtInGroupOf(category.id) === group ? category.id : null });
+    }
+  }
+};
+
 export const createGroups = (userId: string, inputs: readonly GroupInput[]): string[] => {
   const items = batch(groupInputSchema, inputs);
   const db = openUserDb(userId);
@@ -235,7 +267,8 @@ export const createGroups = (userId: string, inputs: readonly GroupInput[]): str
       if (catalog.groups.filter((group) => !group.builtIn).length >= PERSONAL_LIMITS.groups) throw new PersonalError("limit");
       assertFreeName(catalog, item.name, null);
       const id = newId("grp");
-      putGroup(db, id, { name: item.name, color: item.color ?? null });
+      putGroup(db, id, { name: item.name, color: item.color ?? suggestGroupColor(catalog, id) });
+      if (item.categories) setMembers(db, userId, id, item.categories);
       return id;
     })
   );
@@ -255,19 +288,18 @@ export const updateGroups = (userId: string, patches: readonly GroupPatch[]): vo
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.color !== undefined ? { color: patch.color } : {}),
       });
+      if (patch.categories) setMembers(db, userId, patch.id, patch.categories);
     }
   });
 };
 
-/** Removes own groups; their categories stand alone, or go back to their built-in group. */
+/** Removes groups; their categories stay, standing alone or back in their built-in group. */
 export const deleteGroups = (userId: string, ids: readonly string[]): void => {
   const items = batch(z.string().max(64), ids);
   const db = openUserDb(userId);
   transaction(db, () => {
     for (const id of items) {
-      const group = loadCatalog(userId).group(id);
-      if (!group) throw new PersonalError("not_found", id);
-      if (group.builtIn) throw new PersonalError("protected", id);
+      if (!loadCatalog(userId).group(id)) throw new PersonalError("not_found", id);
       putGroup(db, id, { removed: 1 });
       db.prepare("UPDATE categories SET group_id = NULL WHERE group_id = ?").run(id);
     }
@@ -308,9 +340,16 @@ export const listRules = (userId: string, { withoutDemo = false } = {}): Rule[] 
     .filter((rule) => Object.keys(rule.actions).length > 0);
 
 const sameConditions = (a: RuleConditions, b: RuleConditions): boolean => {
-  const normal = (value: RuleConditions) =>
-    JSON.stringify(Object.entries(value).filter(([, v]) => v !== undefined && v !== false).sort(([x], [y]) => x.localeCompare(y)));
-  return normal(a) === normal(b);
+  const normal = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(normal)
+      : value && typeof value === "object"
+        ? Object.entries(value)
+            .filter(([, v]) => v !== undefined && v !== false)
+            .sort(([x], [y]) => x.localeCompare(y))
+            .map(([key, v]) => [key, normal(v)])
+        : value;
+  return JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 };
 
 /** Own accounts a transfer rule may point to: stored accounts and ones listed as not imported. */
@@ -321,8 +360,15 @@ const assertTargets = (db: Database, userId: string, actions: RuleActions): void
       db.prepare("SELECT 1 FROM own_accounts WHERE id = ?").get(actions.transferAccountId);
     if (!found) throw new PersonalError("not_found", "account");
   }
-  if (actions.category) {
-    const info = loadCatalog(userId).get(actions.category);
+  for (const { debtAccountId } of actions.split ?? []) {
+    if (debtAccountId && !db.prepare("SELECT 1 FROM accounts WHERE id = ? AND type = 'debt'").get(debtAccountId)) {
+      throw new PersonalError("not_found", "debt account");
+    }
+  }
+  const catalog = loadCatalog(userId);
+  for (const category of [actions.category, ...(actions.split ?? []).map((part) => part.category)]) {
+    if (!category) continue;
+    const info = catalog.get(category);
     if (!info || info.removed) throw new PersonalError("not_found", "category");
   }
 };

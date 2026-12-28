@@ -242,7 +242,7 @@ describe("preview", () => {
     const preview = previewRule(userId, { conditions: { text: ["kebab"], amountMin: 1 }, actions: { category: "Groceries" } });
     expect(preview).toMatchObject({ matched: 2, changed: 1, manual: 1 });
     expect(preview.sample).toMatchObject([{ id: first, before: { category: "Dining" }, after: { category: "Groceries" } }]);
-    expect(preview.conflicts).toEqual([{ ruleId: older, count: 2, wins: "this" }]);
+    expect(preview.conflicts).toMatchObject([{ ruleId: older, count: 2, wins: "this" }]);
     expect(listRules(userId)).toHaveLength(1);
   });
 });
