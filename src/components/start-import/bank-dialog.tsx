@@ -58,7 +58,13 @@ export function BankDialog({ selected, languages, onSelect, onClose }: BankDialo
   return (
     <ResponsiveDialog title={t("impage.banks.open")} size="lg" className="md:w-[640px]" open={selected !== null} onOpenChange={(open) => !open && onClose()}>
       <Input type="search" className="min-h-11 flex-none" aria-label={t("banks.search")} placeholder={t("impage.banks.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      {!searching && FEATURED.map(({ country, ids }) => group(t(`banks.country.${country}`), ids.map((item) => chip(byId(item)!, shortName(byId(item)!)))))}
+      {!searching &&
+        FEATURED.map(({ country, ids }) =>
+          group(
+            t(`banks.country.${country}`),
+            ids.map((item) => chip(byId(item)!, shortName(byId(item)!)))
+          )
+        )}
       {searching && found.length > 0 && <div className="flex max-h-44 flex-none flex-wrap content-start gap-1.5 overflow-y-auto">{found.map((item) => chip(item))}</div>}
       {searching && !found.length && (
         <>
@@ -85,7 +91,23 @@ function Guide({ bank }: { bank: Bank }) {
         {bank.app && <StepList title={t("banks.app")} steps={bank.app} format={best} />}
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {[...(bank.notes?.map((item) => t(`banks.note.${item}`)) ?? []), t("impage.banks.format", { format: best })].join(" ")}
+        {[
+          ...(bank.notes?.map((item) => t(`banks.note.${item}`)) ?? []),
+          ...(bank.months ? [`${t("banks.period")}. ${t("banks.period.months", { count: bank.months })}.`] : []),
+          t("impage.banks.format", { format: best }),
+        ].join(" ")}
+      </p>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {bank.confidence !== "unconfirmed" && `${t(`banks.confidence.${bank.confidence}`)}. `}
+        {t("banks.checked", { date: bank.checkedOn })}
+        {bank.help && (
+          <>
+            {" "}
+            <a className="font-semibold text-primary underline" href={bank.help} target="_blank" rel="noreferrer">
+              {t("banks.help")}
+            </a>
+          </>
+        )}
       </p>
     </>
   );
@@ -98,22 +120,30 @@ function StepList({ title, steps, format }: { title: string; steps: readonly Ste
     <div className="flex min-w-0 flex-none flex-col gap-2.5 rounded-2xl bg-subtle p-3.5 [overflow-wrap:anywhere]">
       <h4 className="text-sm font-bold">{title}</h4>
       <ol className="flex flex-col gap-2">
-        {steps.map((step, index) => (
-          <li key={step} className="flex gap-2.5">
-            <span aria-hidden="true" className="grid size-5.5 flex-none place-items-center rounded-full bg-brand-soft text-2xs font-bold text-primary">
-              {index + 1}
-            </span>
-            <span className="text-ui leading-relaxed">
-              {step.startsWith("@") ? (
-                t(`banks.step.${step.slice(1)}`, { format: format ?? "CSV / Excel" })
-              ) : (
-                <>
-                  {t("banks.press")} «<bdi>{step}</bdi>».
-                </>
-              )}
-            </span>
-          </li>
-        ))}
+        {steps.map((item, index) => {
+          const { do: step, at, unsure } = typeof item === "string" ? { do: item, at: undefined, unsure: undefined } : item;
+          const where = at && t(`banks.hint.${at}`);
+          return (
+            <li key={index} className="flex gap-2.5">
+              <span aria-hidden="true" className="grid size-5.5 flex-none place-items-center rounded-full bg-brand-soft text-2xs font-bold text-primary">
+                {index + 1}
+              </span>
+              <span className="text-ui leading-relaxed">
+                {step.startsWith("@") ? (
+                  t(`banks.step.${step.slice(1)}`, {
+                    format: format ?? "CSV / Excel",
+                  })
+                ) : (
+                  <>
+                    {t("banks.press")} «<bdi>{step}</bdi>»{where && ` ${where}`}.
+                  </>
+                )}
+                {where && step.startsWith("@") && <span className="text-muted-foreground"> {where}</span>}
+                {unsure && <span className="text-muted-foreground italic"> {t("banks.unsure")}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
