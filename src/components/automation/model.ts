@@ -182,6 +182,8 @@ export interface EditorState {
   /** Kept from the rule being edited. */
   wholeWords: boolean;
   anywhere: boolean;
+  /** How the texts of each exception match, by its group: the editor has no rows for this. */
+  exceptionMatching: Record<number, Pick<Conditions, "wholeWords" | "anywhere">>;
 }
 
 export const editorState = (initial: RuleDraft | undefined, debtIds: ReadonlySet<string>): EditorState => ({
@@ -190,6 +192,12 @@ export const editorState = (initial: RuleDraft | undefined, debtIds: ReadonlySet
   actions: initial ? actionRows(initial.actions, debtIds) : [newAction("category")],
   wholeWords: initial?.conditions.wholeWords ?? false,
   anywhere: initial?.conditions.anywhere ?? false,
+  exceptionMatching: Object.fromEntries(
+    (initial?.conditions.except ?? []).map(({ wholeWords, anywhere }, index) => [
+      index + 1,
+      { ...(wholeWords && { wholeWords }), ...(anywhere && { anywhere }) },
+    ])
+  ),
 });
 
 /** The rule the editor holds, or null while something is missing. */
@@ -199,10 +207,10 @@ export const draftOf = (state: EditorState): RuleDraft | null => {
   const groups = new Map<number, ConditionRow[]>();
   for (const row of state.exceptions) groups.set(row.group, [...(groups.get(row.group) ?? []), row]);
   const except: Conditions[] = [];
-  for (const rows of groups.values()) {
+  for (const [group, rows] of groups) {
     const exception = conditionsOf(rows);
     if (!exception) return null;
-    if (real(exception)) except.push(exception);
+    if (real(exception)) except.push({ ...exception, ...state.exceptionMatching[group] });
   }
   const hasText = TEXT_FIELDS.some((field) => conditions[field]);
   if (state.wholeWords && hasText) conditions.wholeWords = true;

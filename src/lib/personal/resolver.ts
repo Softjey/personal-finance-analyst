@@ -77,14 +77,17 @@ export interface Resolver {
   catalog: Catalog;
   /** Active rules, strongest first. */
   rules: readonly ActiveRule[];
+  debts?: ReadonlySet<string>;
   resolve(row: ResolveRow): Resolved;
   /** Positions in `rules` of those matching the row. */
   matching(row: MatchRow): number[];
 }
 
 /** The parts of a row under a split, or null when the split cannot apply to it. */
-const splitRow = (row: ResolveRow, parts: readonly SplitPart[]): ResolvedPart[] | null => {
+const splitRow = (row: ResolveRow, parts: readonly SplitPart[], debts: ReadonlySet<string> | undefined): ResolvedPart[] | null => {
   if (row.noSplit || row.manualCategory) return null;
+  // The debt account was removed or became something else: its part would vanish from spending.
+  if (debts && parts.some((part) => part.debtAccountId && !debts.has(part.debtAccountId))) return null;
   // Not to a debt for a row the person called no transfer, nor from the debt account to itself.
   if (parts.some((part) => part.debtAccountId && (row.notTransfer || part.debtAccountId === row.accountId))) return null;
   const amounts = splitAmounts(row.amount, parts);
@@ -99,11 +102,13 @@ const splitRow = (row: ResolveRow, parts: readonly SplitPart[]): ResolvedPart[] 
     .sort((a, b) => Number(a.isInternal) - Number(b.isInternal));
 };
 
-export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): Resolver => {
+/** `debts`: the ids of the debt accounts that exist; without it every part's account is taken to. */
+export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[], debts?: ReadonlySet<string>): Resolver => {
   const matcher = createMatcher(rules.map((rule) => rule.conditions));
   return {
     catalog,
     rules,
+    debts,
     matching: (row) => matcher.match(row),
     resolve(row) {
       let merchant: string | undefined;
@@ -119,7 +124,7 @@ export const createResolver = (catalog: Catalog, rules: readonly ActiveRule[]): 
         excluded ||= actions.exclude === true;
         if (classified) continue;
         if (actions.split) {
-          const parts = splitRow(row, actions.split);
+          const parts = splitRow(row, actions.split, debts);
           if (parts) {
             classified = rule;
             split = parts;
@@ -189,7 +194,8 @@ export const loadResolver = (userId: string, { withoutDemo = false, extra = [] }
         (account) => !openUserDb(userId).prepare("SELECT 1 FROM own_accounts WHERE id = ? AND is_demo = 1").get(account.id)
       )
     : listOwnAccounts(userId);
-  return createResolver(loadCatalog(userId), [...extra, ...rules, ...ownAccountRules(own)]);
+  const debts = openUserDb(userId).prepare("SELECT id FROM accounts WHERE type = 'debt'").all() as unknown as { id: string }[];
+  return createResolver(loadCatalog(userId), [...extra, ...rules, ...ownAccountRules(own)], new Set(debts.map((account) => account.id)));
 };
 
 /** The columns of a stored transaction the resolver reads. */

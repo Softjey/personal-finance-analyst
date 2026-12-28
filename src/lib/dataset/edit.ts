@@ -246,7 +246,8 @@ export const saveRules = (
     if (!same) return { conditions: { text: [pattern] }, actions: { category } };
     rules.push({ ...(rowOf.get(same.id) as Row) });
     if (same.actions.category) replaced.push({ pattern, category: same.actions.category });
-    return { conditions: same.conditions, actions: { ...same.actions, transferAccountId: undefined, notTransfer: undefined, category } };
+    const actions = { ...same.actions, transferAccountId: undefined, notTransfer: undefined, split: undefined, category };
+    return { conditions: same.conditions, actions };
   });
   return { rules, createdRules: createRules(userId, inputs).created, replaced };
 };

@@ -210,7 +210,7 @@ export const deleteCategories = (userId: string, removals: readonly CategoryRemo
       // An own category without a replacement falls back by the sign of each row.
       putCategory(db, id, { hidden: 1, removed: info.builtIn ? 0 : 1, replaced_by: moveTo ?? (info.builtIn ? none : null) });
       // Categories hidden into this one follow it.
-      db.prepare("UPDATE categories SET replaced_by = ? WHERE replaced_by = ? AND id != ?").run(moveTo, id, id);
+      db.prepare("UPDATE categories SET replaced_by = ? WHERE replaced_by = ? AND id != ?").run(moveTo ?? none, id, id);
       moveRules(db, userId, id, moveTo);
     }
   });

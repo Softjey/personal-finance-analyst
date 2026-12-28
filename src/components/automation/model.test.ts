@@ -56,6 +56,16 @@ describe("the rule editor", () => {
   });
 });
 
+describe("exceptions", () => {
+  it("keeps how their texts match when the rule is edited", () => {
+    const rule: RuleDraft = {
+      conditions: { merchant: ["atb"], except: [{ text: ["bp"], wholeWords: true }, { description: ["123"], anywhere: true }] },
+      actions: { category: "Groceries" },
+    };
+    expect(roundTrip(rule)).toEqual(rule);
+  });
+});
+
 describe("splitting", () => {
   it("needs a whole, or amounts with at most one rest", () => {
     expect(splitValid([{ percent: 60, category: "Dining" }, { percent: 30, category: "Groceries" }])).toBe(false);

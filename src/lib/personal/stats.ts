@@ -52,9 +52,11 @@ export const ruleStats = (userId: string): RuleStats[] => {
   const enabled: Resolver = loadResolver(userId);
   const disabled: ActiveRule[] = rules.filter((rule) => !rule.enabled);
   const off = disabled.length ? createResolver(enabled.catalog, disabled) : null;
-  // One resolver per split rule, to ask whether its split fits a row.
-  const splits = new Map(
-    enabled.rules.filter((rule) => rule.actions.split).map((rule) => [rule.id, createResolver(enabled.catalog, [rule])])
+  // One resolver per rule that may not fit a row (a split, a transfer), to ask whether it does.
+  const conditional = new Map(
+    enabled.rules
+      .filter((rule) => rule.actions.split || rule.actions.transferAccountId)
+      .map((rule) => [rule.id, createResolver(enabled.catalog, [rule], enabled.debts)])
   );
 
   for (const row of loadRows(userId)) {
@@ -69,8 +71,8 @@ export const ruleStats = (userId: string): RuleStats[] => {
       own.matched += 1;
       if (row.manual_category) own.manual += 1;
       let effects = effectsOf(rule.actions).filter(([field]) => !(row.manual_category && field === "classification"));
-      // A split that does not fit the row leaves the choice to the next rule.
-      if (rule.actions.split && !splits.get(rule.id)!.resolve(input).split) {
+      // A split or transfer that does not fit the row leaves the choice to the next rule.
+      if (conditional.has(rule.id) && !row.manual_category && !conditional.get(rule.id)!.resolve(input).ruleId) {
         effects = effects.filter(([field]) => field !== "classification");
       }
       let wins = rule.actions.exclude === true;

@@ -2,6 +2,7 @@
 
 /** «Розділити суму»: the parts of a payment, each to a category or to a person's debt. */
 import { XIcon } from "lucide-react";
+import { useState, type ComponentProps } from "react";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatNumber } from "@/lib/format";
@@ -18,6 +19,25 @@ const COLORS = ["#f97316", "#0f766e", "#6366f1", "#db2777", "#ca8a04", "#0ea5e9"
 export interface Debt {
   id: string;
   name: string;
+}
+
+/** Keeps what is being typed: "12," and "0." are not numbers yet and must not be rewritten. */
+function NumberInput({ value, onText, ...props }: { value: number | ""; onText: (text: string) => void } & Omit<ComponentProps<"input">, "value" | "onChange">) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      {...props}
+      inputMode="decimal"
+      value={typed ?? value}
+      onChange={(event) => {
+        const text = event.target.value;
+        if (!/^\d*([.,]\d{0,2})?$/.test(text)) return;
+        setTyped(text);
+        onText(text);
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
 }
 
 /** How much of the example payment each part gets; null where it cannot be told. */
@@ -66,7 +86,7 @@ export function SplitView({
         const share = amounts[index];
         const person = debts.find((item) => item.id === part.debtAccountId)?.name;
         return (
-          <fieldset key={index} className={cn(boxed, "m-0 flex-none border-0")}>
+          <fieldset key={`${parts.length}:${index}`} className={cn(boxed, "m-0 flex-none border-0")}>
             <legend className="sr-only">{name(index)}</legend>
             <div className="flex items-center justify-between gap-2 text-ui">
               <span className="flex items-center gap-2 font-semibold">
@@ -85,16 +105,17 @@ export function SplitView({
             <div className="grid grid-cols-[92px_1fr] gap-2 sm:grid-cols-[92px_1fr_1fr]">
               <label className="relative flex items-center">
                 <span className="sr-only">{t(`auto.split.${mode}`)}</span>
-                <input
+                <NumberInput
+                  // Another way of dividing starts from its own numbers.
+                  key={mode}
                   className={cn(boxField, "num font-semibold", mode === "percent" && "pr-7")}
-                  inputMode="decimal"
                   placeholder={mode === "amount" && part.rest ? t("auto.split.rest") : "0"}
                   value={mode === "percent" ? (part.percent || "") : part.rest ? "" : (part.amount || "")}
-                  onChange={(event) => {
-                    const value = Number(event.target.value.replace(",", ".")) || 0;
+                  onText={(text) => {
+                    const value = Number(text.replace(",", ".")) || 0;
                     const to = debt ? { debtAccountId: part.debtAccountId } : { category: part.category };
                     // An emptied amount takes what is left.
-                    set(index, mode === "percent" ? { ...to, percent: value } : event.target.value === "" ? { ...to, rest: true } : { ...to, amount: value });
+                    set(index, mode === "percent" ? { ...to, percent: value } : text === "" ? { ...to, rest: true } : { ...to, amount: value });
                   }}
                 />
                 {mode === "percent" && <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-ui text-muted-foreground">%</span>}

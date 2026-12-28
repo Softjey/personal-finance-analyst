@@ -127,7 +127,8 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         refund_of: null,
         money_back_category: null,
         money_back: null,
-        mirrorOf: of,
+        // The row or part it mirrors, so that the two pair up.
+        mirrorOf: mirror.of,
       });
       resolved.set(id, { category: "Internal Transfer", isInternal: true, merchant: from, excluded: resolved.get(of)!.excluded, source: "rule" });
     }

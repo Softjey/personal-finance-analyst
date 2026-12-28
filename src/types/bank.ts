@@ -155,7 +155,7 @@ export interface BankTransaction {
   split?: { of: string; index: number; count: number; total: number };
   /** Set on a row shown in another currency: its own one and the rate of its date that was applied. */
   restated?: { currency: string; rate: number };
-  /** Computed other side of a transfer into a virtual account: the id of the row it mirrors. */
+  /** Computed other side of a transfer into a virtual account: the id of the row (or split part) it mirrors. */
   mirrorOf?: string;
 }
 

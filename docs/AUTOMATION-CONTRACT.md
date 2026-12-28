@@ -74,7 +74,7 @@ interface BankTransaction {
 - A list that wants one line per payment groups by `split.of` and shows `split.total`.
 - A rule's split is **skipped** (the next rule may decide) for a row with a manual category, a linked
   transfer or money-back mark, when fixed amounts do not fit the payment, or when a debt part cannot
-  apply (row marked «не переказ», or the row is in that debt account).
+  apply (row marked «не переказ», the row is in that debt account, or that debt account no longer exists).
 - A manual category on a split payment overrides the whole split.
 
 ## HTTP

@@ -209,7 +209,7 @@ export const netRefunds = (
   };
   // The other parts of split purchases: a refund of the purchase lowers them too.
   const parts = new Map<string, BankTransaction[]>();
-  for (const row of input) {
+  for (const row of all.values()) {
     if (row.split && row.id !== row.split.of && !row.isInternalTransfer) {
       parts.set(row.split.of, [...(parts.get(row.split.of) ?? []), row]);
     }
@@ -247,7 +247,15 @@ export const netRefunds = (
     if (!present.has(original.id)) {
       // A purchase made after the period says nothing about it.
       if (original.bookingDateISO <= row.bookingDateISO) {
-        earlierPurchases.push({ refund: row, original, back: back * atRateOf(original, row) });
+        // A split purchase was spent in several categories: each gets its share back.
+        const shares = [original, ...(parts.get(original.id) ?? [])];
+        const whole = shares.reduce((sum, part) => sum + Math.abs(part.amount), 0);
+        const wanted = back * atRateOf(original, row);
+        const covered = Math.min(wanted, whole);
+        shares.forEach((part, at) => {
+          const share = (covered * Math.abs(part.amount)) / whole + (at === 0 ? wanted - covered : 0);
+          earlierPurchases.push({ refund: row, original: part, back: share });
+        });
         keepRest(back);
       } else rows.push(row);
       return;

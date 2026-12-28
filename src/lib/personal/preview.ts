@@ -4,7 +4,7 @@ import { createResolver, loadResolver, type ActiveRule, type Resolved } from "./
 import { ruleInputSchema, type RuleInput } from "./schemas";
 import { effectsOf, loadRows, resolveInput, type StoredRow } from "./stats";
 import { storedId } from "./split";
-import { PersonalError } from "./store";
+import { listRules, PersonalError } from "./store";
 import type { RuleActions, RuleExample } from "./types";
 
 export interface PreviewState {
@@ -93,11 +93,16 @@ export const previewRule = (userId: string, input: RuleInput, { ruleId, limit = 
     if (at >= 0) {
       position = at;
       rules.splice(at, 1);
+    } else {
+      // A switched-off rule keeps its place too: below the rules above it that are on.
+      const stored = listRules(userId);
+      const own = stored.findIndex((rule) => rule.id === ruleId);
+      if (own >= 0) position = stored.slice(0, own).filter((rule) => rule.enabled).length;
     }
   }
   if (parsed.data.enabled !== false) rules.splice(position, 0, candidate);
-  const next = createResolver(current.catalog, rules);
-  const only = createResolver(current.catalog, [candidate]);
+  const next = createResolver(current.catalog, rules, current.debts);
+  const only = createResolver(current.catalog, [candidate], current.debts);
 
   const result: RulePreview = { matched: 0, changed: 0, manual: 0, splitSkipped: 0, sample: [], conflicts: [] };
   const conflicts = new Map<string, Conflict>();
