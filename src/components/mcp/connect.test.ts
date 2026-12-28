@@ -20,6 +20,22 @@ describe("one-click links", () => {
     expect(link.searchParams.get("connectorUrl")).toBe(URL_);
   });
 
+  it("opens Gemini's own add dialog with the address, not its home page", () => {
+    const link = new URL(of("gemini", "link").href);
+    expect(link.origin + link.pathname).toBe("https://gemini.google.com/customize/connectors");
+    expect(link.searchParams.get("mcp_url")).toBe(URL_);
+  });
+
+  it("sends nobody to a bare home page", () => {
+    for (const { id } of ASSISTANTS) {
+      const action = connectAction(id, { url: URL_ });
+      if ((action.kind === "open" || action.kind === "link") && action.href.startsWith("https:")) {
+        expect(new URL(action.href).pathname, id).not.toBe("/");
+      }
+    }
+    expect(of("mistral", "open").href).toBe("https://chat.mistral.ai/connections");
+  });
+
   it("carries the server in the app links", () => {
     const cursor = new URL(of("cursor", "link").href);
     expect(cursor.href.startsWith("cursor://anysphere.cursor-deeplink/mcp/install?")).toBe(true);
@@ -61,7 +77,7 @@ describe("commands and settings", () => {
 
   it("writes each editor's settings in its own shape", () => {
     expect(JSON.parse(of("zed", "copy").text)).toEqual({ context_servers: { "personal-finance-analyst": { url: URL_ } } });
-    expect(JSON.parse(of("jetbrains", "copy").text)).toEqual({ mcpServers: { "personal-finance-analyst": { url: URL_ } } });
+    expect(JSON.parse(of("raycast", "copy").text)).toEqual({ mcpServers: { "personal-finance-analyst": { url: URL_ } } });
     expect(of("antigravity", "copy").text).toBe(URL_);
   });
 });
@@ -70,7 +86,7 @@ describe("every assistant", () => {
   it("has an action, and its texts in every language", () => {
     for (const info of ASSISTANTS) {
       connectAction(info.id, { url: URL_ });
-      const keys = [`mcp.desc.${info.id}`, ...Array.from({ length: info.steps ?? 0 }, (_, i) => `mcp.steps.${info.id}.${i + 1}`)];
+      const keys = [`mcp.desc.${info.id}`, ...(info.note ? [`mcp.note.${info.id}`] : []), ...Array.from({ length: info.steps ?? 0 }, (_, i) => `mcp.steps.${info.id}.${i + 1}`)];
       for (const key of keys) for (const lang of LANGS) expect(translations[lang][key], `${lang} ${key}`).toBeTruthy();
     }
     expect(new Set(ASSISTANTS.map((info) => info.id)).size).toBe(ASSISTANTS.length);

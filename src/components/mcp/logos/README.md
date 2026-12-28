@@ -24,7 +24,6 @@ trademarks. Do not recolour or distort them. The only change made to the files i
 | `devin.svg` | Devin | `@lobehub/icons-static-svg` 1.107.0, `icons/devin-color.svg` | MIT |
 | `vscode.svg` | Visual Studio Code | `devicon` 2.18.0, `icons/vscode/vscode-original.svg` | MIT |
 | `zed.svg` | Zed | `devicon` 2.18.0, `icons/zed/zed-original.svg` | MIT |
-| `jetbrains.svg` | JetBrains | `devicon` 2.18.0, `icons/jetbrains/jetbrains-original.svg` | MIT |
 | `raycast.svg` | Raycast | `simple-icons` 16.42.0, `icons/raycast.svg` | CC0 1.0 |
 
 ## `@lobehub/icons-static-svg`
