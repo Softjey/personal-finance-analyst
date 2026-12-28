@@ -220,10 +220,7 @@ export function AccountsView() {
                       <div className={dangerBox} role="alert">
                         <strong>{t("edit.deleteAccountTitle", { name: account.accountAlias })}</strong>
                         <p className={sub}>
-                          {t("edit.deleteAccountBody", {
-                            transactions: account.transactionCount,
-                            planned: f.allTransactions.filter((row) => row.isPlanned && row.accountId === account.id).length,
-                          })}
+                          {t("edit.deleteAccountBody", { transactions: account.transactionCount })}
                         </p>
                         <Chips>
                           <Button variant="destructive" disabled={busy} onClick={() => void remove(account)}>

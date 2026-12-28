@@ -120,8 +120,6 @@ export interface BankTransaction {
   balanceAfterPivot: number;
   category: TransactionCategory;
   isInternalTransfer: boolean;
-  /** True for forecasted/expected transactions that are not yet in a statement. */
-  isPlanned: boolean;
   order: number;
   /** Set on a refund row to the id of the purchase it reverses. */
   refundOf?: string;

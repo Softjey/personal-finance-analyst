@@ -44,16 +44,6 @@ interface TransactionRow extends StoredRowColumns {
   money_back: number | null;
 }
 
-interface PlannedRow {
-  id: string;
-  account_id: string;
-  date: string;
-  description: string;
-  counterparty: string | null;
-  amount: number;
-  category: TransactionCategory | null;
-}
-
 /** Where rows land when nothing knows what they were. */
 const UNSORTED = new Set<TransactionCategory>(["Other Expense", "Other Income", "Online Payments"]);
 
@@ -84,7 +74,6 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
   const rows = db
     .prepare("SELECT * FROM transactions ORDER BY date, seq, rowid")
     .all() as unknown as TransactionRow[];
-  const planned = db.prepare("SELECT * FROM planned_transactions ORDER BY date, rowid").all() as unknown as PlannedRow[];
   const { catalog, resolved, mirrors } = applyRules(userId, accountRows, rows, rates);
 
   // Stored rows of each account, with the computed other sides of transfers among them by date.
@@ -190,7 +179,6 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
         category,
         categoryGroup: catalog.groupOf(category),
         isInternalTransfer: isInternal,
-        isPlanned: false,
         order: index + 1,
         ...(row.refund_of ? { refundOf: row.refund_of } : {}),
         ...(row.money_back_category && row.amount > 0 ? { refundCategory: catalog.resolve(row.money_back_category, -row.amount) } : {}),
@@ -204,26 +192,6 @@ export const getDataset = async (userId: string | null, options: { rates?: Rates
     account.currentBalance = running;
     accounts.set(account.id, account);
   }
-
-  // Planned rows project the balance forward from today's one.
-  const projected = new Map<string, number>();
-  planned.forEach((row, index) => {
-    const account = accounts.get(row.account_id);
-    if (!account) return;
-    const balanceAfter = round2((projected.get(account.id) ?? account.currentBalance) + row.amount);
-    projected.set(account.id, balanceAfter);
-    const category = catalog.resolve(row.category ?? (row.amount > 0 ? "Other Income" : "Other Expense"), row.amount);
-    transactions.push({
-      ...build(account, { ...row, merchant: row.counterparty ?? row.description }, balanceAfter),
-      valueDate: bankDate(row.date),
-      counterpartyAccount: null,
-      category,
-      categoryGroup: catalog.groupOf(category),
-      isInternalTransfer: category === "Internal Transfer",
-      isPlanned: true,
-      order: 1_000_000 + index,
-    });
-  });
 
   transactions.sort((a, b) =>
     a.bookingDateISO === b.bookingDateISO ? a.order - b.order : a.bookingDateISO.localeCompare(b.bookingDateISO)

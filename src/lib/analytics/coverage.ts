@@ -95,7 +95,7 @@ const datesOf = (rows: BankTransaction[]): string[] => [...new Set(rows.map((row
 
 const bankRows = (accounts: AccountSummary[], rows: BankTransaction[]): BankTransaction[] => {
   const ids = new Set(accounts.filter((account) => account.type === "bank").map((account) => account.id));
-  return rows.filter((row) => !row.isPlanned && ids.has(row.accountId));
+  return rows.filter((row) => ids.has(row.accountId));
 };
 
 /**
@@ -194,7 +194,7 @@ const importantAccounts = (data: AccountData[], counted: BankTransaction[], rang
     let spent = 0;
     let received = 0;
     for (const row of counted) {
-      if (row.accountId !== item.account.id || row.isPlanned) continue;
+      if (row.accountId !== item.account.id) continue;
       if (row.amount < 0) spent -= row.amount;
       else received += row.amount;
     }

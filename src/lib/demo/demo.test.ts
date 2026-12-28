@@ -16,7 +16,6 @@ describe("demo data", () => {
     expect(generateDemo("2026-06-15")).toEqual(demo);
     expect(demo.transactions.every((row) => row.date <= "2026-06-15")).toBe(true);
     expect(new Set(demo.transactions.map((row) => row.date.slice(0, 7))).size).toBe(13);
-    expect(demo.planned.every((row) => row.date > "2026-06-15")).toBe(true);
   });
 
   it("covers the dashboard features, keeps balances positive and is removable", async () => {
@@ -35,7 +34,7 @@ describe("demo data", () => {
     expect(data.transactions.filter((row) => row.refundOf).length).toBe(2);
     expect(data.transactions.some((row) => row.isInternalTransfer)).toBe(true);
     expect(data.transactions.some((row) => row.category === "Subscriptions & Apps")).toBe(true);
-    expect(data.transactions.filter((row) => !row.isPlanned && row.balanceAfter < 0)).toEqual([]);
+    expect(data.transactions.filter((row) => row.balanceAfter < 0)).toEqual([]);
 
     removeDemo(userId);
     const after = await getDataset(userId);

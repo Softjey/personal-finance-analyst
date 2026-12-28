@@ -68,7 +68,6 @@ const kowalski = (): Household => {
   b.habit({ account: "mbank", times: [1, 2], spend: [90, 260], merchants: ["Kocia Karma Sklep", "Weterynarz Łapa"], category: "Home & Household", tags: ["cat"] });
   b.house.rules.push({ pattern: "Kocia Karma", category: "Home & Household" }, { pattern: "Weterynarz", category: "Home & Household" });
   for (const month of MONTHS) b.transfer("mbank", "save", month, 29, 1500);
-  b.house.planned.push({ account: "mbank", date: "2027-01-15", amount: -2150, description: "PZU ubezpieczenie", category: "Insurance" });
   return b.house;
 };
 

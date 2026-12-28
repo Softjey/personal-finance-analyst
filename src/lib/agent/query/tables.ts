@@ -20,7 +20,7 @@ const MAX_DAILY_ROWS = 100_000;
 
 export const TABLES: Record<string, { note: string; columns: Column[] }> = {
   transactions: {
-    note: "Every bank row, plus planned ones with includePlanned. Money in is positive, money out negative.",
+    note: "Every bank row. Money in is positive, money out negative.",
     columns: [
       ["id", "TEXT"],
       ["date", "TEXT", "yyyy-MM-dd"],
@@ -48,7 +48,6 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["category_group", "TEXT"],
       ["is_transfer", "INTEGER", "money moved between own accounts"],
       ["transfer_of", "TEXT", "id of the other side"],
-      ["is_planned", "INTEGER"],
       ["refund_of", "TEXT", "id of the refunded purchase"],
       ["money_back_category", "TEXT", "category that money paid back lowers, without one purchase"],
       ["source", "TEXT", "import, manual, agent or demo"],
@@ -91,17 +90,6 @@ export const TABLES: Record<string, { note: string; columns: Column[] }> = {
       ["income", "REAL"],
       ["expense", "REAL"],
       ["net", "REAL"],
-    ],
-  },
-  planned: {
-    note: "Expected future payments.",
-    columns: [
-      ["id", "TEXT"],
-      ["account_id", "TEXT"],
-      ["date", "TEXT"],
-      ["description", "TEXT"],
-      ["amount", "REAL", "in the account currency"],
-      ["category", "TEXT"],
     ],
   },
   categories: {
@@ -148,7 +136,7 @@ const stamp = (time: number): string => new Date(time).toISOString().slice(0, 19
 /** A category or group as the person knows it. */
 const named = (catalog: Catalog, id: string): string => catalog.customName(id) ?? id;
 
-const transactionRows = (userId: string, data: BankDataset, view: View, includePlanned: boolean) => {
+const transactionRows = (userId: string, data: BankDataset, view: View) => {
   const catalog = loadCatalog(userId);
   const stored = new Map(
     (openUserDb(userId).prepare("SELECT id, transfer_of, source, import_id FROM transactions").all() as unknown as Stored[]).map(
@@ -167,8 +155,7 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
     }
     return found;
   };
-  const rows = includePlanned ? data.transactions : data.transactions.filter((row) => !row.isPlanned);
-  return rows.map((row: BankTransaction) => {
+  return data.transactions.map((row: BankTransaction) => {
     const [week, quarter, year] = partsOf(row.bookingDateISO);
     const extra = stored.get(row.id);
     const amount = row.currency === view.currency ? row.amount : convert(data, row.amount, row.currency, view.currency);
@@ -196,7 +183,6 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
       named(catalog, row.categoryGroup ?? catalog.groupOf(row.category)),
       row.isInternalTransfer ? 1 : 0,
       extra?.transfer_of ?? null,
-      row.isPlanned ? 1 : 0,
       row.refundOf ?? null,
       row.refundCategory ? named(catalog, row.refundCategory) : null,
       extra?.source ?? null,
@@ -208,12 +194,11 @@ const transactionRows = (userId: string, data: BankDataset, view: View, includeP
 /** End-of-day balances; the newest day of all data closes every account's line. */
 const dailyRows = (data: BankDataset, view: View) => {
   const out: (string | number)[][] = [];
-  const real = data.transactions.filter((row) => !row.isPlanned);
-  const last = real.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
+  const last = data.transactions.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
   for (const account of data.accounts) {
     if (!account.periodStart) continue;
     const atEnd = new Map<string, number>();
-    for (const row of real) if (row.accountId === account.id) atEnd.set(row.bookingDateISO, row.balanceAfter);
+    for (const row of data.transactions) if (row.accountId === account.id) atEnd.set(row.bookingDateISO, row.balanceAfter);
     const end = account.exportDate && account.exportDate > last ? account.exportDate : last;
     let balance = account.startBalance;
     const day = parseISO(account.periodStart);
@@ -245,7 +230,7 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
   const catalog = loadCatalog(userId);
 
   const rows: Record<keyof typeof TABLES, (string | number | null)[][]> = {
-    transactions: transactionRows(userId, data, view, filters.includePlanned === true),
+    transactions: transactionRows(userId, data, view),
     accounts: data.accounts.map((account) => [
       account.id,
       account.accountAlias,
@@ -263,16 +248,6 @@ export const buildTables = async (userId: string, filters: ViewFilters = {}): Pr
     ]),
     daily_balances: daily,
     months: view.months.map((month) => [month.month, month.status, round2(month.income), round2(month.expense), round2(month.net)]),
-    planned: all<Record<string, string | number | null>>(
-      "SELECT id, account_id, date, description, amount, category FROM planned_transactions ORDER BY date"
-    ).map((row) => [
-      row.id,
-      row.account_id,
-      row.date,
-      row.description,
-      row.amount,
-      row.category === null ? null : named(catalog, String(row.category)),
-    ]),
     categories: catalog.categories
       .filter((item) => !item.removed)
       .map((item) => [item.id, named(catalog, item.id), named(catalog, item.group), item.hidden ? 1 : 0, item.builtIn ? 1 : 0]),

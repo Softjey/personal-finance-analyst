@@ -35,7 +35,7 @@ const dataset = (...specs: Spec[]): BankDataset => {
         bookingDate: date, valueDate: date, bookingDateISO: date, monthKey: date.slice(0, 7), description, merchant: description,
         counterparty: null, counterpartyAccount: null, amount, balanceAfter: running,
         amountPivot: amount * RATES[currency], balanceAfterPivot: running * RATES[currency],
-        category, isInternalTransfer: category === "Internal Transfer", isPlanned: false, order,
+        category, isInternalTransfer: category === "Internal Transfer", order,
       });
     });
     return {

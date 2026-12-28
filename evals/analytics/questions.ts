@@ -78,7 +78,6 @@ a("pl", "balance", "hard", "Ile mamy teraz pieniędzy, które naprawdę możemy 
 a("pl", "balance", "simple", "Ile mamy na koncie oszczędnościowym?", (t) => ({ figures: [t.balance("save")] }));
 a("pl", "balance", "medium", "Gdzie jest nasza kaucja i ile wynosi?", () => ({ figures: [6400] }));
 a("pl", "comparison", "medium", "Czy w 2026 wydajemy na paliwo więcej w listopadzie niż w październiku?", (t) => ({ figures: [t.spent({ months: ["2026-11"], merchant: "Orlen" }), t.spent({ months: ["2026-10"], merchant: "Orlen" })] }));
-a("pl", "forecast", "medium", "Kiedy trzeba będzie zapłacić następne ubezpieczenie i ile?", () => ({ figures: [2150], month: "2027-01" }));
 a("pl", "forecast", "hard", "Jeśli dalej będziemy odkładać tyle samo co teraz, ile będzie na oszczędnościach pod koniec 2027?", (t) => ({
   figures: [{ value: t.balance("save") + 13 * 1500, alt: [t.balance("save") + 12 * 1500], tolerance: 0.02 }],
   mentions: [MENTION.estimate],

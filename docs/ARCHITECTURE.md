@@ -25,7 +25,7 @@ The product must let a person answer any question about their money without us b
 How it is built: `index.ts` is the server API (`loadCatalog`, create/update/delete/reorder in batches for categories, groups, rules, own accounts and memory, `loadResolver`, `previewRule`, `explainRow`); `changes.ts` takes one typed change, which `POST /api/personal` and agents can share. `types.ts`, `catalog.ts`, `schemas.ts` and `pattern.ts` are safe in the browser. Everything that shows a category goes through the catalog (`useI18n().categoryName`, `useCatalog()`), and everything that reads rows goes through the resolver. A rule that sends money to a cash, investment, debt or deposit account adds a computed mirror row there (`mirror:<id>`, never stored). The interface is `/rules`, plus "always for this shop" on a transaction and in the import review.
 
 **Agent tools are the full remote control of the app.** Anything a person can do in the interface, a connected agent can do, plus free-form analysis:
-- Reading: `query` runs read-only SQL over curated views of the user's own data (transactions with converted amounts and resolved categories, accounts, daily balances, categories, rules, planned, imports); the views come from the same pipeline as the dashboard, so figures match. It runs in a worker on an in-memory copy, with no file access, time, memory and output limits. `run_analysis` (JavaScript) stays. Purpose-built tools stay only where they are measurably better than `query`.
+- Reading: `query` runs read-only SQL over curated views of the user's own data (transactions with converted amounts and resolved categories, accounts, daily balances, categories, rules, imports); the views come from the same pipeline as the dashboard, so figures match. It runs in a worker on an in-memory copy, with no file access, time, memory and output limits. `run_analysis` (JavaScript) stays. Purpose-built tools stay only where they are measurably better than `query`.
 - Writing is batch only: every write tool takes a list (or a filter that selects rows), is all or nothing, supports `dry_run`, and answers with counts, a sample and a `change_id`.
 - Deleting is possible: rows, accounts, imports, everything. Every change by an agent or in bulk is kept as an undoable change for 30 days (`list_changes`, `undo_change`, and "History of changes" in the interface). Deleting the account itself stays in the interface.
 - Imports from start to end: hand over files (content or a short-lived upload link), read, ask, fix, categorise, confirm, undo.
@@ -74,7 +74,7 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 
 ## Dataset (`src/lib/dataset/`)
 
-`getDataset(userId | null): Promise<BankDataset>` returns `{ accounts, transactions, ratesToPivot, displayCurrency, isDemo }` (`src/types/bank.ts`). Raw money is stored in the account currency; conversion happens on read. All writes go through `store.ts` (accounts, transactions, planned rows, category rules, settings).
+`getDataset(userId | null): Promise<BankDataset>` returns `{ accounts, transactions, ratesToPivot, displayCurrency, isDemo }` (`src/types/bank.ts`). Raw money is stored in the account currency; conversion happens on read. All writes go through `store.ts` (accounts, transactions, category rules, settings).
 
 - Balances are derived. An account stores one known balance and its date (from a statement; without a date it is the opening balance); the opening balance and every row's running balance follow from the transactions.
 - Without a saved display currency, the currency with the most rows is shown.
@@ -84,7 +84,8 @@ Schema versions through `PRAGMA user_version` with ordered migrations (`migratio
 - Accounts have a type: bank, cash, investment, debt or deposit; the matching dashboard toggles stay. The business-tax toggle is off by default and shown only with Business accounts.
 - Category: manual edit > user rule > import value. User rules (`contains` text -> category) apply to past and future rows, because they are resolved on read. Built-in rules for new rows: `categorize()` in `src/lib/categorize.ts`.
 
-- Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,planned,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings); loading or removing demo data drops it.
+- Manual edits (`edit.ts`, zod shapes in `schemas.ts`) back `/api/{transactions,accounts,rules}`. A balance set by hand is stored as an opening balance, so later entries always move it. Real entries are refused while demo data exists (`demo_data`, or `clearDemo`). The latest change made through the API can be undone for 10 minutes (`POST /api/transactions/undo`, snapshot in the user's own settings); loading or removing demo data drops it.
+- Planned (expected future) payments are switched off for now. The `planned_transactions` table and its rows are kept untouched and read by nothing on screen or in the tools; export/import, undo and account deletion still carry them.
 
 ## Coverage and averages (`src/lib/analytics/coverage.ts`)
 

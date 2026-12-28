@@ -20,27 +20,19 @@ import type { BankTransaction } from "@/types/bank";
 const NEW_CASH = "new-cash";
 
 /**
- * One form for a new or changed transaction, or a planned payment. A new one stays open after saving,
+ * One form for a new or changed transaction. A new one stays open after saving,
  * so several cash purchases can be typed in a row.
  */
-export function TransactionForm({
-  row,
-  planned = false,
-  onClose,
-}: {
-  row?: BankTransaction;
-  planned?: boolean;
-  onClose: () => void;
-}) {
+export function TransactionForm({ row, onClose }: { row?: BankTransaction; onClose: () => void }) {
   const { t, categoryName } = useI18n();
   const f = useFinance();
   const { change, busy } = useChange();
   const offerOtherSide = useOtherSideOffer();
   const amountRef = useRef<HTMLInputElement>(null);
   const cash = f.allAccounts.find((account) => account.type === "cash");
-  const offerCash = !row && !planned && !cash;
+  const offerCash = !row && !cash;
 
-  const [accountId, setAccountId] = useState(row?.accountId ?? (planned ? f.allAccounts[0]?.id : cash?.id) ?? NEW_CASH);
+  const [accountId, setAccountId] = useState(row?.accountId ?? cash?.id ?? NEW_CASH);
   const [currency, setCurrency] = useState(f.baseCurrency);
   const [income, setIncome] = useState(row ? row.amount > 0 : false);
   const [amount, setAmount] = useState(row ? formatInput(Math.abs(row.amount)) : "");
@@ -57,7 +49,7 @@ export function TransactionForm({
     event.preventDefault();
     const value = parseMoney(amount);
     if (value === null || value <= 0) return setError(t("edit.badAmount"));
-    if (!date || date < MIN_DATE || (planned ? date > "2100-12-31" : date > today())) return setError(t("edit.badDate"));
+    if (!date || date < MIN_DATE || date > today()) return setError(t("edit.badDate"));
     setError(null);
     const signed = income ? value : -value;
     const fallback = description.trim() || (category ? categoryName(category) : t(income ? "edit.income" : "edit.expense"));
@@ -68,13 +60,13 @@ export function TransactionForm({
         ...(accountId !== row.accountId ? { accountId } : {}),
         ...(date !== row.bookingDateISO ? { date } : {}),
         ...(signed !== row.amount ? { amount: signed } : {}),
-        ...(!planned && merchant.trim() && merchant.trim() !== shownName ? { merchant: merchant.trim() } : {}),
+        ...(merchant.trim() && merchant.trim() !== shownName ? { merchant: merchant.trim() } : {}),
         ...(description.trim() && description.trim() !== row.description ? { description: description.trim() } : {}),
         ...(category && category !== row.category ? { category } : {}),
-        ...(!planned && internal !== row.isInternalTransfer ? { internal } : {}),
+        ...(internal !== row.isInternalTransfer ? { internal } : {}),
       };
-      const url = `/api/${planned ? "planned" : "transactions"}/${row.id}`;
-      const offer = !planned && patch.internal ? offerOtherSide([row.id]) : [];
+      const url = `/api/transactions/${row.id}`;
+      const offer = patch.internal ? offerOtherSide([row.id]) : [];
       if (await change(() => send("PATCH", url, patch), () => t("edit.saved"), offer)) onClose();
       return;
     }
@@ -88,7 +80,7 @@ export function TransactionForm({
           target = account.id;
           setAccountId(target);
         }
-        return send("POST", planned ? "/api/planned" : "/api/transactions", {
+        return send("POST", "/api/transactions", {
           accountId: target,
           date,
           amount: signed,
@@ -144,9 +136,9 @@ export function TransactionForm({
           </NativeSelect>
         </Field>
         <Field label={t("th.date")}>
-          <input className={editInput} type="date" required value={date} min={MIN_DATE} max={planned ? "2100-12-31" : today()} onChange={(event) => setDate(event.target.value)} />
+          <input className={editInput} type="date" required value={date} min={MIN_DATE} max={today()} onChange={(event) => setDate(event.target.value)} />
         </Field>
-        {row && !planned && (
+        {row && (
           <Field label={t("edit.merchant")} wide>
             <input className={editInput} maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
           </Field>
@@ -155,7 +147,7 @@ export function TransactionForm({
           <input className={editInput} maxLength={300} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
       </div>
-      {row && !planned && (
+      {row && (
         <label className="flex items-start gap-2.5 px-1.5 text-ui leading-[1.35] text-ink-2 max-md:min-h-11 max-md:items-center">
           <Checkbox className="mt-0.5 max-md:mt-0" checked={internal} onCheckedChange={(state) => setInternal(state === true)} />
           {t("edit.internal")}

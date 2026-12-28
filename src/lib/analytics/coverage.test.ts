@@ -25,7 +25,7 @@ const dataset = (...specs: Spec[]): BankDataset => {
         id: `${id}-${order}`, accountId: id, accountAlias: id, accountKind: kind, accountNumber: "", currency: "EUR",
         bookingDate: date, valueDate: date, bookingDateISO: date, monthKey: date.slice(0, 7), description: "x", merchant: "x",
         counterparty: null, counterpartyAccount: null, amount, balanceAfter: running, amountPivot: amount, balanceAfterPivot: running,
-        category, isInternalTransfer: false, isPlanned: false, order, ...extra,
+        category, isInternalTransfer: false, order, ...extra,
       });
     });
     return {

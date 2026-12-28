@@ -55,10 +55,10 @@ describe.each(["EUR", "USD", "UAH"])("parity with the dashboard in %s", (currenc
   });
 });
 
-it("nets the demo refunds, leaves transfers and planned rows out and honours the account flags", () => {
+it("nets the demo refunds, leaves transfers out and honours the account flags", () => {
   const view = buildView(dataset);
   expect(view.analyzed.some((row) => row.refundOf)).toBe(false);
-  expect(view.analyzed.some((row) => row.isInternalTransfer || row.isPlanned)).toBe(false);
+  expect(view.analyzed.some((row) => row.isInternalTransfer)).toBe(false);
   expect(view.accounts.map((account) => account.type)).not.toContain("investment");
   expect(view.accounts.map((account) => account.type)).not.toContain("deposit");
   expect(buildView(dataset, { includeInvestments: true }).balance).toBeGreaterThan(view.balance);

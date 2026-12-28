@@ -125,7 +125,7 @@ export const reviewData = (view: View, dataset: BankDataset) => {
     .map((list) => ({ ...show(list[0]), times: list.length }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const quietMonths = [...byKey(dataset.transactions.filter((row) => !row.isPlanned), (row) => row.accountAlias)].flatMap(([account, list]) => {
+  const quietMonths = [...byKey(dataset.transactions, (row) => row.accountAlias)].flatMap(([account, list]) => {
     const counts = byKey(list, (row) => row.bookingDateISO.slice(0, 7));
     const months = [...counts.keys()].sort();
     if (months.length < 4 || median([...counts.values()].map((found) => found.length)) < 3) return [];
@@ -136,19 +136,6 @@ export const reviewData = (view: View, dataset: BankDataset) => {
       if (!counts.has(month)) missing.push(month);
     }
     return missing.length ? [{ account: clip(account), months: missing.slice(0, 6) }] : [];
-  });
-
-  const real = dataset.transactions.filter((row) => !row.isPlanned);
-  const plannedPaid = dataset.transactions.flatMap((planned) => {
-    if (!planned.isPlanned) return [];
-    const paid = real.find(
-      (row) =>
-        row.accountAlias === planned.accountAlias &&
-        row.amount === planned.amount &&
-        merchantOf(row) === merchantOf(planned) &&
-        daysApart(row.bookingDateISO, planned.bookingDateISO) <= 20
-    );
-    return paid ? [{ planned: show(planned), alreadyPaid: paid.bookingDateISO }] : [];
   });
 
   const unsorted = [...byKey(spending.filter((row) => row.category === "Other Expense" && !pairs.some((pair) => pair.out.id === row.id)), merchantOf)]
@@ -182,7 +169,6 @@ export const reviewData = (view: View, dataset: BankDataset) => {
     stoppedPaying: listed(recurring.filter((item) => !item.active).map(({ merchant, cadence, amount, last }) => ({ merchant, cadence, amount, last }))),
     firstTimePayeesLately: listed(firstSeen),
     monthsMissingFromAnAccount: quietMonths,
-    plannedButAlreadyPaid: listed(plannedPaid),
     largestUnsortedPayees: unsorted.slice(0, 5),
   };
 };

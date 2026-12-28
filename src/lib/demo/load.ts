@@ -1,6 +1,6 @@
 import { format } from "date-fns";
 import { openUserDb } from "@/lib/db";
-import { createAccount, insertPlanned, insertTransactions } from "@/lib/dataset/store";
+import { createAccount, insertTransactions } from "@/lib/dataset/store";
 import { addMemory, createOwnAccounts, createRules } from "@/lib/personal/store";
 import { forgetUndo } from "@/lib/dataset/undo";
 import { generateDemo } from "./generate";
@@ -21,7 +21,6 @@ export const loadDemo = (userId: string, endDate = format(new Date(), "yyyy-MM-d
   removeDemo(userId);
   for (const account of demo.accounts) createAccount(userId, account);
   insertTransactions(userId, demo.transactions);
-  insertPlanned(userId, demo.planned);
   // Examples of the personal model, worded like the person's own.
   createRules(
     userId,

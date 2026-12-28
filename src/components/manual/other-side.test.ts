@@ -3,7 +3,7 @@ import type { BankTransaction } from "@/types/bank";
 import { otherSides } from "./other-side";
 
 const row = (id: string, accountId: string, amount: number, date: string, currency = "PLN") =>
-  ({ id, accountId, amount, currency, bookingDateISO: date, isInternalTransfer: false, isPlanned: false }) as BankTransaction;
+  ({ id, accountId, amount, currency, bookingDateISO: date, isInternalTransfer: false }) as BankTransaction;
 
 const rate = (currency: string) => (currency === "EUR" ? 4.3 : 1);
 

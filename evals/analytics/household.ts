@@ -59,7 +59,6 @@ export interface Household {
   accounts: Account[];
   rows: Row[];
   rules: { pattern: string; category: string }[];
-  planned: { account: string; date: string; amount: number; description: string; category: string }[];
 }
 
 export interface Entry {
@@ -78,7 +77,7 @@ export interface Entry {
 
 export const builder = (id: string, base: Currency) => {
   const random: Rng = rng(`household:${id}`);
-  const house: Household = { id, base, accounts: [], rows: [], rules: [], planned: [] };
+  const house: Household = { id, base, accounts: [], rows: [], rules: [] };
   const add = (entry: Entry & { internal?: boolean }): Row => {
     const last = new Date(Date.UTC(Number(entry.month.slice(0, 4)), Number(entry.month.slice(5)), 0)).getUTCDate();
     const day = Math.min(entry.day ?? random.int(1, 27), last);
@@ -183,16 +182,7 @@ export const toExport = (house: Household): object => {
       importId: null,
       createdAt,
     })),
-    planned: house.planned.map((plan, i) => ({
-      id: `${house.id}-p${i}`,
-      accountId: plan.account,
-      date: plan.date,
-      description: plan.description,
-      counterparty: null,
-      amount: plan.amount,
-      category: plan.category,
-      createdAt,
-    })),
+    planned: [],
     imports: [],
     categoryRules: house.rules.map((rule, i) => ({ id: `${house.id}-r${i}`, ...rule, createdAt })),
     recipes: [],

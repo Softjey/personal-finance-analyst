@@ -18,7 +18,7 @@ const day = (iso: string): number => Date.parse(iso) / 86_400_000;
  */
 export const otherSides = (marked: readonly BankTransaction[], rows: readonly BankTransaction[], rateTo: (currency: string) => number): string[] => {
   const taken = new Set(marked.map((row) => row.id));
-  const open = rows.filter((row) => !row.isInternalTransfer && !row.isPlanned && !row.mirrorOf);
+  const open = rows.filter((row) => !row.isInternalTransfer && !row.mirrorOf);
   const found: string[] = [];
   for (const row of marked) {
     const amount = Math.abs(row.amount) * rateTo(row.currency);

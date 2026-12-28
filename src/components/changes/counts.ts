@@ -3,7 +3,7 @@ import type { TranslateParams } from "@/lib/i18n";
 import type { Counts } from "@/lib/history";
 
 const SHOWN = [
-  "transactions", "accounts", "planned", "rules",
+  "transactions", "accounts", "rules",
   "categories", "category_groups", "own_accounts", "memory", "settings", "chats", "imports",
 ];
 

@@ -15,8 +15,8 @@ export type Section = (typeof SECTIONS)[number];
 const PRICE_CHANGE = 0.05;
 /** Days ahead that "coming up" looks. */
 const AHEAD = 30;
-/** A planned payment this close to an expected one of the same payee is the same payment. */
-const SAME_PAYMENT_DAYS = 7;
+/** A payment a few days late is still expected. */
+const LATE_DAYS = 7;
 /** Payments of an account silent this long are listed, but nothing is promised about the coming days. */
 const FORECAST_STALE_DAYS = 62;
 
@@ -42,13 +42,12 @@ export interface Coming {
   date: string;
   merchant: string;
   amount: number;
-  planned: boolean;
 }
 
 /** Long overdue dates are moved forward; those a few days late are still expected. */
 const upcoming = (date: string, days: number, today: string): string => {
   let next = date;
-  while (daysBetween(next, today) - 1 > SAME_PAYMENT_DAYS) next = isoDay(addDays(parseISO(next), days));
+  while (daysBetween(next, today) - 1 > LATE_DAYS) next = isoDay(addDays(parseISO(next), days));
   return next;
 };
 
@@ -61,12 +60,11 @@ export const sectionOf = (row: Pick<BankTransaction, "category" | "categoryGroup
 };
 
 /**
- * @param rows counted rows of all time in one currency, with the person's filters; no planned rows
- * @param planned rows the person planned, in the same currency
+ * @param rows counted rows of all time in one currency, with the person's filters
  * @param hidden keys the person said are not regular payments
  */
-export const regularPayments = (rows: BankTransaction[], planned: BankTransaction[], hidden: string[], today: string) => {
-  const real = rows.filter((row) => !row.isPlanned && !row.isInternalTransfer && row.bookingDateISO <= today);
+export const regularPayments = (rows: BankTransaction[], hidden: string[], today: string) => {
+  const real = rows.filter((row) => !row.isInternalTransfer && row.bookingDateISO <= today);
   // Each account's data ends on its own day; a payment is not late on an account without a newer statement.
   const ends = new Map<string, string>();
   for (const row of real) if (row.bookingDateISO > (ends.get(row.accountId) ?? "")) ends.set(row.accountId, row.bookingDateISO);
@@ -126,19 +124,13 @@ export const regularPayments = (rows: BankTransaction[], planned: BankTransactio
   const active = shown.filter((item) => item.next !== null);
   const horizon = isoDay(addDays(parseISO(today), AHEAD));
 
-  const coming: Coming[] = planned
-    .filter((row) => row.amount < 0 && row.bookingDateISO >= today && row.bookingDateISO <= horizon)
-    .map((row) => ({ date: row.bookingDateISO, merchant: merchantOf(row), amount: round2(-row.amount), planned: true }));
-  const plannedOnes = [...coming];
+  const coming: Coming[] = [];
   for (const item of active) {
     if (!item.fresh) continue;
     const days = DAYS[item.cadence];
     for (let date = item.next!; date <= horizon; date = isoDay(addDays(parseISO(date), days))) {
       const due = date < today ? today : date;
-      const known = plannedOnes.some(
-        (other) => normalizeText(other.merchant) === normalizeText(item.merchant) && Math.abs(daysBetween(other.date, due) - 1) <= SAME_PAYMENT_DAYS
-      );
-      if (!known) coming.push({ date: due, merchant: item.merchant, amount: item.amount, planned: false });
+      coming.push({ date: due, merchant: item.merchant, amount: item.amount });
     }
   }
   coming.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);

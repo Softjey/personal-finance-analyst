@@ -8,20 +8,17 @@ import { getDataset, DISPLAY_CURRENCY_SETTING } from "@/lib/dataset";
 import { setSetting } from "@/lib/dataset/store";
 import {
   addAccount,
-  addPlanned,
   addTransaction,
   deleteAccount,
-  deletePlanned,
   deleteTransactions,
   setMoneyBack,
   setCategory,
   setInternal,
   updateAccount,
-  updatePlanned,
   updateTransaction,
   LIMITS,
 } from "@/lib/dataset/edit";
-import { accountPatch, date, newAccount, newTransaction, plannedFields } from "@/lib/dataset/schemas";
+import { accountPatch, date, newAccount, newTransaction } from "@/lib/dataset/schemas";
 import {
   addMemory,
   categoryInputSchema,
@@ -264,17 +261,12 @@ const saveTransactions = tool({
 
 const many = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS).optional();
 
-const plannedItem = plannedFields.extend({ category: categoryRef.optional() });
-
 const saveInput = z.strictObject({
   accounts: z
     .array(z.union([accountPatch.extend({ id }), newAccount.extend({ type: newAccount.shape.type.default("bank") })]))
     .max(100)
     .optional()
     .describe("With id: change. Without: a new one (name, currency)."),
-  planned: many(z.union([plannedItem.partial().extend({ id }), plannedItem.extend({ clearDemo: z.boolean().optional() })])).describe(
-    "Expected future payments, amount in the account currency."
-  ),
   rules: z.strictObject({ create: many(ruleInputSchema), update: many(rulePatchSchema), order: idList.optional() }).optional(),
   categories: z.strictObject({ create: many(categoryInputSchema), update: many(categoryPatchSchema) }).optional(),
   groups: z.strictObject({ create: many(groupInputSchema), update: many(groupPatchSchema) }).optional().describe("Groups of categories."),
@@ -296,7 +288,6 @@ const section = (fields: string) => z.looseObject({ create: items, update: items
 
 const saveListed = z.object({
   accounts: items.describe("{name, currency, type?: bank|cash|investment|debt|deposit, kind?: Personal|Business, balance?}; to change: id and any of these, balanceDate?."),
-  planned: items.describe("Expected payments: {accountId, date, amount, description, category?}; to change: id and any of these."),
   rules: z
     .looseObject({ create: items, update: items, order: z.array(z.string()).optional() })
     .optional()
@@ -354,7 +345,7 @@ const save = tool({
   input: saveInput,
   listed: saveListed,
   async run(ctx, input) {
-    const { accounts = [], planned = [], chats = [], settings = {}, dry_run } = input;
+    const { accounts = [], chats = [], settings = {}, dry_run } = input;
     const { userId } = ctx;
     // Balances depend on the date they are for, so read the data once before writing.
     await getDataset(userId);
@@ -365,16 +356,6 @@ const save = tool({
           const { id: accountId, ...patch } = item;
           updateAccount(userId, accountId, patch);
         } else created.push({ account: item.name, id: addAccount(userId, item) });
-      }
-      for (const item of planned) {
-        const category = item.category === undefined ? undefined : categoryId(userId, item.category);
-        if ("id" in item) {
-          const { id: plannedId, ...patch } = item;
-          updatePlanned(userId, plannedId, { ...patch, category });
-        } else {
-          const { clearDemo, ...fields } = item;
-          created.push({ planned: fields.description, id: addPlanned(userId, [{ ...fields, category }], clearDemo)[0] });
-        }
       }
       for (const chat of chats) {
         if (!openUserDb(userId).prepare("UPDATE chats SET title = ? WHERE id = ?").run(chat.title, chat.id).changes) {
@@ -392,14 +373,13 @@ const save = tool({
 const deleteInput = z.strictObject({
   transactions: selector.optional(),
   accounts: idList.optional().describe("With all their transactions."),
-  planned: idsOrAll.optional(),
   rules: idsOrAll.optional(),
   categories: many(categoryRemovalSchema).describe("Own categories; their rows move to moveTo."),
   groups: idList.optional(),
   own_accounts: idsOrAll.optional(),
   memory: idsOrAll.optional(),
   chats: idsOrAll.optional(),
-  everything: z.boolean().optional().describe("All accounts, transactions, planned payments, rules, own categories, own accounts, notes and chats."),
+  everything: z.boolean().optional().describe("All accounts, transactions, rules, own categories, own accounts, notes and chats."),
   dry_run: z.boolean().optional(),
 });
 
@@ -407,7 +387,6 @@ const some = z.union([z.array(z.string()), z.literal("all")]).optional();
 const deleteListed = z.object({
   transactions: z.looseObject({}).optional().describe(selectionText),
   accounts: z.array(z.string()).optional().describe("With their transactions."),
-  planned: some,
   rules: some,
   categories: z.array(z.looseObject({})).optional().describe("Own ones: {id, moveTo}."),
   groups: z.array(z.string()).optional(),
@@ -418,7 +397,7 @@ const deleteListed = z.object({
   dry_run: z.boolean().optional(),
 });
 
-const everyId = (userId: string, table: "accounts" | "planned_transactions" | "rules" | "own_accounts" | "memory_notes" | "chats"): string[] =>
+const everyId = (userId: string, table: "accounts" | "rules" | "own_accounts" | "memory_notes" | "chats"): string[] =>
   (openUserDb(userId).prepare(`SELECT id FROM ${table}`).all() as { id: string }[]).map((row) => row.id);
 
 const deleteChats = (userId: string, ids: string[]): void => {
@@ -446,9 +425,9 @@ const deleteData = tool({
   needsConfirmation: () => true,
   input: deleteInput,
   listed: deleteListed,
-  async run(ctx, { transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything, dry_run }) {
+  async run(ctx, { transactions, accounts, rules, categories, groups, own_accounts, memory, chats, everything, dry_run }) {
     const { userId } = ctx;
-    if (![transactions, accounts, planned, rules, categories, groups, own_accounts, memory, chats, everything].some(Boolean)) {
+    if (![transactions, accounts, rules, categories, groups, own_accounts, memory, chats, everything].some(Boolean)) {
       throw new ToolError("empty", "Say what to delete.");
     }
     const selected = transactions && !everything ? await resolve(userId, transactions) : [];
@@ -457,9 +436,6 @@ const deleteData = tool({
       const listed = (wanted: string[] | "all" | undefined, table: Parameters<typeof everyId>[1]) =>
         everything || wanted === "all" ? everyId(userId, table) : (wanted ?? []);
       for (const item of listed(accounts, "accounts")) deleteAccount(userId, item);
-      // Those of a deleted account are gone already.
-      const left = new Set(everyId(userId, "planned_transactions"));
-      for (const item of listed(planned, "planned_transactions")) if (left.has(item)) deletePlanned(userId, item);
       const ruleIds = listed(rules, "rules");
       for (const part of batches(ruleIds)) deleteRules(userId, part);
       const ownIds = listed(own_accounts, "own_accounts");

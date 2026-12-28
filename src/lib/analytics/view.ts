@@ -39,7 +39,6 @@ export interface ViewFilters {
   accountKind?: AccountKind;
   /** Currency totals are restated in; the user's saved one by default. */
   currency?: string;
-  includePlanned?: boolean;
   includeInvestments?: boolean;
   includeDebts?: boolean;
   includeDeposits?: boolean;
@@ -154,7 +153,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   const model = modelRowsOf(dataset.transactions, dataset.accounts, toggles.investments);
   const all = visibleRows(model, shown, dataset.accounts);
   const scoped = scopedRows(
-    filters.includePlanned ? all : all.filter((row) => !row.isPlanned),
+    all,
     scope,
     base,
     dataset.ratesToPivot
@@ -195,7 +194,7 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   if (list("partial")) warnings.push(`Partly covered months: ${list("partial")}.`);
   if (list("empty")) warnings.push(`Months without any data, left out of the averages: ${list("empty")}.`);
   if (!rows.length && scoped.length && range.start) {
-    const latest = scoped.reduce((max, row) => (!row.isPlanned && row.bookingDateISO > max ? row.bookingDateISO : max), "");
+    const latest = scoped.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
     if (latest) {
       warnings.push(`No transactions from ${range.start} to ${range.end ?? today}. The latest ones are from ${latest}.`);
     }
@@ -223,7 +222,6 @@ export const buildView = (dataset: BankDataset, filters: ViewFilters = {}, today
   if (stats.shortDays !== null) {
     warnings.push(`Only ${stats.shortDays} days of data: the monthly figures are just the money of those days, not a full month.`);
   }
-  if (filters.includePlanned) warnings.push("Includes planned (not yet real) rows.");
 
   return {
     catalog: dataset.catalog,
@@ -266,7 +264,6 @@ export const bankView = (view: View, excludeCategories: string[] = []): View => 
 export const countingOf = (view: View) => {
   const capital = view.filters.capital as { investments: boolean; debts: boolean; deposits: boolean };
   return {
-    planned: view.filters.includePlanned === true,
     investments: capital.investments,
     debts: capital.debts,
     deposits: capital.deposits,

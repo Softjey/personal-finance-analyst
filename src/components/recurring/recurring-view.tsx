@@ -4,7 +4,6 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Notices, useAccountOnly } from "@/components/manual/client";
-import { PlannedSection } from "@/components/manual/planned";
 import { Dot, FoldCard, heroValue, Note, RankList, RankName, rankRow, Trend } from "@/components/bits";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,18 +30,14 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
   const [failed, setFailed] = useState(false);
   const [allComing, setAllComing] = useState(false);
   const money = (value: number) => formatMoney(value, currency);
-  const { analyze, allTransactions, filteredAccounts, rateToBase } = f;
+  const { analyze, filteredAccounts, rateToBase } = f;
   const today = isoDay(new Date());
 
   const report = useMemo(() => {
     // All time: whether something repeats does not depend on the chosen period.
     const { rows } = analyze({ start: null, end: null });
-    const own = new Map(filteredAccounts.map((account) => [account.id, account.currency]));
-    const planned = allTransactions
-      .filter((row) => row.isPlanned && own.has(row.accountId))
-      .map((row) => ({ ...row, amount: currency === row.currency ? row.amount : row.amount * rateToBase(row.currency) }));
-    return regularPayments(rows, planned, hidden, today);
-  }, [analyze, allTransactions, filteredAccounts, rateToBase, currency, hidden, today]);
+    return regularPayments(rows, hidden, today);
+  }, [analyze, hidden, today]);
 
   const spendable = filteredAccounts
     .filter((account) => SPENDABLE.has(account.kind) && !account.isInvestment && !account.isDebt && !account.isDeposit)
@@ -130,14 +125,7 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
           <RankList>
             {coming.map((item, index) => (
               <li key={`${item.date}-${item.merchant}-${index}`} className={rankRow}>
-                <RankName
-                  detail={
-                    <>
-                      {formatDate(item.date)}
-                      {item.planned && ` · ${t("badge.planned")}`}
-                    </>
-                  }
-                >
+                <RankName detail={formatDate(item.date)}>
                   {item.merchant}
                 </RankName>
                 <span className="num font-semibold whitespace-nowrap">{money(item.amount)}</span>
@@ -189,7 +177,6 @@ export function RecurringView({ hidden: saved }: { hidden: string[] }) {
         </FoldCard>
       )}
 
-      <PlannedSection open />
       <Notices />
     </div>
   );

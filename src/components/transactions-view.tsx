@@ -4,7 +4,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { SearchIcon } from "lucide-react";
 import { catSelect, kpiValue } from "@/components/bits";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -118,7 +117,7 @@ export function TransactionsView() {
 
   // Editing works on the stored row: the list may show it converted to another currency.
   const stored = useMemo(() => new Map(f.allTransactions.map((row) => [row.id, row])), [f.allTransactions]);
-  const selectable = shown.filter((row) => !row.isPlanned && !row.mirrorOf).map((row) => row.id);
+  const selectable = shown.filter((row) => !row.mirrorOf).map((row) => row.id);
   // Rows filtered away or deleted drop out of the selection.
   const selected = selectable.filter((id) => picked.has(id));
   const toggle = (id: string) =>
@@ -350,12 +349,12 @@ export function TransactionsView() {
               const source = stored.get(transaction.id) ?? transaction;
               const color = catalog.color(source.category);
               // Computed rows (the other side of a transfer) change by changing what they mirror.
-              const locked = transaction.isPlanned || Boolean(transaction.mirrorOf);
+              const locked = Boolean(transaction.mirrorOf);
               const name = merchantName(transaction);
               // Money that came in and may be somebody paying back.
               const incoming = !locked && source.amount > 0 && !transaction.isInternalTransfer;
-              // Internal and planned rows are not counted. They look muted, but stay readable.
-              const muted = transaction.isPlanned || transaction.isInternalTransfer;
+              // Internal rows are not counted. They look muted, but stay readable.
+              const muted = transaction.isInternalTransfer;
               const td = cn(cell, muted && "text-muted-foreground");
               return (
                 <Fragment key={transaction.id}>
@@ -366,7 +365,7 @@ export function TransactionsView() {
                     <TableCell className={cn(td, "whitespace-nowrap text-muted-foreground @max-[901px]:text-xs @max-[901px]:[grid-area:date]")}>{formatDate(transaction.bookingDateISO)}</TableCell>
                     <TableCell className={cn(td, "max-w-[260px] @max-[901px]:max-w-none @max-[901px]:[grid-area:name]")}>
                       <div className="truncate font-semibold">
-                        {transaction.isPlanned && <Badge>{t("badge.planned")}</Badge>} {name}
+                        {name}
                       </div>
                       {/* What the bank wrote, when the name is not the same words. */}
                       {transaction.description.trim().toLowerCase() !== name.toLowerCase() && <div className="truncate text-ui text-muted-foreground">{transaction.description}</div>}

@@ -21,7 +21,6 @@ describe("filters in the address", () => {
       categories: { mode: "except", names: ["Housing", "Coffee & Bakery"] },
       search: "a&b=c #1",
       excludeTransfers: false,
-      planned: true,
       investments: true,
       debts: false,
       deposits: true,

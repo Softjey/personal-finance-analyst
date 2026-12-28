@@ -18,7 +18,7 @@ export async function GET() {
   // How many rows each category shows, after rules and edits.
   const counts: Record<string, number> = {};
   for (const row of (await getDataset(userId)).transactions) {
-    if (!row.isPlanned && !row.mirrorOf) counts[row.category] = (counts[row.category] ?? 0) + 1;
+    if (!row.mirrorOf) counts[row.category] = (counts[row.category] ?? 0) + 1;
   }
   return Response.json({
     catalog: { categories, groups },
