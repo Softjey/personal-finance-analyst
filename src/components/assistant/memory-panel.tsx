@@ -1,7 +1,7 @@
 "use client";
 
 /** The notes every assistant reads before answering: add, edit in place, delete. */
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ const icon = "size-8 flex-none rounded-lg text-muted-foreground";
 export function MemoryPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   return (
-    <ResponsiveDialog variant="panel" title={t("asst.memory.title")} open={open} onOpenChange={(next) => !next && onClose()}>
+    <ResponsiveDialog variant="panel" className="md:w-[min(400px,100vw)]" title={t("asst.memory.title")} open={open} onOpenChange={(next) => !next && onClose()}>
       <Notes />
     </ResponsiveDialog>
   );
@@ -63,8 +63,8 @@ function Notes() {
   return (
     <>
       <form onSubmit={add} className="flex flex-none gap-2">
-        <Input className="h-11 min-w-0 flex-1" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} placeholder={t("asst.memory.placeholder")} aria-label={t("asst.memory.new")} />
-        <Button type="submit" variant="default" className="h-11 flex-none" disabled={busy || !text.trim()}>
+        <Input className="h-11 min-w-0 flex-1 rounded-[10px]" maxLength={500} value={text} onChange={(event) => setText(event.target.value)} placeholder={t("asst.memory.placeholder")} aria-label={t("asst.memory.new")} />
+        <Button type="submit" variant="default" className="h-11 flex-none rounded-[10px] px-4 text-sm disabled:opacity-100" disabled={busy || !text.trim()}>
           {t("asst.memory.add")}
         </Button>
       </form>
@@ -78,12 +78,12 @@ function Notes() {
         {notes?.map((note) =>
           editing?.id === note.id ? (
             <li key={note.id} className="flex flex-col gap-2 rounded-xl bg-muted p-2">
-              <Textarea autoFocus rows={2} maxLength={500} className="bg-card" aria-label={t("asst.memory.text")} value={editing.text} onChange={(event) => setEditing({ id: note.id, text: event.target.value })} />
+              <Textarea autoFocus rows={2} maxLength={500} className="rounded-lg border-2 border-primary bg-card leading-normal" aria-label={t("asst.memory.text")} value={editing.text} onChange={(event) => setEditing({ id: note.id, text: event.target.value })} />
               <div className="flex gap-2">
-                <Button variant="default" disabled={busy || !editing.text.trim()} onClick={() => void change({ type: "memory.update", items: [{ id: note.id, text: editing.text }] }).then((ok) => ok && setEditing(null))}>
+                <Button variant="default" className="h-9 px-4 text-ui" disabled={busy || !editing.text.trim()} onClick={() => void change({ type: "memory.update", items: [{ id: note.id, text: editing.text }] }).then((ok) => ok && setEditing(null))}>
                   {t("asst.save")}
                 </Button>
-                <Button onClick={() => setEditing(null)}>{t("asst.cancel")}</Button>
+                <Button className="h-9 px-4 text-ui text-foreground" onClick={() => setEditing(null)}>{t("asst.cancel")}</Button>
               </div>
             </li>
           ) : (
@@ -93,7 +93,7 @@ function Notes() {
                 <PencilIcon aria-hidden="true" className="size-4" />
               </Button>
               <Button variant="ghost" size="icon" className={icon} disabled={busy} aria-label={t("asst.memory.delete", { text: note.text })} onClick={() => void change({ type: "memory.delete", ids: [note.id] })}>
-                <Trash2Icon aria-hidden="true" className="size-4" />
+                <XIcon aria-hidden="true" className="size-4" />
               </Button>
             </li>
           )

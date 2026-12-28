@@ -1,7 +1,7 @@
 "use client";
 
 /** The page of someone with their own assistant: a way into each, and the two quieter things. */
-import { ArrowUpRightIcon, BrainIcon, ChevronRightIcon, MessageSquareIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronRightIcon, MessageSquareIcon, MoreHorizontalIcon, PlusIcon, SparkleIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -46,7 +46,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
           const href = chatHome(id);
           const body = (
             <>
-              <BrandMark assistant={id} className="size-12 flex-none border-0" />
+              <BrandMark assistant={id} bare className="size-12" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate text-lg font-semibold">{name}</span>
                 {href && (
@@ -101,7 +101,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
         </Link>
         <button type="button" className={cn(quiet, "border-0")} onClick={onMemory}>
           <Tile>
-            <BrainIcon aria-hidden="true" className="size-4.5" />
+            <SparkleIcon aria-hidden="true" className="size-4.5" />
           </Tile>
           <span className="min-w-0 flex-1 text-sm font-semibold">{t("asst.memory.title")}</span>
           <ChevronRightIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
@@ -110,14 +110,16 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
 
       <ResponsiveDialog
         open={leaving !== null}
+        // As in the design: two answers and no cross.
+        className="md:w-[400px] [&>div:first-child>button]:hidden"
         onOpenChange={(open) => !open && (setLeaving(null), setFailed(false))}
         title={t("asst.disconnect.title", { name: leaving?.name ?? "" })}
         footer={
           <>
-            <Button className={dialogButton} onClick={() => setLeaving(null)}>
+            <Button className={cn(dialogButton, "rounded-[10px] font-semibold text-foreground")} onClick={() => setLeaving(null)}>
               {t("asst.cancel")}
             </Button>
-            <Button className={cn(dialogButton, "bg-bad text-white hover:bg-bad/90 hover:text-white")} disabled={busy} onClick={() => leaving && void disconnect(leaving)}>
+            <Button className={cn(dialogButton, "rounded-[10px] border-0 bg-bad font-semibold text-white hover:bg-bad/90 hover:text-white")} disabled={busy} onClick={() => leaving && void disconnect(leaving)}>
               {t("asst.disconnect.confirm")}
             </Button>
           </>

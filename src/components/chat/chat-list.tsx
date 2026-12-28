@@ -61,7 +61,7 @@ export function ChatList({ currentId, version, onDone }: { currentId: string; ve
   const row = (chat: ChatSummary) => {
     const title = chat.title || t("chat.list.untitled");
     return (
-      <li key={chat.id} className="group/chat flex items-center gap-1">
+      <li key={chat.id} className="group/chat relative flex items-center gap-1">
         {asking === chat.id ? (
           // Keys: a reused button would not take the focus that `autoFocus` gives a new one.
           <Fragment key="ask">
@@ -73,13 +73,13 @@ export function ChatList({ currentId, version, onDone }: { currentId: string; ve
           </Fragment>
         ) : (
           <Fragment key="row">
-            <button type="button" className={cn(titleRow, "cursor-pointer hover:bg-muted aria-[current]:bg-muted")} aria-current={chat.id === currentId ? "true" : undefined} onClick={() => void open(chat.id)}>
+            <button type="button" className={cn(titleRow, "cursor-pointer hover:bg-muted group-hover/chat:pr-9 group-focus-within/chat:pr-9 pointer-coarse:pr-12 aria-[current]:bg-muted")} aria-current={chat.id === currentId ? "true" : undefined} onClick={() => void open(chat.id)}>
               {title}
             </button>
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 flex-none rounded-lg text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover/chat:opacity-100 pointer-fine:focus-visible:opacity-100"
+              className="absolute right-0.5 size-8 flex-none rounded-lg text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover/chat:opacity-100 pointer-fine:focus-visible:opacity-100"
               aria-label={t("chat.list.delete", { title })}
               autoFocus={kept === chat.id}
               onClick={() => setAsking(chat.id)}
@@ -108,7 +108,7 @@ export function ChatList({ currentId, version, onDone }: { currentId: string; ve
         (group) =>
           group.chats.length > 0 && (
             <Fragment key={group.key}>
-              <h2 className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">{t(group.key)}</h2>
+              <h2 className="px-2.5 pt-3 pb-1 text-xs font-normal text-muted-foreground">{t(group.key)}</h2>
               <ul>{group.chats.map(row)}</ul>
             </Fragment>
           )

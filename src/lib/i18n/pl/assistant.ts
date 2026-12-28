@@ -39,6 +39,7 @@ export const assistantPl: Dictionary = {
   "asst.connect.search": "Szukaj asystenta",
   "asst.connect.connected": "Podłączony",
   "asst.connect.button": "Podłącz",
+  "asst.connect.open_named": "Skopiuj adres i otwórz {name}",
   "asst.connect.copy_prompt": "Kopiuj prompt",
   "asst.connect.prompt_hint": "Wklej go do czatu {name}, a połączenie skonfiguruje się samo.",
   "asst.connect.manual": "Ręcznie",

@@ -39,7 +39,12 @@ const DRAWN = 200;
 
 const BrandMark = () => (
   <span className="imp-brand">
-    <span className="imp-logo" aria-hidden="true">₴</span>
+    <span className="imp-logo" aria-hidden="true">
+      {/* The app's own mark, drawn here: inside an assistant there are no icons to import. */}
+      <svg width="10" height="10" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+        <path d="M3 14V9M9 14V4M15 14v-6" />
+      </svg>
+    </span>
     My Finance
   </span>
 );
@@ -50,6 +55,13 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
     {children}
   </section>
 );
+
+/** "1–27 груд." within one month, both dates in full otherwise. */
+const periodText = (lang: Lang, from: string, to: string): string => {
+  if (from === to) return shortDate(lang, from);
+  if (from.slice(0, 7) !== to.slice(0, 7)) return `${shortDate(lang, from)} – ${shortDate(lang, to)}`;
+  return `${Number(from.slice(8, 10))}–${shortDate(lang, to)}`;
+};
 
 export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
   const [card, setCard] = useState<Card | null>(null);
@@ -202,7 +214,7 @@ export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
     counts.known ? plural(cardLang, t.known, counts.known) : "",
     counts.uncategorized ? fill(t.uncategorized, { count: counts.uncategorized }) : "",
   ].filter(Boolean);
-  const period = card.from && (card.from === card.to ? shortDate(cardLang, card.from) : `${shortDate(cardLang, card.from)} – ${shortDate(cardLang, card.to)}`);
+  const period = card.from && periodText(cardLang, card.from, card.to!);
   const where = [card.accounts.join(", "), listed ? card.currency : period, counts.changed ? fill(t.changed, { count: counts.changed }) : ""];
 
   return (
@@ -246,10 +258,11 @@ export function ImportCard({ draftId, lang, born, refresh, bridge }: Props) {
             value={filter.categories}
             onChange={(categories) => setFilter((current) => ({ ...current, categories }))}
             t={t}
-          />
-          <button type="button" className="imp-option imp-center" onClick={() => setPicking(false)}>
-            {t.show_results} ({matching.length})
-          </button>
+          >
+            <button type="button" className="imp-soft" onClick={() => setPicking(false)}>
+              {plural(cardLang, t.show_results, matching.length)}
+            </button>
+          </CategoryFilter>
         </>
       ) : (
         <Operations card={card} lang={cardLang} t={t} filter={filter} setFilter={setFilter} matching={matching} onPick={() => setPicking(true)} />

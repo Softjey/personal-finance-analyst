@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUpIcon, BrainIcon, HistoryIcon, PaperclipIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, HistoryIcon, PaperclipIcon, PlusIcon, SparkleIcon, SquareIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Recommend } from "@/components/assistant/recommend";
 import { AppImportCard } from "@/components/import-card/app-bridge";
@@ -26,10 +26,13 @@ import { useFollow } from "./use-follow";
 import { focusComposer } from "./focus";
 import { Welcome } from "./welcome";
 
-// The buttons of the chat are a finger high.
-const page = "flex min-w-0 flex-1 gap-6 [&_[data-slot=button]]:min-h-10";
+// On a computer the chat fills the frame: the list of chats runs from top to bottom beside the sidebar,
+// so the shell's padding and footer give way. The banner above, when there is one, keeps its margins.
+const page =
+  "flex min-w-0 flex-1 md:[main:has(>&)]:gap-0 md:[main:has(>&)]:p-0 [main:has(>&)>footer]:hidden max-md:[main:has(>&)]:pb-[calc(60px+max(0.75rem,env(safe-area-inset-bottom)))] md:[main:has(>&)>aside]:mx-6 md:[main:has(>&)>aside]:mt-4";
+const main = "flex min-w-0 flex-1 flex-col md:px-6 md:pt-4";
 const column = "mx-auto w-full max-w-[640px] min-w-0";
-const tool = "size-10 flex-none rounded-[10px] text-muted-foreground";
+const tool = "size-9 min-h-9 flex-none rounded-[10px] text-muted-foreground max-md:size-10";
 
 interface ChatPageProps {
   draft: string | null;
@@ -98,7 +101,7 @@ function Chips({ disabled }: { disabled: boolean }) {
     return [0, 1].map((back) => new Date(now.getFullYear(), now.getMonth() - back, 1));
   });
   const [month, previous] = months.map((date) => new Intl.DateTimeFormat(LANG_LOCALE[lang], { month: "long" }).format(date));
-  const chip = "min-h-7! h-auto rounded-full px-2.5 py-1 text-left text-xs font-medium whitespace-normal";
+  const chip = "min-h-7 h-auto rounded-full px-2.5 py-1 text-left text-xs font-medium whitespace-normal";
   const fill = (key: string) => {
     setText(t(key, { month, previous }));
     focusComposer();
@@ -131,8 +134,8 @@ function ChatHeader({ onHistory, onMemory }: { onHistory: () => void; onMemory: 
       <Button variant="ghost" size="icon" className="size-11 md:hidden" aria-label={t("chat.list.new")} onClick={() => (newChat(), focusComposer())}>
         <PlusIcon aria-hidden="true" className="size-5" />
       </Button>
-      <Button className="gap-2 text-ui max-md:size-11 max-md:border-0 max-md:p-0" aria-label={t("asst.memory")} onClick={onMemory}>
-        <BrainIcon aria-hidden="true" className="size-4 max-md:size-5" />
+      <Button className="gap-2 text-ui text-foreground md:min-h-10 md:rounded-lg md:px-3 max-md:size-11 max-md:border-0 max-md:p-0" aria-label={t("asst.memory")} onClick={onMemory}>
+        <SparkleIcon aria-hidden="true" className="size-4 max-md:size-5" />
         <span className="max-md:hidden">{t("asst.memory")}</span>
       </Button>
     </header>
@@ -273,8 +276,10 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
     </ResponsiveDialog>
   );
   const side = (
-    <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] w-[220px] flex-none self-start overflow-y-auto border-r pr-2 max-md:hidden">
-      <ChatList currentId={chat.id} version={answered} />
+    <aside className="w-[220px] flex-none border-r max-md:hidden">
+      <div className="sticky top-0 max-h-dvh overflow-y-auto px-2 py-5">
+        <ChatList currentId={chat.id} version={answered} />
+      </div>
     </aside>
   );
 
@@ -283,7 +288,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
       <div className={page}>
         {overlay}
         {side}
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className={`${main} gap-4 md:pb-6`}>
           {header}
           <div className={`${column} flex flex-col gap-4`}>
             {!connected && !limit && <Recommend onConnect={onConnect} />}
@@ -314,7 +319,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
     <div className={page}>
       {overlay}
       {side}
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className={`${main} gap-3`}>
         {header}
         <div className={`${column} flex flex-1 flex-col gap-[18px]`}>
           {!connected && !limit && <Recommend onConnect={onConnect} />}
@@ -353,7 +358,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
 
         <form
           // `chat-composer` is where the focus goes back to (focus.ts); on a phone it sits above the navigation.
-          className={`chat-composer ${column} sticky bottom-0 z-20 flex flex-col gap-1 bg-background pt-1 pb-2 max-md:bottom-[calc(60px+max(0.75rem,env(safe-area-inset-bottom)))] max-md:has-[textarea:focus]:bottom-0`}
+          className={`chat-composer ${column} sticky bottom-0 z-20 flex flex-col gap-1 bg-background pt-1 pb-2 md:pb-4 max-md:bottom-[calc(60px+max(0.75rem,env(safe-area-inset-bottom)))] max-md:has-[textarea:focus]:bottom-0`}
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
@@ -397,7 +402,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
                 <Textarea
                   rows={1}
                   // 16px keeps iOS from zooming the page on focus.
-                  className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-0 py-2 text-base leading-[1.5] shadow-none focus-visible:ring-0 focus-visible:outline-none md:text-sm"
+                  className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-0 py-2 text-base leading-[1.5] shadow-none focus-visible:ring-0 focus-visible:outline-none md:text-sm"
                   value={text}
                   aria-label={t("chat.input.label")}
                   placeholder={t("asst.input")}
@@ -423,7 +428,7 @@ function Conversation({ chat, connected, onConnect, onMemory }: { chat: Chat<UIM
                     <SquareIcon aria-hidden="true" className="size-3.5 fill-current" />
                   </Button>
                 ) : (
-                  <Button type="submit" size="icon" variant="default" className="size-10 flex-none rounded-[10px]" aria-label={t("chat.input.send")} disabled={!canSend}>
+                  <Button type="submit" size="icon" variant="default" className="size-9 min-h-9 flex-none rounded-[10px] max-md:size-10" aria-label={t("chat.input.send")} disabled={!canSend}>
                     <ArrowUpIcon aria-hidden="true" className="size-[18px]" />
                   </Button>
                 )}

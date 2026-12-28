@@ -1,7 +1,7 @@
 "use client";
 
 /** Connecting an assistant without leaving the page: a choice, then the one assistant's way in. */
-import { ExternalLinkIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BrandMark } from "@/components/mcp/brand-mark";
@@ -37,6 +37,7 @@ export function ConnectDialog({ view, onPick, onBack, onClose, connected, ...ser
       open={view !== null}
       onOpenChange={(open) => !open && onClose()}
       size="md"
+      className="md:w-[560px] [&>div:last-child]:gap-4"
       title={info ? t("asst.connect.title_named", { name: info.name }) : t("asst.connect.title")}
       onBack={info ? onBack : undefined}
     >
@@ -54,8 +55,8 @@ function Choice({ onPick, connected }: { onPick: (id: AssistantId) => void; conn
     <>
       <div className="grid flex-none grid-cols-4 gap-2 max-xs:grid-cols-2">
         {FIRST.map((id) => (
-          <button key={id} type="button" className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border bg-card px-1 text-sm font-semibold hover:border-primary" onClick={() => onPick(id)}>
-            <BrandMark assistant={id} className="size-9 border-0" />
+          <button key={id} type="button" className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border bg-card px-1 text-sm font-semibold hover:border-primary" onClick={() => onPick(id)}>
+            <BrandMark assistant={id} bare className="size-9" />
             {assistantInfo(id).name}
             {connected.has(id) && <span className="text-2xs font-medium text-primary">✓ {t("asst.connect.connected")}</span>}
           </button>
@@ -66,7 +67,7 @@ function Choice({ onPick, connected }: { onPick: (id: AssistantId) => void; conn
         {rest.map((item) => (
           <li key={item.id}>
             <button type="button" className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[10px] bg-muted px-2.5 text-left text-sm hover:bg-brand-soft" onClick={() => onPick(item.id)}>
-              <BrandMark assistant={item.id} className="size-6 flex-none border-0" />
+              <BrandMark assistant={item.id} bare className="size-[22px]" />
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               {connected.has(item.id) && <span aria-label={t("asst.connect.connected")} className="text-primary">✓</span>}
             </button>
@@ -97,7 +98,7 @@ function Assistant({ info, url, publicUrl, chatgptPlugin }: { info: AssistantInf
   return (
     <>
       <div className="flex flex-none justify-center">
-        <BrandMark assistant={id} className="size-14 border-0" />
+        <BrandMark assistant={id} bare className="size-14" />
       </div>
       {external && (
         <Button asChild variant="default" className={big}>
@@ -115,8 +116,8 @@ function Assistant({ info, url, publicUrl, chatgptPlugin }: { info: AssistantInf
               );
             }}
           >
-            {setup.install ? t("asst.connect.button") : t("mcp.action.open", { name })}
-            <ExternalLinkIcon aria-hidden="true" className="size-4" />
+            {setup.install ? t("asst.connect.button") : t("asst.connect.open_named", { name })}
+            <ArrowUpRightIcon aria-hidden="true" className="size-4" />
           </a>
         </Button>
       )}
@@ -127,7 +128,8 @@ function Assistant({ info, url, publicUrl, chatgptPlugin }: { info: AssistantInf
       )}
       {setup.prompt && (
         <div className="flex flex-none flex-col gap-2">
-          <CopyButton text={t(setup.prompt.key, setup.prompt.params)} label={t("asst.connect.copy_prompt")} className={big} />
+          {/* Without a one-click button the prompt is the way in. */}
+          <CopyButton text={t(setup.prompt.key, setup.prompt.params)} label={t("asst.connect.copy_prompt")} variant={external ? "outline" : "default"} className={big} />
           <span className="text-center text-xs text-muted-foreground">{t("asst.connect.prompt_hint", { name })}</span>
         </div>
       )}

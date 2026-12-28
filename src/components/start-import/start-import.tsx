@@ -4,7 +4,7 @@
  * "Додати виписку". Files are added here and wait on the server; then the person's own assistant, or
  * our chat, imports them. Nothing is reviewed here: that happens in the chat that does the import.
  */
-import { ArrowLeftIcon, ChevronRightIcon, FileTextIcon, ImageIcon, LandmarkIcon, TriangleAlertIcon, UploadIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, ImageIcon, LandmarkIcon, TriangleAlertIcon, UploadIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AllowanceNotice, useAllowance } from "@/components/chat/allowance";
@@ -128,7 +128,13 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
       )}
       onClick={() => bank.open("list")}
     >
-      <LandmarkIcon aria-hidden="true" className={cn("size-6 flex-none", view === "error" && "text-primary")} />
+      {view === "error" ? (
+        <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-primary text-primary-foreground">
+          <LandmarkIcon aria-hidden="true" className="size-5" />
+        </span>
+      ) : (
+        <LandmarkIcon aria-hidden="true" className="size-6 flex-none" />
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[15px] font-bold">{t("impage.banks.open")}</span>
         {view === "error" && <span className="text-xs text-muted-foreground">{t("impage.banks.pick")}</span>}
@@ -149,10 +155,11 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
+    // This page is white cards on grey, unlike the rest of the app.
+    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4 [main:has(>&)]:bg-[#f6f7f9]">
       {view === "assistant" && (
         <button type="button" className="-mb-2 flex min-h-8 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-ui font-semibold text-muted-foreground" onClick={step.close}>
-          <ArrowLeftIcon aria-hidden="true" className="size-4" />
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
           {t("impage.back")}
         </button>
       )}
@@ -305,13 +312,13 @@ function Ask({ connections, toChat }: { connections: ImportStatus["connections"]
         <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#0f3d38] p-4 text-white">
           <div className="flex items-center gap-2.5">
             <span className="flex flex-none gap-1.5">
-              <BrandMark assistant="claude" className="size-8.5 rounded-[9px] border-0 bg-white" />
-              <BrandMark assistant="chatgpt" className="size-8.5 rounded-[9px] border-0 bg-white" />
+              <BrandMark assistant="claude" className="size-8.5 rounded-[9px] border-0 bg-white [&>img]:size-5.5" />
+              <BrandMark assistant="chatgpt" className="size-8.5 rounded-[9px] border-0 bg-white [&>img]:size-5.5" />
             </span>
             <h2 className="text-[15px] leading-snug font-bold">{t("impage.recommend.title")}</h2>
           </div>
           <p className="text-ui leading-relaxed text-[#d9efea]">{t("impage.recommend.body")}</p>
-          <Link href="/connect" className={cn(bigButton, "bg-white text-[#0f3d38] hover:text-[#0f3d38]")}>
+          <Link href="/chat?connect=all" className={cn(bigButton, "bg-white text-[#0f3d38] hover:text-[#0f3d38]")}>
             {t("impage.recommend.connect")}
           </Link>
         </section>
@@ -347,7 +354,7 @@ const choiceLook = cn(choiceRow, "min-h-16 bg-brand-soft hover:bg-brand-soft/70"
 
 function Choice({ choice }: { choice: Exclude<AssistantChoice, { kind: "chat" }> }) {
   const { t } = useI18n();
-  const logo = <BrandMark assistant={choice.assistant} className="size-10 rounded-[10px] border-0 bg-card" />;
+  const logo = <BrandMark assistant={choice.assistant} className="size-10 rounded-[10px] border-0 bg-card [&>img]:size-7" />;
   if (choice.kind === "copy") return <CopyRequest text={choice.text} logo={logo} name={assistantInfo(choice.assistant).name} />;
   return (
     <a href={choice.href} className={choiceLook} {...(choice.newTab && { target: "_blank", rel: "noreferrer" })}>
@@ -355,7 +362,7 @@ function Choice({ choice }: { choice: Exclude<AssistantChoice, { kind: "chat" }>
       <span className="flex-1">
         <ChoiceText title={t("way.send.open", { name: choice.name })} hint={t("impage.sees")} />
       </span>
-      <ChevronRightIcon aria-hidden="true" className="size-4.5 flex-none" />
+      <ArrowUpRightIcon aria-hidden="true" className="size-4.5 flex-none" />
     </a>
   );
 }

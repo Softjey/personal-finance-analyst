@@ -7,8 +7,8 @@ trademarks. Do not recolour or distort them. The only change made to the files i
 
 | File | Company's logo | Taken from | Licence |
 | - | - | - | - |
-| `chatgpt.svg` | OpenAI | `@lobehub/icons-static-svg` 1.107.0, `icons/openai.svg` | MIT |
-| `claude.svg` | Claude | `@lobehub/icons-static-svg` 1.107.0, `icons/claude-color.svg` | MIT |
+| `chatgpt-logo.png` | OpenAI | the app icon, from the approved design | company trademark |
+| `claude-logo.png` | Claude | the app icon, from the approved design | company trademark |
 | `claude-code.svg` | Claude Code | `@lobehub/icons-static-svg` 1.107.0, `icons/claudecode-color.svg` | MIT |
 | `codex.svg` | Codex | `@lobehub/icons-static-svg` 1.107.0, `icons/codex-color.svg` | MIT |
 | `gemini.svg` | Gemini | `@lobehub/icons-static-svg` 1.107.0, `icons/gemini-color.svg` | MIT |
