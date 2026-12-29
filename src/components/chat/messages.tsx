@@ -1,12 +1,11 @@
 "use client";
 
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, FileIcon } from "lucide-react";
 import { memo } from "react";
 import { ConfirmStep } from "@/components/changes/confirm-step";
 import { ChartToolCard } from "@/components/charts-ai/chat-card";
 import type { Counts } from "@/lib/history";
-import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
@@ -88,13 +87,14 @@ export const Message = memo(function Message({
   const user = message.role === "user";
   // `chat-message` is what the page scrolls by (use-follow.ts).
   return (
-    <article className={cn("chat-message flex min-w-0 flex-col gap-2.5 text-[15px] leading-[1.55] [overflow-wrap:anywhere]", user && "items-end")}>
+    <article className={cn("chat-message flex min-w-0 flex-col gap-2.5 text-sm leading-[1.6] [overflow-wrap:anywhere]", user && "items-end")}>
       <h3 className="sr-only">{t(user ? "chat.message.you" : "chat.message.assistant")}</h3>
       {uploads?.length ? (
-        <ul className="flex flex-wrap gap-2" aria-label={t("chat.files.attached")}>
+        <ul className="flex max-w-[80%] flex-wrap justify-end gap-2" aria-label={t("chat.files.attached")}>
           {uploads.map((upload) => (
-            <li key={upload.id}>
-              <Badge>{upload.name}</Badge>
+            <li key={upload.id} className="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-ui font-semibold">
+              <FileIcon aria-hidden="true" className="size-4.5 flex-none text-primary" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{upload.name}</span>
             </li>
           ))}
         </ul>
@@ -103,7 +103,7 @@ export const Message = memo(function Message({
         if (part.type === "text") {
           if (!part.text) return null;
           return user ? (
-            <p key={index} className="max-w-[85%] rounded-[16px_16px_4px_16px] bg-muted px-3.5 py-2.5 whitespace-pre-wrap">
+            <p key={index} className="max-w-[80%] rounded-[16px_16px_4px_16px] bg-muted px-3.5 py-2.5 leading-normal whitespace-pre-wrap">
               {part.text}
             </p>
           ) : (

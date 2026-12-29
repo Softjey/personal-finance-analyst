@@ -25,7 +25,7 @@
 .imp-card button.imp-primary { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--imp-brand); color: #fff; font-weight: 600; }
 .imp-options { display: flex; flex-direction: column; gap: 6px; }
 .imp-card button.imp-option { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--imp-surface); font-weight: 600; text-align: left; }
-.imp-card button.imp-center { justify-content: center; }
+.imp-card button.imp-soft { flex: none; display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--imp-brand) 8%, var(--imp-surface)); color: var(--imp-brand); font-weight: 600; font-size: 13px; }
 .imp-links { display: flex; justify-content: center; gap: 20px; }
 .imp-card button.imp-link { min-height: 32px; padding: 0; font-size: 13px; color: var(--imp-muted); }
 .imp-card input.imp-search { flex: none; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--imp-surface); font-size: 13px; }
@@ -41,14 +41,16 @@
 .imp-row small { font-size: 12px; color: var(--imp-muted); }
 .imp-row b { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .imp-row b.imp-plus { color: var(--imp-brand); }
-.imp-tree { display: flex; flex-direction: column; gap: 6px; }
+.imp-tree { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--imp-surface); }
+.imp-tree input.imp-search { border: 1px solid var(--imp-line); border-radius: 8px; font-size: 14px; }
+.imp-card .imp-tree ul.imp-box { display: block; max-height: 250px; padding: 0; border-radius: 0; background: transparent; }
 .imp-tree-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
 .imp-tree-head .imp-link { color: var(--imp-brand) !important; font-weight: 600; }
 .imp-tree-row { display: flex; align-items: center; gap: 4px; }
-.imp-tree label { display: flex; flex: 1; min-width: 0; min-height: 36px; align-items: center; gap: 10px; cursor: pointer; }
+.imp-tree label { display: flex; flex: 1; min-width: 0; min-height: 40px; align-items: center; gap: 10px; cursor: pointer; }
 .imp-tree input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--imp-brand); }
 .imp-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; }
-.imp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-card button.imp-expand { flex: none; width: 36px; height: 36px; border-radius: 8px; color: var(--imp-muted); font-size: 18px; }
 .imp-card ul.imp-tree-sub { padding-left: 26px; }
 .imp-done { display: flex; align-items: center; gap: 10px; }

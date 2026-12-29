@@ -13,7 +13,7 @@ export function Recommend({ onConnect }: { onConnect: () => void }) {
         <span className="flex flex-none gap-1.5">
           {(["claude", "chatgpt"] as const).map((id) => (
             <span key={id} className="grid size-10 place-items-center rounded-[10px] bg-white max-md:size-[34px]">
-              <BrandMark assistant={id} className="size-7 border-0 max-md:size-[22px]" />
+              <BrandMark assistant={id} bare className="size-7 max-md:size-[22px]" />
             </span>
           ))}
         </span>

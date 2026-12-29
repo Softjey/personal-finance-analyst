@@ -12,6 +12,8 @@ interface Props {
   value: Choice;
   onChange: (value: Choice) => void;
   t: CardStrings;
+  /** What closes the picker, kept under the list. */
+  children?: React.ReactNode;
 }
 
 function Check({ tick, onChange }: { tick: Tick; onChange: () => void }) {
@@ -27,7 +29,7 @@ function Check({ tick, onChange }: { tick: Tick; onChange: () => void }) {
   );
 }
 
-export function CategoryFilter({ tree, value, onChange, t }: Props) {
+export function CategoryFilter({ tree, value, onChange, t, children }: Props) {
   const [query, setQuery] = useState("");
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const all = tree.flatMap((group) => group.categories.map((category) => category.id));
@@ -68,7 +70,7 @@ export function CategoryFilter({ tree, value, onChange, t }: Props) {
                 </label>
                 {!single && (
                   <button type="button" className="imp-expand" aria-expanded={open} aria-label={fill(t.treeExpand, { name: group.name })} onClick={() => toggle(group.id)}>
-                    {open ? "⌄" : "›"}
+                    <span aria-hidden="true">{open ? "⌃" : "⌄"}</span>
                   </button>
                 )}
               </div>
@@ -89,6 +91,7 @@ export function CategoryFilter({ tree, value, onChange, t }: Props) {
         })}
         {shown.length === 0 && <li className="imp-muted imp-pad">{t.treeEmpty}</li>}
       </ul>
+      {children}
     </div>
   );
 }
