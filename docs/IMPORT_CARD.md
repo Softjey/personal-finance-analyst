@@ -22,6 +22,10 @@ The same component (`components/import-card`) runs in the app's own chat and, bu
 - Questions (`lib/import/chat/questions.ts`): how a file reads, which account, what a large transfer to
   or from a person was. Repeated rows, transfers with a matching other side and accounts that share rows
   are decided without asking (`decide.ts`).
+- A row left out is not listed on the card, so doubt keeps it in: a saved operation of another day counts
+  as the same one only when the new statement reaches that day, and two different counterparties never do.
+  A decision made without the person lapses when the row stops repeating that operation (the account
+  changed, the earlier import was undone).
 - What is filtered on the card goes to the model with `ui/update-model-context` and is also stored on the
   draft, so `update_import_draft {type: "selection"}` works where the host does not pass context on.
 

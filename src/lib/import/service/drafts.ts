@@ -414,7 +414,8 @@ export const summarize = (draftId: string, data: DraftData, computed: Computed):
     fileWarnings: data.sources.flatMap((source) => (source.warnings ?? []).map((warning) => ({ file: source.name, ...warning }))),
     canConfirm: questions.accounts.length === 0 && questions.duplicates === 0 && questions.reading === 0 && rows.length > 0,
   };
-  return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow)])) };
+  // The rules are saved by confirming too, so a card that does not show them is out of date.
+  return { ...summary, revision: shortHash(JSON.stringify([summary, rows.map(publicRow), data.rules])) };
 };
 
 export const computeDraft = async (userId: string, draftId: string): Promise<{ data: DraftData; computed: Computed }> => {
@@ -554,6 +555,11 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
       data.readings = { ...data.readings, [layout]: { ...data.readings?.[layout], ...answer } };
     } else if (edit.type === "duplicates") {
       data.includePossible = edit.include;
+      for (const decided of Object.values(data.rows)) {
+        if (decided.decidedOf === undefined) continue;
+        delete decided.include;
+        delete decided.decidedOf;
+      }
     } else if (edit.type === "row") {
       const { id, ...rest } = edit;
       const change: Partial<typeof rest> = rest;
@@ -565,6 +571,7 @@ export const updateDraft = async (userId: string, draftId: string, edits: readon
         change.internal = true;
       }
       const next = { ...data.rows[id], ...change };
+      if (change.include !== undefined) delete next.decidedOf;
       if (change.internal === false) delete next.pairWith;
       // The later of the two says what the user means.
       if (change.category !== undefined && change.internal === undefined) delete next.internal;
@@ -616,17 +623,30 @@ export const markDraftClient = (userId: string, draftId: string, client: string)
   openUserDb(userId).prepare("UPDATE import_drafts SET client = COALESCE(client, ?) WHERE id = ? AND status = 'draft'").run(client, draftId);
 };
 
-export const listDrafts = (userId: string): { id: string; files: string[]; updatedAt: number; expiresAt: number }[] => {
+export interface DraftListItem {
+  id: string;
+  files: string[];
+  /** The waiting files it was made from; two files can share a name. */
+  uploadIds: string[];
+  updatedAt: number;
+  expiresAt: number;
+}
+
+export const listDrafts = (userId: string): DraftListItem[] => {
   cleanupExpired(userId);
   const rows = openUserDb(userId)
     .prepare("SELECT id, data, updated_at AS updatedAt FROM import_drafts WHERE status = 'draft' ORDER BY updated_at DESC")
     .all() as { id: string; data: string; updatedAt: number }[];
-  return rows.map((row) => ({
-    id: row.id,
-    files: [...new Set((JSON.parse(row.data) as DraftData).sources.map((source) => source.name))],
-    updatedAt: row.updatedAt,
-    expiresAt: row.updatedAt + DRAFT_TTL_MS,
-  }));
+  return rows.map((row) => {
+    const data = JSON.parse(row.data) as DraftData;
+    return {
+      id: row.id,
+      files: [...new Set(data.sources.map((source) => source.name))],
+      uploadIds: uploadIdsOf(data),
+      updatedAt: row.updatedAt,
+      expiresAt: row.updatedAt + DRAFT_TTL_MS,
+    };
+  });
 };
 
 /** Drops the draft and the raw files it came from. */

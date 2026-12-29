@@ -9,8 +9,9 @@ import {
 describe("the waiting files", () => {
   it("are those that no draft has taken", () => {
     const upload = (id: string, name: string) => ({ id, name, rowCount: 1, knownRecipe: false, parsed: false });
-    const uploads = [upload("u1", "a.csv"), upload("u2", "b.csv")];
-    expect(waitingFiles({ uploads, drafts: [{ id: "d", files: ["a.csv"] }] })).toEqual([uploads[1]]);
+    // Banks name every export alike: the second one is a new file, not the drafted one.
+    const uploads = [upload("u1", "export.csv"), upload("u2", "export.csv")];
+    expect(waitingFiles({ uploads, drafts: [{ id: "d", files: ["export.csv"], uploadIds: ["u1"] }] })).toEqual([uploads[1]]);
   });
 });
 

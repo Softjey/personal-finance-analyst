@@ -143,8 +143,11 @@ const markDuplicates = (data: DraftData, rows: ComputedRow[], stored: Stored): v
       row.duplicate = exact.has(row.id) ? "exact" : "possible";
       row.duplicateOf = of;
     }
+    // What was decided without the person holds only while the row still repeats the same one.
+    const lapsed = edit?.decidedOf !== undefined && (row.duplicate !== "possible" || row.duplicateOf !== edit.decidedOf);
     row.include =
-      edit?.include ?? (row.duplicate === "exact" ? false : row.duplicate ? data.includePossible ?? null : true);
+      (lapsed ? undefined : edit?.include) ??
+      (row.duplicate === "exact" ? false : row.duplicate ? data.includePossible ?? null : true);
   }
 };
 
