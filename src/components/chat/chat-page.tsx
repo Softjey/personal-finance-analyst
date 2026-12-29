@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUpIcon, BrainIcon, HistoryIcon, PaperclipIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, HistoryIcon, PaperclipIcon, PlusIcon, SparkleIcon, SquareIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Recommend } from "@/components/assistant/recommend";
 import { AppImportCard } from "@/components/import-card/app-bridge";
@@ -132,7 +132,7 @@ function ChatHeader({ onHistory, onMemory }: { onHistory: () => void; onMemory: 
         <PlusIcon aria-hidden="true" className="size-5" />
       </Button>
       <Button className="gap-2 text-ui max-md:size-11 max-md:border-0 max-md:p-0" aria-label={t("asst.memory")} onClick={onMemory}>
-        <BrainIcon aria-hidden="true" className="size-4 max-md:size-5" />
+        <SparkleIcon aria-hidden="true" className="size-4 max-md:size-5" />
         <span className="max-md:hidden">{t("asst.memory")}</span>
       </Button>
     </header>

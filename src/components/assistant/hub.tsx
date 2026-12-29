@@ -1,7 +1,7 @@
 "use client";
 
 /** The page of someone with their own assistant: a way into each, and the two quieter things. */
-import { ArrowUpRightIcon, BrainIcon, ChevronRightIcon, MessageSquareIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronRightIcon, MessageSquareIcon, MoreHorizontalIcon, PlusIcon, SparkleIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -76,7 +76,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem className="rounded-lg px-3 py-2 text-sm text-bad data-[highlighted]:bg-bad-soft" onSelect={() => setLeaving(assistant)}>
-                    {t("asst.own.disconnect_menu")}
+                    {t("asst.own.disconnect", { name })}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -101,7 +101,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
         </Link>
         <button type="button" className={cn(quiet, "border-0")} onClick={onMemory}>
           <Tile>
-            <BrainIcon aria-hidden="true" className="size-4.5" />
+            <SparkleIcon aria-hidden="true" className="size-4.5" />
           </Tile>
           <span className="min-w-0 flex-1 text-sm font-semibold">{t("asst.memory.title")}</span>
           <ChevronRightIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />

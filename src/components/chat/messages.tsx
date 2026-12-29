@@ -103,7 +103,7 @@ export const Message = memo(function Message({
         if (part.type === "text") {
           if (!part.text) return null;
           return user ? (
-            <p key={index} className="max-w-[85%] rounded-[16px_16px_4px_16px] bg-brand-soft px-3.5 py-2.5 whitespace-pre-wrap">
+            <p key={index} className="max-w-[85%] rounded-[16px_16px_4px_16px] bg-muted px-3.5 py-2.5 whitespace-pre-wrap">
               {part.text}
             </p>
           ) : (

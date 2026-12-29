@@ -56,6 +56,10 @@ export const formatMonth = (key: string): string => {
     .replace(/\s*р\.$/, "");
 };
 
+/** `yyyy-MM` for an axis whose year goes without saying: "лип.", "Jul". */
+export const formatMonthShort = (key: string): string =>
+  new Intl.DateTimeFormat(activeLocale, { month: "short", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`));
+
 /** A month as a heading: "November 2026". */
 export const formatMonthLong = (key: string): string => {
   const text = new Intl.DateTimeFormat(activeLocale, { month: "long", year: "numeric", timeZone: "UTC" })
@@ -78,7 +82,7 @@ export const formatNumber = (value: number): string =>
 
 /** A number for a narrow cell: thousands are shortened the way the language does it ("2,5 тис."). */
 export const formatShort = (value: number): string =>
-  new Intl.NumberFormat(activeLocale, value < 1000 ? { maximumFractionDigits: 0 } : { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(activeLocale, Math.abs(value) < 1000 ? { maximumFractionDigits: 0 } : { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 /** An amount as a form field shows it: the language's decimal sign and no grouping. */
 export const formatInput = (value: number): string =>

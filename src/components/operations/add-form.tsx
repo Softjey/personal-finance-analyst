@@ -4,11 +4,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { send, showNotice, useChange, type Result } from "@/components/manual/client";
+import { ChoiceGroup } from "@/components/accounts/choice-group";
 import { DemoNotice, MIN_DATE, today } from "@/components/manual/fields";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCatalog } from "@/lib/catalog-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
@@ -132,13 +132,7 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
 
   return (
     <form className="flex flex-col gap-3.5" onSubmit={submit}>
-      <Segmented aria-label={t("edit.direction")} className="grid grid-cols-3" value={kind} onValueChange={(next) => setKind(next as Kind)}>
-        {KINDS.map((option) => (
-          <SegmentedItem key={option} value={option} className="px-1.5">
-            {t(`ops.add.${option}`)}
-          </SegmentedItem>
-        ))}
-      </Segmented>
+      <ChoiceGroup label={t("edit.direction")} columns={3} value={kind} options={KINDS.map((option) => ({ value: option, label: t(`ops.add.${option}`) }))} onChange={setKind} />
       <div className="flex gap-2">
         <Labelled label={t("ops.add.amount")} className="flex-1">
           <Input autoFocus inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -202,7 +196,7 @@ function AddForm({ accounts, onDone }: { accounts: readonly AccountSummary[]; on
       </Labelled>
       {!transfer && (
         <Labelled label={t("ops.add.merchant")}>
-          <Input maxLength={300} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
+          <Input maxLength={300} placeholder={t("ops.add.merchant.placeholder")} value={merchant} onChange={(event) => setMerchant(event.target.value)} />
         </Labelled>
       )}
       {error && (

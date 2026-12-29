@@ -54,6 +54,7 @@ export const operationsPagePl: Dictionary = {
   "ops.add.cash": "Gotówka",
   "ops.add.date": "Data",
   "ops.add.merchant": "Sprzedawca",
+  "ops.add.merchant.placeholder": "Na przykład targ",
   "ops.add.category": "Kategoria",
   "ops.add.submit": "Dodaj",
   "ops.add.sameAccount": "Wybierz dwa różne konta.",

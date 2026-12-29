@@ -23,6 +23,13 @@ const says = async (expression: string) => textOf(await run(`function render(){ 
 
 const MONTHLY = "SELECT month, ROUND(-SUM(counted), 2) AS spent FROM transactions WHERE counted < 0 GROUP BY 1 ORDER BY 1";
 
+describe("the helpers of a chart", () => {
+  it.each([["uk", "20 тис."], ["pl", "20 tys."], ["en", "20k"]])("shortens thousands the way %s does", async (locale, expected) => {
+    const tree = await runChartCode(userId, 'function render(){ return {tag:"p", children:[short(20000)]}; }', empty, viewOf(640, locale));
+    expect(textOf(tree)).toBe(expected);
+  });
+});
+
 describe("the code of a chart has nothing but its data", () => {
   it.each([
     "fetch",
