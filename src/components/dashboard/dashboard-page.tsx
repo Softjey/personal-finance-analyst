@@ -22,7 +22,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useParams, usePeriodParam, useQueryPatch } from "@/lib/use-query-state";
 import { cn } from "@/lib/utils";
 import { Block, useChartTitle, type PageData } from "./block";
-import { cellClass, EditList, Grid } from "./grid";
+import { cellClass, EditList, Grid, ResizeGrip } from "./grid";
 import { Library, LIBRARY_TABS } from "./library";
 import { rangeOf, useChartSource } from "./use-chart-source";
 import { useDashboard } from "./use-dashboard";
@@ -129,43 +129,40 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
 
   const noRows = f.allTransactions.length === 0;
   const latest = f.allTransactions.reduce((max, row) => (row.bookingDateISO > max ? row.bookingDateISO : max), "");
-  const headerButton = "min-h-10 rounded-lg text-sm max-md:size-10 max-md:px-0";
+  const headerButton = "h-10 min-h-10 rounded-[10px] px-3.5 text-ui font-medium text-foreground max-md:size-10 max-md:px-0";
+  const editButton = "h-[38px] min-h-[38px] rounded-[10px] px-3.5 text-ui font-semibold max-md:min-h-[38px]";
 
   return (
-    <div data-canvas className="mx-auto flex w-full max-w-[1100px] flex-col gap-4">
+    <div className={cn("mx-auto flex w-full max-w-[980px] flex-col gap-4 max-sm:gap-3.5", editing && "gap-[22px]")}>
       {editing ? (
-        <>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft px-3.5 py-2.5">
-              <div className="min-w-0 flex-[1_1_220px]">
-                <h1 className="text-sm font-semibold text-brand-ink">{t("dash.edit.title")}</h1>
-                <p className="text-xs text-brand-ink/80">{t(phone ? "dash.edit.hint.phone" : "dash.edit.hint")}</p>
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button variant="ghost" className="min-h-10 rounded-lg text-sm" onClick={() => setDraft(defaultLayout())}>
-                  {t(phone ? "dash.edit.reset.short" : "dash.edit.reset")}
-                </Button>
-                <Button className="min-h-10 rounded-lg text-sm" onClick={() => patch({ edit: null }, "replace")}>
-                  {t("dash.edit.cancel")}
-                </Button>
-                {!phone && (
-                  <Button className="min-h-10 rounded-lg text-sm" onClick={() => openLibrary()}>
-                    <PlusIcon aria-hidden="true" className="size-4" />
-                    {t("dash.add")}
-                  </Button>
-                )}
-                <Button variant="default" className="min-h-10 rounded-lg text-sm" onClick={done}>
-                  {t("dash.edit.done")}
-                </Button>
-              </div>
+        <header className="flex flex-wrap items-center gap-2 rounded-2xl bg-brand-soft px-3 py-2.5">
+          <div className="flex min-w-40 flex-1 flex-col">
+            <h1 className="text-[15px] font-semibold">{t("dash.edit.title")}</h1>
+            <p className="text-xs text-muted-foreground">{t(phone ? "dash.edit.hint.phone" : "dash.edit.hint")}</p>
           </div>
-        </>
+          <Button className={cn(editButton, "text-foreground")} onClick={() => setDraft(defaultLayout())}>
+            {t(phone ? "dash.edit.reset.short" : "dash.edit.reset")}
+          </Button>
+          <Button className={cn(editButton, "text-foreground")} onClick={() => patch({ edit: null }, "replace")}>
+            {t("dash.edit.cancel")}
+          </Button>
+          {!phone && (
+            <Button className={cn(editButton, "text-foreground")} onClick={() => openLibrary()}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("dash.add")}
+            </Button>
+          )}
+          <Button variant="default" className={editButton} onClick={done}>
+            {t("dash.edit.done")}
+          </Button>
+        </header>
       ) : (
         <PageHeader
           title={t("dash.title")}
-          className="max-md:gap-x-1.5 max-md:[&>div]:gap-1.5"
+          className="max-md:flex-nowrap max-md:gap-x-1.5 [&_h1]:text-2xl max-md:[&>div]:gap-2"
           actions={
             <>
-              <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} className="max-md:gap-1 max-md:px-2 max-md:text-[13px]" />
+              <PeriodPicker value={period} onChange={setPeriod} defaultPeriod={DEFAULT_PERIOD} className="h-10 min-h-10 rounded-[10px] px-3.5 text-ui font-medium text-foreground max-md:gap-1 max-md:px-2.5" />
               <Button className={headerButton} aria-label={t("dash.customize")} onClick={() => patch({ edit: "1" })}>
                 <SlidersHorizontalIcon aria-hidden="true" className="size-4" />
                 <span className="max-md:hidden">{t("dash.customize")}</span>
@@ -208,13 +205,13 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
       {editing && phone ? (
         <>
           <EditList layout={shown} charts={charts} onChange={setDraft} />
-          <Button className="min-h-11 rounded-lg text-sm" onClick={() => openLibrary()}>
+          <Button className="min-h-12 gap-2 rounded-[14px] border-2 border-dashed border-[#99d5cc] bg-transparent text-sm font-semibold text-primary" onClick={() => openLibrary()}>
             <PlusIcon aria-hidden="true" className="size-4" />
             {t("dash.add")}
           </Button>
         </>
       ) : (
-        <Grid>
+        <Grid editing={editing}>
           {shown.items.map((item) => {
             const isNew = fresh?.ids.includes(item.id);
             return (
@@ -224,14 +221,16 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
                 data-drag-id={editing ? item.id : undefined}
                 className={cn(
                   cellClass(item),
-                  "relative rounded-card",
-                  isNew && "outline-3 outline-offset-2 outline-primary",
+                  "relative grid rounded-[22px]",
+                  editing && "outline-2 outline-offset-2 outline-[#5eead4] outline-dashed",
+                  isNew && "outline-3 outline-offset-2 outline-primary outline-solid",
                   reorder.dragged === item.id && "opacity-60",
-                  reorder.target === item.id && "outline-2 outline-dashed outline-primary"
+                  reorder.target === item.id && "outline-primary"
                 )}
               >
-                {isNew && <span className="absolute -top-2.5 left-3 z-10 rounded-full bg-primary px-2 py-0.5 text-2xs font-semibold text-primary-foreground">{t("dash.added.badge")}</span>}
+                {isNew && <span className="absolute -top-3 left-4 z-10 rounded-full bg-primary px-2.5 py-[3px] text-xs font-semibold text-primary-foreground">{t("dash.added.badge")}</span>}
                 {reorder.target === item.id && <span className="absolute inset-x-0 top-2 z-10 mx-auto w-fit rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">{t("dash.edit.drop")}</span>}
+                {editing && <ResizeGrip width={item.width} onWidth={(width) => setDraft(resizeBlock(shown, item.id, width))} />}
                 <Block
                   id={item.id}
                   width={item.width}
@@ -264,13 +263,13 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
             openLibrary("own");
           }}
         >
-          <span className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
-            <SparklesIcon aria-hidden="true" className="size-4" />
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <SparklesIcon aria-hidden="true" className="size-4 text-primary" />
             {t("dash.prompt.title")}
           </span>
           <span className="flex min-w-0 flex-[1_1_300px] gap-2">
-            <Input className="min-h-10 min-w-0 flex-1 bg-card" value={prompt} onChange={(event) => setPrompt(event.target.value)} aria-label={t("dash.prompt.title")} placeholder={t("dash.prompt.placeholder")} />
-            <Button type="submit" variant="default" className="min-h-10 flex-none rounded-lg text-sm">
+            <Input className="min-h-10 min-w-0 flex-1 rounded-[10px] border-[#d5ece7] bg-card text-ui" placeholder={t("dash.prompt.placeholder")} value={prompt} onChange={(event) => setPrompt(event.target.value)} aria-label={t("dash.prompt.title")} />
+            <Button type="submit" variant="default" className="min-h-10 flex-none rounded-[10px] px-3.5 text-ui font-semibold">
               {t("dash.prompt.create")}
             </Button>
           </span>
@@ -278,11 +277,11 @@ export function DashboardPage({ initial }: { initial: DashboardState }) {
       )}
 
       {fresh && (
-        <div role="status" className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-xl bg-foreground px-4 py-2.5 text-ui text-background shadow-menu max-md:bottom-24">
+        <div role="status" className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-xl bg-[#18181b] py-2.5 pr-3 pl-4 text-ui whitespace-nowrap text-white shadow-[0_12px_28px_rgb(0_0_0/0.25)] max-md:bottom-24">
           {t("dash.added.toast", { name: fresh.name })}
           <button
             type="button"
-            className="min-h-8 cursor-pointer border-0 bg-transparent font-semibold text-background underline"
+            className="min-h-8 cursor-pointer rounded-lg border-0 bg-white/15 px-2.5 font-semibold text-white"
             onClick={() => {
               if (editing) setDraft(fresh.previous);
               else void dashboard.save(fresh.previous);

@@ -1,6 +1,7 @@
 "use client";
 
 /** What a chart tool did in our chat: the chart with its button, or the new page with a way back. */
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -51,14 +52,15 @@ function Chart({ title, source, add, added }: { title: string; source: ChartSour
 
   return (
     <div className={card}>
-      <strong>{title}</strong>
+      <strong className="text-sm font-semibold">{title}</strong>
       <ChartBody source={source} />
       {state === "done" ? (
         <p className="text-ui text-muted-foreground" role="status">
           ✓ {t("charts.added")}
         </p>
       ) : (
-        <Button variant="default" className="w-fit" disabled={state === "busy"} onClick={() => void pin()}>
+        <Button variant="default" className="min-h-11 w-full gap-2 rounded-[10px] text-sm" disabled={state === "busy"} onClick={() => void pin()}>
+          <PlusIcon aria-hidden="true" className="size-4" />
           {t("charts.add")}
         </Button>
       )}

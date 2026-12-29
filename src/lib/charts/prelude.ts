@@ -49,11 +49,13 @@ function axes(o, values, draw) {
 function barChart(o) {
   var all = o.series.reduce(function (a, s) { return a.concat(s.values); }, []);
   return axes(o, all, function (g) {
-    var w = Math.max(1, g.step * 0.7 / o.series.length);
+    var slot = Math.max(1, g.step * 0.7 / o.series.length), w = Math.min(28, Math.max(1, slot - 2)), inset = (g.step - slot * o.series.length) / 2;
     return o.series.map(function (s, k) {
       return s.values.map(function (v, i) {
-        return h("rect", { x: g.left + g.step * i + g.step * 0.15 + w * k, y: Math.min(g.y(v || 0), g.y(0)), width: Math.max(1, w - 1),
-          height: Math.abs(g.y(v || 0) - g.y(0)), rx: 2, fill: s.color || color(k) },
+        var x = g.left + g.step * i + inset + slot * k + (slot - w) / 2, zero = g.y(0), end = g.y(v || 0);
+        var down = end > zero ? -1 : 1, r = Math.min(5, w / 2, Math.abs(zero - end));
+        return h("path", { d: "M" + x + " " + zero + "V" + (end + down * r) + "Q" + x + " " + end + " " + (x + r) + " " + end + "H" + (x + w - r) +
+            "Q" + (x + w) + " " + end + " " + (x + w) + " " + (end + down * r) + "V" + zero + "Z", fill: s.color || color(k) },
           h("title", null, (s.name ? s.name + ", " : "") + o.labels[i] + ": " + fmt(v || 0, o.currency)));
       });
     });
