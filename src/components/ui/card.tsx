@@ -1,12 +1,17 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-type CardProps = React.HTMLAttributes<HTMLElement> & { as?: "div" | "section" | "article" | "li"; ref?: React.Ref<HTMLElement> };
+type CardProps = React.HTMLAttributes<HTMLElement> & {
+  as?: "div" | "section" | "article" | "li";
+  ref?: React.Ref<HTMLElement>;
+  /** `raised`: white with a soft shadow, on a grey page. `flat`: a grey block, on a white page. */
+  tone?: "raised" | "flat";
+};
 
-/** The white panel everything sits on. */
-function Card({ as = "section", className, ref, ...props }: CardProps) {
+/** The panel everything sits on. Neither tone has an outline. */
+function Card({ as = "section", tone = "raised", className, ref, ...props }: CardProps) {
   const Comp = as as "section";
-  return <Comp ref={ref} data-slot="card" className={cn("min-w-0 rounded-card border bg-card p-6 text-card-foreground max-sm:p-4.5", className)} {...props} />;
+  return <Comp ref={ref} data-slot="card" className={cn("min-w-0 text-card-foreground", tone === "raised" ? "rounded-[20px] bg-card p-5 shadow-card max-sm:p-4" : "rounded-xl bg-muted p-3.5", className)} {...props} />;
 }
 
 /** Title on one side, its controls on the other. */
@@ -15,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <h2 data-slot="card-title" className={cn("text-title font-semibold tracking-[-0.01em]", className)} {...props} />;
+  return <h2 data-slot="card-title" className={cn("text-base font-semibold", className)} {...props} />;
 }
 
 export { Card, CardHeader, CardTitle };

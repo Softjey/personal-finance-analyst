@@ -32,7 +32,7 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return <SheetPrimitive.Title data-slot="sheet-title" className={cn("text-title font-semibold", className)} {...props} />;
+  return <SheetPrimitive.Title data-slot="sheet-title" className={cn("text-lg font-semibold", className)} {...props} />;
 }
 
 export { Sheet, SheetContent, SheetTitle };

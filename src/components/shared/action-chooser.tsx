@@ -1,8 +1,8 @@
 "use client";
 
 /** The dialog of "+ Add" and of tapping a thing to change it: the assistants, and by hand. */
-import { PencilIcon } from "lucide-react";
 import Link from "next/link";
+import { ManualIcon } from "@/components/icons";
 import { ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ export function ActionChooser({ open, onOpenChange, title, verb, prompt, onManua
   const manual = (
     <>
       <ChoiceIcon>
-        <PencilIcon aria-hidden="true" className="size-5" />
+        <ManualIcon />
       </ChoiceIcon>
       <ChoiceText title={t("assistant.manual")} hint={t("assistant.manual.hint")} />
       <ChoiceChevron />

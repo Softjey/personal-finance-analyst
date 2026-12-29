@@ -6,28 +6,23 @@ export const setFormatLocale = (locale: string): void => {
   activeLocale = locale;
 };
 
-// Node's and the browser's ICU disagree on some symbols (UAH: "грн" vs "₴"), which breaks hydration.
-// Currencies outside this set are shown by their ISO code, identical on both sides.
-const SYMBOL_CURRENCIES = new Set(["PLN", "EUR", "USD", "GBP"]);
-// "narrowSymbol" keeps axis labels short: some locales spell out EUR and USD with the plain "symbol".
-const currencyDisplay = (currency: string): "narrowSymbol" | "code" =>
-  SYMBOL_CURRENCIES.has(currency) ? "narrowSymbol" : "code";
-
+// The amount, then the ISO code, in every language, as the design writes it ("9 183 PLN"). The code is
+// also the same in Node's and the browser's ICU, where symbols differ and break hydration.
 // One minus sign everywhere (the locale data gives a hyphen), and none on what rounds to zero.
 // For the screen only: exports and agent tools format their own numbers.
-const money = (value: number, currency: string, options: Intl.NumberFormatOptions): string =>
-  new Intl.NumberFormat(activeLocale, {
-    style: "currency",
-    currency,
-    currencyDisplay: currencyDisplay(currency),
-    signDisplay: "negative",
-    ...options,
-  })
+const amountText = (value: number, options: Intl.NumberFormatOptions): string =>
+  new Intl.NumberFormat(activeLocale, { useGrouping: "always", signDisplay: "negative", ...options })
     .formatToParts(value)
     .map((part) => (part.type === "minusSign" ? "−" : part.value))
     .join("");
 
-export const formatMoney = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 2 });
+const money = (value: number, currency: string, options: Intl.NumberFormatOptions): string => `${amountText(value, options)}\u00a0${currency}`;
+
+/** Whole amounts have no decimals ("143 PLN"), others have two ("143,50 PLN"). */
+export const formatMoney = (value: number, currency: string): string => {
+  const whole = Math.abs(value - Math.round(value)) < 0.005;
+  return money(value, currency, { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+};
 
 /** A converted, approximate amount: whole units. */
 export const formatMoneyWhole = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 0 });
@@ -35,8 +30,8 @@ export const formatMoneyWhole = (value: number, currency: string): string => mon
 /** An exchange rate: 2 digits would turn 0.0208 into 0.02. */
 export const formatRate = (value: number, currency: string): string => money(value, currency, { maximumFractionDigits: 4 });
 
-export const formatMoneyCompact = (value: number, currency: string): string =>
-  money(value, currency, { notation: "compact", maximumFractionDigits: 1 });
+/** For axes, which carry no currency in the design ("30 тис."); callers may still say which money it is. */
+export const formatMoneyCompact = (...[value]: [value: number, currency?: string]): string => amountText(value, { notation: "compact", maximumFractionDigits: 1 });
 
 /** Whether an amount shows as 0,00: it then gets no sign and no colour. */
 export const isZeroMoney = (value: number): boolean => Math.abs(value) < 0.005;

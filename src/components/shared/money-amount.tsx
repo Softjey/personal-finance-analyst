@@ -2,7 +2,7 @@
 
 /**
  * An amount of money. In another currency than the base one it shows big as "≈ X" in the base
- * currency, with the exact amount small beside it (`layout="row"`) or under it (`"stack"`).
+ * currency, with the exact amount small beside it (`layout="row"`; add `flex-row-reverse` to put it first, as lists do) or under it (`"stack"`).
  */
 import type { ComponentProps } from "react";
 import { useFinance } from "@/lib/finance-context";
@@ -38,8 +38,8 @@ export function MoneyAmount({ amount, currency, signed, date, layout = "row", al
       className={cn(layout === "row" ? "inline-flex flex-wrap items-baseline gap-x-1.5" : "inline-flex flex-col", layout === "stack" && (align === "end" ? "items-end" : "items-start"), className)}
       {...props}
     >
-      <span className={cn("num text-[15px] font-semibold whitespace-nowrap", mainClassName)}>{main}</span>
-      {exact && <span className="num text-xs font-normal whitespace-nowrap text-muted-foreground">{exact}</span>}
+      <span className={cn("num text-[15px] font-semibold tracking-normal whitespace-nowrap", mainClassName)}>{main}</span>
+      {exact && <span className="num text-xs font-normal tracking-normal whitespace-nowrap text-muted-foreground">{exact}</span>}
     </span>
   );
 }

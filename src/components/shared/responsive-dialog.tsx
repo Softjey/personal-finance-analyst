@@ -4,9 +4,9 @@
  * A dialog on a computer, a sheet from the bottom on a phone. `variant="panel"` is the one for details:
  * a panel on the right of a computer screen. Classes do the switching, so nothing jumps on load.
  */
-import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
+import { BackIcon, CloseIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n-context";
 import { useReturnFocus } from "@/lib/use-return-focus";
@@ -31,7 +31,7 @@ export interface ResponsiveDialogProps {
 }
 
 const widths = { sm: "md:w-[440px]", md: "md:w-[520px]", lg: "md:w-[760px]" };
-const iconButton = "size-9 flex-none rounded-lg text-muted-foreground max-md:size-11";
+const iconButton = "size-9 flex-none";
 
 /** Mounts only while open, so that it sees what had the focus before. */
 function Body({ onCloseAutoFocus, ...props }: ComponentProps<typeof Primitive.Content>) {
@@ -57,10 +57,10 @@ export function ResponsiveDialog({ open, onOpenChange, title, header, variant = 
             className
           )}
         >
-          <div className="flex flex-none items-start justify-between gap-3 px-6 pt-5 pb-3.5 max-md:px-4 max-md:pt-3">
+          <div className="flex flex-none items-start justify-between gap-3 px-6 pt-6 pb-3.5 max-md:px-4 max-md:pt-4">
             {onBack && (
               <Button variant="ghost" size="icon" className={cn(iconButton, "-ml-2")} aria-label={t("shared.back")} onClick={onBack}>
-                <ArrowLeftIcon aria-hidden="true" className="size-4.5" />
+                <BackIcon />
               </Button>
             )}
             <div className="min-w-0 flex-1 self-center">
@@ -69,7 +69,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, header, variant = 
             </div>
             <Primitive.Close asChild>
               <Button variant="ghost" size="icon" className={cn(iconButton, "-mr-2")} aria-label={t("shared.close")}>
-                <XIcon aria-hidden="true" className="size-4.5" />
+                <CloseIcon />
               </Button>
             </Primitive.Close>
           </div>
@@ -82,4 +82,4 @@ export function ResponsiveDialog({ open, onOpenChange, title, header, variant = 
 }
 
 /** The two buttons of a footer: the second is the one that goes on. */
-export const dialogButton = "min-h-11 flex-1 rounded-lg text-sm font-medium";
+export const dialogButton = "min-h-11 flex-1 rounded-md text-sm font-medium";

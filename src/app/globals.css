@@ -32,7 +32,7 @@
 
   /* Lines */
   --border: #e4e4e7;
-  --line-soft: #f0f0f1;
+  --line-soft: #f0f0f2;
   --input: #e4e4e7;
 
   /* Brand */
@@ -44,11 +44,19 @@
   --brand-ink: #134e4a;
   --warn-ink: #b45309;
   --sidebar: #fafafa;
+  /* The grey of the pages whose content sits on white cards: analytics, settings, categories, import. */
+  --canvas: #f6f7f9;
+  --switch-off: #d4d4d8;
+  /* The filled button that deletes, and the rows of Settings that do. */
+  --danger: #dc2626;
+  --brand-track: #e7f2f0;
+  --banner: #fef3c7;
+  --banner-ink: #78350f;
 
   /* Money in, money out */
-  --good: #15803d;
-  --good-strong: #067647;
-  --good-soft: #ecfdf3;
+  --good: #0f766e;
+  --good-strong: #0f766e;
+  --good-soft: #ecfdf5;
   --bad: #b91c1c;
   --bad-soft: #fef3f2;
   --bad-line: #fecdca;
@@ -61,15 +69,13 @@
 
   /* Charts */
   --chart-income: #0f766e;
-  --chart-expense: #f97066;
+  --chart-expense: #ef4444;
   --chart-net: #0f172a;
   --chart-grid: #eef0f3;
   --chart-baseline: #cbd5e1;
   --chart-capital: #34d399;
 
-  --scrim: rgb(15 23 42 / 0.45);
-  /* The grey page the white, borderless cards sit on (Analytics). */
-  --canvas: #f6f7f9;
+  --scrim: rgb(9 9 11 / 0.4);
   --radius: 10px;
 }
 
@@ -107,6 +113,12 @@
   --color-brand-ink: var(--brand-ink);
   --color-warn-ink: var(--warn-ink);
   --color-sidebar: var(--sidebar);
+  --color-canvas: var(--canvas);
+  --color-switch-off: var(--switch-off);
+  --color-brand-track: var(--brand-track);
+  --color-danger: var(--danger);
+  --color-banner: var(--banner);
+  --color-banner-ink: var(--banner-ink);
   --color-bad-line: var(--bad-line);
   --color-warn-soft: var(--warn-soft);
   --color-warn-line: var(--warn-line);
@@ -126,12 +138,14 @@
   --radius-xl: 12px;
   --radius-2xl: 14px;
   --radius-card: 16px;
-  --radius-sheet: 18px;
+  --radius-sheet: 16px;
 
-  --shadow-menu: 0 12px 28px rgb(15 23 42 / 0.14);
-  --shadow-dialog: 0 16px 40px rgb(15 23 42 / 0.18);
+  /* The soft shadow under a white card; cards have no outline. */
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 16px rgb(16 24 40 / 0.05);
-  --shadow-segment: 0 1px 2px rgb(16 24 40 / 0.12);
+  --shadow-menu: 0 8px 30px rgb(0 0 0 / 0.14);
+  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.18);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.2);
+  --shadow-segment: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 @theme {
@@ -171,12 +185,10 @@
   letter-spacing: -0.02em;
 }
 
-/* Small capitals over a figure or a column. */
+/* The small grey name of a group of rows or a column. */
 @utility eyebrow {
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted-foreground);
 }
 
@@ -221,12 +233,7 @@
   }
 }
 
-/* A page that asks for the canvas: grey behind, cards lifted by a shadow instead of a line. */
+/* A page outside CANVAS_PATHS that asks for the grey canvas with `data-canvas`. */
 body:has([data-canvas]) {
   background: var(--canvas);
-}
-
-[data-canvas] [data-slot="card"] {
-  border-color: transparent;
-  box-shadow: var(--shadow-card);
 }

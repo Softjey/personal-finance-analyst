@@ -62,10 +62,10 @@ export function DemoBanner() {
   const { signedIn } = useAccount();
   const pathname = usePathname();
   return (
-    <aside className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-primary bg-card py-2 pr-2.5 pl-4 text-ui max-md:justify-center max-sm:gap-1.5 max-sm:p-2">
-      <strong className="max-md:basis-full max-md:text-center max-md:text-[12.5px]">{t("demo.banner")}</strong>
+    <aside className="flex flex-none flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-banner px-6 py-2.5 text-ui font-semibold text-banner-ink max-md:-mt-1 max-md:px-3.5 max-md:py-2 max-md:[margin-inline:calc(var(--page-gutter,16px)*-1)]">
+      <strong className="font-semibold">{t("demo.banner")}</strong>
       {!signedIn ? (
-        <Button asChild variant="default" className="max-sm:min-h-11 max-sm:w-full">
+        <Button asChild variant="default" size="none" className="flex min-h-[34px] items-center rounded-[10px] px-3.5 hover:text-primary-foreground">
           <Link href={signInHref(pathname, "signup")}>{t("account.guest.button")}</Link>
         </Button>
       ) : (
