@@ -1,7 +1,7 @@
 "use client";
 
 /** The "Recurring" tab and an opened guess. */
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Dot } from "@/components/bits";
 import { AssistantActions } from "@/components/shared/assistant-actions";
 import { useCatalog } from "@/lib/catalog-context";
@@ -17,6 +17,9 @@ import { block, blockTitle, itemRow } from "./list";
 /** "≈ 60 PLN": a guess is never to the grosz. */
 const about = (amount: number, currency: string): string => `≈ ${formatMoneyWhole(amount, currency)}`;
 
+/** The total of several guesses is rounder still: to hundreds, from a thousand on. */
+const roughly = (amount: number): number => (amount >= 1000 ? Math.round(amount / 100) * 100 : amount);
+
 export function RecurringList({ guesses, currency, today, onOpen }: { guesses: Guesses; currency: string; today: string; onOpen: (key: string) => void }) {
   const { t, lang } = useI18n();
   const catalog = useCatalog();
@@ -24,7 +27,7 @@ export function RecurringList({ guesses, currency, today, onOpen }: { guesses: G
   const line = (item: Guess, stopped: boolean) => (
     <li key={item.key}>
       <button type="button" className={itemRow} onClick={() => onOpen(item.key)}>
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-col gap-[3px]">
           <span className="truncate text-[15px] font-medium">{item.merchant}</span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Dot color={catalog.color(item.category)} className="size-2" />
@@ -48,7 +51,7 @@ export function RecurringList({ guesses, currency, today, onOpen }: { guesses: G
         <>
           <div className="flex flex-col gap-1">
             <span className="text-ui text-muted-foreground">{t("ops.rec.total")}</span>
-            <span className="num text-[32px] font-semibold">{about(guesses.perMonth, currency)}</span>
+            <span className="num text-[32px] font-semibold">{about(roughly(guesses.perMonth), currency)}</span>
             <span className="text-ui text-muted-foreground">{t("ops.rec.lead")}</span>
           </div>
           <section className="flex flex-col gap-1.5">
@@ -61,7 +64,7 @@ export function RecurringList({ guesses, currency, today, onOpen }: { guesses: G
         <details className="group">
           <summary className={`${blockTitle} flex min-h-10 cursor-pointer list-none items-center gap-1.5 max-md:min-h-11`}>
             {t("ops.rec.stopped", { count: guesses.stopped.length })}
-            <ChevronRightIcon aria-hidden="true" className="size-4 group-open:rotate-90" />
+            <ChevronDownIcon aria-hidden="true" className="size-4 group-open:rotate-180" />
           </summary>
           <ul className={block}>{guesses.stopped.map((item) => line(item, true))}</ul>
         </details>

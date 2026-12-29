@@ -56,7 +56,9 @@ function Draft({
   const [extra, setExtra] = useState(value.extra);
   const [min, setMin] = useState(value.extra.min === null ? "" : formatInput(value.extra.min));
   const [max, setMax] = useState(value.extra.max === null ? "" : formatInput(value.extra.max));
-  const ids = accounts.map((account) => account.id);
+  // Debts and deposits are not offered: the choice is between the accounts money is spent from.
+  const money = accounts.filter((account) => account.type === "bank" || account.type === "cash");
+  const ids = money.map((account) => account.id);
   // Pressed accounts are the ones shown; none pressed is all of them.
   const [picked, setPicked] = useState<string[]>(() => {
     const { mode, names } = value.accounts;
@@ -101,13 +103,13 @@ function Draft({
       }
     >
       <div className="grid flex-none gap-6 md:grid-cols-2">
-        <CategoryTree value={categories} onChange={setCategories} unsorted className="max-h-[52dvh] max-md:max-h-64" />
+        <CategoryTree value={categories} onChange={setCategories} unsorted className="max-h-[52dvh] max-md:max-h-none" />
         <div className="flex flex-col gap-4">
-          {accounts.length > 1 && (
+          {money.length > 1 && (
             <div role="group" aria-label={t("ops.filter.accounts")} className="flex flex-col gap-2">
               <span className={heading}>{t("ops.filter.accounts")}</span>
               <div className="flex flex-wrap gap-1.5">
-                {accounts.map((account) => {
+                {money.map((account) => {
                   const on = picked.includes(account.id);
                   return (
                     <button
@@ -145,7 +147,7 @@ function Draft({
               ] as const).map(([side, text, set]) => (
                 <label key={side} className="flex flex-col gap-1.5 text-ui font-medium">
                   {t(`ops.filter.${side}`)}
-                  <Input inputMode="decimal" autoComplete="off" value={text} onChange={(event) => set(event.target.value)} />
+                  <Input inputMode="decimal" autoComplete="off" placeholder={side === "from" ? "0" : t("ops.filter.noLimit")} value={text} onChange={(event) => set(event.target.value)} />
                 </label>
               ))}
             </div>

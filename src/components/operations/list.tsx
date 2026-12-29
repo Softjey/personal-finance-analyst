@@ -2,8 +2,7 @@
 
 /** The operations, day by day. */
 import { Dot } from "@/components/bits";
-import { MoneyAmount } from "@/components/shared/money-amount";
-import { shiftDays } from "@/lib/analytics/steps";
+import { useMoneyParts } from "@/components/shared/money-amount";
 import { useCatalog } from "@/lib/catalog-context";
 import { useI18n } from "@/lib/i18n-context";
 import { merchantName } from "@/lib/merchant";
@@ -14,7 +13,7 @@ import { shortDay } from "./format";
 
 export const block = "overflow-hidden rounded-xl bg-muted py-1";
 export const blockTitle = "text-ui font-semibold text-muted-foreground";
-export const itemRow = "flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-1.5 text-left text-foreground hover:bg-segment";
+export const itemRow = "flex min-h-17 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-3.5 py-1.5 text-left text-foreground hover:bg-segment";
 
 const TRANSFER_DOT = "#a1a1aa";
 
@@ -26,9 +25,7 @@ export function OperationList({ days, today, onOpen }: { days: Day[]; today: str
   const { t, lang } = useI18n();
   const heading = (date: string) => {
     const text = shortDay(date, lang, today);
-    if (date === today) return t("ops.today", { date: text });
-    if (date === shiftDays(today, -1)) return t("ops.yesterday", { date: text });
-    return text;
+    return date === today ? t("ops.today", { date: text }) : text;
   };
   return (
     <>
@@ -55,30 +52,34 @@ function Item({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void })
   const row = entry.type === "single" ? entry.row : entry.out;
   return (
     <button type="button" className={itemRow} onClick={() => onOpen(entry.id)}>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[15px] font-medium">
-          {entryName(entry)}
-        </span>
+      <span className="flex min-w-0 flex-col gap-[3px]">
+        <span className="truncate text-[15px] font-medium">{entryName(entry)}</span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          {/* The dot never stays alone on a line when the words wrap. */}
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2 flex-none" />
-            {own ? t("ops.transfer") : row.unsorted ? t("ops.unsorted") : categoryName(row.category)}
-          </span>
+          <Dot color={own ? TRANSFER_DOT : row.unsorted ? "var(--warn-ink)" : catalog.color(row.category)} className="size-2" />
+          <span className={cn(!own && row.unsorted && "text-warn-ink")}>{own ? t("ops.transfer") : row.unsorted ? t("ops.unsorted") : categoryName(row.category)}</span>
           {entry.type === "single" && <span>· {row.accountAlias}</span>}
           {entry.type === "single" && row.split && <span>· {t("ops.split.part", { index: row.split.index, count: row.split.count })}</span>}
         </span>
       </span>
-      <MoneyAmount
-        // A transfer has no sign: the money stayed with the person.
+      {/* A transfer has no sign: the money stayed with the person. */}
+      <EntryAmount
         amount={own ? Math.abs(row.amount) : row.amount}
         currency={row.currency}
         date={row.bookingDateISO}
         signed={!own}
-        // The exact amount stands small before the big one.
-        className="flex-none flex-row-reverse"
-        mainClassName={cn(own && "text-muted-foreground", !own && row.amount > 0 && "text-good")}
+        className={cn(own && "text-muted-foreground", !own && row.amount > 0 && "text-good")}
       />
     </button>
+  );
+}
+
+/** One line: the exact amount in a foreign currency small, before the figure in the base one. */
+function EntryAmount({ amount, currency, date, signed, className }: { amount: number; currency: string; date: string; signed: boolean; className?: string }) {
+  const { main, exact } = useMoneyParts(amount, currency, signed, date);
+  return (
+    <span className={cn("num flex-none text-[15px] font-semibold whitespace-nowrap", className)}>
+      {exact && <span className="mr-1.5 text-xs font-normal text-muted-foreground">{exact}</span>}
+      {main}
+    </span>
   );
 }
