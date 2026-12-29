@@ -1,6 +1,6 @@
 /** The look shared by the parts of the «Categories and automation» page and its dialogs. */
 export const shadow = "shadow-card";
-export const panel = `min-w-0 rounded-[20px] bg-card p-0 max-sm:p-0 ${shadow}`;
+export const panel = `min-w-0 rounded-[20px] bg-card p-0 ${shadow}`;
 /** A card of rows divided by hairlines. */
 export const rows = "flex flex-col divide-y divide-line-soft";
 /** The design's dialog: its width, corners and the space above the heading. */

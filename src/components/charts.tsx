@@ -120,7 +120,8 @@ const axes = (points: ReadonlyMap<string, { tick: string }>, from: "zero" | numb
   <YAxis
     key="y"
     tickFormatter={axisNumber}
-    width={46}
+    // "100 тис." is wider than "30 тис.".
+    width="auto"
     tickCount={count}
     ticks={from === "zero" ? undefined : from}
     domain={from === "zero" ? [0, "auto"] : [from[0] ?? 0, from.at(-1) ?? 0]}

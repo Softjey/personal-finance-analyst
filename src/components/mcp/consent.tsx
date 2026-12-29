@@ -60,7 +60,7 @@ function Request(props: Extract<ConsentProps, { problem?: undefined }>) {
     <>
       <div className="flex h-[66px] items-center justify-center gap-3.5">
         {props.assistant ? (
-          <BrandMark assistant={props.assistant} className="size-14 rounded-[14px]" />
+          <BrandMark assistant={props.assistant} bare className="size-[66px]" />
         ) : (
           <span className="grid size-14 flex-none place-items-center rounded-[14px] border text-muted-foreground" aria-hidden="true">
             <BlocksIcon className="size-7" strokeWidth={1.6} />
