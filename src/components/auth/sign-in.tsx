@@ -39,7 +39,7 @@ const ERRORS = [
 const wide = `${guestButton} min-h-10 w-full px-3 max-md:min-h-11`;
 /** Below 16px iOS zooms the page on focus. The focus outline is the one of the guest page's buttons. */
 const field =
-  "h-10 w-full rounded-lg text-sm max-md:h-11 max-md:text-base aria-invalid:border-input focus-visible:border-input focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
+  "h-10 w-full rounded-[8px] text-sm max-md:h-11 max-md:text-base aria-invalid:border-input focus-visible:border-input focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
 const textLink = "cursor-pointer border-0 bg-transparent p-0 underline";
 const lead = "text-center text-ui leading-[1.5] text-muted-foreground";
 const box = "flex flex-col gap-2.5 rounded-lg px-3.5 py-3 text-ui leading-[1.5]";
@@ -124,7 +124,7 @@ export function SignIn(props: SignInProps) {
     <form method="post" action="/api/auth/google">
       <input type="hidden" name="next" value={props.next} />
       {replace && <input type="hidden" name="replace" value="1" />}
-      <Button type="submit" variant={variant} size="none" className={variant === "outline" ? `${wide} text-foreground` : `${wide} py-2`}>
+      <Button type="submit" variant={variant} size="none" className={variant === "outline" ? `${wide} text-foreground max-md:text-base` : `${wide} py-2`}>
         {!replace && <GoogleMark />}
         {label}
       </Button>
@@ -221,7 +221,7 @@ export function SignIn(props: SignInProps) {
               </p>
             )}
             {view === "signin" && props.reset && (
-              <button type="button" className={`${textLink} -my-1 min-h-6 self-end text-ui text-muted-foreground`} onClick={() => change("forgot")}>
+              <button type="button" className={`${textLink} -my-1 flex min-h-6 items-start self-end text-ui text-muted-foreground`} onClick={() => change("forgot")}>
                 {t("auth.forgot")}
               </button>
             )}
@@ -233,14 +233,14 @@ export function SignIn(props: SignInProps) {
           {(view === "signin" || view === "signup") && (
             <p className="mt-1 text-center text-ui text-muted-foreground">
               {t(view === "signin" ? "auth.switch.signup.question" : "auth.switch.signin.question")}{" "}
-              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onMouseDown={keepFocus} onClick={() => change(view === "signin" ? "signup" : "signin")}>
+              <button type="button" className={`${textLink} font-medium text-primary`} onMouseDown={keepFocus} onClick={() => change(view === "signin" ? "signup" : "signin")}>
                 {t(view === "signin" ? "auth.switch.signup" : "auth.switch.signin")}
               </button>
             </p>
           )}
           {(view === "forgot" || view === "reset") && (
             <p className="mt-1 text-center text-ui">
-              <button type="button" className={`${textLink} min-h-6 font-medium text-primary`} onMouseDown={keepFocus} onClick={view === "reset" ? leaveReset : () => change("signin")}>
+              <button type="button" className={`${textLink} font-medium text-primary`} onMouseDown={keepFocus} onClick={view === "reset" ? leaveReset : () => change("signin")}>
                 {t("auth.back")}
               </button>
             </p>

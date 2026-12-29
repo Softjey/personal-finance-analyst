@@ -33,4 +33,4 @@ export function PrivacyFooter() {
 }
 
 /** The buttons of a guest page: larger and calmer than the dense ones of the dashboard. */
-export const guestButton = "inline-flex items-center justify-center gap-2 rounded-lg text-center text-sm font-medium";
+export const guestButton = "inline-flex items-center justify-center gap-2 rounded-[8px] text-center text-sm font-medium";

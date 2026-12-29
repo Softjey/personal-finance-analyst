@@ -36,11 +36,11 @@ export function TourStep({ currency, onNext }: { currency: string; onNext: () =>
 
   return (
     <Frame stage={2} title={t("ob.tour.title")} body={t("ob.tour.body")}>
-      <div ref={chat} role="log" className="relative flex max-h-[46vh] min-h-40 flex-col gap-5 overflow-y-auto">
+      <div ref={chat} role="log" className="relative flex h-[330px] flex-none flex-col gap-5.5 overflow-y-auto max-md:h-[230px]">
         {tried.length ? (
           tried.map((id) => <Answer key={id} id={id} figures={figures} money={money} amount={amount} currency={currency} />)
         ) : (
-          <div className="grid min-h-40 place-items-center rounded-[14px] border-2 border-dashed text-ui text-muted-foreground">{t("ob.tour.empty")}</div>
+          <div className="grid flex-1 place-items-center rounded-[14px] border-2 border-dashed text-ui text-muted-foreground">{t("ob.tour.empty")}</div>
         )}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -51,17 +51,17 @@ export function TourStep({ currency, onNext }: { currency: string; onNext: () =>
               key={id}
               type="button"
               aria-pressed={on}
-              className={cn("flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[20px] border px-3.5 py-2 text-left text-ui", on ? "bg-brand-soft" : "bg-card", last === id && "border-primary")}
+              className={cn("flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[20px] border px-3.5 py-2 text-left text-ui font-medium", on ? "bg-brand-soft" : "bg-card", last === id && "border-primary")}
               // One tried again moves to the bottom of the chat, where the eye is.
               onClick={() => setTried([...tried.filter((item) => item !== id), id])}
             >
-              {on && <CheckIcon aria-hidden="true" className="size-3.5 flex-none text-primary" />}
+              {on && <CheckIcon aria-hidden="true" className="size-3.5 flex-none" />}
               {t(`ob.tour.${id}.ask`, { amount: money(figures.trip) })}
             </button>
           );
         })}
       </div>
-      <button type="button" className={primary} disabled={left > 0} onClick={onNext}>
+      <button type="button" className={cn(primary, "disabled:text-sm")} disabled={left > 0} onClick={onNext}>
         {left > 0 ? t("ob.tour.left", { count: left }) : t("ob.next")}
       </button>
     </Frame>
@@ -89,7 +89,7 @@ function Answer({ id, figures, money, amount, currency }: { id: Prompt; figures:
           {t(`ob.tour.${id}.${step}`)}
         </span>
       ))}
-      <div className="flex flex-col gap-2 rounded-[14px] bg-subtle p-3.5">
+      <div className="flex flex-col gap-2 rounded-[14px] bg-[#f6f7f9] p-3.5">
         {id === "coffee" && (
           <>
             <b className="text-sm">{t("ob.tour.coffee.heading", { currency })}</b>

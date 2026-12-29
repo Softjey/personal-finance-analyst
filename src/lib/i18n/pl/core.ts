@@ -19,7 +19,7 @@ export const corePl: Dictionary = {
   "lang.switch": "Język interfejsu",
 
   "empty.title": "Zobacz, na co idą Twoje pieniądze",
-  "empty.body": "Dodaj wyciągi z banku (CSV, Excel, PDF, zdjęcie lub zrzut ekranu) i sprawdź, ile zarabiasz, ile wydajesz i na co.",
+  "empty.body": "Prześlij wyciągi z banku (CSV, Excel, PDF, zdjęcie lub zrzut ekranu) i sprawdź, ile zarabiasz, ile wydajesz i na co.",
   "empty.guest.title1": "Dodaj wyciąg",
   "empty.guest.title2": "i poznaj wszystko",
   "empty.guest.title3": "o\u00a0swoich pieniądzach",

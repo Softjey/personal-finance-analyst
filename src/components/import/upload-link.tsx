@@ -45,7 +45,7 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
   if (state !== "ready") {
     return (
       <Page>
-        <p className="text-sm leading-relaxed">{t(`mcp.link.${state}`)}</p>
+        <p className="text-sm leading-[1.55] text-muted-foreground">{t(`mcp.link.${state}`)}</p>
       </Page>
     );
   }
@@ -53,18 +53,16 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
   if (outcome && "files" in outcome) {
     return (
       <Page>
-        <div role="status" className="flex flex-col gap-4">
-          <div className="flex flex-col items-center gap-2.5 text-center">
-            <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-primary">
-              <CheckIcon aria-hidden="true" className="size-6" />
-            </span>
-            <b className="text-[15px] leading-snug">{t("mcp.link.done")}</b>
-          </div>
+        <div role="status" className="flex flex-col gap-3.5">
+          <span className="grid size-12 place-items-center rounded-full bg-[#d1fae5] text-primary">
+            <CheckIcon aria-hidden="true" className="size-6.5" strokeWidth={1.8} />
+          </span>
+          <b className="text-[17px] leading-tight">{t("mcp.link.done")}</b>
           <ul>
             {outcome.files.map((file, index) => (
-              <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-line-soft py-2.5">
+              <li key={index} className="flex min-h-12 items-center justify-between gap-3 border-t border-[#f0f0f2] py-1.5 first:border-t-0">
                 <bdi className="min-w-0 text-sm font-medium">{file.name}</bdi>
-                <span className={cn("text-ui", !file.ok ? "text-bad" : file.unread ? "text-warn-ink" : "text-muted-foreground")}>
+                <span className={cn("text-ui font-semibold", file.ok && !file.unread && "text-primary", file.ok && file.unread && "text-warn-ink", !file.ok && "text-bad")}>
                   {!file.ok ? errorText(file.error) : file.unread ? t("chat.files.partly", { count: file.unread }) : t("mcp.link.ok")}
                 </span>
               </li>
@@ -77,9 +75,9 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
 
   return (
     <Page>
-      <p className="text-sm leading-relaxed text-muted-foreground">{t("mcp.link.intro")}</p>
+      <p className="text-sm leading-[1.55] text-muted-foreground">{t("mcp.link.intro")}</p>
       <div
-        className={cn("flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-8 text-center", over && "border-primary bg-brand-soft")}
+        className={cn("flex flex-col items-center gap-3 rounded-2xl bg-brand-soft px-4 py-9 text-center", over && "outline-2 outline-primary outline-dashed")}
         onDragOver={(event) => {
           event.preventDefault();
           setOver(true);
@@ -91,13 +89,22 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
           void send(Array.from(event.dataTransfer.files));
         }}
       >
-        <UploadIcon aria-hidden="true" className="size-8 text-primary" />
+        <UploadIcon aria-hidden="true" className="size-7.5 text-primary" strokeWidth={1.8} />
         <b className="text-[15px]" role="status">
-          {t(sending ? "mcp.link.sending" : "mcp.link.drop")}
+          {sending ? (
+            t("mcp.link.sending")
+          ) : (
+            // Nothing is dragged on a phone.
+            <>
+              <span className="max-md:hidden">{t("mcp.link.drop")}</span>
+              <span className="md:hidden">{t("mcp.link.pick")}</span>
+            </>
+          )}
         </b>
-        <Button variant="plain" className="min-h-11 rounded-[10px] border border-primary bg-primary px-7 text-sm font-semibold text-primary-foreground hover:bg-primary/90" disabled={sending} onClick={() => input.current?.click()}>
+        <Button variant="plain" className="min-h-11 rounded-[10px] border-0 bg-primary px-7 text-sm font-semibold text-primary-foreground hover:bg-primary/90" disabled={sending} onClick={() => input.current?.click()}>
           {t("impage.pick")}
         </Button>
+        <span className="text-xs text-muted-foreground">{t("mcp.link.formats")}</span>
         <input
           ref={input}
           type="file"
@@ -123,12 +130,12 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
 function Page({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-dvh flex-col items-center gap-4 px-4 py-12 max-md:py-5">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#f6f7f9] px-4 py-12 max-md:justify-start max-md:px-3.5 max-md:py-8">
       <span className="flex items-center gap-2.5">
         <BrandLogo size={16} className="rounded-lg" />
         <b className="text-base">My Finance</b>
       </span>
-      <main className="flex w-full max-w-[560px] flex-col gap-4 rounded-[20px] bg-card p-7 shadow-[0_4px_16px_rgb(16_24_40/0.06)] [overflow-wrap:anywhere] max-md:p-5">
+      <main className="flex w-full max-w-[520px] flex-col gap-3.5 rounded-[20px] bg-card p-6 shadow-[0_4px_16px_rgb(16_24_40/0.06)] [overflow-wrap:anywhere]">
         <h1 className="text-[22px] font-bold">{t("mcp.link.title")}</h1>
         {children}
       </main>
