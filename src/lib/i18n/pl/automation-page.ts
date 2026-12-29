@@ -119,6 +119,7 @@ export const automationPagePl: Dictionary = {
   "auto.editor.except": "Oprócz",
   "auto.editor.addCondition": "Warunek",
   "auto.editor.addException": "Wyjątek",
+  "auto.editor.addExceptBlock": "Wyjątek „oprócz”",
   "auto.editor.addAction": "Działanie",
   "auto.editor.exceptHint": "Wystarczy jeden wyjątek, aby reguła nie zadziałała.",
   "auto.editor.field": "Co sprawdzać",

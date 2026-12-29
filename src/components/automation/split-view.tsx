@@ -70,9 +70,9 @@ export function SplitView({
 
   return (
     <>
-      <Segmented className="self-start" aria-label={t("auto.split.mode")} value={mode} onValueChange={(next) => onChange(switchMode(parts, next as SplitMode))}>
-        <SegmentedItem value="percent">{t("auto.split.percent")}</SegmentedItem>
-        <SegmentedItem value="amount">{t("auto.split.amount")}</SegmentedItem>
+      <Segmented className="flex-none self-start rounded-[10px] bg-muted" aria-label={t("auto.split.mode")} value={mode} onValueChange={(next) => onChange(switchMode(parts, next as SplitMode))}>
+        <SegmentedItem value="percent" className="min-h-[30px] min-w-16 rounded-lg py-0 text-xs font-semibold max-md:min-h-9">{t("auto.split.percent")}</SegmentedItem>
+        <SegmentedItem value="amount" className="min-h-[30px] min-w-16 rounded-lg py-0 text-xs font-semibold max-md:min-h-9">{t("auto.split.amount")}</SegmentedItem>
       </Segmented>
       {mode === "percent" && (
         <div aria-hidden="true" className="flex h-2.5 flex-none gap-0.5 overflow-hidden rounded-full bg-muted">
@@ -102,7 +102,7 @@ export function SplitView({
                 )}
               </span>
             </div>
-            <div className="grid grid-cols-[92px_1fr] gap-2 sm:grid-cols-[92px_1fr_1fr]">
+            <div className="grid grid-cols-[72px_1fr] gap-1.5 sm:grid-cols-[72px_1fr_1fr]">
               <label className="relative flex items-center">
                 <span className="sr-only">{t(`auto.split.${mode}`)}</span>
                 <NumberInput

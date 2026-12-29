@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { AutoRule, RuleStats } from "./contract";
 import { move } from "./model";
 import type { AutomationPage } from "./page-context";
-import { addButton, panel, quiet, rowSub, rowTitle } from "./ui";
+import { addButton, panel, quiet, rows, rowSub, rowTitle } from "./ui";
 import { useCount } from "./words";
 
 export function RulesTab({ page }: { page: AutomationPage }) {
@@ -40,7 +40,7 @@ export function RulesTab({ page }: { page: AutomationPage }) {
     if (!stats) return null;
     return stats.applied < stats.matched ? count("auto.rule.partial", stats.matched, { applied: stats.applied }) : count("auto.ops", stats.matched);
   };
-  const chip = "cursor-pointer rounded-full border-0 bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn-ink max-md:min-h-8";
+  const chip = "cursor-pointer rounded-full border-0 bg-[#fef3c7] px-2 py-0.5 text-[11px] font-semibold text-[#92400e] relative after:absolute after:-inset-1.5";
 
   return (
     <>
@@ -54,7 +54,7 @@ export function RulesTab({ page }: { page: AutomationPage }) {
         <p className="px-1 text-ui text-muted-foreground">{t("auto.rules.empty")}</p>
       ) : (
         <Card className={cn(panel, "px-4.5 py-1 max-sm:px-3 max-sm:py-1")}>
-          <ol ref={list} className="flex flex-col divide-y">
+          <ol ref={list} className={rows}>
             {rules.map((rule, index) => {
               const stats = data.ruleStats?.find((item) => item.ruleId === rule.id);
               const title = ruleTitle(rule, page.names);
@@ -71,7 +71,7 @@ export function RulesTab({ page }: { page: AutomationPage }) {
                 >
                   <button
                     type="button"
-                    className="grid h-10 w-6 flex-none cursor-grab touch-none place-items-center border-0 bg-transparent p-0 text-muted-foreground/60 active:cursor-grabbing max-md:h-11 max-md:w-8"
+                    className="grid h-10 w-6 flex-none cursor-grab touch-none place-items-center border-0 bg-transparent p-0 text-[#c4c4cc] active:cursor-grabbing max-md:h-11 max-md:w-8"
                     aria-label={t("auto.rule.drag", { n: index + 1, name: title })}
                     disabled={page.busy}
                     onKeyDown={(event) => {
@@ -99,7 +99,7 @@ export function RulesTab({ page }: { page: AutomationPage }) {
                   >
                     <GripVerticalIcon aria-hidden="true" className="size-4" />
                   </button>
-                  <span aria-hidden="true" className="num grid size-6 flex-none place-items-center rounded-[7px] bg-brand-soft text-xs font-semibold text-primary">
+                  <span aria-hidden="true" className={cn("num grid size-6 flex-none place-items-center rounded-lg text-xs font-bold", rule.enabled ? "bg-brand-soft text-primary" : "bg-muted text-muted-foreground")}>
                     {index + 1}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">

@@ -8,7 +8,7 @@ import type { Change } from "@/lib/personal/changes";
 import { cn } from "@/lib/utils";
 import { rulesOfCategory } from "./model";
 import type { AutomationPage } from "./page-context";
-import { field } from "./ui";
+import { dangerButton, dialog, field } from "./ui";
 import { useCount } from "./words";
 
 const NONE = "none";
@@ -48,13 +48,13 @@ export function DeleteCategory({ page, id }: { page: AutomationPage; id: string 
 
   if (!info || info.removed) return null;
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("auto.delete.title", { name: categoryName(id) })}>
-      <p className="text-ui text-muted-foreground">
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t("auto.delete.title", { name: categoryName(id) })} className={dialog}>
+      <p className="text-ui leading-[1.55] text-muted-foreground">
         {uses || rules
           ? t("auto.delete.text", { what: [uses ? count("auto.ops", uses) : "", rules ? count("auto.rulesN", rules) : ""].filter(Boolean).join(` ${t("rules.and")} `) })
           : t("auto.delete.empty")}
       </p>
-      <input className={field} type="search" aria-label={t("auto.search")} placeholder={t("auto.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <input className={cn(field, "min-h-10 flex-none")} type="search" aria-label={t("auto.search")} placeholder={t("auto.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
       <div role="radiogroup" aria-label={t("auto.delete.target")} className="flex max-h-64 flex-none flex-col overflow-y-auto">
         {listed.map((item) => (
           <label key={item} className={cn("flex min-h-11 flex-none cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm", item === target && "bg-brand-soft font-semibold")}>
@@ -65,7 +65,7 @@ export function DeleteCategory({ page, id }: { page: AutomationPage; id: string 
           </label>
         ))}
       </div>
-      <button type="button" className="min-h-11 flex-none cursor-pointer rounded-[10px] border-0 bg-bad px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={remove}>
+      <button type="button" className={dangerButton} disabled={busy} onClick={remove}>
         {uses || rules ? t("auto.delete.confirm", { name: nameOf(target) }) : t("auto.delete.plain")}
       </button>
     </ResponsiveDialog>

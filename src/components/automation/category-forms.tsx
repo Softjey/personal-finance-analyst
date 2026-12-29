@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { ColorPicker } from "./color-picker";
 import type { AutomationPage } from "./page-context";
 import { leastSimilarColor as suggestColor } from "@/lib/personal/palette";
-import { field, label, primary, quiet } from "./ui";
+import { dialog, field, label, primary, quiet } from "./ui";
 
 const NONE = "none";
 
@@ -54,7 +54,7 @@ export function CategoryForm({ page, id }: { page: AutomationPage; id: string | 
   };
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t(info ? "auto.category.edit" : "auto.category.new")}>
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t(info ? "auto.category.edit" : "auto.category.new")} className={dialog}>
       <form
         className="flex flex-col gap-3.5"
         onSubmit={(event) => {
@@ -136,7 +136,7 @@ export function GroupForm({ page, id }: { page: AutomationPage; id: string | nul
   };
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t(info ? "auto.group.edit" : "auto.group.new")}>
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={t(info ? "auto.group.edit" : "auto.group.new")} className={dialog}>
       <form
         className="flex flex-col gap-3.5"
         onSubmit={(event) => {
@@ -183,7 +183,7 @@ export function GroupForm({ page, id }: { page: AutomationPage; id: string | nul
             </li>
           </ul>
         </div>
-        <ColorPicker value={color} suggested={id ? undefined : suggested} onChange={setPicked} />
+        <ColorPicker value={color} suggested={id ? undefined : suggested} onChange={setPicked} paletteOnly />
         <button type="submit" className={primary} disabled={busy || !name.trim()}>
           {t("auto.save")}
         </button>

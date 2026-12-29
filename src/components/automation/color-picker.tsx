@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { CATEGORY_PALETTE as PALETTE } from "@/lib/personal/palette";
 import { label } from "./ui";
 
-export function ColorPicker({ value, suggested, onChange }: { value: string; suggested?: string; onChange: (color: string) => void }) {
+export function ColorPicker({ value, suggested, onChange, paletteOnly }: { value: string; suggested?: string; onChange: (color: string) => void; paletteOnly?: boolean }) {
   const { t } = useI18n();
   const swatch = (color: string, name: string, pressed: boolean) => (
     <button
@@ -23,21 +23,24 @@ export function ColorPicker({ value, suggested, onChange }: { value: string; sug
     <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
       <legend className={cn(label, "mb-2 p-0")}>{t("auto.color")}</legend>
       {suggested && (
-        <button type="button" aria-pressed={value === suggested} onClick={() => onChange(suggested)} className="flex cursor-pointer items-center gap-3 rounded-xl border-0 bg-muted p-2.5 text-left">
-          <span aria-hidden="true" className="size-[34px] flex-none rounded-full ring-2 ring-offset-2" style={{ background: suggested, ["--tw-ring-color" as string]: value === suggested ? suggested : "transparent" }} />
+        <button type="button" aria-pressed={value === suggested} onClick={() => onChange(suggested)} className="flex cursor-pointer items-center gap-3 rounded-xl border-0 bg-muted px-3.5 py-2.5 text-left">
+          <span aria-hidden="true" className="size-[30px] flex-none rounded-full ring-2 ring-offset-2" style={{ background: suggested, ["--tw-ring-color" as string]: value === suggested ? suggested : "transparent" }} />
           <span className="flex flex-col">
             <span className="text-ui font-semibold">{t("auto.color.suggested")}</span>
             <span className="text-xs text-muted-foreground">{t("auto.color.suggestedHint")}</span>
           </span>
         </button>
       )}
-      <div className="grid grid-cols-6 gap-2.5 sm:grid-cols-8">
+      <div className="grid grid-cols-6 gap-3 p-1 sm:grid-cols-8">
         {PALETTE.map((color, index) => swatch(color, t("auto.color.n", { n: index + 1 }), value.toLowerCase() === color))}
       </div>
-      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-ui font-medium">
-        <input type="color" className="h-7 w-8 cursor-pointer border-0 bg-transparent p-0" value={value} onChange={(event) => onChange(event.target.value)} />
-        {t("auto.color.own")}
-      </label>
+      {/* A colour already outside the palette stays visible. */}
+      {(!paletteOnly || !PALETTE.includes(value.toLowerCase())) && (
+        <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-ui font-medium">
+          <input type="color" className="size-8 cursor-pointer border-0 bg-transparent p-0" value={value} onChange={(event) => onChange(event.target.value)} />
+          {t("auto.color.own")}
+        </label>
+      )}
     </fieldset>
   );
 }

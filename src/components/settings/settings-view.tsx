@@ -26,12 +26,11 @@ export function SettingsView({ account, google, googleResult }: SettingsProps) {
   const { t } = useI18n();
   const f = useFinance();
   return (
-    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4 max-md:gap-3">
       <PageHeader title={t("nav.settings")} />
       <AccountGroup account={account} google={google} result={googleResult} />
       <Capital />
       <General />
-      <AutomationSettingsRow />
       {f.hasBusiness && <Business />}
       <Data />
       <DeleteGroup />
@@ -50,7 +49,7 @@ function General() {
     <Group title={t("settings.general")}>
       <Row label={t("side.baseCurrency")}>
         <Select value={f.baseCurrency} onValueChange={f.setBaseCurrency}>
-          <SelectTrigger aria-label={t("side.baseCurrency")} className="min-h-9 border-transparent bg-muted font-semibold max-md:min-h-11">
+          <SelectTrigger aria-label={t("side.baseCurrency")} className="min-h-9 gap-2 rounded-[10px] border-transparent bg-muted px-3 text-ui font-semibold max-md:min-h-11">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
@@ -63,15 +62,16 @@ function General() {
         </Select>
       </Row>
       <Row label={t("side.language")}>
-        <Segmented className="flex-none max-xs:flex-nowrap" aria-label={t("lang.switch")} value={lang} onValueChange={(next) => setLang(next as Lang)}>
+        <Segmented className="flex-none rounded-[10px] bg-muted max-xs:flex-nowrap" aria-label={t("lang.switch")} value={lang} onValueChange={(next) => setLang(next as Lang)}>
           {LANGS.map((option) => (
             // The item is a radio and says "checked" itself; "pressed" is not allowed on one.
-            <SegmentedItem key={option} value={option} className="px-2.5" {...langButtonProps(option, lang)} aria-pressed={undefined}>
+            <SegmentedItem key={option} value={option} className="min-h-[30px] min-w-10 rounded-lg px-2.5 py-0 text-xs font-semibold text-foreground max-md:min-h-10" {...langButtonProps(option, lang)} aria-pressed={undefined}>
               {SHORT_NAMES[option]}
             </SegmentedItem>
           ))}
         </Segmented>
       </Row>
+      <AutomationSettingsRow />
     </Group>
   );
 }
@@ -90,7 +90,7 @@ function Business() {
           <span className="flex flex-none items-center gap-2 text-ui">
             <input
               id="mandatory"
-              className="num h-9 w-24 rounded-lg border-0 bg-muted px-3 text-right text-ui font-semibold max-md:h-11"
+              className="num h-9 w-24 rounded-[10px] border-0 bg-muted px-3 text-right text-ui font-semibold [appearance:textfield] max-md:h-11 [&::-webkit-inner-spin-button]:appearance-none"
               type="number"
               min={0}
               step={1}
@@ -157,7 +157,7 @@ function Data() {
   };
 
   const copy = (format: "json" | "csv") => (
-    <Button asChild variant="chip" size="sm">
+    <Button asChild variant="chip" size="sm" className="min-h-9 rounded-[10px] px-3.5 text-foreground">
       <a href={`/api/account/export?format=${format}${format === "csv" ? `&lang=${lang}` : ""}`} download aria-label={t(`settings.export.${format}`)}>
         {format.toUpperCase()}
       </a>
@@ -165,6 +165,7 @@ function Data() {
   );
 
   return (
+    <>
     <Group title={t("settings.data")}>
       <Row label={t("settings.export.title")} hint={t("settings.export.body")} className="max-sm:flex-wrap">
         <span className="flex flex-none gap-2">
@@ -173,13 +174,14 @@ function Data() {
         </span>
       </Row>
       <ActionRow label={t("settings.import.title")} hint={t("settings.import.body")} disabled={busy} onClick={() => file.current?.click()} />
+    </Group>
       {/* The browser's own file field speaks the browser's language, not the page's. */}
       <input ref={file} type="file" hidden accept=".json,application/json" onChange={(event) => void upload(event.target)} />
       {(busy || done || error) && (
-        <p className={error ? "py-3 text-bad" : "py-3"} role={error ? "alert" : "status"}>
+        <p className={error ? "px-1 text-ui text-bad" : "px-1 text-ui"} role={error ? "alert" : "status"}>
           {error ? t(error) : done ? t("settings.import.done", done) : t("settings.import.busyText")}
         </p>
       )}
-    </Group>
+    </>
   );
 }

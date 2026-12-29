@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n-context";
 import { cn } from "@/lib/utils";
 import type { AutomationPage } from "./page-context";
-import { field, iconButton, panel, quiet, rowSub, rowTitle } from "./ui";
+import { field, iconButton, panel, quiet, rows, rowSub, rowTitle } from "./ui";
 
 export function MemoryTab({ page }: { page: AutomationPage }) {
   const { t, lang } = useI18n();
@@ -19,7 +19,7 @@ export function MemoryTab({ page }: { page: AutomationPage }) {
     <>
       {page.data.memory.length > 0 && (
         <Card className={cn(panel, "px-4.5 py-1 max-sm:px-4 max-sm:py-1")}>
-          <ul className="flex flex-col divide-y">
+          <ul className={rows}>
             {page.data.memory.map((note) => (
               <li key={note.id} className="flex min-h-14 items-center gap-3 py-2">
                 {editing?.id === note.id ? (
@@ -69,8 +69,8 @@ export function MemoryTab({ page }: { page: AutomationPage }) {
           if (text.trim()) page.change({ type: "memory.add", texts: [text] }, t("rules.saved"), () => setText(""));
         }}
       >
-        <input className={cn(field, "flex-1 bg-card shadow-[0_4px_16px_rgba(16,24,40,0.06)]")} maxLength={500} aria-label={t("auto.memory.placeholder")} placeholder={t("auto.memory.placeholder")} value={text} onChange={(event) => setText(event.target.value)} />
-        <button type="submit" className="min-h-11 flex-none cursor-pointer rounded-xl border-0 bg-card px-4 text-sm font-semibold shadow-[0_4px_16px_rgba(16,24,40,0.06)] disabled:opacity-60" disabled={page.busy}>
+        <input className={cn(field, "flex-1 rounded-xl bg-card px-3.5")} maxLength={500} aria-label={t("auto.memory.placeholder")} placeholder={t("auto.memory.placeholder")} value={text} onChange={(event) => setText(event.target.value)} />
+        <button type="submit" className="min-h-11 flex-none cursor-pointer rounded-xl border-0 bg-card px-4 text-sm font-semibold disabled:opacity-60" disabled={page.busy}>
           {t("auto.memory.add")}
         </button>
       </form>

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { AskButtons } from "./ask-buttons";
 import { rulesOfCategory, subjectOf } from "./model";
 import type { AutomationPage } from "./page-context";
-import { iconButton, quiet } from "./ui";
+import { dialog, facts, iconButton, quiet } from "./ui";
 import { useCount } from "./words";
 
 export function CategoryDetails({ page, id }: { page: AutomationPage; id: string }) {
@@ -23,13 +23,13 @@ export function CategoryDetails({ page, id }: { page: AutomationPage; id: string
   const uses = page.data.counts[id] ?? 0;
   const name = categoryName(id);
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={name}>
+    <ResponsiveDialog open onOpenChange={(open) => !open && page.close()} title={name} className={dialog}>
       <p className="text-ui text-muted-foreground">{[info.group === id ? "" : categoryName(info.group), count("auto.ops", uses)].filter(Boolean).join(" · ")}</p>
       <div className="flex flex-col gap-1">
         <h3 className="text-ui font-semibold">{t("auto.category.auto")}</h3>
         <p className="text-xs leading-normal text-muted-foreground">{t(rules.length ? "auto.category.autoHint" : "auto.category.noRules")}</p>
         {rules.length > 0 && (
-          <ul className="mt-1 flex flex-col divide-y rounded-xl bg-subtle px-3">
+          <ul className={cn(facts, "mt-1 flex flex-col divide-y divide-[#e9e9ec] pr-1 pl-3")}>
             {rules.map((rule) => {
               const label = subjectOf(rule.conditions) ?? ruleTitle(rule, page.names);
               return (
@@ -39,7 +39,7 @@ export function CategoryDetails({ page, id }: { page: AutomationPage; id: string
                   </button>
                   <button
                     type="button"
-                    className={cn(iconButton, "-mr-2")}
+                    className={iconButton}
                     disabled={page.busy}
                     aria-label={t("auto.category.dropRule", { name: label })}
                     onClick={() => page.change({ type: "rules.delete", ids: [rule.id] }, t("rules.deleted"))}
@@ -53,7 +53,7 @@ export function CategoryDetails({ page, id }: { page: AutomationPage; id: string
         )}
       </div>
       <AskButtons verb="change" prompt={t("auto.ask.category", { name })} onNavigate={page.close} />
-      <div className="flex flex-wrap justify-center gap-x-4">
+      <div className="flex flex-wrap justify-center gap-x-5">
         <Link href={`/transactions?only=${encodeURIComponent(id)}`} className={quiet}>
           {t("auto.showOps")}
         </Link>

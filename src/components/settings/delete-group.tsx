@@ -3,24 +3,25 @@
 /** The three ways to delete, from the mildest: the operations, all data, the account with everything. */
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Field, inFieldInput } from "@/components/bits";
+import { dangerButton, dialogSm, field } from "@/components/automation/ui";
 import { dialogButton, ResponsiveDialog } from "@/components/shared/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n-context";
+import { cn } from "@/lib/utils";
 import { errorKey, reloadHome, send } from "./api";
 import { ActionRow, Group } from "./rows";
-import { note } from "./styles";
+import { dialogLabel, note } from "./styles";
 
 export function DeleteGroup() {
   const { t } = useI18n();
   const [dialog, setDialog] = useState<"operations" | "data" | "account" | null>(null);
   const close = () => setDialog(null);
   return (
-    <div className="mt-2">
+    <>
       <Group>
         <ActionRow label={t("settings.ops.title")} hint={t("settings.ops.hint")} onClick={() => setDialog("operations")} />
-        <ActionRow label={t("settings.wipe.title")} hint={t("settings.wipe.hint")} onClick={() => setDialog("data")} />
-        <ActionRow label={t("settings.delete.title")} hint={t("settings.delete.hint")} onClick={() => setDialog("account")} />
+        <ActionRow danger label={t("settings.wipe.title")} hint={t("settings.wipe.hint")} onClick={() => setDialog("data")} />
+        <ActionRow danger label={t("settings.delete.title")} hint={t("settings.delete.hint")} onClick={() => setDialog("account")} />
       </Group>
       {dialog === "operations" && <DeleteOperations onClose={close} />}
       {dialog === "data" && (
@@ -29,7 +30,7 @@ export function DeleteGroup() {
       {dialog === "account" && (
         <TypedDelete url="/api/account" title="settings.delete.title" body="settings.delete.body" button="settings.delete.button" onClose={close} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -67,6 +68,7 @@ function DeleteOperations({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("settings.ops.title")}
+      className={dialogSm}
       footer={
         deleted === null ? (
           <>
@@ -122,26 +124,26 @@ function TypedDelete({ url, title, body, button, onClose }: { url: string; title
       open
       onOpenChange={(open) => !open && onClose()}
       title={t(title)}
-      footer={
-        <Button type="submit" form="delete-form" variant="destructive" className={dialogButton} disabled={!confirmed || busy}>
-          {t(button)}
-        </Button>
-      }
+      className={dialogSm}
     >
       <p className={note}>{t(body)}</p>
-      <a className="self-start py-1 text-ui font-semibold text-primary underline" href="/api/account/export?format=json" download>
+      <a className="self-start text-ui font-semibold text-primary" href="/api/account/export?format=json" download>
         {t("settings.export.json")}
       </a>
-      <form id="delete-form" onSubmit={(event) => void remove(event)}>
-        <Field label={t("settings.delete.label", { word })} className="w-full">
-          <input className={inFieldInput} autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </Field>
+      <form className="flex flex-col gap-3.5" onSubmit={(event) => void remove(event)}>
+        <label className={dialogLabel}>
+          {t("settings.delete.label", { word })}
+          <input className={cn(field, "font-normal")} autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
+        </label>
+        {error && (
+          <p className="text-bad" role="alert">
+            {t(error)}
+          </p>
+        )}
+        <button type="submit" className={dangerButton} disabled={!confirmed || busy}>
+          {t(button)}
+        </button>
       </form>
-      {error && (
-        <p className="text-bad" role="alert">
-          {t(error)}
-        </p>
-      )}
     </ResponsiveDialog>
   );
 }
