@@ -96,7 +96,7 @@ export function EditList({ layout, charts, onChange }: { layout: DashboardLayout
             <span className="block truncate text-sm font-semibold">{name(row)}</span>
             <span className="block text-xs text-muted-foreground">{kind(row)}</span>
           </span>
-          <Button variant="ghost" size="icon" className="h-11 w-10 text-[#dc2626]" aria-label={t("dash.edit.remove", { name: name(row) })} onClick={() => onChange(row.ids.reduce(removeBlock, layout))}>
+          <Button variant="ghost" size="icon" className="h-11 w-10 text-danger" aria-label={t("dash.edit.remove", { name: name(row) })} onClick={() => onChange(row.ids.reduce(removeBlock, layout))}>
             <XIcon aria-hidden="true" className="size-4" />
           </Button>
         </li>

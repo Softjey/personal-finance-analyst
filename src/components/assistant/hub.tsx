@@ -119,7 +119,7 @@ export function Hub({ assistants, onConnect, onMemory }: { assistants: Connected
             <Button className={cn(dialogButton, "rounded-[10px] font-semibold text-foreground")} onClick={() => setLeaving(null)}>
               {t("asst.cancel")}
             </Button>
-            <Button className={cn(dialogButton, "rounded-[10px] border-0 bg-bad font-semibold text-white hover:bg-bad/90 hover:text-white")} disabled={busy} onClick={() => leaving && void disconnect(leaving)}>
+            <Button className={cn(dialogButton, "rounded-[10px] border-0 bg-danger font-semibold text-white hover:bg-danger/90 hover:text-white")} disabled={busy} onClick={() => leaving && void disconnect(leaving)}>
               {t("asst.disconnect.confirm")}
             </Button>
           </>

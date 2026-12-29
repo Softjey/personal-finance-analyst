@@ -16,7 +16,7 @@ export const quiet = "flex min-h-9 cursor-pointer items-center justify-center bo
 export function Frame({ stage, title, body, tight, children }: { stage: number; title: string; body?: string; /** The assistant screen: five rows, so closer together. */ tight?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className={cn("flex min-h-dvh flex-col items-center gap-4 bg-[#f6f7f9] px-4 py-12 max-md:px-3.5", tight ? "max-md:py-5" : "max-md:py-6")}>
+    <div className={cn("flex min-h-dvh flex-col items-center gap-4 bg-canvas px-4 py-12 max-md:px-3.5", tight ? "max-md:py-5" : "max-md:py-6")}>
       <span className="flex items-center gap-2.5">
         <BrandLogo size={16} className="rounded-lg" />
         <b className="text-base">My Finance</b>
@@ -29,7 +29,7 @@ export function Frame({ stage, title, body, tight, children }: { stage: number; 
           </li>
         ))}
       </ol>
-      <main className={cn("flex w-full max-w-[560px] flex-col gap-4 rounded-[20px] bg-card p-7 shadow-[0_4px_16px_rgb(16_24_40/0.06)] max-md:p-4.5", tight && "gap-3 max-md:p-4")}>
+      <main className={cn("flex w-full max-w-[560px] flex-col gap-4 rounded-[20px] bg-card p-7 shadow-card max-md:p-4.5", tight && "gap-3 max-md:p-4")}>
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[22px] leading-tight font-bold">{title}</h1>
           {body && <p className="text-sm leading-[1.55] text-muted-foreground">{body}</p>}

@@ -28,7 +28,7 @@ import { askable, isPhoto, viewOf, waitingFiles, type ImportStatus } from "./log
 
 const POLL_MS = 4000;
 
-const card = "flex min-w-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_4px_16px_rgb(16_24_40/0.06)]";
+const card = "flex min-w-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-card";
 const cardTitle = "text-base font-semibold";
 const bigButton = "flex min-h-11 items-center justify-center rounded-[10px] px-7 text-sm font-semibold";
 const primary = cn(bigButton, "border border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground");
@@ -156,7 +156,7 @@ export function StartImport({ initialStatus, languages }: { initialStatus: Impor
 
   return (
     // This page is white cards on grey, unlike the rest of the app.
-    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4 [main:has(>&)]:bg-[#f6f7f9]">
+    <div className="mx-auto flex w-full max-w-[760px] min-w-0 flex-col gap-4">
       {view === "assistant" && (
         <button type="button" className="-mb-2 flex min-h-8 cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-ui font-semibold text-muted-foreground" onClick={step.close}>
           <ChevronLeftIcon aria-hidden="true" className="size-4" />

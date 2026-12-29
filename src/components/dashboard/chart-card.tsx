@@ -14,9 +14,6 @@ export const WIDTH_LABELS: Record<Width, string> = { 3: "¼", 4: "⅓", 6: "½",
 
 const item = "flex min-h-9 items-center rounded-lg px-2.5 text-sm data-highlighted:bg-muted max-md:min-h-11";
 
-/** The white panel of the page: no line around it, a soft shadow instead. */
-export const PANEL = "border-0 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_4px_16px_rgb(16_24_40/0.05)]";
-
 const tool = "grid size-7 flex-none cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-white hover:bg-white/10 max-md:size-9";
 
 export function ChartCard({ id, title, subtitle, status = "ready", actions, editing, controls, children, width }: ChartCardProps) {
@@ -28,7 +25,7 @@ export function ChartCard({ id, title, subtitle, status = "ready", actions, edit
 
   return (
     <>
-    <Card as="article" aria-label={title} className={cn("flex h-full flex-col", PANEL, tile ? "gap-1.5 rounded-2xl p-4 max-sm:p-3" : "gap-4 rounded-[20px] p-5 max-sm:p-4")}>
+    <Card as="article" aria-label={title} className={cn("flex h-full flex-col", tile ? "gap-1.5 rounded-2xl p-4 max-sm:p-3" : "gap-4 rounded-[20px] p-5 max-sm:p-4")}>
       <div className={cn("flex items-center gap-2", subtitle && !tile && "-mb-3")}>
         <div className="min-w-0 flex-1">{tile ? <h2 className="text-xs font-medium text-muted-foreground">{title}</h2> : <h2 className="text-base font-semibold">{title}</h2>}</div>
         {menu && !editing && (

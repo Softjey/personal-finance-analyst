@@ -89,7 +89,7 @@ function Answer({ id, figures, money, amount, currency }: { id: Prompt; figures:
           {t(`ob.tour.${id}.${step}`)}
         </span>
       ))}
-      <div className="flex flex-col gap-2 rounded-[14px] bg-[#f6f7f9] p-3.5">
+      <div className="flex flex-col gap-2 rounded-[14px] bg-canvas p-3.5">
         {id === "coffee" && (
           <>
             <b className="text-sm">{t("ob.tour.coffee.heading", { currency })}</b>

@@ -19,7 +19,7 @@ export const NAV: readonly NavItem[] = [
 ];
 
 /** The pages drawn as white cards on grey; the others are white with grey blocks. */
-export const CANVAS_PATHS: readonly string[] = ["/", "/settings", "/categories", "/upload"];
+export const CANVAS_PATHS: readonly string[] = ["/", "/settings", "/categories", "/import", "/upload"];
 
 /** The pages that show the person's figures, and so the start screen while there are none. */
 export const DATA_PATHS: readonly string[] = ["/", "/categories", "/transactions", "/recurring", "/accounts"];

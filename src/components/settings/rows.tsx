@@ -23,7 +23,7 @@ export const row = "flex min-h-14 w-full items-center justify-between gap-3.5 py
 function Text({ label, hint, danger }: { label: ReactNode; hint?: ReactNode; danger?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
-      <span className={cn("text-sm font-semibold", danger && "text-[#dc2626]")}>{label}</span>
+      <span className={cn("text-sm font-semibold", danger && "text-danger")}>{label}</span>
       {hint && <span className="text-xs leading-normal text-muted-foreground">{hint}</span>}
     </span>
   );

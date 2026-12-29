@@ -130,12 +130,12 @@ export function UploadLink({ token, state }: { token: string; state: "ready" | "
 function Page({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#f6f7f9] px-4 py-12 max-md:justify-start max-md:px-3.5 max-md:py-8">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-canvas px-4 py-12 max-md:justify-start max-md:px-3.5 max-md:py-8">
       <span className="flex items-center gap-2.5">
         <BrandLogo size={16} className="rounded-lg" />
         <b className="text-base">My Finance</b>
       </span>
-      <main className="flex w-full max-w-[520px] flex-col gap-3.5 rounded-[20px] bg-card p-6 shadow-[0_4px_16px_rgb(16_24_40/0.06)] [overflow-wrap:anywhere]">
+      <main className="flex w-full max-w-[520px] flex-col gap-3.5 rounded-[20px] bg-card p-6 shadow-card [overflow-wrap:anywhere]">
         <h1 className="text-[22px] font-bold">{t("mcp.link.title")}</h1>
         {children}
       </main>

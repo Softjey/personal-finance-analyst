@@ -1,6 +1,6 @@
 /** The look shared by the parts of the «Categories and automation» page and its dialogs. */
-export const shadow = "shadow-[0_4px_16px_rgba(16,24,40,0.06)]";
-export const panel = `min-w-0 rounded-[20px] bg-card p-0 ${shadow} border-0`;
+export const shadow = "shadow-card";
+export const panel = `min-w-0 rounded-[20px] bg-card p-0 max-sm:p-0 ${shadow}`;
 /** A card of rows divided by hairlines. */
 export const rows = "flex flex-col divide-y divide-line-soft";
 /** The design's dialog: its width, corners and the space above the heading. */
@@ -20,7 +20,7 @@ export const field = "w-full min-w-0 rounded-[10px] border-0 bg-muted px-3 text-
 export const label = "text-ui font-semibold";
 export const boxed = "flex flex-col gap-2 rounded-[14px] bg-muted p-3";
 /** A grey box of plain facts in a dialog. */
-export const facts = "rounded-xl bg-[#f6f7f9]";
-export const dangerButton = "flex min-h-11 w-full flex-none cursor-pointer items-center justify-center rounded-[10px] border-0 bg-[#dc2626] px-4 text-sm font-semibold text-white hover:bg-[#b91c1c] disabled:cursor-default disabled:bg-[#fecaca] disabled:text-[#7f1d1d]";
+export const facts = "rounded-xl bg-canvas";
+export const dangerButton = "flex min-h-11 w-full flex-none cursor-pointer items-center justify-center rounded-[10px] border-0 bg-danger px-4 text-sm font-semibold text-white hover:bg-danger/90 disabled:cursor-default disabled:bg-[#fecaca] disabled:text-[#7f1d1d]";
 export const boxField = "w-full min-w-0 rounded-lg border-0 bg-card px-2.5 text-ui text-foreground outline-none focus-visible:ring-3 focus-visible:ring-primary/30 min-h-10 max-md:min-h-11";
 export const iconButton = "grid size-9 flex-none cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-muted-foreground hover:bg-hover hover:text-foreground max-md:size-11";

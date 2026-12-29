@@ -113,7 +113,7 @@ function Sketch({ id }: { id: string }) {
     );
   };
   return (
-    <span aria-hidden="true" className="flex h-16 flex-col justify-center rounded-[10px] bg-[#f6f7f9] px-2.5 py-2">
+    <span aria-hidden="true" className="flex h-16 flex-col justify-center rounded-[10px] bg-canvas px-2.5 py-2">
       {drawing()}
     </span>
   );
